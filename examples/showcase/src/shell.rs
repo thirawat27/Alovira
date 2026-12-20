@@ -54,6 +54,12 @@ pub struct Showcase {
     tasks: tasks::Tasks,
     files: files::Files,
     settings: settings::Settings,
+    /// Whether the commands are shown.
+    pub commands: bool,
+    /// Whether the note is shown, and its place and text.
+    pub noting: bool,
+    note_place: Rect,
+    note: String,
     glass: glass::Studio,
 }
 
@@ -88,6 +94,9 @@ impl Program for Showcase {
         self.top_bar(ui, screen);
         let center = vec2(screen.center().x, screen.max.y - 46.0);
         TabBar::new(&mut self.page, &PAGES).center(center).show(ui);
+        self.tasks.tick(ui);
+        self.note(ui);
+        self.find_command(ui);
     }
 }
 
@@ -172,11 +181,74 @@ impl Showcase {
                 ui.strong("Alovira");
             });
         });
+        let place = rect(screen.max.x - MARGIN - 80.0, 14.0, 36.0, 36.0);
+        ui.at(Id::new("find"), place, |ui| {
+            let find = Button::icon_only(Icon::Search);
+            self.commands |= ui.add(find).tooltip(ui, "Commands (Ctrl K)").clicked();
+        });
         let place = rect(screen.max.x - MARGIN - 36.0, 14.0, 36.0, 36.0);
         ui.at(Id::new("look"), place, |ui| {
             let button = MenuButton::icon_only(Icon::Sliders).name("Look").menu_width(236.0);
             button.show(ui, |ui| self.look(ui));
         });
+    }
+
+    /// A note that stays above every page.
+    fn note(&mut self, ui: &mut Ui) {
+        let window = Window::new("Note").open(&mut self.noting).place(&mut self.note_place);
+        let window = window.position((60.0, 120.0)).width(290.0).height(230.0);
+        window.resizable((210.0, 150.0)).snaps().show(ui, |ui| {
+            let size = ui.area().size();
+            // Whole lines that fit, with what the field has around them.
+            let rows = ((size.y - 22.0) / 18.0).floor().max(1.0) as usize;
+            ui.add(TextField::new("Write something", &mut self.note).rows(rows).width(size.x));
+        });
+    }
+
+    /// Everything that can be done from the keyboard.
+    fn find_command(&mut self, ui: &mut Ui) {
+        if ui.ctx.input.take_shortcut('k') {
+            self.commands ^= true;
+        }
+        const LOOKS: [(Icon, &str); 3] = [
+            (Icon::Photo, "Appearance: follow the wallpaper"),
+            (Icon::Sun, "Appearance: light"),
+            (Icon::Moon, "Appearance: dark"),
+        ];
+        let pages = PAGES.iter().map(|p| PaletteItem::new(format!("Go to {}", p.1)).icon(p.0));
+        let looks = LOOKS.iter().map(|l| PaletteItem::new(l.1).icon(l.0).keywords("theme"));
+        let made_of = Finish::ALL.iter().map(|f| {
+            PaletteItem::new(format!("Made of {}", f.0.to_lowercase()))
+                .icon(Icon::Palette)
+                .keywords("surface material")
+        });
+        let papers = art::WALLPAPERS
+            .iter()
+            .map(|w| PaletteItem::new(format!("Wallpaper: {}", w.0)).icon(Icon::Photo));
+        let note = PaletteItem::new("Show or hide the note").icon(Icon::Pencil);
+        let items: Vec<_> = pages.chain([note]).chain(looks).chain(made_of).chain(papers).collect();
+        let palette = CommandPalette::new("What do you want to do?");
+        let Some(mut i) = palette.show(ui, &mut self.commands, &items) else { return };
+        // The items come in groups, one after the other.
+        if i < PAGES.len() {
+            self.page = i;
+            return;
+        }
+        i -= PAGES.len();
+        if i == 0 {
+            self.noting ^= true;
+            return;
+        }
+        i -= 1;
+        if i < LOOKS.len() {
+            self.appearance = i;
+            return;
+        }
+        i -= LOOKS.len();
+        match Finish::ALL.get(i) {
+            Some(f) => ui.ctx.theme = ui.ctx.theme.clone().made_of(f.1),
+            None => self.wallpaper = i - Finish::ALL.len(),
+        }
     }
 
     fn look(&mut self, ui: &mut Ui) {

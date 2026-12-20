@@ -10,8 +10,8 @@ use alovira_core::{
     Color, Context, Corners, Icon, Id, Mask, Outline, Rect, Sense, Ui, Vec2, rect, vec2,
 };
 use alovira_widgets::{
-    Button, MenuButton, ResponseExt, Scroll, Segmented, Slider, TextField, Toggle, Widgets, Window,
-    run,
+    Button, CalendarNames, CommandPalette, Date, DatePicker, MenuButton, PaletteItem, ResponseExt,
+    Scroll, Segmented, Slider, TextField, Toggle, Widgets, Window, run,
 };
 
 const VIEWPORT: Viewport = Viewport { size: vec2(800.0, 600.0), pixels_per_point: 1.0 };
@@ -998,4 +998,139 @@ fn every_widget_survives_odd_values() {
     s.state.index = 9;
     s.click(vec2(1.0, 1.0));
     s.idle(10);
+}
+
+#[derive(Default)]
+struct Finder {
+    open: bool,
+    chosen: Option<usize>,
+    text: String,
+}
+
+fn finder() -> Sim<Finder> {
+    Sim::new(Finder::default(), |ui, s| {
+        region(ui, |ui| _ = ui.text_field("Note", &mut s.text));
+        if ui.ctx.input.take_shortcut('k') {
+            s.open = !s.open;
+        }
+        let names: Vec<String> = (0..50).map(|i| format!("Command {i}")).collect();
+        let items: Vec<_> = names.iter().map(|n| PaletteItem::new(n.as_str())).collect();
+        let chosen = CommandPalette::new("Find").show(ui, &mut s.open, &items);
+        s.chosen = chosen.or(s.chosen);
+    })
+}
+
+#[test]
+fn a_command_is_found_and_run_from_the_keyboard() {
+    let mut sim = finder();
+    sim.click(vec2(100.0, 70.0));
+    sim.type_text("before");
+    let field = sim.ctx.focus();
+    let command = Modifiers { command: true, ..Modifiers::default() };
+    sim.frame([Event::Modifiers(command), Event::Key(Key::Char('k'))]);
+    sim.frame([Event::Modifiers(Modifiers::default())]);
+    sim.idle(30);
+    assert!(sim.state.open);
+    assert_ne!(sim.ctx.focus(), field, "the palette takes the keyboard");
+    sim.type_text("4");
+    sim.idle(2);
+    // Command 4 is followed by 14, which has the digit later: first come those that start
+    // with it, in their order.
+    sim.key(Key::Down);
+    sim.key(Key::Enter);
+    sim.idle(40);
+    assert_eq!(sim.state.chosen, Some(40));
+    assert!(!sim.state.open);
+    assert_eq!(sim.state.text, "before", "nothing was typed below it");
+    assert_eq!(sim.ctx.focus(), field, "the keyboard goes back");
+}
+
+#[test]
+fn a_command_palette_closes_with_one_escape_and_starts_anew() {
+    let mut sim = finder();
+    sim.state.open = true;
+    sim.idle(30);
+    sim.type_text("zzz");
+    sim.key(Key::Enter);
+    assert!(sim.state.open, "there is nothing to run");
+    sim.key(Key::Escape);
+    assert!(!sim.state.open);
+    sim.idle(60);
+    sim.state.open = true;
+    sim.idle(30);
+    // Up from the first one goes to the last one, which scrolls into view.
+    sim.key(Key::Up);
+    sim.idle(30);
+    sim.key(Key::Enter);
+    assert_eq!(sim.state.chosen, Some(49));
+}
+
+#[test]
+fn a_command_can_be_clicked() {
+    let mut sim = finder();
+    sim.ctx.set_accessibility(true);
+    sim.state.open = true;
+    sim.idle(60);
+    let place = sim.node("Command 2").rect.center();
+    sim.click(place);
+    assert_eq!(sim.state.chosen, Some(2));
+    sim.idle(60);
+    assert!(!sim.state.open);
+}
+
+fn day(y: i32, m: u8, d: u8) -> Date {
+    Date::new(y, m, d).expect("a day that exists")
+}
+
+fn calendar() -> Sim<Date> {
+    let mut sim = Sim::new(day(2026, 12, 20), |ui, date| {
+        region(ui, |ui| {
+            let range = day(2026, 12, 5)..=day(2027, 2, 10);
+            DatePicker::new("Due", date).range(range).names(CalendarNames::THAI).show(ui);
+        });
+    });
+    sim.ctx.set_accessibility(true);
+    sim.idle(2);
+    sim
+}
+
+#[test]
+fn a_day_is_picked_with_the_pointer() {
+    let mut sim = calendar();
+    assert!(sim.out.access.as_ref().is_some_and(|n| n.iter().any(|n| n.name.contains("Due"))));
+    sim.click(vec2(80.0, 70.0));
+    sim.idle(60);
+    // The first of December 2026 is a Tuesday, so it lies right of where the 7th is.
+    let (first, monday) = (sim.node("1 ธันวาคม 2569").rect, sim.node("7 ธันวาคม 2569").rect);
+    assert!((first.min.x - monday.max.x).abs() < 0.5, "the week starts on Monday");
+    sim.click(first.center());
+    sim.idle(10);
+    assert_eq!(sim.state, day(2026, 12, 20), "too early to be picked");
+    let next = sim.node("เดือนถัดไป").rect.center();
+    sim.click(next);
+    sim.idle(10);
+    let place = sim.node("15 มกราคม 2570").rect.center();
+    sim.click(place);
+    sim.idle(60);
+    assert_eq!(sim.state, day(2027, 1, 15));
+    let open = sim.out.access.as_ref().is_some_and(|n| n.iter().any(|n| n.name == "เดือนถัดไป"));
+    assert!(!open, "it closes");
+}
+
+#[test]
+fn a_day_is_picked_with_the_keyboard() {
+    let mut sim = calendar();
+    sim.click(vec2(80.0, 70.0));
+    sim.idle(60);
+    sim.key(Key::Down);
+    sim.key(Key::Right);
+    assert_eq!(sim.state, day(2026, 12, 28));
+    sim.key(Key::PageDown);
+    assert_eq!(sim.state, day(2027, 1, 28));
+    sim.key(Key::PageDown);
+    assert_eq!(sim.state, day(2027, 2, 10), "not past the last day");
+    sim.key(Key::Enter);
+    sim.idle(60);
+    sim.key(Key::Left);
+    assert_eq!(sim.state, day(2027, 2, 10), "a closed calendar takes no keys");
 }

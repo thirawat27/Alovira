@@ -1,6 +1,7 @@
 //! Colors, sizes and materials shared by all widgets.
 
 use crate::color::Color;
+use crate::finish::Finish;
 use crate::material::Material;
 use crate::text::{TextStyle, Weight};
 
@@ -79,6 +80,15 @@ impl Theme {
         Self { dark: true, ..Self::default() }
     }
 
+    /// Makes all widgets of something else than glass. What lifts off while it is held, such as
+    /// the thumb of a slider, stays a lens.
+    pub fn made_of(mut self, finish: Finish) -> Self {
+        for m in [&mut self.regular, &mut self.clear, &mut self.thick] {
+            m.finish = finish;
+        }
+        self
+    }
+
     /// Style of text.
     pub fn body(&self) -> TextStyle {
         TextStyle::new(self.body_size)
@@ -92,6 +102,11 @@ impl Theme {
     /// Style of headings.
     pub fn title(&self) -> TextStyle {
         TextStyle::new(self.title_size).weight(Weight::Bold)
+    }
+
+    /// What widgets lie on when the surface has this finish.
+    pub fn surface_of(&self, finish: &Finish) -> Surface {
+        Surface { glass: finish.is_glass(), darkness: if self.dark { 1.0 } else { 0.0 } }
     }
 
     /// Surface of content without glass.

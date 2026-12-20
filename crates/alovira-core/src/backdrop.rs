@@ -57,7 +57,12 @@ impl Context {
             darkness: None,
             shadow: None,
         });
-        if !adaptive || !self.theme.adaptive {
+        // Only glass looks different on another backdrop.
+        let see_through = glass.material.finish.is_glass();
+        if !see_through {
+            a.measured = None;
+        }
+        if !adaptive || !self.theme.adaptive || !see_through {
             a.dark = theme_dark;
         } else if let Some(m) = a.measured {
             // Two thresholds, so glass over a medium backdrop does not flicker.
@@ -75,12 +80,12 @@ impl Context {
         };
         glass.darkness = follow(&mut a.darkness, targets[0], 0.32);
         glass.shadow_boost = follow(&mut a.shadow, targets[1], 0.4);
-        glass.measure = Some(id);
+        glass.measure = see_through.then_some(id);
         self.set(id, a);
         if moving {
             self.request_repaint();
         }
-        Surface::glass(glass.darkness)
+        Surface { glass: see_through, darkness: glass.darkness }
     }
 }
 

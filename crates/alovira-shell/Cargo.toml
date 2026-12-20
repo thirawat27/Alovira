@@ -18,5 +18,9 @@ arboard.workspace = true
 pollster.workspace = true
 winit.workspace = true
 
+# Tells which graphics card a screen is connected to.
+[target.'cfg(windows)'.dependencies]
+winsafe.workspace = true
+
 [lints]
 workspace = true

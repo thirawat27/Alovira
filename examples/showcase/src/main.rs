@@ -1,10 +1,13 @@
 //! Small apps made with Alovira, one per page.
 //!
 //! `cargo run --release -p showcase` opens the window.
+//! `cargo run --release -p showcase -- --float` shows a small piece that floats on the desktop.
 //! `cargo run --release -p showcase -- --capture DIR` saves pictures of every page instead.
+//! `cargo run --release -p showcase -- --bench FILE [4k]` measures what they cost.
 
 mod apps;
 mod art;
+mod bench;
 mod capture;
 mod shell;
 
@@ -18,10 +21,20 @@ fn main() {
             .min_size(760.0, 600.0)
             .run_program(shell::Showcase::default())
             .map_err(Into::into),
+        Some("--float") => apps::focus::on_the_desktop().map_err(Into::into),
         Some("--capture") => {
             capture::run(args.next().unwrap_or_else(|| "captures".into()).as_ref())
         }
-        Some(other) => Err(format!("unknown option {other}; use --capture DIR").into()),
+        Some("--bench") => {
+            let file = args.next().unwrap_or_else(|| "bench.txt".into());
+            let large = args.next().as_deref() == Some("4k");
+            let size = if large { (3840, 2160, 2.0) } else { (1770, 1200, 1.5) };
+            bench::run(file.as_ref(), size)
+        }
+        Some(other) => {
+            Err(format!("unknown option {other}; use --float, --capture DIR or --bench FILE")
+                .into())
+        }
     };
     if let Err(e) = result {
         eprintln!("{e}");

@@ -5,14 +5,15 @@ use std::ops::RangeInclusive;
 
 use alovira_core::access::Role;
 use alovira_core::{
-    Color, Context, Corners, Icon, Id, ImageId, Material, Placed, Response, TextStyle, Ui, Vec2,
+    Color, Context, Corners, Icon, Id, ImageId, Material, Placed, Rect, Response, TextStyle, Ui,
+    Vec2,
 };
 
 use crate::util::semibold;
 use crate::{
     Button, Gauge, MenuButton, MenuItem, Number, Progress, Scroll, Segmented, Setting, Slider,
-    TabBar, Text, TextField, Toggle, button, card, choice, dialog, drag, field, numbers, popup,
-    show, toast, tooltip,
+    TabBar, Text, TextField, Toggle, button, card, choice, dialog, drag, field, float, numbers,
+    popup, show, toast, tooltip,
 };
 
 /// Runs a program for one frame and draws the messages it wants to show.
@@ -202,6 +203,9 @@ pub trait Widgets {
     /// Fills the region with an image and keeps its proportions. `size` is the one of the
     /// image. Takes no space.
     fn wallpaper(&mut self, image: ImageId, size: impl Into<Vec2>);
+    /// Lets the user move the window of the system by this area, for windows without a title
+    /// bar. Call it before the widgets that lie in the area.
+    fn window_handle(&mut self, area: Rect) -> Response;
 
     // ---- Over the window ----
 
@@ -497,6 +501,11 @@ impl Widgets for Ui<'_> {
 
     fn wallpaper(&mut self, image: ImageId, size: impl Into<Vec2>) {
         card::cover(self, self.area(), image, size.into());
+    }
+
+    fn window_handle(&mut self, area: Rect) -> Response {
+        let id = self.name("window handle");
+        float::window_handle(self, id, area)
     }
 
     fn modal<R>(

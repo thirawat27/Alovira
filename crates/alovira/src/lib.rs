@@ -37,13 +37,14 @@ pub use alovira_widgets::*;
 /// Everything most programs need.
 pub mod prelude {
     pub use alovira_core::{
-        Align, Color, Corners, Cursor, Icon, Id, ImageId, Insets, Material, Motion, Paint, Rect,
-        Response, Sense, TextStyle, Theme, Ui, Vec2, Weight, Widget, rect, vec2,
+        Align, Color, Corners, Cursor, Finish, Icon, Id, ImageId, Insets, Material, Motion, Paint,
+        Rect, Response, Sense, TextStyle, Theme, Ui, Vec2, Weight, Widget, rect, vec2,
     };
     pub use alovira_shell::{App, Error, Program};
     pub use alovira_widgets::{
-        Button, DragValue, Gauge, MenuButton, MenuItem, Panel, Progress, ResponseExt, Scroll,
-        Segmented, Setting, Slider, TabBar, TextField, Toggle, Widgets, Window,
+        Bubble, Button, CalendarNames, CommandPalette, Date, DatePicker, DragValue, Gauge,
+        MenuButton, MenuItem, PaletteItem, Panel, Progress, ResponseExt, Scroll, Segmented,
+        Setting, Slider, TabBar, TextField, TitleBar, Toggle, Widgets, Window,
     };
 }
 

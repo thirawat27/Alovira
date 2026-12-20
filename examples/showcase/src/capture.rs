@@ -10,29 +10,38 @@ use alovira::{AccessNode, Headless, Role};
 
 use crate::shell::{PAGES, Showcase};
 
-type Result<T = ()> = std::result::Result<T, Box<dyn Error>>;
+pub type Result<T = ()> = std::result::Result<T, Box<dyn Error>>;
 
 const FRAME: f64 = 1.0 / 60.0;
 
-struct Studio<'a> {
-    h: Headless,
-    app: Showcase,
+/// The showcase without a window.
+pub struct Studio<'a> {
+    pub h: Headless,
+    pub app: Showcase,
     folder: &'a Path,
 }
 
-impl Studio<'_> {
-    fn frames(&mut self, n: usize) {
+impl<'a> Studio<'a> {
+    pub fn new((width, height, scale): (u32, u32, f32), folder: &'a Path) -> Result<Self> {
+        let h = Headless::new(width, height, scale)?;
+        let mut s = Self { h, app: Showcase::default(), folder };
+        s.app.setup(&mut s.h.ctx);
+        s.h.ctx.set_accessibility(true);
+        Ok(s)
+    }
+
+    pub fn frames(&mut self, n: usize) {
         for _ in 0..n {
             self.h.step(&mut self.app, FRAME, []);
         }
     }
 
-    fn send(&mut self, events: impl IntoIterator<Item = Event>) {
+    pub fn send(&mut self, events: impl IntoIterator<Item = Event>) {
         self.h.step(&mut self.app, FRAME, events);
     }
 
     /// Opens a page on a wallpaper and waits until it rests.
-    fn open(&mut self, page: &str, wallpaper: usize) -> Result {
+    pub fn open(&mut self, page: &str, wallpaper: usize) -> Result {
         let index = PAGES.iter().position(|p| p.1 == page).ok_or("no such page")?;
         (self.app.page, self.app.wallpaper) = (index, wallpaper);
         self.send([Event::PointerUp, Event::PointerLeft]);
@@ -41,7 +50,7 @@ impl Studio<'_> {
     }
 
     /// Middle of the widget that screen readers know under a name.
-    fn find(&self, name: &str) -> Result<Vec2> {
+    pub fn find(&self, name: &str) -> Result<Vec2> {
         let screen = self.h.ctx.screen();
         let nodes = self.h.output.as_ref().and_then(|o| o.access.as_ref());
         let seen = |n: &&AccessNode| n.name == name && screen.contains(n.rect.center());
@@ -61,7 +70,7 @@ impl Studio<'_> {
         }
     }
 
-    fn click(&mut self, at: Vec2) {
+    pub fn click(&mut self, at: Vec2) {
         self.send([Event::PointerMoved(at)]);
         self.send([Event::PointerDown]);
         self.send([Event::PointerUp]);
@@ -87,10 +96,7 @@ impl Studio<'_> {
 /// Saves all pictures and a report in a folder.
 pub fn run(folder: &Path) -> Result {
     std::fs::create_dir_all(folder)?;
-    let h = Headless::new(1770, 1200, 1.5)?;
-    let mut s = Studio { h, app: Showcase::default(), folder };
-    s.app.setup(&mut s.h.ctx);
-    s.h.ctx.set_accessibility(true);
+    let mut s = Studio::new((1770, 1200, 1.5), folder)?;
 
     let mut report = format!("{}, 1180 x 800 points at 1.5\n", s.h.describe());
     for (page, wallpaper) in PAGES.iter().map(|p| p.1).zip([0, 1, 3, 2, 5, 0, 2, 0]) {
@@ -185,11 +191,46 @@ pub fn run(folder: &Path) -> Result {
     s.save("still-look")?;
     s.send([Event::Key(alovira::input::Key::Escape)]);
 
+    s.open("Tasks", 0)?;
+    let day = s.find("Day of the party")?;
+    s.click(day);
+    s.frames(60);
+    s.save("still-calendar")?;
+    s.send([Event::Key(alovira::input::Key::Escape)]);
+    s.frames(60);
+    let timer = s.find("Focus timer, 4")?;
+    s.click(timer);
+    s.frames(60);
+    s.save("still-timer")?;
+    s.send([Event::Key(alovira::input::Key::Escape)]);
+    s.app.noting = true;
+    s.frames(60);
+    s.app.commands = true;
+    s.frames(60);
+    s.send([Event::Text("made".into())]);
+    s.frames(30);
+    s.save("still-commands")?;
+    s.send([Event::Key(alovira::input::Key::Escape)]);
+
+    for (name, finish) in Finish::ALL.iter().skip(1) {
+        s.h.ctx.theme = s.h.ctx.theme.clone().made_of(*finish);
+        for (look, dark) in [(1, "light"), (2, "dark")] {
+            s.app.appearance = look;
+            s.open("Settings", 2)?;
+            s.save(&format!("made-of-{}-{dark}", name.to_lowercase()))?;
+        }
+    }
+    s.app.appearance = 0;
+    s.h.ctx.theme = s.h.ctx.theme.clone().made_of(Finish::GLASS);
+
     s.h.resize(1140, 900, 1.5);
     for page in PAGES.map(|p| p.1) {
         s.open(page, 0)?;
         s.save(&format!("small-{}", page.to_lowercase().replace(' ', "-")))?;
     }
+    s.app.commands = true;
+    s.frames(60);
+    s.save("small-commands")?;
 
     std::fs::write(folder.join("report.txt"), &report)?;
     print!("{report}");

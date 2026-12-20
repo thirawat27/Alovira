@@ -31,6 +31,13 @@ fn shown_key() -> Id {
     Id::new("popup being shown")
 }
 
+/// Closes the popup whose content is being shown.
+pub(crate) fn close_shown(ui: &mut Ui) {
+    if let Some(s) = ui.ctx.try_get::<Shown>(shown_key()) {
+        ui.ctx.set_open(s.id, false);
+    }
+}
+
 /// How far the glass of a popup has formed, 0 to 1. The control below it fades by this.
 pub(crate) fn presence(ctx: &mut Context, id: Id) -> f32 {
     ctx.try_get::<State>(id).map_or(0.0, |s| smoothstep(0.0, 0.4, s.t.value))

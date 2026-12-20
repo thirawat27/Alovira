@@ -91,6 +91,18 @@ pub struct Reads {
     pub read: Area,
     /// Most blurred level it needs.
     pub level: u32,
+    /// Whether it also looks at the backdrop in its full size.
+    pub sharp: bool,
+}
+
+/// What a pass copies for its glass.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Capture {
+    pub areas: Vec<Area>,
+    /// Deepest blur level.
+    pub level: u32,
+    /// Whether the full size is needed, and not only the blurred ones.
+    pub sharp: bool,
 }
 
 /// Most passes of a frame. Deeper stacks of glass share the last one.
@@ -128,8 +140,8 @@ pub struct Plan {
     pub passes: Vec<Vec<u32>>,
     /// Parts of the window to draw again. They do not overlap.
     pub redraw: Vec<Area>,
-    /// For each pass the areas to copy for its glass, with the deepest blur level.
-    pub captures: Vec<(Vec<Area>, u32)>,
+    /// For each pass what to copy for its glass.
+    pub captures: Vec<Capture>,
     /// Whether glass looks at its backdrop again, by item.
     pub rereads: Vec<bool>,
 }
@@ -273,19 +285,20 @@ impl Planner {
         }
 
         for list in &plan.passes {
-            let (mut rects, mut level) = (Vec::new(), 0);
+            let mut capture = Capture::default();
             for &i in list.iter().filter(|i| plan.rereads[**i as usize]) {
                 if let Some(g) = items[i as usize].glass {
-                    level = level.max(g.level);
+                    capture.level = capture.level.max(g.level);
+                    capture.sharp |= g.sharp;
                     // What is copied has to be drawn again in this frame, or it would show
                     // things that lie above the glass.
                     let read = g.read.align(TILE).intersect(screen);
                     if !read.is_empty() {
-                        join(&mut rects, read, &plan.redraw);
+                        join(&mut capture.areas, read, &plan.redraw);
                     }
                 }
             }
-            plan.captures.push((rects, level));
+            plan.captures.push(capture);
         }
         std::mem::swap(&mut self.tiles, &mut self.old_tiles);
         self.looks = looks;
@@ -381,7 +394,7 @@ mod tests {
         Item {
             bounds: body.grow(10),
             hash,
-            glass: Some(Reads { body, shadow: body, read: body.grow(20), level: 2 }),
+            glass: Some(Reads { body, shadow: body, read: body.grow(20), level: 2, sharp: true }),
         }
     }
 
@@ -445,7 +458,7 @@ mod tests {
         let mut p = Planner::default();
         assert_eq!(p.plan(SIZE, &items).redraw, [Area::new(0, 0, 640, 640)]);
         let again = p.plan(SIZE, &items);
-        assert!(again.redraw.is_empty() && again.captures.iter().all(|c| c.0.is_empty()));
+        assert!(again.redraw.is_empty() && again.captures.iter().all(|c| c.areas.is_empty()));
     }
 
     #[test]
@@ -477,8 +490,8 @@ mod tests {
         items[1].hash = 8;
         let plan = p.plan(SIZE, &items);
         assert_eq!(plan.rereads, [false, false, true, true, false, false]);
-        for (captures, _) in &plan.captures {
-            for c in captures {
+        for capture in &plan.captures {
+            for c in &capture.areas {
                 assert!(plan.redraw.iter().any(|r| r.intersect(*c) == *c));
             }
         }

@@ -53,6 +53,11 @@ pub enum Cursor {
     Grab,
     Text,
     ResizeHorizontal,
+    ResizeVertical,
+    /// From the top left to the bottom right.
+    ResizeDiagonal,
+    /// From the top right to the bottom left.
+    ResizeAntiDiagonal,
     Crosshair,
     Forbidden,
 }
@@ -140,6 +145,18 @@ pub enum Command {
     HideWindow,
     /// Show the window again.
     ShowWindow,
+    /// Let the window follow the pointer until the button is let go. For windows without a
+    /// title bar of the system.
+    DragWindow,
+    /// Put the window into the task bar.
+    Minimize,
+    /// Let the window fill the screen, or go back to the size it had before.
+    ToggleMaximized,
+    /// Keep the window above all others, or let it go below them again.
+    KeepOnTop(bool),
+    /// Let clicks go through to whatever lies below the window. Nothing in it can be clicked
+    /// until that is taken back, for example with a shortcut or after some time.
+    ClickThrough(bool),
     /// Change the window title.
     SetTitle(String),
     /// Send an image to the renderer: 8 bit RGBA, not premultiplied.

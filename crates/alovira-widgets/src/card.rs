@@ -35,8 +35,12 @@ fn backed<R>(
     placed
 }
 
-/// Groups content on a nearly opaque surface.
+/// Groups content on a nearly opaque surface, or on what the theme is made of.
 pub(crate) fn card<R>(ui: &mut Ui, content: impl FnOnce(&mut Ui) -> R) -> Placed<R> {
+    let material = ui.ctx.theme.regular;
+    if !material.finish.is_glass() {
+        return glass_card(ui, material, content);
+    }
     let color = if ui.surface.darkness > 0.5 {
         Color::gray(0.13).alpha(0.88)
     } else {
@@ -65,15 +69,17 @@ pub(crate) fn glass_card<R>(
     material: Material,
     content: impl FnOnce(&mut Ui) -> R,
 ) -> Placed<R> {
-    let dark = if ui.ctx.theme.dark { 1.0 } else { 0.0 };
-    let on_glass = alovira_core::Surface::glass(dark);
+    let before = ui.surface;
+    ui.surface = ui.ctx.theme.surface_of(&material.finish);
     let back = |ui: &mut Ui, id, r: Rect| {
         ui.surface = ui.glass(id, glass(r, 24.0, material), false);
     };
-    backed(ui, "glass card", back, |ui| {
-        let surface = if ui.surface.glass { ui.surface } else { on_glass };
+    let placed = backed(ui, "glass card", back, |ui| {
+        let surface = ui.surface;
         ui.on_surface(surface, content)
-    })
+    });
+    ui.surface = before;
+    placed
 }
 
 /// Draws an image that fills an area and keeps its proportions. It goes a little past the

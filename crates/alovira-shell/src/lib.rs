@@ -1,6 +1,7 @@
 //! Runs Alovira programs in a window, or without one for tests and pictures.
 
 mod access;
+mod display;
 mod headless;
 mod host;
 
@@ -50,6 +51,13 @@ pub(crate) struct Options {
     pub power: Power,
     pub quality: Quality,
     pub visible: bool,
+    pub position: Option<(f32, f32)>,
+    pub resizable: bool,
+    pub frameless: bool,
+    pub see_through: bool,
+    pub frosted: bool,
+    pub on_top: bool,
+    pub in_task_bar: bool,
     pub icon: Option<(u32, u32, Vec<u8>)>,
     pub title_bar: Option<TitleBarColors>,
 }
@@ -62,9 +70,16 @@ impl Default for Options {
             min_size: (480.0, 360.0),
             theme: Theme::default(),
             vsync: true,
-            power: Power::Low,
+            power: Power::default(),
             quality: Quality::Auto,
             visible: true,
+            position: None,
+            resizable: true,
+            frameless: false,
+            see_through: false,
+            frosted: false,
+            on_top: false,
+            in_task_bar: true,
             icon: None,
             title_bar: None,
         }

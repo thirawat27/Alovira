@@ -23,6 +23,10 @@ struct Glass {
     toward_light: vec2f,
     // Place, strength and radius of the press light.
     glow: vec4f,
+    // Color of the finish, and how much of the glass it covers.
+    finish: vec4f,
+    // Gloss, strength and width of the raised edge, rainbow.
+    sheen: vec4f,
     // How much the tint follows the backdrop, and how far shapes flow into each other.
     tint_follow: f32,
     fuse: f32,
@@ -30,7 +34,13 @@ struct Glass {
     last_outline: u32,
     first_mask: u32,
     last_mask: u32,
-    spare: vec2u,
+    // Strength and width of the threads.
+    weave: vec2f,
+    // A dark line around finishes for more contrast.
+    contrast: f32,
+    spare_a: u32,
+    spare_b: u32,
+    spare_c: u32,
 }
 
 @group(0) @binding(3) var<storage, read> glasses: array<Glass>;
@@ -68,14 +78,19 @@ fn level_of(radius: f32) -> f32 {
     return clamp(log2(1.0 + 0.75 * radius), 0.0, LAST_LEVEL);
 }
 
+// Backdrops that nobody looks at sharply begin with half the size.
+fn missing_levels() -> f32 {
+    return LAST_LEVEL + 1.0 - f32(textureNumLevels(backdrop));
+}
+
 fn sample_at(uv: vec2f, level: f32) -> vec3f {
-    return textureSampleLevel(backdrop, smooth_sampler, uv, level).rgb;
+    return textureSampleLevel(backdrop, smooth_sampler, uv, level - missing_levels()).rgb;
 }
 
 // Smooth enlargement of a small level with a cubic B-spline. Pairs of its sixteen weights are
 // merged into one sample between two pixels.
 fn sample_smooth(uv: vec2f, level: f32) -> vec3f {
-    let size = vec2f(textureDimensions(backdrop, u32(level)));
+    let size = vec2f(textureDimensions(backdrop, u32(max(level - missing_levels(), 0.0))));
     let at = uv * size - 0.5;
     let f = fract(at);
     let base = floor(at) + 0.5;
@@ -298,12 +313,27 @@ fn lit(g: Glass, p: vec2f, body: Body) -> vec3f {
     let rim_color = mix(WHITE, min(1.5 * saturate_by(c, 1.4) + 0.15, WHITE), 0.25);
     c = mix(c, rim_color, clamp(g.rim.x * (shown * profile + sides * halo), 0.0, 1.0) * presence);
 
-    // Feedback for a press: all of the body, and a spot under the pointer.
-    c = mix(c, WHITE, g.light.w * presence);
+    return touched(g, p, c, profile);
+}
+
+// What shows through a finish that covers most of the glass. Nobody would see a lens there.
+fn milky(g: Glass, p: vec2f, body: Body) -> vec3f {
+    let presence = g.view.w;
+    let c = saturate_by(glance(p, max(g.view.y, 4.0 * frame.scale)), mix(1.0, g.tone.w, presence));
+    let low = presence * g.tone.y;
+    let toned = low + c * (mix(1.0, g.tone.z, presence) - low);
+    let tint = body.tint.rgb / max(body.tint.a, 0.001);
+    return mix(toned, tint, body.tint.a * presence);
+}
+
+// Feedback for a press: all of the body, and a spot under the pointer.
+fn touched(g: Glass, p: vec2f, color: vec3f, profile: f32) -> vec3f {
+    let presence = g.view.w;
+    var c = mix(color, WHITE, g.light.w * presence);
     if g.glow.z > 0.001 {
         let u = (p - g.glow.xy) / max(g.glow.w, 1.0);
         let spot = g.glow.z * exp(-1.6 * dot(u, u));
-        let amount = spot * mix(0.42, 0.30, dark) + 0.6 * spot * profile;
+        let amount = spot * mix(0.42, 0.30, g.tone.x) + 0.6 * spot * profile;
         c = mix(c, WHITE, clamp(amount, 0.0, 1.0) * presence);
     }
     return clamp(c, vec3f(0.0), WHITE);
@@ -330,6 +360,35 @@ fn shadow_at(g: Glass, p: vec2f, body: Body) -> vec4f {
     return vec4f(color * alpha, alpha);
 }
 
+// How opaque glass is in a window that shows what lies below it. Squeezing the backdrop into a
+// range is the same as laying a veil over it, which then also lies over what is below.
+fn density(g: Glass, p: vec2f, body: Body, color: vec3f) -> f32 {
+    if frame.see_through == 0u {
+        return 1.0;
+    }
+    let level = level_of(g.view.y) - missing_levels();
+    let behind = textureSampleLevel(backdrop, smooth_sampler, visible(p), level).a;
+    let presence = g.view.w;
+    let range = mix(1.0, g.tone.z, presence) - presence * g.tone.y;
+    let passes = range * (1.0 - body.tint.a * presence) * (1.0 - g.finish.a);
+    let bright = max(color.r, max(color.g, color.b));
+    return clamp(max(1.0 - passes * (1.0 - behind), bright), 0.0, 1.0);
+}
+
+// Glass, its shadow and its masks, once the color of the body is known.
+fn composed(g: Glass, p: vec2f, body: Body, inside: f32, color: vec3f) -> vec4f {
+    var out = vec4f(0.0);
+    if inside < 1.0 {
+        out = shadow_at(g, p, body);
+    }
+    if inside > 0.0 {
+        let alpha = inside * smoothstep(0.0, 0.25, g.view.w);
+        let cover = density(g, p, body, color) * alpha;
+        out = vec4f(color * alpha, cover) + out * (1.0 - cover);
+    }
+    return out * masked(g.first_mask, g.last_mask, p);
+}
+
 @fragment
 fn glass_fragment(in: Varying) -> @location(0) vec4f {
     let g = glasses[in.index];
@@ -339,13 +398,31 @@ fn glass_fragment(in: Varying) -> @location(0) vec4f {
     }
     let body = body_at(g, p);
     let inside = coverage(body.distance);
-    var out = vec4f(0.0);
-    if inside < 1.0 {
-        out = shadow_at(g, p, body);
-    }
+    var color = vec3f(0.0);
     if inside > 0.0 {
-        let alpha = inside * smoothstep(0.0, 0.25, g.view.w);
-        out = vec4f(lit(g, p, body) * alpha, alpha) + out * (1.0 - alpha);
+        color = lit(g, p, body);
     }
-    return out * masked(g.first_mask, g.last_mask, p);
+    return composed(g, p, body, inside, color);
+}
+
+// Glass that a finish covers in part. It has its own shader, so plain glass stays quick.
+@fragment
+fn coated_fragment(in: Varying) -> @location(0) vec4f {
+    let g = glasses[in.index];
+    let p = in.position.xy;
+    if clipped(g.clip, p) {
+        return vec4f(0.0);
+    }
+    let body = body_at(g, p);
+    let inside = coverage(body.distance);
+    var color = vec3f(0.0);
+    if inside > 0.0 {
+        if g.finish.a < 0.5 {
+            color = lit(g, p, body);
+        } else {
+            color = milky(g, p, body);
+        }
+        color = mix(color, finished(g, p, body), g.finish.a);
+    }
+    return composed(g, p, body, inside, color);
 }

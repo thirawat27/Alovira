@@ -1,6 +1,7 @@
 //! The apps.
 
 pub mod files;
+pub mod focus;
 pub mod glass;
 pub mod messages;
 pub mod music;

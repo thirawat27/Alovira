@@ -6,6 +6,7 @@ use std::sync::Arc;
 use crate::access::{AccessNode, Role};
 use crate::color::Color;
 use crate::context::{Context, Order, Response, Sense};
+use crate::finish::Finish;
 use crate::geometry::{Corners, Insets, Rect, Vec2, vec2};
 use crate::id::Id;
 use crate::paint::{Glass, Limits, Mask, Painter};
@@ -486,6 +487,18 @@ impl<'a> Ui<'a> {
         let before = std::mem::replace(&mut self.surface, surface);
         let result = f(self);
         self.surface = before;
+        result
+    }
+
+    /// Runs code for widgets that are made of something else than the rest of the window. What
+    /// opens above them, such as a menu, is made of it as well.
+    pub fn made_of<R>(&mut self, finish: Finish, f: impl FnOnce(&mut Ui) -> R) -> R {
+        let t = &mut self.ctx.theme;
+        let before = [t.regular.finish, t.clear.finish, t.thick.finish];
+        (t.regular.finish, t.clear.finish, t.thick.finish) = (finish, finish, finish);
+        let result = f(self);
+        let t = &mut self.ctx.theme;
+        [t.regular.finish, t.clear.finish, t.thick.finish] = before;
         result
     }
 

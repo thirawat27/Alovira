@@ -11,12 +11,18 @@ use wgpu::util::{BufferInitDescriptor, DeviceExt};
 
 use crate::atlas::Atlas;
 use crate::encode::{Encoded, GpuFrame, Source, Surroundings};
-use crate::plan::{Area, Plan, Planner, TILE};
+use crate::plan::{Area, Capture, Plan, Planner, TILE};
 use crate::readback::Readback;
 
-const SCENE_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgb10a2Unorm;
+/// Format of the scene: one with fine steps of color, and one that also has them for opacity.
+const fn scene_format(see_through: bool) -> wgpu::TextureFormat {
+    if see_through { wgpu::TextureFormat::Rgba16Float } else { wgpu::TextureFormat::Rgb10a2Unorm }
+}
+
 /// Sizes of the blurred backdrop, from the full size down to 1/32.
 const LEVELS: u32 = 6;
+/// Frames after which the memory of a backdrop that nobody needs is freed.
+const KEPT: u32 = 600;
 const MOST_MEASURED: usize = 512;
 
 /// How much work glass may be.
@@ -61,6 +67,11 @@ struct Backdrop {
     binding: wgpu::BindGroup,
     view: wgpu::TextureView,
     texture: wgpu::Texture,
+    /// The first level it has: 0, or 1 when nobody looks at it in its full size. That takes a
+    /// quarter of the memory.
+    first: u32,
+    /// Frames since it was used, and since its full size was.
+    idle: (u32, u32),
     /// One view of each level to draw into, and one to read from.
     targets: Vec<wgpu::TextureView>,
     sources: Vec<wgpu::BindGroup>,
@@ -123,6 +134,8 @@ impl Storage {
 struct Pipelines {
     shape: wgpu::RenderPipeline,
     glass: wgpu::RenderPipeline,
+    coated: wgpu::RenderPipeline,
+    solid: wgpu::RenderPipeline,
     halve: wgpu::RenderPipeline,
     wipe: wgpu::RenderPipeline,
     present: wgpu::RenderPipeline,
@@ -192,6 +205,8 @@ pub struct Renderer {
     measurements: Readback<Vec<Id>>,
     timer: Option<Timer>,
     governor: Governor,
+    /// What [`Renderer::prepare`] found and nobody has drawn yet.
+    ready: Option<(Plan, u32)>,
     last_clear: Option<([f32; 4], u32)>,
     last_scale: f32,
     gpu_ms: Option<f32>,
@@ -199,12 +214,32 @@ pub struct Renderer {
     pub quality: Quality,
     /// Draws the whole window in every frame, to look for errors.
     pub full_redraw: bool,
+    see_through: bool,
 }
 
 impl Renderer {
     /// A renderer for targets of this format. It should not be an sRGB format, because colors
     /// are mixed as they are, the way window systems do it.
     pub fn new(device: &wgpu::Device, queue: &wgpu::Queue, target: wgpu::TextureFormat) -> Self {
+        Self::with_opacity(device, queue, target, false)
+    }
+
+    /// Like [`Renderer::new`], for targets that show what lies below them where nothing is
+    /// drawn. The colors in the target are multiplied with their opacity.
+    pub fn see_through(
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        target: wgpu::TextureFormat,
+    ) -> Self {
+        Self::with_opacity(device, queue, target, true)
+    }
+
+    fn with_opacity(
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        target: wgpu::TextureFormat,
+        see_through: bool,
+    ) -> Self {
         let (device, queue) = (device.clone(), queue.clone());
         let shape_layout = layout(
             &device,
@@ -234,7 +269,7 @@ impl Renderer {
         );
         let pipelines = Pipelines::new(
             &device,
-            target,
+            (scene_format(see_through), target),
             [&shape_layout, &glass_layout, &picture_layout, &measure_layout],
         );
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
@@ -285,8 +320,8 @@ impl Renderer {
             masks: Storage::new(&device, "alovira masks", 1 << 12),
             shape_binding: None,
             glass_binding: None,
-            letters: Atlas::new(&device, wgpu::TextureFormat::R8Unorm, 2048, 4096),
-            colored: Atlas::new(&device, wgpu::TextureFormat::Rgba8Unorm, 1024, 4096),
+            letters: Atlas::new(&device, wgpu::TextureFormat::R8Unorm, 1024, 4096),
+            colored: Atlas::new(&device, wgpu::TextureFormat::Rgba8Unorm, 256, 4096),
             pictures,
             image_version: 0,
             scene: None,
@@ -296,11 +331,13 @@ impl Renderer {
             measurements: Readback::new(&device, "alovira measured", result_bytes, 3),
             timer,
             governor: Governor::default(),
+            ready: None,
             last_clear: None,
             last_scale: 0.0,
             gpu_ms: None,
             quality: Quality::Auto,
             full_redraw: std::env::var_os("ALOVIRA_FULL_REDRAW").is_some_and(|v| v != "0"),
+            see_through,
             shape_layout,
             glass_layout,
             picture_layout,
@@ -387,6 +424,23 @@ impl Renderer {
         output: &FrameOutput,
         text: &mut TextEngine,
     ) -> Stats {
+        self.prepare(viewport, output, text);
+        self.draw(target)
+    }
+
+    /// The first half of [`Renderer::render`]. Returns whether the picture differs from the one
+    /// drawn last. When it does not, a window can go on showing that one and skip
+    /// [`Renderer::draw`].
+    pub fn prepare(
+        &mut self,
+        viewport: Viewport,
+        output: &FrameOutput,
+        text: &mut TextEngine,
+    ) -> bool {
+        if self.ready.take().is_some_and(|(plan, _)| !plan.redraw.is_empty()) {
+            // The changes of the last frame never arrived in the picture.
+            self.planner.invalidate();
+        }
         let scale = viewport.pixels_per_point;
         let px = |v: f32| ((v * scale).round() as u32).max(1);
         let window = (px(viewport.size.x), px(viewport.size.y));
@@ -397,7 +451,10 @@ impl Renderer {
             Quality::Reduced => 1,
             Quality::Low => 2,
         };
-        let clear = output.look.clear.to_array();
+        let mut clear = output.look.clear.to_array();
+        if !self.see_through {
+            clear[3] = 1.0;
+        }
         if self.full_redraw || self.last_clear != Some((clear, thrift)) || self.last_scale != scale
         {
             self.planner.invalidate();
@@ -421,29 +478,47 @@ impl Renderer {
                 image_version: self.image_version,
             };
             let full = self.encoded.encode(&output.draws, &mut env).is_err();
-            if !full || attempt == 3 {
+            if !full || attempt == 5 {
                 break;
             }
-            self.letters.reset(&self.device);
-            self.colored.reset(&self.device);
+            let letters = self.letters.make_room(&self.device, &self.queue);
+            let colored = self.colored.make_room(&self.device, &self.queue);
             self.shape_binding = None;
-            self.planner.invalidate();
+            if letters || colored {
+                self.planner.invalidate();
+            }
         }
 
-        let Some(scene) = &mut self.scene else { return Stats::default() };
+        let Some(scene) = &mut self.scene else { return false };
         let size = (scene.size.0 as i32, scene.size.1 as i32);
         let mut plan = self.planner.plan(size, &self.encoded.items);
         // A pass that has glass for the first time needs its backdrop, and that is empty.
         let mut created = false;
-        for (pass, list) in plan.passes.iter().enumerate() {
-            let sources = &self.encoded.sources;
-            if scene.backdrops.len() <= pass {
-                scene.backdrops.resize_with(pass + 1, || None);
+        if scene.backdrops.len() < plan.passes.len() {
+            scene.backdrops.resize_with(plan.passes.len(), || None);
+        }
+        for (pass, slot) in scene.backdrops.iter_mut().enumerate() {
+            let list = plan.passes.get(pass).map_or(&[][..], Vec::as_slice);
+            let mut reads = list.iter().filter_map(|i| self.encoded.items[*i as usize].glass);
+            let (glass, sharp) = match reads.next() {
+                Some(r) => (true, r.sharp || reads.any(|r| r.sharp)),
+                None => (false, false),
+            };
+            let mut first = u32::from(!sharp);
+            if let Some(b) = slot {
+                b.idle = (
+                    if glass { 0 } else { b.idle.0 + 1 },
+                    if sharp { 0 } else { b.idle.1.saturating_add(1) },
+                );
+                if b.idle.0 > KEPT {
+                    *slot = None;
+                } else if b.first < first && b.idle.1 <= KEPT {
+                    first = b.first;
+                }
             }
-            let glass = list.iter().any(|i| matches!(sources[*i as usize], Source::Glass(_)));
-            if glass && scene.backdrops[pass].is_none() {
-                scene.backdrops[pass] =
-                    Some(Backdrop::new(&self.device, &self.picture_layout, scene.size));
+            if glass && slot.as_ref().is_none_or(|b| b.first != first) {
+                let kind = (scene.size, scene_format(self.see_through));
+                *slot = Some(Backdrop::new(&self.device, &self.picture_layout, kind, first));
                 created = true;
             }
         }
@@ -452,15 +527,19 @@ impl Renderer {
             plan = self.planner.plan(size, &self.encoded.items);
         }
 
-        self.upload(GpuFrame {
+        let changed = !plan.redraw.is_empty();
+        let frame = GpuFrame {
             scene: [size.0 as f32, size.1 as f32],
             window: [window.0 as f32, window.1 as f32],
             clear,
             scale,
             thrift,
-            spare: [0; 2],
-        });
-        self.draw(target, &plan, thrift)
+            see_through: u32::from(self.see_through),
+            spare: 0,
+        };
+        self.upload(frame, changed);
+        self.ready = Some((plan, thrift));
+        changed
     }
 
     fn prepare_scene(&mut self, window: (u32, u32)) {
@@ -479,13 +558,23 @@ impl Renderer {
         let usage = wgpu::TextureUsages::RENDER_ATTACHMENT
             | wgpu::TextureUsages::TEXTURE_BINDING
             | wgpu::TextureUsages::COPY_SRC;
-        let texture = make_texture(&self.device, "alovira scene", size, 1, SCENE_FORMAT, usage);
+        let texture = make_texture(
+            &self.device,
+            "alovira scene",
+            size,
+            1,
+            scene_format(self.see_through),
+            usage,
+        );
         let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
         let binding = bind_picture(&self.device, &self.picture_layout, &view);
         self.scene = Some(Scene { window, size, texture, view, binding, backdrops: Vec::new() });
     }
 
-    fn upload(&mut self, frame: GpuFrame) {
+    fn upload(&mut self, frame: GpuFrame, changed: bool) {
+        if !changed && self.shape_binding.is_some() && self.glass_binding.is_some() {
+            return;
+        }
         let (device, queue, e) = (&self.device, &self.queue, &self.encoded);
         queue.write_buffer(&self.frame, 0, bytemuck::bytes_of(&frame));
         let masks = self.masks.write(device, queue, bytemuck::cast_slice(&e.masks));
@@ -512,9 +601,16 @@ impl Renderer {
         }
     }
 
-    fn draw(&mut self, target: &wgpu::TextureView, plan: &Plan, thrift: u32) -> Stats {
+    /// The second half of [`Renderer::render`]: draws what was prepared into `target`.
+    pub fn draw(&mut self, target: &wgpu::TextureView) -> Stats {
+        let (plan, thrift) = self.ready.take().unwrap_or_default();
+        self.draw_plan(target, &plan, thrift)
+    }
+
+    fn draw_plan(&mut self, target: &wgpu::TextureView, plan: &Plan, thrift: u32) -> Stats {
         let mut stats = Stats { thrift, gpu_ms: self.gpu_ms, ..Stats::default() };
-        stats.glass = self.encoded.glasses.len() as u32;
+        let glass = |s: &&Source| matches!(s, Source::Glass(_) | Source::Coated(_));
+        stats.glass = self.encoded.sources.iter().filter(glass).count() as u32;
         let (Some(scene), Some(shape_binding), Some(glass_binding)) =
             (&self.scene, &self.shape_binding, &self.glass_binding)
         else {
@@ -549,11 +645,12 @@ impl Renderer {
             stats.passes = plan.passes.len().max(1) as u32;
             for pass in 0..plan.passes.len().max(1) {
                 let backdrop = scene.backdrops.get(pass).and_then(Option::as_ref);
-                if let (Some(b), Some((areas, level))) = (backdrop, plan.captures.get(pass))
-                    && !areas.is_empty()
+                if let (Some(b), Some(c)) = (backdrop, plan.captures.get(pass))
+                    && !c.areas.is_empty()
                 {
-                    self.capture(&mut encoder, scene, b, areas, *level);
-                    stats.captured += areas.iter().map(|a| a.pixels()).sum::<u64>();
+                    self.capture(&mut encoder, scene, b, c);
+                    let size = if c.sharp { 1 } else { 4 };
+                    stats.captured += c.areas.iter().map(|a| a.pixels()).sum::<u64>() / size;
                     if let (Some(buffer), Some(range)) = (&job_buffer, jobs.passes.get(pass)) {
                         self.measure(&mut encoder, b, buffer, range);
                     }
@@ -639,10 +736,9 @@ impl Renderer {
         encoder: &mut wgpu::CommandEncoder,
         scene: &Scene,
         backdrop: &Backdrop,
-        areas: &[Area],
-        level: u32,
+        Capture { areas, level, sharp }: &Capture,
     ) {
-        for a in areas {
+        for a in areas.iter().filter(|_| *sharp) {
             let origin = wgpu::Origin3d { x: a.x0 as u32, y: a.y0 as u32, z: 0 };
             encoder.copy_texture_to_texture(
                 wgpu::TexelCopyTextureInfo { origin, ..scene.texture.as_image_copy() },
@@ -654,18 +750,23 @@ impl Renderer {
                 },
             );
         }
-        for l in 1..=level.min(LEVELS - 1) {
+        for l in 1..=(*level).min(LEVELS - 1) {
+            // Without the full size, the first blur is made from the scene itself.
+            let source = match l {
+                1 if !sharp => &scene.binding,
+                _ => &backdrop.sources[(l - 1 - backdrop.first) as usize],
+            };
             let mut rp = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("alovira blur"),
                 color_attachments: &[Some(color_target(
-                    &backdrop.targets[l as usize],
+                    &backdrop.targets[(l - backdrop.first) as usize],
                     wgpu::LoadOp::Load,
                 ))],
                 ..Default::default()
             });
             rp.set_pipeline(&self.pipelines.halve);
             rp.set_bind_group(0, self.glass_binding.as_ref(), &[]);
-            rp.set_bind_group(1, &backdrop.sources[l as usize - 1], &[]);
+            rp.set_bind_group(1, source, &[]);
             for a in areas {
                 let s = |v: i32| v >> l;
                 scissor(&mut rp, Area::new(s(a.x0), s(a.y0), s(a.x1), s(a.y1)));
@@ -795,12 +896,21 @@ impl Brush<'_, '_> {
                 self.flush();
                 self.shapes = Some((first, first + count, image));
             }
-            Source::Glass(index) => {
+            Source::Glass(index) | Source::Coated(index) | Source::Solid(index) => {
                 self.flush();
-                let Some(b) = self.backdrop else { return };
-                self.pass.set_pipeline(&self.renderer.pipelines.glass);
+                let pipelines = &self.renderer.pipelines;
+                let (pipeline, behind) = match source {
+                    // Its shader is never asked for a backdrop, but something has to be there.
+                    Source::Solid(_) => {
+                        (&pipelines.solid, self.renderer.pictures.get(&0).map(|p| &p.binding))
+                    }
+                    Source::Coated(_) => (&pipelines.coated, self.backdrop.map(|b| &b.binding)),
+                    _ => (&pipelines.glass, self.backdrop.map(|b| &b.binding)),
+                };
+                let Some(behind) = behind else { return };
+                self.pass.set_pipeline(pipeline);
                 self.pass.set_bind_group(0, self.glass_binding, &[]);
-                self.pass.set_bind_group(1, &b.binding, &[]);
+                self.pass.set_bind_group(1, behind, &[]);
                 self.pass.draw(0..4, index..index + 1);
                 (self.glass, self.picture) = (true, None);
             }
@@ -836,13 +946,19 @@ impl Brush<'_, '_> {
 }
 
 impl Backdrop {
-    fn new(device: &wgpu::Device, layout: &wgpu::BindGroupLayout, size: (u32, u32)) -> Self {
+    fn new(
+        device: &wgpu::Device,
+        layout: &wgpu::BindGroupLayout,
+        (size, format): ((u32, u32), wgpu::TextureFormat),
+        first: u32,
+    ) -> Self {
         let usage = wgpu::TextureUsages::RENDER_ATTACHMENT
             | wgpu::TextureUsages::TEXTURE_BINDING
             | wgpu::TextureUsages::COPY_DST;
-        let texture = make_texture(device, "alovira backdrop", size, LEVELS, SCENE_FORMAT, usage);
+        let (size, levels) = ((size.0 >> first, size.1 >> first), LEVELS - first);
+        let texture = make_texture(device, "alovira backdrop", size, levels, format, usage);
         let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
-        let targets: Vec<_> = (0..LEVELS)
+        let targets: Vec<_> = (0..levels)
             .map(|l| {
                 texture.create_view(&wgpu::TextureViewDescriptor {
                     base_mip_level: l,
@@ -852,17 +968,19 @@ impl Backdrop {
             })
             .collect();
         let sources = targets.iter().map(|v| bind_picture(device, layout, v)).collect();
-        Self { binding: bind_picture(device, layout, &view), view, texture, targets, sources }
+        let binding = bind_picture(device, layout, &view);
+        Self { binding, view, texture, first, idle: (0, 0), targets, sources }
     }
 }
 
 impl Pipelines {
     fn new(
         device: &wgpu::Device,
-        target: wgpu::TextureFormat,
+        (scene, target): (wgpu::TextureFormat, wgpu::TextureFormat),
         [shape, glass, picture, measure]: [&wgpu::BindGroupLayout; 4],
     ) -> Self {
         const COMMON: &str = include_str!("shaders/common.wgsl");
+        const FINISH: &str = include_str!("shaders/finish.wgsl");
         let module = |label, parts: &[&str]| {
             device.create_shader_module(wgpu::ShaderModuleDescriptor {
                 label: Some(label),
@@ -870,7 +988,8 @@ impl Pipelines {
             })
         };
         let shape_code = module("alovira shape", &[COMMON, include_str!("shaders/shape.wgsl")]);
-        let glass_code = module("alovira glass", &[COMMON, include_str!("shaders/glass.wgsl")]);
+        let glass_code =
+            module("alovira glass", &[COMMON, include_str!("shaders/glass.wgsl"), FINISH]);
         let screen_code = module("alovira screen", &[COMMON, include_str!("shaders/screen.wgsl")]);
         let measure_code = module("alovira measure", &[include_str!("shaders/measure.wgsl")]);
 
@@ -914,7 +1033,7 @@ impl Pipelines {
                 cache: None,
             })
         };
-        let (scene, screen) = (SCENE_FORMAT, "screen_vertex");
+        let screen = "screen_vertex";
         Self {
             shape: render(
                 "alovira shape",
@@ -929,6 +1048,22 @@ impl Pipelines {
                 &glass_group,
                 &glass_code,
                 ("glass_vertex", "glass_fragment"),
+                scene,
+                over,
+            ),
+            coated: render(
+                "alovira coated glass",
+                &glass_group,
+                &glass_code,
+                ("glass_vertex", "coated_fragment"),
+                scene,
+                over,
+            ),
+            solid: render(
+                "alovira solid",
+                &glass_group,
+                &glass_code,
+                ("glass_vertex", "solid_fragment"),
                 scene,
                 over,
             ),

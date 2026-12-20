@@ -99,6 +99,15 @@ fn appearance(ui: &mut Ui) {
     ui.setting("Accent color", |ui| ui.color_picker("", &mut accent));
     ui.ctx.theme.accent = accent;
     ui.separator();
+    let names = Finish::ALL.map(|f| f.0);
+    let now = ui.ctx.theme.regular.finish;
+    let mut made_of = Finish::ALL.iter().position(|f| f.1 == now).unwrap_or(0);
+    ui.setting("Everything is made of", |ui| {
+        if ui.combo("Everything is made of", &mut made_of, &names) {
+            ui.ctx.theme = ui.ctx.theme.clone().made_of(Finish::ALL[made_of].1);
+        }
+    });
+    ui.separator();
     let mut size = ui.ctx.theme.body_size;
     ui.setting("Text size", |ui| {
         ui.label(format!("{size:.0}"));

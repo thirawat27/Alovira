@@ -20,11 +20,14 @@
 mod button;
 mod card;
 mod choice;
+mod date;
 mod dialog;
 mod drag;
 mod editor;
 mod field;
+mod float;
 mod numbers;
+mod palette;
 mod popup;
 mod press;
 mod scroll;
@@ -38,8 +41,11 @@ mod window;
 
 pub use button::{Button, tinted_glass};
 pub use choice::{Segmented, TabBar, Toggle};
+pub use date::{CalendarNames, Date, DatePicker};
 pub use field::TextField;
+pub use float::{Bubble, TitleBar};
 pub use numbers::{DragValue, Number, Slider};
+pub use palette::{CommandPalette, PaletteItem};
 pub use popup::{MenuButton, MenuItem, popup};
 pub use press::{Press, press, rubber};
 pub use scroll::Scroll;

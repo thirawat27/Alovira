@@ -10,6 +10,8 @@ struct Frame {
     scale: f32,
     // 0 is full quality, 1 leaves out shadows, 2 also leaves out the costly reads.
     thrift: u32,
+    // 1 when the window shows what lies below it. Colors are multiplied with their opacity then.
+    see_through: u32,
 }
 
 struct Outline {

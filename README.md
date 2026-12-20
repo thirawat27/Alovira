@@ -23,6 +23,10 @@ dragging and screen readers.
 
 - **Real glass.** Refraction, color fringes, blur, light on the rim, and a shadow that follows
   the backdrop. Small glass turns light or dark with what is behind it.
+- **Other materials too.** Paper, rubber, acrylic, hologram foil, ceramic and fabric, for every
+  widget, in light and dark.
+- **It floats.** Windows inside of the window that resize and snap, and small pieces that float
+  on the desktop.
 - **Springs everywhere.** Every motion can be interrupted and keeps its speed.
 - **Asleep when nothing moves.** A window that rests draws no frames.
 - **Text in every script.** Shaping, emoji, input methods, and shortcuts that work on keyboards
@@ -39,6 +43,7 @@ dragging and screen readers.
 [Layout](#layout) ·
 [Widgets](#widgets) ·
 [Dialogs and menus](#dialogs-and-menus) ·
+[Floating](#floating) ·
 [Lists and dragging](#lists-and-dragging) ·
 [Look and theme](#look-and-theme) ·
 [Images](#images) ·
@@ -240,6 +245,7 @@ Every widget has a short method. Where you need more options, build it and pass 
 | `card` `section` `glass_card` `separator` | |
 | `setting` | `Setting::new("Wi-Fi").icon(Icon::Wifi, Color::BLUE).show(ui, …)` |
 | `collapsing` `collapsing_open` `table` | |
+| | `DatePicker::new("Due", &mut date).range(today..=last).show(ui)` |
 | `scroll` | `Scroll::vertical().height(300.0).fade(16.0, 16.0).show(ui, …)` |
 
 ```rust
@@ -313,8 +319,86 @@ fn toolbar(ui: &mut Ui, ask: &mut bool, tools: &mut bool, grid: &mut bool) {
 | `response.context_menu(ui, …)` | A menu for the secondary mouse button |
 | `response.tooltip(ui, text)` | A hint while the pointer rests on a widget |
 | `ui.toast(text)` | A short message at the top |
-| `Window::new(title)` | A window inside of the window |
+| `Window::new(title)` | A window inside of the window, see [Floating](#floating) |
+| `Bubble::new(name, icon)` | A round button above everything, which can be put anywhere |
+| `CommandPalette::new(hint)` | A field that finds and runs commands from the keyboard |
 | `Panel::new(name, rect)` | Glass at a fixed place, for tool bars and side bars |
+
+A command palette takes a list and tells which item was chosen:
+
+```rust
+use alovira::prelude::*;
+
+fn commands(ui: &mut Ui, open: &mut bool, page: &mut usize) {
+    if ui.ctx.input.take_shortcut('k') {
+        *open = !*open;
+    }
+    let items = [
+        PaletteItem::new("Go to the inbox").icon(Icon::Mail),
+        PaletteItem::new("Go to the calendar").icon(Icon::Calendar).keywords("date appointment"),
+    ];
+    if let Some(i) = CommandPalette::new("Search commands").show(ui, open, &items) {
+        *page = i;
+    }
+}
+```
+
+A date picker starts its weeks on Monday, unless you add `.from_sunday()`. It speaks English, and
+Thai with years of the Buddhist Era with `.names(CalendarNames::THAI)`. Other languages are a
+`CalendarNames` of your own. Alovira does not know the time zone, so `Date::today` takes the
+distance from Greenwich in minutes.
+
+## Floating
+
+A `Window` follows its content. These make more of it:
+
+```rust
+use alovira::prelude::*;
+
+fn tools(ui: &mut Ui, open: &mut bool, place: &mut Rect, unread: u32) {
+    Window::new("Layers")
+        .open(open)
+        .place(place) // Keeps place and size, so you can store them.
+        .width(260.0)
+        .height(320.0)
+        .resizable((200.0, 160.0))
+        .snaps() // To the edges of the screen and to other windows.
+        .show(ui, |ui| {
+            ui.scroll(|ui| ui.label("Background"));
+        });
+
+    Bubble::new("Help", Icon::Chat).badge(unread).show(ui, |ui| {
+        ui.label("How can we help?");
+    });
+}
+```
+
+The whole program can float over the desktop. `App::floating` makes its window transparent, takes
+away the frame, and keeps it above the others and out of the task bar:
+
+```rust,no_run
+use alovira::prelude::*;
+
+fn main() -> Result<(), Error> {
+    App::new("Clock").size(260.0, 120.0).position(-24.0, 24.0).floating().run(|ui| {
+        let all = ui.ctx.screen();
+        ui.window_handle(all); // Drag the window by any free place.
+        Panel::new("clock", all.shrink(16.0)).show(ui, |ui| ui.heading("12:30"));
+    })
+}
+```
+
+| | |
+|---|---|
+| `frameless` | No title bar of the system. `TitleBar::new(title).show(ui, …)` draws one. The edges still resize |
+| `transparent` `frosted` | Shows the desktop where nothing is drawn, as it is or blurred by the system |
+| `always_on_top` `skip_task_bar` `fixed_size` | |
+| `position(x, y)` | Negative numbers count from the right and the bottom |
+
+While a program runs, `ui.ctx.command(…)` takes `Command::KeepOnTop`, `ClickThrough`, `Minimize`,
+`ToggleMaximized` and `DragWindow`. Glass cannot bend the desktop, because no program may see
+what lies behind its window. There it is a tinted sheet. On Windows, transparent windows use
+DirectX 12.
 
 ## Lists and dragging
 
@@ -405,6 +489,33 @@ fn card(ui: &mut Ui) {
     ui.glass_card(ICE, |ui| ui.strong("Cold"));
 }
 ```
+
+### Other materials
+
+A `Finish` turns glass into something else: `PAPER`, `RUBBER`, `ACRYLIC`, `HOLOGRAM`, `CERAMIC` or
+`FABRIC`. Shapes, shadows and motion stay, and labels are readable on all of them in light and
+dark:
+
+![The same settings made of six materials](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/pictures/materials.png)
+
+```rust
+use alovira::prelude::*;
+
+// Your own: start from a preset, or from a color with `Finish::plain`.
+const MINT: Finish = Finish::CERAMIC.colored(Color::rgb(0.80, 0.94, 0.88), Color::rgb(0.06, 0.17, 0.14));
+
+fn made_of(ui: &mut Ui) {
+    // Everything in here, and what opens above it.
+    ui.made_of(Finish::PAPER, |ui| {
+        ui.button("Paper");
+    });
+    // One surface.
+    ui.glass_card(Material::REGULAR.made_of(MINT), |ui| ui.strong("Mint"));
+}
+```
+
+For the whole window, use `Theme::dark().made_of(Finish::FABRIC)`. Most of them take less time to
+draw than glass. Acrylic takes more, because it still lets some light through.
 
 ## Images
 
@@ -562,7 +673,9 @@ fn main() -> Result<(), Error> {
   [The showcase](https://github.com/thirawat27/Alovira/blob/main/examples/showcase/build.rs) shows how to link one.
 - `Program::close_requested` may return `false` to keep the window open, for example to ask
   about unsaved work.
-- On laptops with two graphics cards, `Power::Low` is used unless you change it.
+- With several graphics cards, Windows use the one that drives the screen they open on. Pictures
+  would have to travel between the cards otherwise, which costs time in every frame.
+  `Power::Low` and `Power::High` choose one by its speed.
 
 ## Testing
 
@@ -619,6 +732,13 @@ without opening a window:
 
 ```sh
 cargo run --release -p showcase -- --capture captures
+```
+
+These show a timer that floats on the desktop, and measure what every page costs:
+
+```sh
+cargo run --release -p showcase -- --float
+cargo run --release -p showcase -- --bench bench.txt
 ```
 
 ## Troubleshooting

@@ -21,6 +21,7 @@ zeno = "0.3.3"
 wgpu = "31"
 pollster = "1"
 winit = "0.30.13"
+winsafe = { version = "0.0.29", features = ["user"] }
 accesskit = "0.25"
 accesskit_winit = "0.34.3"
 arboard = { version = "3.7", default-features = false, features = ["wayland-data-control"] }

@@ -5,11 +5,22 @@ use std::fmt;
 /// Which graphics card to use on machines with two.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Power {
-    /// The one that saves energy. An interface rarely needs more.
+    /// The one that the screen is connected to, so that no picture has to be copied from one
+    /// card to the other. Where that cannot be told, the one that saves energy.
     #[default]
+    Screen,
+    /// The one that saves energy.
     Low,
     /// The faster one.
     High,
+}
+
+/// Make and model of a graphics card, as numbered by the PCI standard.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[allow(missing_docs)]
+pub struct Card {
+    pub vendor: u32,
+    pub device: u32,
 }
 
 /// Why no graphics card could be used.
@@ -17,6 +28,8 @@ pub enum Power {
 pub enum GpuError {
     /// There is none that fits.
     NoAdapter(String),
+    /// It cannot draw into the window.
+    NoSurface(String),
     /// It refused to work.
     NoDevice(String),
 }
@@ -25,6 +38,7 @@ impl fmt::Display for GpuError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::NoAdapter(e) => write!(f, "no usable graphics adapter: {e}"),
+            Self::NoSurface(e) => write!(f, "no graphics adapter can draw into the window: {e}"),
             Self::NoDevice(e) => write!(f, "the graphics adapter gave no device: {e}"),
         }
     }
@@ -53,29 +67,129 @@ impl Gpu {
         wgpu::Instance::new(d)
     }
 
+    /// An instance with only the back end that starts fastest. On Windows, asking DirectX for
+    /// its cards takes longer than all the rest. Some machines have no card for it, and need
+    /// [`Gpu::instance`].
+    pub fn quick_instance() -> wgpu::Instance {
+        if !cfg!(windows) || std::env::var_os("WGPU_BACKEND").is_some() {
+            return Self::instance();
+        }
+        let mut d = wgpu::InstanceDescriptor::new_without_display_handle_from_env();
+        d.backends = wgpu::Backends::VULKAN;
+        wgpu::Instance::new(d)
+    }
+
+    /// An instance whose surfaces can be see-through. On Windows that is DirectX, which puts
+    /// the picture into the composition of the desktop.
+    fn composing_instance() -> wgpu::Instance {
+        let mut d = wgpu::InstanceDescriptor::new_without_display_handle_from_env();
+        d.backends = if cfg!(windows) { wgpu::Backends::DX12 } else { wgpu::Backends::PRIMARY };
+        d.backend_options.dx12.presentation_system = wgpu::Dx12SwapchainKind::DxgiFromVisual;
+        wgpu::Instance::new(d)
+    }
+
+    /// How a surface has to be configured to show what lies below it, if it can.
+    pub fn see_through_mode(
+        &self,
+        surface: &wgpu::Surface<'_>,
+    ) -> Option<wgpu::CompositeAlphaMode> {
+        let modes = surface.get_capabilities(&self.adapter).alpha_modes;
+        // The renderer multiplies colors with their opacity. Metal only offers the other way
+        // by name, and does it like this as well.
+        let wanted =
+            [wgpu::CompositeAlphaMode::PreMultiplied, wgpu::CompositeAlphaMode::PostMultiplied];
+        let usable = if cfg!(target_vendor = "apple") { &wanted[..] } else { &wanted[..1] };
+        usable.iter().copied().find(|m| modes.contains(m))
+    }
+
+    /// Opens a card to draw without a window.
+    pub async fn without_window(power: Power) -> Result<Self, GpuError> {
+        match Self::open(&Self::quick_instance(), None, power).await {
+            Err(_) if cfg!(windows) => Self::open(&Self::instance(), None, power).await,
+            result => result,
+        }
+    }
+
+    /// Opens a card to draw into a window. `quick` comes from [`Gpu::quick_instance`], and
+    /// `card` is the one that the screen of the window is connected to, if that is known. With
+    /// `see_through`, another back end is tried when this one cannot show what lies below.
+    pub async fn for_window(
+        quick: wgpu::Instance,
+        window: impl Into<wgpu::SurfaceTarget<'static>> + Clone,
+        power: Power,
+        card: Option<Card>,
+        see_through: bool,
+    ) -> Result<(wgpu::Surface<'static>, Self), GpuError> {
+        let open = async |instance: wgpu::Instance| {
+            let surface = instance
+                .create_surface(window.clone())
+                .map_err(|e| GpuError::NoSurface(e.to_string()))?;
+            let card = card.filter(|_| power == Power::Screen);
+            let gpu = Self::open_card(&instance, Some(&surface), power, card).await?;
+            Ok((surface, gpu))
+        };
+        let first = open(quick).await;
+        if see_through
+            && !first.as_ref().is_ok_and(|(s, gpu)| gpu.see_through_mode(s).is_some())
+            && let Ok((surface, gpu)) = open(Self::composing_instance()).await
+            && gpu.see_through_mode(&surface).is_some()
+        {
+            return Ok((surface, gpu));
+        }
+        match first {
+            Err(_) if cfg!(windows) => open(Self::instance()).await,
+            result => result,
+        }
+    }
+
     /// Opens a card that can show `surface`, when given.
     pub async fn open(
         instance: &wgpu::Instance,
         surface: Option<&wgpu::Surface<'_>>,
         power: Power,
     ) -> Result<Self, GpuError> {
-        let adapter = instance
-            .request_adapter(&wgpu::RequestAdapterOptions {
-                power_preference: match power {
-                    Power::Low => wgpu::PowerPreference::LowPower,
-                    Power::High => wgpu::PowerPreference::HighPerformance,
-                },
-                compatible_surface: surface,
-                ..Default::default()
-            })
-            .await
-            .map_err(|e| GpuError::NoAdapter(e.to_string()))?;
+        Self::open_card(instance, surface, power, None).await
+    }
+
+    async fn open_card(
+        instance: &wgpu::Instance,
+        surface: Option<&wgpu::Surface<'_>>,
+        power: Power,
+        card: Option<Card>,
+    ) -> Result<Self, GpuError> {
+        let mut adapter = None;
+        if let Some(card) = card {
+            adapter =
+                instance.enumerate_adapters(wgpu::Backends::all()).await.into_iter().find(|a| {
+                    let info = a.get_info();
+                    (info.vendor, info.device) == (card.vendor, card.device)
+                        && surface.is_none_or(|s| a.is_surface_supported(s))
+                });
+        }
+        let adapter = match adapter {
+            Some(a) => a,
+            None => instance
+                .request_adapter(&wgpu::RequestAdapterOptions {
+                    power_preference: match power {
+                        Power::Screen | Power::Low => wgpu::PowerPreference::LowPower,
+                        Power::High => wgpu::PowerPreference::HighPerformance,
+                    },
+                    compatible_surface: surface,
+                    ..Default::default()
+                })
+                .await
+                .map_err(|e| GpuError::NoAdapter(e.to_string()))?,
+        };
         let (device, queue) = adapter
             .request_device(&wgpu::DeviceDescriptor {
                 label: Some("alovira"),
                 required_features: adapter.features() & wgpu::Features::TIMESTAMP_QUERY,
                 required_limits: wgpu::Limits::default().using_resolution(adapter.limits()),
-                memory_hints: wgpu::MemoryHints::MemoryUsage,
+                // Memory comes in blocks, and what is left of them is lost. Ever larger ones would
+                // leave more empty than a program of this kind uses.
+                memory_hints: wgpu::MemoryHints::Manual {
+                    suballocated_device_memory_block_size: 4 << 20..8 << 20,
+                },
                 ..Default::default()
             })
             .await

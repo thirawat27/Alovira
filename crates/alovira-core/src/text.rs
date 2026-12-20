@@ -1,11 +1,11 @@
 //! Text: finding fonts, shaping, wrapping, measuring and turning glyphs into pixels.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use cosmic_text::{
     Attrs, Buffer, CacheKey, CacheKeyFlags, Ellipsize, EllipsizeHeightLimit, Family, FontSystem,
-    Metrics, Shaping, SwashCache, SwashContent, Wrap, fontdb,
+    Metrics, Shaping, SwashCache, SwashContent, Wrap, fontdb, skrifa,
 };
 
 use crate::geometry::{Rect, Vec2, rect, vec2};
@@ -263,7 +263,13 @@ struct Cached {
 
 /// Finds fonts, shapes text and remembers the result.
 pub struct TextEngine {
+    /// Only the fonts an interface usually needs. The shaper opens every one of them for each
+    /// weight it meets, which takes a quarter of a second with all fonts of a system.
     fonts: FontSystem,
+    /// The other fonts of the system, for characters that the usual ones do not have.
+    others: fontdb::Database,
+    /// Characters that no font has.
+    hopeless: HashSet<char>,
     raster: SwashCache,
     cache: HashMap<LayoutKey, Cached>,
     /// Physical pixels per point.
@@ -300,9 +306,119 @@ impl TextEngine {
         "DejaVu Sans Mono",
     ];
 
-    /// An engine with the fonts of the system.
+    /// Families that the shaper looks for when the main font lacks a character. One that is
+    /// missing here is still found, only later.
+    const FALLBACKS: &[&str] = &[
+        "Segoe UI",
+        "Noto Sans",
+        "Noto Serif Tibetan",
+        "Noto Color Emoji",
+        "DejaVu Sans",
+        "FreeSans",
+        "FreeMono",
+        "Apple Color Emoji",
+        "Arial Unicode MS",
+        "Geneva",
+        "Leelawadee UI",
+        "Nirmala UI",
+        "Microsoft YaHei UI",
+        "Microsoft JhengHei UI",
+        "Microsoft Himalaya",
+        "Microsoft Yi Baiti",
+        "MingLiU_HKSCS",
+        "Yu Gothic",
+        "Malgun Gothic",
+        "Ebrima",
+        "Gadugi",
+        "Javanese Text",
+        "Mongolian Baiti",
+        "Myanmar Text",
+        "MV Boli",
+        "PingFang",
+        "Hiragino Sans",
+        "Apple SD Gothic Neo",
+        "Geeza Pro",
+        "Ayuthaya",
+        "Euphemia UCAS",
+        "InaiMathi",
+        "Kailasa",
+        "Kefa",
+        "Open Sans",
+    ];
+
+    /// An engine with the fonts of the system. It looks through all of them, so windows do this
+    /// on another thread.
     pub fn new() -> Self {
-        Self::with_fonts(FontSystem::new())
+        let (locale, system) = FontSystem::new().into_locale_and_db();
+        // Names such as "Noto Sans Thai" and "PingFang SC" begin with their family.
+        let usual = |f: &fontdb::FaceInfo| {
+            f.families.iter().any(|(name, _)| {
+                Self::FAMILIES.contains(&name.as_str())
+                    || Self::MONO_FAMILIES.contains(&name.as_str())
+                    || Self::FALLBACKS.iter().any(|n| name.starts_with(n))
+            })
+        };
+        let (mut near, mut others) = (fontdb::Database::new(), fontdb::Database::new());
+        for face in system.faces() {
+            let db = if usual(face) { &mut near } else { &mut others };
+            db.push_face_info(face.clone());
+        }
+        if near.is_empty() {
+            std::mem::swap(&mut near, &mut others);
+        }
+        // The same defaults as the shaper has on its own.
+        near.set_monospace_family("Noto Sans Mono");
+        near.set_sans_serif_family("Open Sans");
+        near.set_serif_family("DejaVu Serif");
+        let mut engine = Self::with_fonts(FontSystem::new_with_locale_and_db(locale, near));
+        engine.others = others;
+        engine
+    }
+
+    /// Moves fonts from the rest of the system to the ones in use.
+    fn bring_in(&mut self, wanted: impl Fn(&fontdb::FaceInfo) -> bool) -> bool {
+        let found: Vec<_> = self.others.faces().filter(|f| wanted(f)).cloned().collect();
+        for face in &found {
+            self.others.remove_face(face.id);
+            self.fonts.db_mut().push_face_info(face.clone());
+        }
+        !found.is_empty()
+    }
+
+    /// Looks for fonts with characters that were missing. Returns whether there is a new one.
+    fn find_missing(&mut self, text: &str) -> bool {
+        use skrifa::MetadataProvider;
+        let visible = |c: &char| !c.is_control() && !c.is_whitespace();
+        let mut missing: HashSet<char> =
+            text.chars().filter(|c| visible(c) && !self.hopeless.contains(c)).collect();
+        let covers = |db: &fontdb::Database, id, missing: &mut HashSet<char>| {
+            let found = db.with_face_data(id, |data, index| {
+                let Ok(font) = skrifa::FontRef::from_index(data, index) else { return false };
+                let map = font.charmap();
+                let before = missing.len();
+                missing.retain(|c| map.map(*c).is_none());
+                missing.len() < before
+            });
+            found == Some(true)
+        };
+        for id in self.fonts.db().faces().map(|f| f.id).collect::<Vec<_>>() {
+            if missing.is_empty() {
+                return false;
+            }
+            covers(self.fonts.db(), id, &mut missing);
+        }
+        let mut families = HashSet::new();
+        for f in self.others.faces() {
+            if missing.is_empty() {
+                break;
+            }
+            if covers(&self.others, f.id, &mut missing) {
+                families.extend(f.families.iter().map(|(name, _)| name.clone()));
+            }
+        }
+        self.hopeless.extend(missing);
+        !families.is_empty()
+            && self.bring_in(|f| f.families.iter().any(|(name, _)| families.contains(name)))
     }
 
     /// An engine that only knows the given font files, for the same result on every machine.
@@ -318,6 +434,8 @@ impl TextEngine {
     fn with_fonts(fonts: FontSystem) -> Self {
         let mut engine = Self {
             fonts,
+            others: fontdb::Database::new(),
+            hopeless: HashSet::new(),
             raster: SwashCache::new(),
             cache: HashMap::new(),
             family: None,
@@ -360,7 +478,9 @@ impl TextEngine {
 
     /// Switches to another font family.
     pub fn set_family(&mut self, name: impl Into<String>) {
-        self.family = Some(name.into());
+        let name = name.into();
+        self.bring_in(|f| f.families.iter().any(|(n, _)| *n == name));
+        self.family = Some(name);
         self.cache.clear();
     }
 
@@ -405,7 +525,12 @@ impl TextEngine {
             (c.used, c.time) = (self.frame, self.now);
             return c.layout.clone();
         }
-        let layout = Arc::new(self.shape(text, style, width));
+        let mut layout = self.shape(text, style, width);
+        // Glyph 0 stands for a character that the font does not have.
+        if layout.glyphs.iter().any(|g| g.index == 0) && self.find_missing(text) {
+            layout = self.shape(text, style, width);
+        }
+        let layout = Arc::new(layout);
         let cached = Cached { layout: layout.clone(), used: self.frame, time: self.now };
         self.cache.insert(key, cached);
         layout
@@ -605,6 +730,29 @@ mod tests {
         assert!(image.data.iter().any(|v| *v > 200));
         let (space, _) = l.glyphs[1].place(Vec2::ZERO, 2.0);
         assert!(t.rasterize(space).is_none());
+    }
+
+    #[test]
+    fn fonts_of_the_system_are_found_when_a_character_is_missing() {
+        let mut engine = TextEngine::new();
+        let all = engine.fonts.db().len() + engine.others.len();
+        // With only the main family left, everything else has to be found again.
+        let family = engine.family.clone();
+        let far: Vec<_> = engine.fonts.db().faces().cloned().collect();
+        for f in far.iter().filter(|f| !f.families.iter().any(|(n, _)| Some(n) == family.as_ref()))
+        {
+            engine.fonts.db_mut().remove_face(f.id);
+            engine.others.push_face_info(f.clone());
+        }
+        for text in ["สวัสดี", "漢字", "مرحبا", "\u{10FFFD} unknown", "\u{10FFFD}"]
+        {
+            let near = engine.layout(text, &TextStyle::new(14.0), None);
+            let full =
+                TextEngine::with_fonts(FontSystem::new()).layout(text, &TextStyle::new(14.0), None);
+            let missing = |l: &TextLayout| l.glyphs.iter().filter(|g| g.index == 0).count();
+            assert_eq!(missing(&near), missing(&full), "{text}");
+        }
+        assert_eq!(engine.fonts.db().len() + engine.others.len(), all, "no font is lost");
     }
 
     #[test]

@@ -18,13 +18,13 @@ fn halve_fragment(@builtin(position) position: vec4f) -> @location(0) vec4f {
     sum += textureSampleLevel(source, smooth_sampler, at + dot_size * vec2f(1.0, -1.0), 0.0);
     sum += textureSampleLevel(source, smooth_sampler, at + dot_size * vec2f(-1.0, 1.0), 0.0);
     sum += textureSampleLevel(source, smooth_sampler, at + dot_size * vec2f(1.0, 1.0), 0.0);
-    return vec4f(sum.rgb / 8.0, 1.0);
+    return sum / 8.0;
 }
 
 // Starts a part of the window over.
 @fragment
 fn wipe_fragment() -> @location(0) vec4f {
-    return vec4f(frame.clear.rgb, 1.0);
+    return vec4f(frame.clear.rgb * frame.clear.a, frame.clear.a);
 }
 
 // The scene has finer steps than most windows. A little noise hides the difference.
@@ -32,5 +32,7 @@ fn wipe_fragment() -> @location(0) vec4f {
 fn present_fragment(@builtin(position) position: vec4f) -> @location(0) vec4f {
     let p = position.xy;
     let noise = fract(52.9829189 * fract(dot(p, vec2f(0.06711056, 0.00583715)))) - 0.5;
-    return vec4f(textureLoad(source, vec2i(p), 0).rgb + noise / 255.0, 1.0);
+    let c = textureLoad(source, vec2i(p), 0);
+    let opacity = select(1.0, clamp(c.a, 0.0, 1.0), frame.see_through == 1u);
+    return vec4f(min(c.rgb + noise / 255.0 * opacity, vec3f(opacity)), opacity);
 }

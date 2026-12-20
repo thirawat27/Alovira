@@ -4,7 +4,7 @@ use std::time::Instant;
 
 use alovira_core::context::{Command, FrameOutput, Repaint, Viewport};
 use alovira_core::input::Event;
-use alovira_core::{Context, TextEngine, vec2};
+use alovira_core::{Color, Context, TextEngine, vec2};
 use alovira_wgpu::{Gpu, GpuError, Power, Quality, Renderer, Stats, read_pixels, wgpu};
 
 use crate::Program;
@@ -55,13 +55,33 @@ impl Headless {
 
     /// Prepares pictures of this size in pixels, with `scale` pixels per point.
     pub fn new(width: u32, height: u32, scale: f32) -> Result<Self, GpuError> {
-        let instance = Gpu::instance();
-        let gpu = pollster::block_on(Gpu::open(&instance, None, Power::Low))?;
-        let mut renderer = Renderer::new(&gpu.device, &gpu.queue, Self::FORMAT);
+        Self::with_opacity(width, height, scale, false)
+    }
+
+    /// Like [`Headless::new`], for pictures that are transparent where nothing is drawn. Their
+    /// colors are multiplied with their opacity.
+    pub fn transparent(width: u32, height: u32, scale: f32) -> Result<Self, GpuError> {
+        let mut new = Self::with_opacity(width, height, scale, true)?;
+        new.ctx.clear = Color::TRANSPARENT;
+        Ok(new)
+    }
+
+    fn with_opacity(
+        width: u32,
+        height: u32,
+        scale: f32,
+        see_through: bool,
+    ) -> Result<Self, GpuError> {
+        // Fonts and graphics card take their time, so they start together.
+        let text = std::thread::spawn(TextEngine::new);
+        let gpu = pollster::block_on(Gpu::without_window(Power::Low))?;
+        let text = text.join().unwrap_or_else(|_| TextEngine::new());
+        let new = if see_through { Renderer::see_through } else { Renderer::new };
+        let mut renderer = new(&gpu.device, &gpu.queue, Self::FORMAT);
         renderer.quality = Quality::Full;
         let target = Self::target(&gpu, width, height);
         Ok(Self {
-            ctx: Context::new(TextEngine::new()),
+            ctx: Context::new(text),
             renderer,
             commands: Vec::new(),
             stats: Stats::default(),

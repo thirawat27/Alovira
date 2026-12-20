@@ -41,6 +41,8 @@ pub struct Atlas {
     largest: u32,
     shelves: Vec<Shelf>,
     bottom: u32,
+    /// Something did not fit.
+    full: bool,
     /// `None` for images without pixels, such as a space.
     slots: HashMap<Key, Option<Slot>>,
 }
@@ -66,6 +68,7 @@ impl Atlas {
             largest,
             shelves: Vec::new(),
             bottom: 0,
+            full: false,
             slots: HashMap::new(),
         }
     }
@@ -78,7 +81,9 @@ impl Atlas {
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
             format,
-            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING
+                | wgpu::TextureUsages::COPY_DST
+                | wgpu::TextureUsages::COPY_SRC,
             view_formats: &[],
             texture_binding_view_dimension: None,
         })
@@ -109,7 +114,10 @@ impl Atlas {
             self.insert_empty(key);
             return Ok(None);
         }
-        let (x, y) = self.place(w, h).ok_or(Full)?;
+        let Some((x, y)) = self.place(w, h) else {
+            self.full = true;
+            return Err(Full);
+        };
 
         // The gap is written too, because an older image may have been here.
         let stride = w as usize * depth;
@@ -163,14 +171,25 @@ impl Atlas {
         Some((0, y))
     }
 
-    /// Empties the atlas, and enlarges it when it still can grow.
-    pub fn reset(&mut self, device: &wgpu::Device) {
-        if self.size < self.largest {
-            self.size = (self.size * 2).min(self.largest);
-            self.texture = Self::texture(device, self.format, self.size);
-            self.view = self.texture.create_view(&wgpu::TextureViewDescriptor::default());
+    /// Makes room after an image did not fit. Everything keeps its place while the atlas can
+    /// still grow, and is gone once it cannot. Returns whether it is gone.
+    pub fn make_room(&mut self, device: &wgpu::Device, queue: &wgpu::Queue) -> bool {
+        if !std::mem::take(&mut self.full) {
+            return false;
         }
-        self.clear();
+        if self.size >= self.largest {
+            self.clear();
+            return true;
+        }
+        let old = self.texture.clone();
+        self.size = (self.size * 2).min(self.largest);
+        self.texture = Self::texture(device, self.format, self.size);
+        self.view = self.texture.create_view(&wgpu::TextureViewDescriptor::default());
+        let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
+        let (from, to) = (old.as_image_copy(), self.texture.as_image_copy());
+        encoder.copy_texture_to_texture(from, to, old.size());
+        queue.submit([encoder.finish()]);
+        false
     }
 
     pub fn clear(&mut self) {

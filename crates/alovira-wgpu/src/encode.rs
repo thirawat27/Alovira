@@ -20,7 +20,8 @@ pub struct GpuFrame {
     pub clear: [f32; 4],
     pub scale: f32,
     pub thrift: u32,
-    pub spare: [u32; 2],
+    pub see_through: u32,
+    pub spare: u32,
 }
 
 #[repr(C)]
@@ -64,11 +65,15 @@ pub struct GpuGlass {
     middle: [f32; 2],
     toward_light: [f32; 2],
     glow: [f32; 4],
+    finish: [f32; 4],
+    sheen: [f32; 4],
     tint_follow: f32,
     fuse: f32,
     outlines: [u32; 2],
     masks: [u32; 2],
-    spare: [u32; 2],
+    weave: [f32; 2],
+    contrast: f32,
+    spare: [u32; 3],
 }
 
 const FILL: u32 = 0;
@@ -87,6 +92,10 @@ pub enum Source {
     Shapes { first: u32, count: u32, image: u64 },
     /// One piece of glass.
     Glass(u32),
+    /// Glass that a finish covers in part.
+    Coated(u32),
+    /// A surface like glass that hides what lies behind.
+    Solid(u32),
 }
 
 /// Glass whose backdrop should be measured.
@@ -468,15 +477,15 @@ impl Encoded {
 
         let mut low = mix_f(m.light_range.0, m.dark_range.0, dark);
         let mut high = mix_f(m.light_range.1, m.dark_range.1, dark);
-        let solid = (0.9 * opaque).max(0.72 * frost);
+        let dense = (0.9 * opaque).max(0.72 * frost);
         let colorless = m.tint.a <= 0.0;
         if colorless {
             low *= 1.0 - 0.05 * clear;
             high = mix_f(high, 1.0, 0.25 * clear);
         }
         if colorless || m.tint_follow > 0.5 {
-            low = mix_f(low, mix_f(0.97, 0.13, dark), solid);
-            high = mix_f(high, mix_f(1.0, 0.18, dark), solid);
+            low = mix_f(low, mix_f(0.97, 0.13, dark), dense);
+            high = mix_f(high, mix_f(1.0, 0.18, dark), dense);
         }
         let blur_pt = m.blur * (1.0 + 1.5 * frost) * (1.0 - 0.62 * clear) + 12.0 * opaque;
         let blur = blur_pt * k * presence.sqrt();
@@ -488,6 +497,13 @@ impl Encoded {
             (m.shadow * (1.0 + g.shadow_boost.clamp(0.0, 1.0))).min(0.6) * presence
         };
 
+        let f = &m.finish;
+        let cover = if look.reduce_transparency && f.cover > 0.0 { 1.0 } else { f.cover };
+        let solid = cover >= 0.999;
+        let color = f.color(dark);
+
+        // No light passes through it that could color the shadow.
+        let shadow_tint = if solid { 0.0 } else { m.shadow_tint };
         let body = g.body();
         let spread = 2.0 * m.shadow_radius + m.shadow_offset.abs();
         let spread = if shadow > 0.0 { spread } else { 0.0 };
@@ -519,9 +535,13 @@ impl Encoded {
                 dark_edge,
             ],
             light: [spill, m.inner_glow * mix_f(1.0, 0.6, dark), m.inner_shadow, g.brightness],
-            shadow: [shadow, m.shadow_radius * k, m.shadow_offset * k, m.shadow_tint],
+            shadow: [shadow, m.shadow_radius * k, m.shadow_offset * k, shadow_tint],
             middle: [middle.x, middle.y],
             toward_light: [angle.sin(), -angle.cos()],
+            finish: [color.r, color.g, color.b, cover],
+            weave: [f.weave, f.weave_size.max(0.5)],
+            sheen: [f.gloss, f.bevel, f.bevel_width * k, f.rainbow],
+            contrast,
             glow: [glow_at.x * k, glow_at.y * k, glow.clamp(0.0, 1.0) * presence, glow_radius * k],
             tint_follow: m.tint_follow,
             fuse: g.fuse * k,
@@ -559,6 +579,14 @@ impl Encoded {
         gpu.outlines = [outline_start, self.outlines.len() as u32];
         gpu.masks = [draw.masks.0, draw.masks.1];
 
+        if solid {
+            // It looks at nothing, so for the planner it is a shape like any other.
+            self.items.push(Item { bounds: outer(area), hash, glass: None });
+            self.sources.push(Source::Solid(self.glasses.len() as u32));
+            self.glasses.push(gpu);
+            return;
+        }
+
         let mut shade = grown(edges, 0.55 * gpu.shadow[1]);
         shade[3] += gpu.shadow[2];
         let reads = Reads {
@@ -566,13 +594,17 @@ impl Encoded {
             shadow: if shadow > 0.0 { outer(cut(shade, clip)) } else { Area::default() },
             read: outer(grown([seen.x0, seen.y0, seen.x1, seen.y1].map(|v| v as f32), reach)),
             level: level as u32,
+            // At its edge, glass blurs least. Below this radius the shader starts to mix in the
+            // backdrop in its full size.
+            sharp: 0.45 * blur < 1.36 || (g.measure.is_some() && longest < 16.0),
         };
         if let Some(id) = g.measure {
             let area = outer(px(g.shapes[0].0.rect, k));
             self.measures.push(Measure { item: self.items.len() as u32, id, area });
         }
         self.items.push(Item { bounds: outer(area), hash, glass: Some(reads) });
-        self.sources.push(Source::Glass(self.glasses.len() as u32));
+        let index = self.glasses.len() as u32;
+        self.sources.push(if cover > 0.0 { Source::Coated(index) } else { Source::Glass(index) });
         self.glasses.push(gpu);
     }
 }

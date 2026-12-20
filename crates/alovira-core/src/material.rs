@@ -1,6 +1,7 @@
-//! How glass looks.
+//! How glass and everything else looks.
 
 use crate::color::Color;
+use crate::finish::Finish;
 
 /// Every setting of a piece of glass. Lengths are in points.
 ///
@@ -70,6 +71,8 @@ pub struct Material {
     pub responds_to_theme: f32,
     /// How liquid moving glass feels, from rigid (0) to very liquid (1).
     pub liquidity: f32,
+    /// What it is made of, if not only of glass.
+    pub finish: Finish,
 }
 
 impl Default for Material {
@@ -110,6 +113,7 @@ impl Material {
         tint_follow: 1.0,
         responds_to_theme: 1.0,
         liquidity: 0.5,
+        finish: Finish::GLASS,
     };
 
     /// For controls over photos and video.
@@ -243,6 +247,11 @@ impl Material {
         Self { tint, ..self }
     }
 
+    /// The same shape and shadow, made of something else.
+    pub const fn made_of(self, finish: Finish) -> Self {
+        Self { finish, ..self }
+    }
+
     /// Glass that looks the same on something `k` times as large.
     pub fn scaled(self, k: f32) -> Self {
         Self {
@@ -293,6 +302,7 @@ impl Material {
             tint_follow: mix(self.tint_follow, o.tint_follow),
             responds_to_theme: mix(self.responds_to_theme, o.responds_to_theme),
             liquidity: mix(self.liquidity, o.liquidity),
+            finish: self.finish.lerp(o.finish, t),
         }
     }
 }

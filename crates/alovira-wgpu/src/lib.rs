@@ -10,6 +10,6 @@ mod plan;
 mod readback;
 mod renderer;
 
-pub use gpu::{Gpu, GpuError, Power, read_pixels};
+pub use gpu::{Card, Gpu, GpuError, Power, read_pixels};
 pub use renderer::{Quality, Renderer, Stats};
 pub use wgpu;

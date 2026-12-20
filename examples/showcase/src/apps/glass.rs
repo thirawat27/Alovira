@@ -139,10 +139,17 @@ impl Studio {
             ];
             for (name, material) in presets {
                 if ui.add(Button::new(name).small()).clicked() {
-                    self.material = material;
+                    self.material = Material { finish: self.material.finish, ..material };
                 }
             }
         });
+        let names = Finish::ALL.map(|f| f.0);
+        let now = self.material.finish;
+        let mut made_of = Finish::ALL.iter().position(|f| f.1 == now).unwrap_or(0);
+        let width = ui.available_width();
+        if ui.combo_sized("Made of", &mut made_of, &names, width) {
+            self.material.finish = Finish::ALL[made_of].1;
+        }
         let height = (ui.available_height() - 44.0).max(60.0);
         Scroll::vertical().height(height).fade(16.0, 16.0).bar_inset(0.0).show(ui, |ui| {
             ui.padded(Insets { right: 10.0, ..Insets::default() }, |ui| {

@@ -4,8 +4,8 @@ use alovira_core::backdrop::Measurement;
 use alovira_core::context::{FrameOutput, Viewport};
 use alovira_core::paint::{DrawList, Limits, Mask, Outline, Painter};
 use alovira_core::{
-    Color, Context, Corners, Glass, Icon, Id, Insets, Material, Paint, Rect, TextEngine, TextStyle,
-    Vec2, rect, vec2,
+    Color, Context, Corners, Finish, Glass, Icon, Id, Insets, Material, Paint, Rect, TextEngine,
+    TextStyle, Vec2, rect, vec2,
 };
 use alovira_wgpu::{Gpu, Power, Quality, Renderer, Stats, read_pixels, wgpu};
 
@@ -104,6 +104,10 @@ fn busy(ctx: &mut Context, t: f32) {
     for (r, c, m) in bodies {
         p.glass(Glass::new(Outline::new(r, c), m));
     }
+    for (i, (_, finish)) in Finish::ALL.into_iter().enumerate() {
+        let r = rect(420.0 + 70.0 * i as f32 + t, 120.0, 60.0, 44.0);
+        p.glass(Glass::new(Outline::new(r, 12.0), Material::REGULAR.made_of(finish)));
+    }
     p.text(vec2(40.0, 90.0), &label, Color::BLACK);
     p.fill(rect(900.0 + t, 700.0, 30.0, 30.0), 6.0, Color::RED);
 }
@@ -148,6 +152,52 @@ fn drawing_parts_gives_the_same_picture_as_drawing_all() {
         assert_eq!(worst, Some(0), "at {t}");
     }
     assert!(drawn_less, "some frames changed only a part");
+}
+
+#[test]
+fn blurred_glass_needs_no_sharp_copy_and_looks_the_same_in_parts() {
+    let Some(mut parts) = Bench::new(960, 640, 1.5) else { return };
+    let Some(mut whole) = Bench::new(960, 640, 1.5) else { return };
+    whole.renderer.full_redraw = true;
+    let scene = |ctx: &mut Context, t: f32, lens: bool| {
+        let mut p = painter(ctx.draw_list());
+        for i in 0..16 {
+            let c = Color::from_hsv(i as f32 / 16.0, 0.9, 0.9);
+            p.fill(rect(i as f32 * 40.0, 0.0, 22.0, 420.0), 0.0, c);
+        }
+        p.fill(rect(50.0 + t, 70.0, 40.0, 40.0), 8.0, Color::WHITE);
+        p.glass(Glass::new(Outline::new(rect(20.0, 60.0, 300.0, 90.0), 24.0), Material::THICK));
+        p.glass(Glass::new(Outline::new(rect(380.0, 60.0, 90.0, 44.0), 22.0), Material::REGULAR));
+        if lens {
+            let r = rect(30.0, 220.0 + t, 70.0, 44.0);
+            p.glass(Glass::new(Outline::new(r, Corners::Capsule), Material::LENS));
+        }
+    };
+    let mut copied = [0, 0];
+    let steps = [(0.0, false), (2.0, false), (9.0, false), (9.0, true), (30.0, true), (3.0, false)];
+    for (t, lens) in steps {
+        copied[usize::from(lens)] += parts.show(|ctx| scene(ctx, t, lens)).captured;
+        whole.show(|ctx| scene(ctx, t, lens));
+        let (a, b) = (parts.pixels(), whole.pixels());
+        let worst = a.iter().zip(&b).map(|(a, b)| a.abs_diff(*b)).max();
+        assert_eq!(worst, Some(0), "at {t}, with lens: {lens}");
+    }
+    assert!(copied[0] > 0 && copied[0] * 2 < copied[1], "{copied:?}");
+}
+
+#[test]
+fn a_frame_that_was_not_drawn_is_made_up_for() {
+    let Some(mut b) = Bench::new(480, 320, 1.5) else { return };
+    b.show(|ctx| busy(ctx, 0.0));
+    let out = b.output(|ctx| busy(ctx, 5.0));
+    assert!(b.renderer.prepare(b.view, &out, &mut b.ctx.text));
+    // The window could not take it. The next frame has no changes of its own.
+    let out = b.output(|ctx| busy(ctx, 5.0));
+    assert!(b.renderer.prepare(b.view, &out, &mut b.ctx.text), "the change is not lost");
+    let view = b.target.create_view(&wgpu::TextureViewDescriptor::default());
+    assert!(b.renderer.draw(&view).redrawn > 0);
+    let out = b.output(|ctx| busy(ctx, 5.0));
+    assert!(!b.renderer.prepare(b.view, &out, &mut b.ctx.text));
 }
 
 #[test]
@@ -226,4 +276,93 @@ fn picture() {
     b.show(|ctx| busy(ctx, 0.0));
     let path = std::env::var("ALOVIRA_PICTURE").unwrap_or("picture.rgba".into());
     std::fs::write(path, b.pixels()).expect("file");
+}
+
+#[test]
+fn solid_surfaces_copy_nothing_and_have_their_color() {
+    let Some(mut b) = Bench::new(512, 128, 1.0) else { return };
+    let mut show = |finish: Finish, tint: Color| {
+        let stats = b.show(|ctx| {
+            let mut p = painter(ctx.draw_list());
+            p.fill(rect(0.0, 0.0, 512.0, 128.0), 0.0, Color::GREEN);
+            let body = Outline::new(rect(28.0, 14.0, 400.0, 100.0), 20.0);
+            p.glass(Glass::new(body, Material::REGULAR.made_of(finish).tinted(tint)));
+        });
+        let p = b.pixels();
+        (stats, b.at(&p, 128, 64))
+    };
+    for (name, finish) in Finish::ALL.into_iter().filter(|f| f.1.is_opaque()) {
+        let (stats, _) = show(finish, Color::TRANSPARENT);
+        assert_eq!((stats.captured, stats.passes, stats.glass), (0, 1, 0), "{name}");
+    }
+    let gray = Finish::plain(Color::gray(0.5), Color::BLACK);
+    near(show(gray, Color::TRANSPARENT).1, [128, 128, 128], 2);
+    near(show(gray, Color::RED).1, [0xFF, 0x3B, 0x30], 2);
+    let (stats, _) = show(Finish::ACRYLIC, Color::TRANSPARENT);
+    assert!(stats.captured > 0 && stats.glass == 1, "acrylic lets light through");
+}
+
+#[test]
+fn a_see_through_window_shows_what_is_behind_it() {
+    let Some(mut b) = Bench::new(256, 64, 1.0) else { return };
+    let scene = |ctx: &mut Context| {
+        ctx.clear = Color::TRANSPARENT;
+        let mut p = painter(ctx.draw_list());
+        p.fill(rect(0.0, 0.0, 64.0, 64.0), 0.0, Color::WHITE);
+        p.fill(rect(64.0, 0.0, 64.0, 64.0), 0.0, Color::WHITE.alpha(0.5));
+        let body = |x| Outline::new(rect(x, 12.0, 40.0, 40.0), 10.0);
+        p.glass(Glass::new(body(140.0), Material::REGULAR));
+        p.glass(Glass::new(body(204.0), Material::REGULAR.made_of(Finish::CERAMIC)));
+    };
+    b.show(scene);
+    let p = b.pixels();
+    assert!(p.chunks(4).all(|c| c[3] == 255), "other windows stay opaque");
+
+    b.renderer = Renderer::see_through(&b.gpu.device, &b.gpu.queue, FORMAT);
+    b.renderer.quality = Quality::Full;
+    b.show(scene);
+    let p = b.pixels();
+    assert_eq!(b.at(&p, 32, 32), [255; 4]);
+    let half = b.at(&p, 96, 32);
+    assert!((120..=136).contains(&half[3]), "{half:?}");
+    for (i, c) in p.chunks(4).enumerate() {
+        let most = c[..3].iter().max().copied().unwrap_or_default();
+        assert!(most <= c[3].saturating_add(1), "{c:?} at {}, {}", i % 256, i / 256);
+    }
+    let shadow = b.at(&p, 196, 2);
+    assert!(shadow[3] < 10, "only a shadow falls there: {shadow:?}");
+    let glass = b.at(&p, 160, 32)[3];
+    assert!((20..250).contains(&glass), "glass lets the desktop through: {glass}");
+    assert_eq!(b.at(&p, 224, 32)[3], 255, "ceramic does not");
+}
+
+#[test]
+fn letters_stay_when_their_store_grows() {
+    let Some(mut b) = Bench::new(1024, 512, 1.0) else { return };
+    // Letters on the left, and on the right more and more sizes until they need much room.
+    let scene = |sizes: u32| {
+        move |ctx: &mut Context| {
+            let same = ctx.text.layout("Same words", &TextStyle::new(20.0), None);
+            let emoji = ctx.text.layout("\u{1F30A}\u{1F34B}", &TextStyle::new(30.0), None);
+            let many: Vec<_> = (0..sizes)
+                .map(|i| TextStyle::new(40.0 + i as f32))
+                .map(|s| ctx.text.layout("QWMB@\u{1F30A}", &s, None))
+                .collect();
+            let mut p = painter(ctx.draw_list());
+            p.text(vec2(10.0, 20.0), &same, Color::WHITE);
+            p.text(vec2(10.0, 80.0), &emoji, Color::WHITE);
+            many.iter().for_each(|t| p.text(vec2(300.0, 100.0), t, Color::WHITE));
+        }
+    };
+    let left = |p: Vec<u8>| -> Vec<u8> {
+        p.chunks(1024 * 4).flat_map(|row| row[..200 * 4].to_vec()).collect()
+    };
+    b.show(scene(0));
+    let before = left(b.pixels());
+    assert!(before.chunks(4).any(|c| c[0] > 200), "there are letters");
+    b.show(scene(120));
+    assert!(left(b.pixels()) == before, "they were not drawn again");
+    b.renderer.full_redraw = true;
+    b.show(scene(0));
+    assert!(left(b.pixels()) == before, "they are in the same place of the larger store");
 }

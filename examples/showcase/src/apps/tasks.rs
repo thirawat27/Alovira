@@ -4,6 +4,7 @@ use std::hash::{Hash, Hasher};
 
 use alovira::prelude::*;
 
+use super::focus::Focus;
 use crate::shell::DOCK;
 
 struct Task {
@@ -25,6 +26,8 @@ pub struct Tasks {
     draft: String,
     next: u32,
     board: [Vec<&'static str>; 3],
+    party: Date,
+    focus: Focus,
 }
 
 impl Default for Tasks {
@@ -50,11 +53,18 @@ impl Default for Tasks {
                 vec!["Compare caterers"],
                 vec!["Set the budget", "Pick a date"],
             ],
+            party: Date::new(2027, 6, 19).unwrap_or(Date::MIN),
+            focus: Focus::default(),
         }
     }
 }
 
 impl Tasks {
+    /// Keeps the timer going on every page.
+    pub fn tick(&mut self, ui: &mut Ui) {
+        self.focus.tick(ui);
+    }
+
     /// Shows the app.
     pub fn ui(&mut self, ui: &mut Ui) {
         Scroll::vertical().insets(24.0, DOCK).show(ui, |ui| {
@@ -65,6 +75,9 @@ impl Tasks {
                 self.board(ui);
             });
         });
+        let open = self.today.iter().filter(|t| !t.done).count() as u32;
+        let timer = Bubble::new("Focus timer", Icon::Clock).badge(open).start((1.0, 0.72));
+        timer.width(270.0).show(ui, |ui| self.focus.ui(ui));
     }
 
     fn plan(&mut self, ui: &mut Ui) {
@@ -103,7 +116,10 @@ impl Tasks {
 
     fn board(&mut self, ui: &mut Ui) {
         const NAMES: [&str; 3] = ["To do", "Doing", "Done"];
-        ui.heading("Summer Party");
+        ui.row(|ui| {
+            ui.heading("Summer Party");
+            ui.row_right(|ui| DatePicker::new("Day of the party", &mut self.party).show(ui));
+        });
         let mut moved = None;
         let board = &self.board;
         ui.grid(3, 16.0, |ui, column| {
