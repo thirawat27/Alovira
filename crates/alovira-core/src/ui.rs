@@ -8,7 +8,7 @@ use crate::color::Color;
 use crate::context::{Context, Order, Response, Sense};
 use crate::finish::Finish;
 use crate::geometry::{Corners, Insets, Rect, Vec2, vec2};
-use crate::id::Id;
+use crate::id::{Id, IdMap};
 use crate::paint::{Glass, Limits, Mask, Painter};
 use crate::text::{TextLayout, TextStyle};
 use crate::theme::Surface;
@@ -69,7 +69,7 @@ pub struct Ui<'a> {
     first: bool,
     limits: Limits,
     enabled: bool,
-    names: Vec<(Id, u32)>,
+    names: IdMap<Id, u32>,
 }
 
 impl<'a> Ui<'a> {
@@ -104,7 +104,7 @@ impl<'a> Ui<'a> {
             first: true,
             limits,
             enabled,
-            names: Vec::new(),
+            names: IdMap::default(),
         }
     }
 
@@ -150,16 +150,9 @@ impl<'a> Ui<'a> {
     /// the state of others.
     pub fn name(&mut self, name: impl Hash) -> Id {
         let id = self.id.with(name);
-        let n = match self.names.iter_mut().find(|(i, _)| *i == id) {
-            Some((_, n)) => {
-                *n += 1;
-                *n
-            }
-            None => {
-                self.names.push((id, 0));
-                0
-            }
-        };
+        let used = self.names.entry(id).or_insert(0);
+        let n = *used;
+        *used += 1;
         if n == 0 { id } else { id.with(n) }
     }
 

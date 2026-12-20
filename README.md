@@ -107,6 +107,16 @@ only your own code compile without optimization:
 opt-level = 3
 ```
 
+These make the finished program about a fifth smaller. It takes longer to build, and `abort` means
+that a panic ends the program at once, also when it happens on another thread:
+
+```toml
+[profile.release]
+lto = "thin"
+codegen-units = 4
+panic = "abort"
+```
+
 ## First program
 
 ```rust,no_run
@@ -303,7 +313,7 @@ fn options(ui: &mut Ui, o: &mut Options) {
 }
 ```
 
-![A list with a row pulled aside, beside two charts](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/pictures/greenhouse.png)
+![A list with a row pulled aside, beside a picture of a plant and two charts](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/pictures/greenhouse.png)
 
 This is `cargo run --release -p alovira --example greenhouse`. Its main parts are a split view, rows
 with actions, and charts:
@@ -536,7 +546,8 @@ fn board(ui: &mut Ui, order: &mut Vec<String>, todo: &mut Vec<String>, done: &mu
 ## Look and theme
 
 `Theme` holds the colors, sizes and glass of the whole window. Set it at the start with
-`App::theme`, or change `ui.ctx.theme` at any time:
+`App::theme`, or change `ui.ctx.theme` at any time. On Windows the window appears before its first
+frame is ready, light or dark like the theme from `App::theme`:
 
 ```rust,no_run
 use alovira::prelude::*;
@@ -552,6 +563,9 @@ fn main() -> Result<(), Error> {
     })
 }
 ```
+
+The window behind everything turns light or dark with the theme. Set `ui.ctx.clear` for a color of
+your own.
 
 | Field | |
 |---|---|

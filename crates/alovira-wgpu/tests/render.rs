@@ -312,6 +312,48 @@ fn an_image_gets_new_pixels_and_only_its_place_is_drawn_again() {
 }
 
 #[test]
+fn every_picture_of_a_film_arrives_in_all_sizes() {
+    const COLORS: [[u8; 3]; 4] = [[240, 0, 0], [0, 240, 0], [0, 0, 240], [240, 240, 0]];
+    let Some(mut b) = Bench::new(256, 128, 1.0) else { return };
+    let color = |n: u32| COLORS[n as usize % 4];
+    // A row of 67 pixels does not end where the rows of a buffer have to.
+    let (width, height) = (67, 35);
+    // Every other pixel is bright, so small versions are half as bright.
+    let picture = |n: u32| -> Vec<u8> {
+        let pixel =
+            |i: u32| if (i % width + i / width).is_multiple_of(2) { [0; 3] } else { color(n) };
+        (0..width * height).flat_map(|i| [pixel(i), [255; 3]].concat()[..4].to_vec()).collect()
+    };
+    let id = b.ctx.add_image(width, height, picture(0)).expect("image");
+    let scene = |ctx: &mut Context| {
+        let mut p = painter(ctx.draw_list());
+        p.image(rect(0.0, 0.0, width as f32, height as f32), 0.0, id);
+        p.image(rect(128.0, 0.0, 16.75, 8.75), 0.0, id);
+    };
+    for n in 0..80 {
+        // It pauses for long enough to give its memory back.
+        if !(8..75).contains(&n) {
+            // Of two updates in one frame the last one counts, and so it does when the first one
+            // came while the film was out of sight.
+            assert!(b.ctx.update_image(id, width, height, picture(n + 1)));
+            if n % 3 == 0 {
+                b.show(|_| {});
+            }
+            assert!(b.ctx.update_image(id, width, height, picture(n)));
+        }
+        b.show(scene);
+        if (8..75).contains(&n) {
+            continue;
+        }
+        let (p, full) = (b.pixels(), color(n));
+        near(b.at(&p, 2, 1), full, 1);
+        near(b.at(&p, 63, 32), full, 1);
+        near(b.at(&p, 62, 32), [0; 3], 1);
+        near(b.at(&p, 135, 4), full.map(|c| c / 2), 3);
+    }
+}
+
+#[test]
 fn a_texture_of_the_program_around_is_bent_by_glass() {
     let Some(mut b) = Bench::new(256, 128, 1.0) else { return };
     let texture = b.gpu.device.create_texture(&wgpu::TextureDescriptor {

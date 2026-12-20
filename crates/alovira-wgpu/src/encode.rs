@@ -3,7 +3,7 @@
 use alovira_core::context::Look;
 use alovira_core::material::Material;
 use alovira_core::paint::{Draw, DrawList, Glass, Mask, Op, Outline, Paint};
-use alovira_core::text::TextEngine;
+use alovira_core::text::{Glyph, TextEngine, TextLine};
 use alovira_core::{Color, Icon, Id, Rect, Theme, Vec2, vec2};
 use bytemuck::{Pod, Zeroable};
 
@@ -278,7 +278,22 @@ impl Encoded {
             }
             Op::Text { origin, layout, color, scale } => {
                 let s = GpuShape { color: faded(*color), ..base };
-                self.text(*origin, layout, *scale, s, env)?;
+                // Every line is an item of its own, so typing only draws its line again. Lines
+                // out of sight are skipped at once, with room for letters that lean out.
+                let k = k * scale;
+                let room = layout.glyphs.first().map_or(0.0, |g| 2.0 * g.size * k);
+                let top = origin.y * env.scale;
+                let hidden = |l: &TextLine| top + (l.rect.max.y + l.rect.height()) * k + room;
+                let start = layout.lines.partition_point(|l| hidden(l) < clip[1]);
+                for l in &layout.lines[start..] {
+                    if top + (l.rect.min.y - l.rect.height()) * k - room > clip[3] {
+                        break;
+                    }
+                    let first = self.shapes.len() as u32;
+                    self.text(*origin, &layout.glyphs[l.glyphs.clone()], *scale, s, env)?;
+                    self.finish(first, draw, 0, env);
+                }
+                return Ok(());
             }
             Op::Glass(g) => {
                 self.glass(g, draw, env);
@@ -292,6 +307,12 @@ impl Encoded {
             }
         }
 
+        self.finish(first, draw, image, env);
+        Ok(())
+    }
+
+    /// Makes one item of all shapes from `first` on.
+    fn finish(&mut self, first: u32, draw: &Draw, image: u64, env: &Surroundings<'_>) {
         // The item is hashed before it knows its masks, whose numbers may change from frame to
         // frame while they stay the same.
         let mut hash = mix(self.mask_hash(draw.masks), image);
@@ -299,9 +320,15 @@ impl Encoded {
             hash = mix(hash, (env.image_version)(image));
         }
         let mut bounds = Area::default();
-        for s in &mut self.shapes[first as usize..] {
-            s.area = cut(s.area, clip);
-            hash = hash_bytes(hash, bytemuck::bytes_of(s));
+        for (i, s) in self.shapes[first as usize..].iter_mut().enumerate() {
+            s.area = cut(s.area, s.clip);
+            // Only text has more than one shape, and its letters have all but these in common.
+            hash = if i == 0 {
+                hash_bytes(hash, bytemuck::bytes_of(s))
+            } else {
+                let own = [s.area, s.place, s.extra];
+                hash_bytes(mix(hash, s.kind.into()), bytemuck::cast_slice(&own))
+            };
             s.masks = [draw.masks.0, draw.masks.1];
             bounds = bounds.union(outer(s.area));
         }
@@ -310,7 +337,6 @@ impl Encoded {
             self.items.push(Item { bounds, hash, glass: None });
             self.sources.push(Source::Shapes { first, count, image });
         }
-        Ok(())
     }
 
     fn letter(&mut self, min: Vec2, size: Vec2, slot: Slot, atlas: u32, base: GpuShape) {
@@ -363,7 +389,7 @@ impl Encoded {
     fn text(
         &mut self,
         origin: Vec2,
-        layout: &alovira_core::TextLayout,
+        glyphs: &[Glyph],
         scale: f32,
         base: GpuShape,
         env: &mut Surroundings<'_>,
@@ -371,7 +397,7 @@ impl Encoded {
         let origin = origin * env.scale;
         let resting = (scale - 1.0).abs() < 1e-3;
         let clip = base.clip;
-        for glyph in &layout.glyphs {
+        for glyph in glyphs {
             // Cheap test before anything is drawn: long texts are mostly out of sight.
             let size = glyph.size * env.scale * scale;
             let p = origin + glyph.position * (env.scale * scale);

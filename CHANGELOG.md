@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.2.1
+
+Changed:
+
+- Programs are smaller. Alovira no longer asks wgpu for OpenGL, which it never used by itself.
+  `WGPU_BACKEND=gl` therefore finds no graphics card. With the settings for `Cargo.toml` from the
+  README, the showcase is almost a quarter smaller than before.
+- On Windows a window appears at once, in the color of its theme, instead of after most of a second.
+  Its first frame follows when the graphics card is ready, about a tenth of a second sooner than
+  before. What you type or click until then is kept. See-through and hidden windows open as before.
+- A key typed into a long text takes a fraction of the time, because only its own paragraph is laid
+  out and drawn again.
+- A picture of a film reaches the graphics card about four times as fast.
+- Long lists, tables and pages with much text take less time for each frame.
+- `TextLine::glyphs` tells which glyphs belong to a line.
+- The example `greenhouse` has a new look, with pictures that it draws itself.
+
+Fixed:
+
+- Typing into a long text kept a layout for every key for half a minute, hundreds of megabytes for
+  a text of 40 KB.
+- The window is dark behind everything when the theme is. It stayed light gray, which made text
+  hard to read in a dark window without a wallpaper. A color set with `Context::clear` stays.
+
 ## 0.2.0
 
 Released on 2026-12-20.

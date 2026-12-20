@@ -2,15 +2,16 @@
 
 use std::fmt;
 use std::io::Write;
+use std::panic::AssertUnwindSafe;
 use std::sync::Arc;
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use accesskit_winit::{Adapter, WindowEvent as AccessEvent};
-use alovira_core::context::{Command, Performance, Repaint, Viewport, Waker};
+use alovira_core::context::{Command, FrameOutput, Performance, Repaint, Viewport, Waker};
 use alovira_core::input::Event;
 use alovira_core::{Color, Context, Cursor, Id, Rect, TextEngine, Theme, Ui, vec2};
-use alovira_wgpu::{Gpu, Power, Quality, Renderer, Stats, wgpu};
+use alovira_wgpu::{Card, Gpu, Power, Quality, Renderer, Stats, wgpu};
 use winit::application::ApplicationHandler;
 use winit::dpi::{LogicalPosition, LogicalSize, PhysicalPosition, PhysicalSize};
 use winit::event::{ElementState, MouseButton, StartCause, WindowEvent};
@@ -71,6 +72,9 @@ impl App {
     }
 
     /// Colors, sizes and materials to start with.
+    ///
+    /// On Windows the window appears in the color of this theme before its first frame is ready. A
+    /// theme that is set later, for example in [`Program::setup`], comes too late for that.
     pub fn theme(mut self, theme: Theme) -> Self {
         self.0.theme = theme;
         self
@@ -209,6 +213,10 @@ impl App {
             loading: Some((fonts, instance)),
             proxy,
             events: Vec::new(),
+            instance: None,
+            window: None,
+            early: Vec::new(),
+            first: None,
             open: None,
             start: Instant::now(),
             dirty: true,
@@ -226,12 +234,61 @@ impl App {
 enum Message {
     Wake,
     Access(accesskit_winit::Event),
+    /// The graphics card is open, or `None` when that went wrong.
+    Ready(Option<Box<Picture>>),
 }
 
 impl From<accesskit_winit::Event> for Message {
     fn from(e: accesskit_winit::Event) -> Self {
         Self::Access(e)
     }
+}
+
+/// What draws into the window.
+struct Picture {
+    surface: wgpu::Surface<'static>,
+    config: wgpu::SurfaceConfiguration,
+    gpu: Gpu,
+    renderer: Renderer,
+}
+
+impl Picture {
+    /// Prepares drawing into a window of this size.
+    fn new(
+        surface: wgpu::Surface<'static>,
+        gpu: Gpu,
+        size: PhysicalSize<u32>,
+        (vsync, quality, see_through): (bool, Quality, bool),
+    ) -> Result<Self, Error> {
+        let mut config = surface
+            .get_default_config(&gpu.adapter, size.width.max(1), size.height.max(1))
+            .ok_or_else(|| Error("the graphics card cannot draw into this window".into()))?;
+        // Colors are mixed as they are, so the surface must not convert them.
+        let formats = surface.get_capabilities(&gpu.adapter).formats;
+        let wanted = [wgpu::TextureFormat::Bgra8Unorm, wgpu::TextureFormat::Rgba8Unorm];
+        if let Some(f) = wanted.into_iter().find(|f| formats.contains(f)) {
+            config.format = f;
+        }
+        config.present_mode =
+            if vsync { wgpu::PresentMode::AutoVsync } else { wgpu::PresentMode::AutoNoVsync };
+        config.desired_maximum_frame_latency = 1;
+        let mode = gpu.see_through_mode(&surface).filter(|_| see_through);
+        let new = if mode.is_some() { Renderer::see_through } else { Renderer::new };
+        config.alpha_mode = mode.unwrap_or(config.alpha_mode);
+        let mut renderer = new(&gpu.device, &gpu.queue, config.format);
+        renderer.quality = quality;
+        surface.configure(&gpu.device, &config);
+        Ok(Self { surface, config, gpu, renderer })
+    }
+}
+
+/// A frame that was described and not drawn yet.
+struct Frame {
+    viewport: Viewport,
+    out: FrameOutput,
+    begin: Instant,
+    ui_time: Duration,
+    cause: Option<(&'static str, Instant)>,
 }
 
 /// Everything that exists while the window does. The surface has to go before the window.
@@ -265,6 +322,14 @@ struct Host<P> {
     loading: Option<(JoinHandle<TextEngine>, JoinHandle<wgpu::Instance>)>,
     proxy: EventLoopProxy<Message>,
     events: Vec<(Event, Instant)>,
+    /// What looks for a graphics card when that does not happen beside the rest.
+    instance: Option<wgpu::Instance>,
+    /// The window while its graphics card opens.
+    window: Option<(Arc<Window>, Adapter)>,
+    /// What happened to the window while its graphics card opened.
+    early: Vec<WindowEvent>,
+    /// The first frame, described while the graphics card opens.
+    first: Option<Frame>,
     open: Option<Open>,
     start: Instant,
     /// A frame is needed.
@@ -362,48 +427,78 @@ impl<P: Program> Host<P> {
         // This has to happen before the window is shown.
         let access = Adapter::with_event_loop_proxy(events, &window, self.proxy.clone());
         fit(&window, o.position);
+        self.program.window_created(&window);
+
+        // Drivers for Windows take most of a second. The window already appears in its color.
+        if cfg!(windows) && o.visible && !o.see_through {
+            self.ctx.follow_theme();
+            set_title_bar(&window, self.ctx.theme.dark, o.title_bar);
+            window.set_visible(true);
+            display::fill(&window, bytes(self.ctx.clear));
+        }
 
         let (fonts, instance) =
             self.loading.take().map_or((None, None), |(f, i)| (Some(f), i.join().ok()));
         let instance = instance.unwrap_or_else(Gpu::instance);
-        let screen = window.current_monitor().or_else(|| window.primary_monitor());
-        let card = screen.and_then(|s| display::card_of(&s));
-        let (surface, gpu) = pollster::block_on(Gpu::for_window(
-            instance,
-            window.clone(),
-            o.power,
-            card,
-            o.see_through,
-        ))
-        .map_err(|e| Error(e.to_string()))?;
         let size = window.inner_size();
-        let mut config = surface
-            .get_default_config(&gpu.adapter, size.width.max(1), size.height.max(1))
-            .ok_or_else(|| Error("the graphics card cannot draw into this window".into()))?;
-        // Colors are mixed as they are, so the surface must not convert them.
-        let formats = surface.get_capabilities(&gpu.adapter).formats;
-        let wanted = [wgpu::TextureFormat::Bgra8Unorm, wgpu::TextureFormat::Rgba8Unorm];
-        if let Some(f) = wanted.into_iter().find(|f| formats.contains(f)) {
-            config.format = f;
+        let (power, card) = (o.power, card_of(&window));
+        let kind = (o.vsync, o.quality, o.see_through);
+        self.window = Some((window.clone(), access));
+
+        // Drivers for Windows take hundreds of milliseconds to connect a card to a window. The
+        // first frame is described in the meantime. Nothing here waits for the other thread,
+        // because the driver may send messages to the window, which this one has to answer. A
+        // see-through window may need a second surface, and only this thread can create those.
+        let surface = (cfg!(windows) && !o.see_through)
+            .then(|| instance.create_surface(window.clone()).ok())
+            .flatten();
+        let beside = surface.is_some();
+        self.instance = (!beside).then(|| instance.clone());
+        if let Some(surface) = surface {
+            let proxy = self.proxy.clone();
+            std::thread::spawn(move || {
+                let open = || {
+                    let open = Gpu::for_surface(&instance, &surface, power, card);
+                    let gpu = pollster::block_on(open).ok()?;
+                    Picture::new(surface, gpu, size, kind).ok()
+                };
+                let picture = std::panic::catch_unwind(AssertUnwindSafe(open)).ok().flatten();
+                // It can only fail when the program is ending anyway.
+                _ = proxy.send_event(Message::Ready(picture.map(Box::new)));
+            });
         }
-        config.present_mode =
-            if o.vsync { wgpu::PresentMode::AutoVsync } else { wgpu::PresentMode::AutoNoVsync };
-        config.desired_maximum_frame_latency = 1;
-        let mode = gpu.see_through_mode(&surface).filter(|_| o.see_through);
-        let new = if mode.is_some() { Renderer::see_through } else { Renderer::new };
-        config.alpha_mode = mode.unwrap_or(config.alpha_mode);
-        let mut renderer = new(&gpu.device, &gpu.queue, config.format);
-        renderer.quality = o.quality;
 
         self.ctx.text = fonts.and_then(|f| f.join().ok()).unwrap_or_default();
-
-        self.program.window_created(&window);
         self.program.setup(&mut self.ctx);
-        let visible = self.options.visible;
+        self.first = self.describe(&window, Instant::now());
+        if beside { Ok(()) } else { self.show(events, None) }
+    }
+
+    /// Shows the window with its first frame. Opens the graphics card when there is no picture
+    /// yet.
+    fn show(
+        &mut self,
+        events: &ActiveEventLoop,
+        picture: Option<Box<Picture>>,
+    ) -> Result<(), Error> {
+        let Some((window, access)) = self.window.take() else { return Ok(()) };
+        let o = &self.options;
+        let Picture { surface, config, gpu, renderer } = match picture {
+            Some(p) => *p,
+            None => {
+                let instance = self.instance.take().unwrap_or_else(Gpu::instance);
+                let card = card_of(&window);
+                let open = Gpu::for_window(instance, window.clone(), o.power, card, o.see_through);
+                let (surface, gpu) = pollster::block_on(open).map_err(|e| Error(e.to_string()))?;
+                let kind = (o.vsync, o.quality, o.see_through);
+                Picture::new(surface, gpu, window.inner_size(), kind)?
+            }
+        };
+        let visible = o.visible;
         self.open = Some(Open {
             surface,
             config,
-            stale: true,
+            stale: false,
             expose: true,
             gpu,
             renderer,
@@ -418,10 +513,13 @@ impl<P: Program> Host<P> {
             edge: None,
             last_frame: None,
         });
-        // The first frame is ready before the window appears, so it never flashes.
+        // Where the window does not appear early, its first frame is ready before it does.
         self.draw(events);
         if visible {
             window.set_visible(true);
+        }
+        for e in std::mem::take(&mut self.early) {
+            self.window_event(events, window.id(), e);
         }
         self.dirty = true;
         Ok(())
@@ -430,6 +528,22 @@ impl<P: Program> Host<P> {
     fn push(&mut self, e: Event) {
         self.events.push((e, Instant::now()));
         self.dirty = true;
+    }
+
+    /// Runs the program for the next frame. `None` when the window has no size.
+    fn describe(&mut self, window: &Window, begin: Instant) -> Option<Frame> {
+        let viewport = viewport_of(window)?;
+        self.dirty = false;
+        self.wake_at = None;
+        self.rest_until = None;
+        let time = (begin - self.start).as_secs_f64();
+        let input = std::mem::take(&mut self.events);
+        let cause = input.first().map(|(e, t)| (name_of(e), *t));
+        let program = &mut self.program;
+        let out = self.ctx.run(viewport, time, input.into_iter().map(|e| e.0), |ctx| {
+            alovira_widgets::run(ctx, |ui| program.ui(ui));
+        });
+        Some(Frame { viewport, out, begin, ui_time: begin.elapsed(), cause })
     }
 
     fn draw(&mut self, events: &ActiveEventLoop) {
@@ -444,26 +558,31 @@ impl<P: Program> Host<P> {
             open.stale = false;
             open.expose = true;
         }
-        self.dirty = false;
-        self.wake_at = None;
-        self.rest_until = None;
-        let begin = Instant::now();
-        let interval = open.last_frame.map(|t| begin - t).unwrap_or_default();
-
         open.renderer.take_measurements(|id, m| _ = self.ctx.set_measurement(id, m));
-        let scale = open.window.scale_factor() as f32;
-        let viewport = Viewport {
-            size: vec2(size.width as f32, size.height as f32) / scale,
-            pixels_per_point: scale,
-        };
-        let time = (begin - self.start).as_secs_f64();
-        let input = std::mem::take(&mut self.events);
-        let cause = input.first().map(|(e, t)| (name_of(e), *t));
-        let program = &mut self.program;
-        let out = self.ctx.run(viewport, time, input.into_iter().map(|e| e.0), |ctx| {
-            alovira_widgets::run(ctx, |ui| program.ui(ui));
+        let window = open.window.clone();
+        let now = Instant::now();
+        let first = self.first.take().map(|f| {
+            // The time until the window appears does not count for what moves in it.
+            self.start += now - f.begin;
+            Frame { begin: now, ..f }
         });
-        let ui_time = begin.elapsed();
+        let frame = match first {
+            // The window changed in the meantime. What the program asked for still counts.
+            Some(mut old) if Some(old.viewport) != viewport_of(&window) => {
+                self.describe(&window, now).map(|mut new| {
+                    old.out.commands.append(&mut new.out.commands);
+                    new.out.commands = old.out.commands;
+                    new
+                })
+            }
+            Some(first) => Some(first),
+            None => self.describe(&window, now),
+        };
+        let Some(frame) = frame else { return };
+        let Frame { viewport, out, begin, ui_time, cause } = frame;
+        let Some(open) = &mut self.open else { return };
+        let interval = open.last_frame.map(|t| begin - t).unwrap_or_default();
+        let encoding = Instant::now();
 
         if let Some(nodes) = &out.access {
             let tree = || access::tree(&self.options.title, viewport, nodes, out.focus);
@@ -504,11 +623,11 @@ impl<P: Program> Host<P> {
             open.expose = false;
             open.window.pre_present_notify();
             open.gpu.queue.present(texture);
-            let encode_time = begin.elapsed() - ui_time;
+            let encode_time = encoding.elapsed();
             let p = &mut self.ctx.performance;
             record(p, ui_time, encode_time, interval.as_secs_f64(), stats);
             if let Some(file) = &mut self.trace {
-                trace(file, time, *p, cause);
+                trace(file, (begin - self.start).as_secs_f64(), *p, cause);
             }
         }
 
@@ -620,18 +739,7 @@ impl Open {
             return;
         }
         self.dark = Some(dark);
-        let theme = if dark { winit::window::Theme::Dark } else { winit::window::Theme::Light };
-        self.window.set_theme(Some(theme));
-        #[cfg(windows)]
-        if let Some(colors) = colors {
-            use winit::platform::windows::{Color, WindowExtWindows};
-            let c = colors[usize::from(dark)].to_array().map(|v| (v * 255.0).round() as u8);
-            self.window.set_title_background_color(Some(Color::from_rgb(c[0], c[1], c[2])));
-            let text = if dark { 255 } else { 0 };
-            self.window.set_title_text_color(Color::from_rgb(text, text, text));
-        }
-        #[cfg(not(windows))]
-        let _ = colors;
+        set_title_bar(&self.window, dark, colors);
     }
 }
 
@@ -646,6 +754,7 @@ impl<P: Program> ApplicationHandler<Message> for Host<P> {
 
     fn resumed(&mut self, events: &ActiveEventLoop) {
         if self.open.is_none()
+            && self.window.is_none()
             && let Err(e) = self.create(events)
         {
             self.failed = Some(e);
@@ -653,15 +762,41 @@ impl<P: Program> ApplicationHandler<Message> for Host<P> {
         }
     }
 
-    fn user_event(&mut self, _: &ActiveEventLoop, m: Message) {
+    fn user_event(&mut self, events: &ActiveEventLoop, m: Message) {
         match m {
             Message::Wake => self.dirty = true,
             Message::Access(e) => self.access(e.window_event),
+            Message::Ready(picture) => {
+                if let Err(e) = self.show(events, picture) {
+                    self.failed = Some(e);
+                    events.exit();
+                }
+            }
         }
     }
 
     fn window_event(&mut self, events: &ActiveEventLoop, _: WindowId, e: WindowEvent) {
-        let Some(open) = &mut self.open else { return };
+        let Some(open) = &mut self.open else {
+            if matches!(e, WindowEvent::CloseRequested)
+                && self.program.close_requested(&mut self.ctx)
+            {
+                events.exit();
+            }
+            match e {
+                WindowEvent::RedrawRequested | WindowEvent::Resized(_) => {
+                    if let Some((window, _)) = &self.window
+                        && self.options.visible
+                        && !self.options.see_through
+                    {
+                        display::fill(window, bytes(self.ctx.clear));
+                    }
+                }
+                // What these ask for happens anyway.
+                WindowEvent::CloseRequested | WindowEvent::ScaleFactorChanged { .. } => {}
+                e => self.early.push(e),
+            }
+            return;
+        };
         open.access.process_event(&open.window, &e);
         let scale = open.window.scale_factor();
         match e {
@@ -769,6 +904,43 @@ fn edge_cursor(edge: ResizeDirection) -> Cursor {
         ResizeDirection::NorthWest | ResizeDirection::SouthEast => Cursor::ResizeDiagonal,
         ResizeDirection::NorthEast | ResizeDirection::SouthWest => Cursor::ResizeAntiDiagonal,
     }
+}
+
+/// Colors of the title bar, where the system can change them.
+fn set_title_bar(window: &Window, dark: bool, colors: Option<TitleBarColors>) {
+    let theme = if dark { winit::window::Theme::Dark } else { winit::window::Theme::Light };
+    window.set_theme(Some(theme));
+    #[cfg(windows)]
+    if let Some(colors) = colors {
+        use winit::platform::windows::{Color, WindowExtWindows};
+        let [r, g, b] = bytes(colors[usize::from(dark)]);
+        window.set_title_background_color(Some(Color::from_rgb(r, g, b)));
+        let text = if dark { 255 } else { 0 };
+        window.set_title_text_color(Color::from_rgb(text, text, text));
+    }
+    #[cfg(not(windows))]
+    let _ = colors;
+}
+
+/// A color without its opacity.
+fn bytes(c: Color) -> [u8; 3] {
+    let [r, g, b, _] = c.to_array().map(|v| (v * 255.0).round() as u8);
+    [r, g, b]
+}
+
+/// What a window shows. `None` when it has no size.
+fn viewport_of(window: &Window) -> Option<Viewport> {
+    let (size, scale) = (window.inner_size(), window.scale_factor() as f32);
+    (size.width > 0 && size.height > 0).then(|| Viewport {
+        size: vec2(size.width as f32, size.height as f32) / scale,
+        pixels_per_point: scale,
+    })
+}
+
+/// The card that the screen of a window is connected to.
+fn card_of(window: &Window) -> Option<Card> {
+    let screen = window.current_monitor().or_else(|| window.primary_monitor());
+    screen.and_then(|s| display::card_of(&s))
 }
 
 /// Shrinks the window to the screen if needed and puts it in the given place, or in the middle,

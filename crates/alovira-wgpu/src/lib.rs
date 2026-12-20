@@ -6,6 +6,7 @@
 mod atlas;
 mod encode;
 mod gpu;
+mod images;
 mod plan;
 mod readback;
 mod renderer;

@@ -1,6 +1,7 @@
 //! Stable identity of widgets across frames.
 
-use std::hash::{DefaultHasher, Hash, Hasher};
+use std::collections::HashMap;
+use std::hash::{BuildHasherDefault, DefaultHasher, Hash, Hasher};
 
 /// Identifies a widget, region or animation from one frame to the next.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -32,6 +33,28 @@ impl Id {
         seed.hash(&mut h);
         source.hash(&mut h);
         Self(h.finish().max(1))
+    }
+}
+
+/// A map whose keys are made of ids.
+pub(crate) type IdMap<K, V> = HashMap<K, V, BuildHasherDefault<IdHasher>>;
+
+/// Hashes keys made of ids. These are hashes already, so they only have to be mixed.
+#[derive(Default)]
+pub(crate) struct IdHasher(u64);
+
+impl Hasher for IdHasher {
+    fn write_u64(&mut self, v: u64) {
+        let x = (self.0.rotate_left(23) ^ v).wrapping_mul(0x9E37_79B9_7F4A_7C15);
+        self.0 = x ^ (x >> 32);
+    }
+
+    fn write(&mut self, bytes: &[u8]) {
+        bytes.iter().for_each(|b| self.write_u64(u64::from(*b)));
+    }
+
+    fn finish(&self) -> u64 {
+        self.0
     }
 }
 

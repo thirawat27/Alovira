@@ -1,8 +1,9 @@
-//! What winit does not tell: which graphics card a screen is connected to, and where the pointer
-//! is while it is over other windows.
+//! What winit does not offer: which graphics card a screen is connected to, where the pointer is
+//! while it is over other windows, and color in a window that no graphics card draws into yet.
 
 use alovira_wgpu::Card;
 use winit::monitor::MonitorHandle;
+use winit::window::Window;
 
 /// The card that shows this screen. `None` where the system does not tell.
 #[cfg(windows)]
@@ -32,6 +33,33 @@ pub fn pointer() -> Option<(i32, i32)> {
 pub fn pointer() -> Option<(i32, i32)> {
     None
 }
+
+/// Fills a window with a color, without a graphics card.
+#[cfg(windows)]
+pub fn fill(window: &Window, [r, g, b]: [u8; 3]) {
+    use winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
+    let Ok(RawWindowHandle::Win32(own)) = window.window_handle().map(|h| h.as_raw()) else {
+        return;
+    };
+    let fill = |h: winsafe::HWND| {
+        if h.ptr() as isize != own.hwnd.get() {
+            return true;
+        }
+        let paint = || -> winsafe::SysResult<()> {
+            let brush = winsafe::HBRUSH::CreateSolidBrush(winsafe::COLORREF::from_rgb(r, g, b))?;
+            h.GetDC()?.FillRect(h.GetClientRect()?, &brush)
+        };
+        // Without the color the window is black until its first frame.
+        _ = paint();
+        false
+    };
+    // It calls it an error when the search ends early.
+    _ = winsafe::EnumThreadWindows(winsafe::GetCurrentThreadId(), fill);
+}
+
+/// Fills a window with a color, without a graphics card.
+#[cfg(not(windows))]
+pub fn fill(_: &Window, _: [u8; 3]) {}
 
 /// Reads an address such as `PCI\VEN_10DE&DEV_28A1&SUBSYS_3D7A103C&REV_A1`.
 #[cfg_attr(not(windows), allow(dead_code))]

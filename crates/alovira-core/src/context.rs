@@ -8,7 +8,7 @@ use std::time::Duration;
 use crate::access::{AccessNode, AccessRequest};
 use crate::color::Color;
 use crate::geometry::{Rect, Vec2, rect, vec2};
-use crate::id::Id;
+use crate::id::{Id, IdMap};
 use crate::input::{Event, Input, Key};
 use crate::paint::{DrawList, ImageId};
 use crate::spring::{Motion, Spring, SpringRect, SpringVec2};
@@ -323,8 +323,10 @@ pub struct Context {
     pub text: TextEngine,
     /// What the user did.
     pub input: Input,
-    /// Color behind everything.
+    /// Color behind everything. It turns light or dark with the theme until you set one.
     pub clear: Color,
+    /// The color of the theme that `clear` got last. It differs from `clear` once that was set.
+    usual_clear: Color,
     /// Turns the light on all glass, in radians, for example with the tilt of a device.
     pub tilt: f32,
     /// What the last frames took.
@@ -339,7 +341,7 @@ pub struct Context {
     frame: u64,
     pass: u32,
 
-    state: HashMap<(Id, TypeId), Stored>,
+    state: IdMap<(Id, TypeId), Stored>,
     retention: (u64, f64),
     pending: VecDeque<Event>,
 
@@ -398,6 +400,19 @@ impl Default for Context {
 impl Context {
     /// Most times the layout of one frame runs while sizes are still settling.
     const MAX_PASSES: u32 = 3;
+    /// What lies behind everything in a light and in a dark window. Both leave glass room to be
+    /// brighter and darker than they are.
+    const LIGHT: Color = Color::gray(0.85);
+    const DARK: Color = Color::gray(0.11);
+
+    /// Turns `clear` light or dark with the theme, unless it was set. Every frame does this.
+    /// Windows do it as well, to have the right color before their first frame.
+    pub fn follow_theme(&mut self) {
+        if self.clear == self.usual_clear {
+            self.clear = if self.theme.dark { Self::DARK } else { Self::LIGHT };
+            self.usual_clear = self.clear;
+        }
+    }
 
     /// Creates a context that uses these fonts.
     pub fn new(text: TextEngine) -> Self {
@@ -406,7 +421,8 @@ impl Context {
             theme: Theme::default(),
             text,
             input: Input::new(),
-            clear: Color::gray(0.85),
+            clear: Self::LIGHT,
+            usual_clear: Self::LIGHT,
             tilt: 0.0,
             performance: Performance::default(),
             waker: None,
@@ -417,7 +433,7 @@ impl Context {
             dt: 0.0,
             frame: 0,
             pass: 0,
-            state: HashMap::new(),
+            state: IdMap::default(),
             retention: (1200, 300.0),
             pending: VecDeque::new(),
             layers: HashMap::new(),
@@ -583,6 +599,7 @@ impl Context {
         let frame = self.frame;
         self.morphs.retain(|_, m| m.frame == frame);
         self.forget();
+        self.follow_theme();
 
         FrameOutput {
             draws,

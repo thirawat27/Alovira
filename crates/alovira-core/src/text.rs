@@ -1,7 +1,8 @@
 //! Text: finding fonts, shaping, wrapping, measuring and turning glyphs into pixels.
 
 use std::collections::{HashMap, HashSet};
-use std::sync::Arc;
+use std::ops::Range;
+use std::sync::{Arc, Weak};
 
 use cosmic_text::{
     Attrs, Buffer, CacheKey, CacheKeyFlags, Ellipsize, EllipsizeHeightLimit, Family, FontSystem,
@@ -141,6 +142,8 @@ pub struct TextLine {
     pub end: usize,
     /// Area of the line, relative to the layout.
     pub rect: Rect,
+    /// Which of the glyphs of the layout are on this line.
+    pub glyphs: Range<usize>,
     clusters: Vec<Cluster>,
 }
 
@@ -161,6 +164,18 @@ impl TextLine {
     }
 }
 
+/// Bytes of the paragraphs that two texts have in common at their start and at their end. Both
+/// parts are whole paragraphs, with the line break before and the one after them left intact.
+fn same_paragraphs(a: &str, b: &str) -> (usize, usize) {
+    let (a, b) = (a.as_bytes(), b.as_bytes());
+    let head = a.iter().zip(b).take_while(|(a, b)| a == b).count();
+    let head = b[..head].iter().rposition(|c| *c == b'\n').map_or(0, |i| i + 1);
+    let ends = a[head..].iter().rev().zip(b[head..].iter().rev());
+    let tail = ends.take_while(|(a, b)| a == b).count();
+    let start = b.len() - tail;
+    (head, b[start..].iter().position(|c| *c == b'\n').map_or(0, |i| tail - i - 1))
+}
+
 /// Shaped and wrapped text, ready to measure and draw.
 #[derive(Clone, Debug, PartialEq)]
 pub struct TextLayout {
@@ -174,6 +189,32 @@ pub struct TextLayout {
 }
 
 impl TextLayout {
+    /// Adds lines of another layout below the ones that are there. `moved` tells where a byte of
+    /// its text is in this one.
+    fn add_lines(&mut self, from: &Self, lines: Range<usize>, moved: impl Fn(usize) -> usize) {
+        for l in &from.lines[lines] {
+            let top = self.lines.last().map_or(0.0, |l| l.rect.max.y);
+            let down = top - l.rect.min.y;
+            let first = self.glyphs.len();
+            let glyphs = from.glyphs[l.glyphs.clone()].iter();
+            self.glyphs
+                .extend(glyphs.map(|g| Glyph { position: g.position + vec2(0.0, down), ..*g }));
+            let clusters = l.clusters.iter();
+            let clusters = clusters
+                .map(|c| Cluster { start: moved(c.start), end: moved(c.end), ..*c })
+                .collect();
+            let area = rect(0.0, top, l.rect.width(), l.rect.height());
+            self.size = self.size.max(area.max);
+            self.lines.push(TextLine {
+                start: moved(l.start),
+                end: moved(l.end),
+                rect: area,
+                glyphs: first..self.glyphs.len(),
+                clusters,
+            });
+        }
+    }
+
     /// The text that was laid out.
     pub fn text(&self) -> &str {
         &self.text
@@ -244,6 +285,14 @@ impl TextLayout {
     }
 }
 
+/// A layout of several lines that was made lately. When its text is edited, the new layout takes
+/// over all paragraphs that stayed the same.
+struct Long {
+    layout: Weak<TextLayout>,
+    style: TextStyle,
+    width: Option<f32>,
+}
+
 #[derive(PartialEq, Eq, Hash)]
 struct LayoutKey {
     text: String,
@@ -253,6 +302,20 @@ struct LayoutKey {
     line_height: u32,
     max_lines: usize,
     width: Option<u32>,
+}
+
+impl LayoutKey {
+    fn new(text: &str, style: &TextStyle, width: Option<f32>) -> Self {
+        Self {
+            text: text.to_owned(),
+            size: style.size.to_bits(),
+            weight: style.weight,
+            monospace: style.monospace,
+            line_height: style.line_height.to_bits(),
+            max_lines: style.max_lines,
+            width: width.map(f32::to_bits),
+        }
+    }
 }
 
 struct Cached {
@@ -272,6 +335,8 @@ pub struct TextEngine {
     hopeless: HashSet<char>,
     raster: SwashCache,
     cache: HashMap<LayoutKey, Cached>,
+    /// The last one is the newest.
+    long: Vec<Long>,
     /// Physical pixels per point.
     pixels: f32,
     family: Option<String>,
@@ -296,6 +361,8 @@ impl TextEngine {
     } else {
         &["Inter", "Cantarell", "Ubuntu", "Roboto", "Noto Sans", "DejaVu Sans"]
     };
+    /// Most long texts that are watched for edits.
+    const MOST_LONG: usize = 8;
     const MONO_FAMILIES: &[&str] = &[
         "SF Mono",
         "Menlo",
@@ -438,6 +505,7 @@ impl TextEngine {
             hopeless: HashSet::new(),
             raster: SwashCache::new(),
             cache: HashMap::new(),
+            long: Vec::new(),
             family: None,
             mono_family: None,
             pixels: 1.0,
@@ -467,7 +535,7 @@ impl TextEngine {
             .collect();
         names.sort();
         names.dedup();
-        self.cache.clear();
+        self.forget_layouts();
         names
     }
 
@@ -481,7 +549,7 @@ impl TextEngine {
         let name = name.into();
         self.bring_in(|f| f.families.iter().any(|(n, _)| *n == name));
         self.family = Some(name);
-        self.cache.clear();
+        self.forget_layouts();
     }
 
     /// Keeps unused layouts for this many frames and seconds, whichever is longer.
@@ -494,7 +562,7 @@ impl TextEngine {
     pub fn begin_frame(&mut self, now: f64, pixels_per_point: f32) {
         if self.pixels != pixels_per_point && pixels_per_point > 0.0 {
             self.pixels = pixels_per_point;
-            self.cache.clear();
+            self.forget_layouts();
         }
         self.frame += 1;
         self.now = now;
@@ -502,6 +570,11 @@ impl TextEngine {
             let (frame, (frames, seconds)) = (self.frame, self.retention);
             self.cache.retain(|_, c| frame - c.used <= frames || now - c.time <= seconds);
         }
+    }
+
+    fn forget_layouts(&mut self) {
+        self.cache.clear();
+        self.long.clear();
     }
 
     /// Number of remembered layouts.
@@ -512,28 +585,79 @@ impl TextEngine {
     /// Lays out text, wrapped at `width` points when given.
     pub fn layout(&mut self, text: &str, style: &TextStyle, width: Option<f32>) -> Arc<TextLayout> {
         let width = width.filter(|w| w.is_finite()).map(|w| w.max(1.0));
-        let key = LayoutKey {
-            text: text.to_owned(),
-            size: style.size.to_bits(),
-            weight: style.weight,
-            monospace: style.monospace,
-            line_height: style.line_height.to_bits(),
-            max_lines: style.max_lines,
-            width: width.map(f32::to_bits),
-        };
+        let key = LayoutKey::new(text, style, width);
         if let Some(c) = self.cache.get_mut(&key) {
             (c.used, c.time) = (self.frame, self.now);
             return c.layout.clone();
         }
-        let mut layout = self.shape(text, style, width);
+        let edited = self.shape_edited(text, style, width);
+        let mut layout = edited.unwrap_or_else(|| self.shape(text, style, width));
         // Glyph 0 stands for a character that the font does not have.
         if layout.glyphs.iter().any(|g| g.index == 0) && self.find_missing(text) {
             layout = self.shape(text, style, width);
         }
         let layout = Arc::new(layout);
+        if Self::can_be_edited(text, style) {
+            if self.long.len() == Self::MOST_LONG {
+                self.long.remove(0);
+            }
+            self.long.push(Long { layout: Arc::downgrade(&layout), style: *style, width });
+        }
         let cached = Cached { layout: layout.clone(), used: self.frame, time: self.now };
         self.cache.insert(key, cached);
         layout
+    }
+
+    /// Whether a text is long enough to look for an earlier state of it, and only has line
+    /// breaks that are one byte long.
+    fn can_be_edited(text: &str, style: &TextStyle) -> bool {
+        style.max_lines == 0 && text.len() >= 256 && text.contains('\n') && !text.contains('\r')
+    }
+
+    /// Lays out a text that differs little from one that was laid out before. Only paragraphs
+    /// that changed are shaped. The old layout is forgotten unless it is still shown, because
+    /// typing would leave one behind with every key.
+    fn shape_edited(
+        &mut self,
+        text: &str,
+        style: &TextStyle,
+        width: Option<f32>,
+    ) -> Option<TextLayout> {
+        if !Self::can_be_edited(text, style) {
+            return None;
+        }
+        self.long.retain(|l| l.layout.strong_count() > 0);
+        let (at, old, (head, tail)) = self.long.iter().enumerate().rev().find_map(|(i, l)| {
+            let old = l.layout.upgrade().filter(|_| l.style == *style && l.width == width)?;
+            let same = same_paragraphs(&old.text, text);
+            (2 * (same.0 + same.1) >= text.len().max(old.text.len())).then_some((i, old, same))
+        })?;
+        let end = text.len() - tail;
+        // With something after it, the last line break does not open another line.
+        let middle = &text[head..if tail > 0 { end - 1 } else { end }];
+        let middle = self.shape(middle, style, width);
+
+        let mut out = TextLayout {
+            size: Vec2::ZERO,
+            lines: Vec::with_capacity(old.lines.len() + middle.lines.len()),
+            glyphs: Vec::with_capacity(old.glyphs.len() + middle.glyphs.len()),
+            text: text.to_owned(),
+        };
+        let old_end = old.text.len() - tail;
+        let first = old.lines.partition_point(|l| l.start < head);
+        out.add_lines(&old, 0..first, |i| i);
+        out.add_lines(&middle, 0..middle.lines.len(), |i| i + head);
+        if tail > 0 {
+            let last = old.lines.partition_point(|l| l.start < old_end);
+            out.add_lines(&old, last..old.lines.len(), |i| i - old_end + end);
+        }
+
+        let key = LayoutKey::new(&old.text, style, width);
+        if self.cache.get(&key).is_some_and(|c| c.used != self.frame) {
+            self.cache.remove(&key);
+            self.long.remove(at);
+        }
+        Some(out)
     }
 
     fn shape(&mut self, text: &str, style: &TextStyle, width: Option<f32>) -> TextLayout {
@@ -573,6 +697,7 @@ impl TextEngine {
         for run in buffer.layout_runs() {
             let base = starts[run.line_i];
             let mut clusters: Vec<Cluster> = Vec::with_capacity(run.glyphs.len());
+            let first = out.glyphs.len();
             for g in run.glyphs {
                 out.glyphs.push(Glyph {
                     position: vec2(
@@ -610,6 +735,7 @@ impl TextEngine {
                 start,
                 end,
                 rect: rect(0.0, run.line_top, run.line_w, run.line_height),
+                glyphs: first..out.glyphs.len(),
                 clusters,
             });
         }
@@ -620,7 +746,8 @@ impl TextEngine {
             let y = out.size.y;
             let end = text.len();
             let area = rect(0.0, y, 0.0, row);
-            out.lines.push(TextLine { start: end, end, rect: area, clusters: Vec::new() });
+            let glyphs = out.glyphs.len()..out.glyphs.len();
+            out.lines.push(TextLine { start: end, end, rect: area, glyphs, clusters: Vec::new() });
             out.size.y = y + row;
         }
         out
@@ -707,6 +834,84 @@ mod tests {
         assert!((all[0].width() - l.size.x).abs() < 0.5);
         assert_eq!(l.selection(5, 0), l.selection(0, 5));
         assert!(l.selection(3, 3).is_empty());
+    }
+
+    #[test]
+    fn edited_text_is_laid_out_like_new_text() {
+        let start: String = (0..40)
+            .map(|i| match i % 5 {
+                0 => "\n".into(),
+                1 => format!("สวัสดีครับ {i}\n"),
+                2 => format!("مرحبا {i} abc\n"),
+                _ => format!("Line {i} with some words that have to wrap somewhere\n"),
+            })
+            .collect();
+        let at = |n: usize| start.match_indices('\n').nth(n).map_or(0, |(i, _)| i + 1);
+        let edit = |from: usize, to: usize, with: &str| {
+            let mut t = start.clone();
+            t.replace_range(from..to, with);
+            t
+        };
+        let texts = [
+            edit(0, 0, "x"),
+            edit(0, 0, "\n"),
+            edit(at(3), at(4), ""),
+            edit(at(12) + 4, at(12) + 4, "one\ntwo"),
+            edit(at(12), at(12), "\n\n"),
+            edit(at(12) - 1, at(12), ""),
+            edit(at(10), at(20), "short\n"),
+            edit(start.len() - 1, start.len(), ""),
+            edit(start.len(), start.len(), "\n"),
+            edit(start.len(), start.len(), "the end"),
+            edit(start.len(), start.len(), "a\rb"),
+            edit(at(7), at(7), "\u{2029}"),
+            start.clone(),
+        ];
+        for width in [None, Some(120.0)] {
+            for scale in [1.0, 1.5] {
+                let mut t = TextEngine::new();
+                t.begin_frame(0.0, scale);
+                t.layout(&start, &BODY, width);
+                for (i, text) in texts.iter().enumerate() {
+                    t.begin_frame(0.0, scale);
+                    let edited = t.layout(text, &BODY, width);
+                    let new = t.shape(text, &BODY, width);
+                    assert_eq!(edited.text, new.text);
+                    assert_eq!(edited.lines.len(), new.lines.len(), "edit {i}");
+                    let near = |a: Rect, b: Rect| {
+                        let d = (a.min - b.min).abs().max((a.max - b.max).abs());
+                        d.x < 0.01 && d.y < 0.01
+                    };
+                    for (a, b) in edited.lines.iter().zip(&new.lines) {
+                        assert!(near(a.rect, b.rect), "edit {i}: {:?} {:?}", a.rect, b.rect);
+                        assert_eq!((a.start, a.end), (b.start, b.end), "edit {i}");
+                        assert_eq!((&a.glyphs, &a.clusters), (&b.glyphs, &b.clusters));
+                    }
+                    assert!((edited.size - new.size).abs().max(Vec2::ZERO).y < 0.01);
+                    assert!((edited.size - new.size).abs().x < 0.01);
+                    for (a, b) in edited.glyphs.iter().zip(&new.glyphs) {
+                        assert!((a.position - b.position).abs().y < 0.01, "edit {i}");
+                        assert_eq!(Glyph { position: b.position, ..*a }, *b, "edit {i}");
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn typing_does_not_leave_layouts_behind() {
+        let mut t = TextEngine::new();
+        let mut text = "A line of a long text.\n".repeat(40);
+        for i in 0..50 {
+            t.begin_frame(f64::from(i) * 0.02, 1.0);
+            text.insert(30, 'x');
+            t.layout(&text, &BODY, Some(200.0));
+        }
+        assert!(t.cached_layouts() <= 2, "{}", t.cached_layouts());
+        // Two versions that are shown together both stay.
+        let other = text.replacen('x', "y", 1);
+        let both = [t.layout(&text, &BODY, Some(200.0)), t.layout(&other, &BODY, Some(200.0))];
+        assert!(Arc::ptr_eq(&both[0], &t.layout(&text, &BODY, Some(200.0))));
     }
 
     #[test]

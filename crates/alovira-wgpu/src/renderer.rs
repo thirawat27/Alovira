@@ -1,8 +1,5 @@
 //! Draws frames.
 
-use std::borrow::Cow;
-use std::collections::HashMap;
-
 use alovira_core::backdrop::Measurement;
 use alovira_core::context::{Command, FrameOutput, Viewport};
 use alovira_core::text::TextEngine;
@@ -12,6 +9,7 @@ use wgpu::util::{BufferInitDescriptor, DeviceExt};
 
 use crate::atlas::Atlas;
 use crate::encode::{Encoded, GpuFrame, Source, Surroundings};
+use crate::images::{Images, bind_picture};
 use crate::plan::{Area, Capture, Plan, Planner, TILE};
 use crate::readback::Readback;
 
@@ -57,14 +55,6 @@ pub struct Stats {
     pub thrift: u32,
     /// Milliseconds the GPU needed for a recent frame, if it can tell.
     pub gpu_ms: Option<f32>,
-}
-
-struct Picture {
-    binding: wgpu::BindGroup,
-    /// The pixels, unless they belong to the program around.
-    texture: Option<wgpu::Texture>,
-    /// Never the same for two contents.
-    version: u64,
 }
 
 struct Backdrop {
@@ -201,8 +191,7 @@ pub struct Renderer {
     glass_binding: Option<wgpu::BindGroup>,
     letters: Atlas,
     colored: Atlas,
-    pictures: HashMap<u64, Picture>,
-    image_version: u64,
+    pictures: Images,
     scene: Option<Scene>,
     planner: Planner,
     encoded: Encoded,
@@ -312,9 +301,7 @@ impl Renderer {
             results: Readback::new(&device, "alovira time", 16, 1),
             period: queue.get_timestamp_period(),
         });
-        let mut pictures = HashMap::new();
-        let white = make_picture(&device, &queue, &picture_layout, (1, 1), &[255; 4]);
-        pictures.insert(0, white);
+        let pictures = Images::new(&device, &queue, &picture_layout);
         Self {
             pipelines,
             sampler,
@@ -328,7 +315,6 @@ impl Renderer {
             letters: Atlas::new(&device, wgpu::TextureFormat::R8Unorm, 1024, 4096),
             colored: Atlas::new(&device, wgpu::TextureFormat::Rgba8Unorm, 256, 4096),
             pictures,
-            image_version: 0,
             scene: None,
             planner: Planner::default(),
             encoded: Encoded::default(),
@@ -356,50 +342,14 @@ impl Renderer {
     /// window.
     pub fn apply(&mut self, command: &Command) {
         match command {
-            Command::UploadImage { id, width, height, rgba } => {
-                self.upload_image(*id, *width, *height, rgba);
+            Command::UploadImage { id, width, height, rgba } if id.value() != 0 => {
+                self.pictures.upload(id.value(), (*width, *height), rgba);
             }
             Command::RemoveImage(id) if id.value() != 0 => {
-                self.pictures.remove(&id.value());
+                self.pictures.remove(id.value());
             }
             _ => {}
         }
-    }
-
-    fn upload_image(&mut self, id: ImageId, width: u32, height: u32, rgba: &[u8]) {
-        let most = self.device.limits().max_texture_dimension_2d;
-        let bytes = u64::from(width) * u64::from(height) * 4;
-        if bytes == 0 || bytes != rgba.len() as u64 || id.value() == 0 {
-            return;
-        }
-        // Images are multiplied with their alpha, so transparent pixels do not leave a dark or
-        // colored edge when the image is scaled.
-        let (mut size, mut pixels) = ((width, height), Cow::Borrowed(rgba));
-        if rgba.as_chunks::<4>().0.iter().any(|p| p[3] != 255) {
-            for p in pixels.to_mut().as_chunks_mut::<4>().0 {
-                let a = u32::from(p[3]);
-                for c in &mut p[..3] {
-                    *c = ((u32::from(*c) * a + 127) / 255) as u8;
-                }
-            }
-        }
-        while size.0.max(size.1) > most {
-            let (smaller, data) = halved(size, &pixels);
-            (size, pixels) = (smaller, data.into());
-        }
-        self.image_version += 1;
-        // Films bring a picture of the same size again and again.
-        if let Some(p) = self.pictures.get_mut(&id.value())
-            && let Some(t) = p.texture.as_ref().filter(|t| (t.width(), t.height()) == size)
-        {
-            fill_picture(&self.queue, t, size, &pixels);
-            p.version = self.image_version;
-            return;
-        }
-        let mut picture =
-            make_picture(&self.device, &self.queue, &self.picture_layout, size, &pixels);
-        picture.version = self.image_version;
-        self.pictures.insert(id.value(), picture);
     }
 
     /// Shows a texture of the program around as an image, such as the picture of a game or of a
@@ -413,10 +363,7 @@ impl Renderer {
         if id.value() == 0 {
             return;
         }
-        self.image_version += 1;
-        let binding = bind_picture(&self.device, &self.picture_layout, view);
-        let picture = Picture { binding, texture: None, version: self.image_version };
-        self.pictures.insert(id.value(), picture);
+        self.pictures.set_texture(id.value(), view);
     }
 
     /// Hands out what was measured behind glass in an earlier frame. Give it to
@@ -479,6 +426,7 @@ impl Renderer {
         let px = |v: f32| ((v * scale).round() as u32).max(1);
         let window = (px(viewport.size.x), px(viewport.size.y));
         self.prepare_scene(window);
+        self.pictures.next_frame();
         let thrift = match self.quality {
             Quality::Auto => self.governor.thrift,
             Quality::Full => 0,
@@ -509,7 +457,7 @@ impl Renderer {
                 look: output.look,
                 scale,
                 thrift,
-                image_version: &|id| self.pictures.get(&id).map_or(0, |p| p.version),
+                image_version: &|id| self.pictures.get(id).map_or(0, |p| p.version),
             };
             let full = self.encoded.encode(&output.draws, &mut env).is_err();
             if !full || attempt == 5 {
@@ -656,6 +604,7 @@ impl Renderer {
         let mut encoder = self
             .device
             .create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("alovira") });
+        self.pictures.finish(&mut encoder);
         let timing = self.timer.as_ref().and_then(|t| t.results.free().map(|slot| (t, slot)));
         let stamp = |begin: bool, end: bool| {
             timing.map(|(t, _)| wgpu::RenderPassTimestampWrites {
@@ -757,6 +706,7 @@ impl Renderer {
             t.results.copy(slot, &mut encoder, &t.resolve, 16, counts);
         }
         self.queue.submit([encoder.finish()]);
+        self.pictures.submitted();
         self.measurements.submitted();
         if let Some(t) = &mut self.timer {
             t.results.submitted();
@@ -916,7 +866,7 @@ impl Brush<'_, '_> {
     fn item(&mut self, source: Source) {
         match source {
             Source::Shapes { first, count, image } => {
-                if image != 0 && !self.renderer.pictures.contains_key(&image) {
+                if image != 0 && self.renderer.pictures.get(image).is_none() {
                     return;
                 }
                 if let Some((_, end, old)) = &mut self.shapes
@@ -936,7 +886,7 @@ impl Brush<'_, '_> {
                 let (pipeline, behind) = match source {
                     // Its shader is never asked for a backdrop, but something has to be there.
                     Source::Solid(_) => {
-                        (&pipelines.solid, self.renderer.pictures.get(&0).map(|p| &p.binding))
+                        (&pipelines.solid, self.renderer.pictures.get(0).map(|p| &p.binding))
                     }
                     Source::Coated(_) => (&pipelines.coated, self.backdrop.map(|b| &b.binding)),
                     _ => (&pipelines.glass, self.backdrop.map(|b| &b.binding)),
@@ -959,7 +909,7 @@ impl Brush<'_, '_> {
             self.glass = false;
         }
         if self.picture != Some(image)
-            && let Some(p) = self.renderer.pictures.get(&image)
+            && let Some(p) = self.renderer.pictures.get(image)
         {
             self.pass.set_bind_group(1, &p.binding, &[]);
             self.picture = Some(image);
@@ -970,7 +920,7 @@ impl Brush<'_, '_> {
 
     /// Fills the area with the color behind everything.
     fn wipe(&mut self) {
-        let Some(white) = self.renderer.pictures.get(&0) else { return };
+        let Some(white) = self.renderer.pictures.get(0) else { return };
         self.pass.set_pipeline(&self.renderer.pipelines.wipe);
         self.pass.set_bind_group(0, self.glass_binding, &[]);
         self.pass.set_bind_group(1, &white.binding, &[]);
@@ -1238,80 +1188,6 @@ fn bind<'a, const N: usize, const M: usize>(
     })
 }
 
-fn bind_picture(
-    device: &wgpu::Device,
-    layout: &wgpu::BindGroupLayout,
-    view: &wgpu::TextureView,
-) -> wgpu::BindGroup {
-    device.create_bind_group(&wgpu::BindGroupDescriptor {
-        label: Some("alovira picture"),
-        layout,
-        entries: &[wgpu::BindGroupEntry {
-            binding: 0,
-            resource: wgpu::BindingResource::TextureView(view),
-        }],
-    })
-}
-
-/// Uploads an image together with smaller versions of it.
-fn make_picture(
-    device: &wgpu::Device,
-    queue: &wgpu::Queue,
-    layout: &wgpu::BindGroupLayout,
-    size: (u32, u32),
-    pixels: &[u8],
-) -> Picture {
-    let levels = size.0.max(size.1).ilog2() + 1;
-    let usage = wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST;
-    let format = wgpu::TextureFormat::Rgba8Unorm;
-    let texture = make_texture(device, "alovira image", size, levels, format, usage);
-    fill_picture(queue, &texture, size, pixels);
-    let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
-    Picture { binding: bind_picture(device, layout, &view), texture: Some(texture), version: 0 }
-}
-
-/// Writes an image and all smaller versions of it into a texture.
-fn fill_picture(queue: &wgpu::Queue, texture: &wgpu::Texture, mut size: (u32, u32), pixels: &[u8]) {
-    let (mut data, levels) = (Cow::Borrowed(pixels), texture.mip_level_count());
-    for level in 0..levels {
-        queue.write_texture(
-            wgpu::TexelCopyTextureInfo { mip_level: level, ..texture.as_image_copy() },
-            &data,
-            wgpu::TexelCopyBufferLayout {
-                offset: 0,
-                bytes_per_row: Some(size.0 * 4),
-                rows_per_image: None,
-            },
-            wgpu::Extent3d { width: size.0, height: size.1, depth_or_array_layers: 1 },
-        );
-        if level + 1 < levels {
-            let (smaller, pixels) = halved(size, &data);
-            (size, data) = (smaller, pixels.into());
-        }
-    }
-}
-
-/// An image at half its size, each pixel the mean of up to four.
-fn halved((w, h): (u32, u32), pixels: &[u8]) -> ((u32, u32), Vec<u8>) {
-    let (nw, nh) = ((w / 2).max(1), (h / 2).max(1));
-    let mut out = Vec::with_capacity((nw * nh * 4) as usize);
-    let row = |y: u32| pixels[(y * w * 4) as usize..][..(w * 4) as usize].as_chunks::<4>().0;
-    let mean = |a: [u8; 4], b: [u8; 4], c: [u8; 4], d: [u8; 4]| {
-        let sum = |i: usize| u32::from(a[i]) + u32::from(b[i]) + u32::from(c[i]) + u32::from(d[i]);
-        std::array::from_fn::<u8, 4, _>(|i| ((sum(i) + 2) / 4) as u8)
-    };
-    for y in 0..nh {
-        let (top, bottom) = (row(y * 2), row((y * 2 + 1).min(h - 1)));
-        if w == 1 {
-            out.extend(mean(top[0], top[0], bottom[0], bottom[0]));
-            continue;
-        }
-        let pairs = top.as_chunks::<2>().0.iter().zip(bottom.as_chunks::<2>().0);
-        out.extend(pairs.flat_map(|([a, b], [c, d])| mean(*a, *b, *c, *d)));
-    }
-    ((nw, nh), out)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1335,12 +1211,5 @@ mod tests {
         assert_eq!(g.thrift, 2);
         g.observe(5.0);
         assert_eq!(g.thrift, 1);
-    }
-
-    #[test]
-    fn smaller_images_keep_their_mean() {
-        let pixels = [0, 0, 0, 0, 100, 0, 0, 0, 0, 0, 0, 0, 100, 0, 0, 255];
-        assert_eq!(halved((2, 2), &pixels), ((1, 1), vec![50, 0, 0, 64]));
-        assert_eq!(halved((4, 1), &[8; 16]).0, (2, 1));
     }
 }

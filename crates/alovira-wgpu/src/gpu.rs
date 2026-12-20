@@ -124,8 +124,7 @@ impl Gpu {
             let surface = instance
                 .create_surface(window.clone())
                 .map_err(|e| GpuError::NoSurface(e.to_string()))?;
-            let card = card.filter(|_| power == Power::Screen);
-            let gpu = Self::open_card(&instance, Some(&surface), power, card).await?;
+            let gpu = Self::for_surface(&instance, &surface, power, card).await?;
             Ok((surface, gpu))
         };
         let first = open(quick).await;
@@ -140,6 +139,18 @@ impl Gpu {
             Err(_) if cfg!(windows) => open(Self::instance()).await,
             result => result,
         }
+    }
+
+    /// Opens a card to draw into a surface that exists. `card` is the one that the screen of its
+    /// window is connected to, if that is known.
+    pub async fn for_surface(
+        instance: &wgpu::Instance,
+        surface: &wgpu::Surface<'_>,
+        power: Power,
+        card: Option<Card>,
+    ) -> Result<Self, GpuError> {
+        let card = card.filter(|_| power == Power::Screen);
+        Self::open_card(instance, Some(surface), power, card).await
     }
 
     /// Opens a card that can show `surface`, when given.

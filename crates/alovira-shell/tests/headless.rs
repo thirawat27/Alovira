@@ -31,3 +31,28 @@ fn clicks_reach_the_program_and_the_picture_follows() {
     assert_eq!(picture.pixel(200, 0), None);
     assert_eq!(clicks, 1, "a fast click counts once");
 }
+
+#[test]
+fn text_is_readable_in_both_themes() {
+    let Ok(mut h) = Headless::new(200, 100, 1.0) else {
+        eprintln!("skipped, there is no graphics card");
+        return;
+    };
+    let mut nothing = |_: &mut Ui| {};
+    // Back and forth, as a switch in a program does it.
+    for dark in [false, true, false] {
+        h.ctx.theme.dark = dark;
+        h.step(&mut nothing, 0.02, []);
+        let [r, g, b, _] = h.picture().pixel(100, 50).expect("a pixel");
+        let paper = Color::hex(u32::from_be_bytes([0, r, g, b]));
+        let contrast = h.ctx.theme.content().text().contrast(paper);
+        assert!(contrast > 10.0, "{contrast} with dark: {dark}");
+    }
+    // A color that the program chose stays.
+    h.ctx.clear = Color::hex(0x336699);
+    h.ctx.theme.dark = true;
+    h.step(&mut nothing, 0.02, []);
+    let pixel = h.picture().pixel(100, 50).expect("a pixel");
+    let off = pixel.iter().zip([0x33, 0x66, 0x99, 255]).map(|(a, b)| a.abs_diff(b)).max();
+    assert!(off <= Some(1), "{pixel:?}");
+}
