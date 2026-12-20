@@ -1,0 +1,617 @@
+//! Text: finding fonts, shaping, wrapping, measuring and turning glyphs into pixels.
+
+use std::collections::HashMap;
+use std::sync::Arc;
+
+use cosmic_text::{
+    Attrs, Buffer, CacheKey, CacheKeyFlags, Ellipsize, EllipsizeHeightLimit, Family, FontSystem,
+    Metrics, Shaping, SwashCache, SwashContent, Wrap, fontdb,
+};
+
+use crate::geometry::{Rect, Vec2, rect, vec2};
+
+/// Thickness of letters.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[allow(missing_docs)]
+pub enum Weight {
+    Light,
+    #[default]
+    Regular,
+    Medium,
+    Semibold,
+    Bold,
+}
+
+impl Weight {
+    fn number(self) -> u16 {
+        match self {
+            Self::Light => 300,
+            Self::Regular => 400,
+            Self::Medium => 500,
+            Self::Semibold => 600,
+            Self::Bold => 700,
+        }
+    }
+}
+
+/// How text looks and what happens when it does not fit.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct TextStyle {
+    /// Font size in points.
+    pub size: f32,
+    /// Thickness of the letters.
+    pub weight: Weight,
+    /// Use a font whose letters all have the same width.
+    pub monospace: bool,
+    /// Height of a line as a multiple of the font size.
+    pub line_height: f32,
+    /// Most lines to show. Text that needs more ends in an ellipsis. Zero means no limit.
+    pub max_lines: usize,
+}
+
+impl TextStyle {
+    /// Regular text of a size in points.
+    pub const fn new(size: f32) -> Self {
+        Self { size, weight: Weight::Regular, monospace: false, line_height: 1.28, max_lines: 0 }
+    }
+
+    /// Changes the weight.
+    pub const fn weight(self, weight: Weight) -> Self {
+        Self { weight, ..self }
+    }
+
+    /// Switches to letters of equal width.
+    pub const fn monospace(self) -> Self {
+        Self { monospace: true, ..self }
+    }
+
+    /// Limits the text to some lines and ends it in an ellipsis.
+    pub const fn max_lines(self, max_lines: usize) -> Self {
+        Self { max_lines, ..self }
+    }
+}
+
+/// One glyph of a [`TextLayout`].
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Glyph {
+    /// Place on the baseline, relative to the top left corner of the layout.
+    pub position: Vec2,
+    /// Font size in points.
+    pub size: f32,
+    font: fontdb::ID,
+    index: u16,
+    weight: fontdb::Weight,
+    flags: CacheKeyFlags,
+}
+
+/// Identifies the pixels of a glyph at one size and sub-pixel offset.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct GlyphKey(CacheKey);
+
+impl Glyph {
+    /// Key of the pixels of this glyph, and the whole pixel they are placed at, when the
+    /// layout is drawn at `origin` in physical pixels.
+    pub fn place(&self, origin: Vec2, scale: f32) -> (GlyphKey, [i32; 2]) {
+        // Baselines sit on whole pixels, so rows of text are equally sharp.
+        let p = (origin.x + self.position.x * scale, (origin.y + self.position.y * scale).round());
+        let (key, x, y) =
+            CacheKey::new(self.font, self.index, self.size * scale, p, self.weight, self.flags);
+        (GlyphKey(key), [x, y])
+    }
+
+    /// Key of the pixels of this glyph on a whole pixel.
+    pub fn key(&self, scale: f32) -> GlyphKey {
+        let size = self.size * scale;
+        GlyphKey(CacheKey::new(self.font, self.index, size, (0.0, 0.0), self.weight, self.flags).0)
+    }
+}
+
+/// Pixels of a glyph.
+#[derive(Clone, Debug, PartialEq)]
+pub struct GlyphImage {
+    /// Width in pixels.
+    pub width: u32,
+    /// Height in pixels.
+    pub height: u32,
+    /// Offset from the glyph position to the left edge, in pixels.
+    pub left: i32,
+    /// Offset from the baseline up to the top edge, in pixels.
+    pub top: i32,
+    /// Whether the glyph brings its own colors, such as an emoji.
+    pub colored: bool,
+    /// Coverage with 1 byte per pixel, or RGBA with 4 when `colored`.
+    pub data: Vec<u8>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Cluster {
+    start: usize,
+    end: usize,
+    x: f32,
+    width: f32,
+    rtl: bool,
+}
+
+/// One line of a [`TextLayout`].
+#[derive(Clone, Debug, PartialEq)]
+pub struct TextLine {
+    /// Byte where the line starts in the text.
+    pub start: usize,
+    /// Byte where the line ends, without its line break.
+    pub end: usize,
+    /// Area of the line, relative to the layout.
+    pub rect: Rect,
+    clusters: Vec<Cluster>,
+}
+
+impl TextLine {
+    fn x_of(&self, index: usize) -> f32 {
+        for c in &self.clusters {
+            if index >= c.start && index < c.end {
+                // Characters that share a glyph divide its width.
+                let t = (index - c.start) as f32 / (c.end - c.start) as f32;
+                return c.x + c.width * if c.rtl { 1.0 - t } else { t };
+            }
+        }
+        match self.clusters.iter().max_by_key(|c| c.end) {
+            Some(c) if index >= c.end && !c.rtl => c.x + c.width,
+            Some(c) if index >= c.end => c.x,
+            _ => 0.0,
+        }
+    }
+}
+
+/// Shaped and wrapped text, ready to measure and draw.
+#[derive(Clone, Debug, PartialEq)]
+pub struct TextLayout {
+    /// Size of the whole text in points.
+    pub size: Vec2,
+    /// Lines from top to bottom. Never empty.
+    pub lines: Vec<TextLine>,
+    /// Glyphs in drawing order.
+    pub glyphs: Vec<Glyph>,
+    text: String,
+}
+
+impl TextLayout {
+    /// The text that was laid out.
+    pub fn text(&self) -> &str {
+        &self.text
+    }
+
+    /// Which line shows the caret at a byte of the text.
+    pub fn line_of(&self, index: usize) -> usize {
+        self.lines.iter().rposition(|l| l.start <= index).unwrap_or(0)
+    }
+
+    /// Where the caret at a byte of the text stands. The rectangle has no width.
+    pub fn caret(&self, index: usize) -> Rect {
+        let line = &self.lines[self.line_of(index)];
+        rect(line.x_of(index.min(line.end)), line.rect.min.y, 0.0, line.rect.height())
+    }
+
+    /// The byte of the caret position closest to a point.
+    pub fn index_at(&self, p: Vec2) -> usize {
+        let last = self.lines.len() - 1;
+        let row = self.lines.iter().position(|l| p.y < l.rect.max.y).unwrap_or(last);
+        self.index_in_line(row, p.x)
+    }
+
+    /// The byte of the caret position in a line closest to `x`.
+    pub fn index_in_line(&self, row: usize, x: f32) -> usize {
+        use unicode_segmentation::UnicodeSegmentation;
+        let line = &self.lines[row.min(self.lines.len() - 1)];
+        let part = &self.text[line.start..line.end];
+        let mut best = (line.start, f32::INFINITY);
+        let stops = part.grapheme_indices(true).map(|(i, _)| i).chain([part.len()]);
+        for i in stops.map(|i| i + line.start) {
+            let d = (line.x_of(i) - x).abs();
+            if d < best.1 {
+                best = (i, d);
+            }
+        }
+        best.0
+    }
+
+    /// Areas covered by the text between two bytes.
+    pub fn selection(&self, from: usize, to: usize) -> Vec<Rect> {
+        let (from, to) = (from.min(to), from.max(to));
+        let mut areas: Vec<Rect> = Vec::new();
+        for line in &self.lines {
+            let first = areas.len();
+            for c in &line.clusters {
+                let (s, e) = (c.start.max(from), c.end.min(to));
+                if s >= e {
+                    continue;
+                }
+                let len = (c.end - c.start) as f32;
+                let (a, b) = ((s - c.start) as f32 / len, (e - c.start) as f32 / len);
+                let (a, b) = if c.rtl { (1.0 - b, 1.0 - a) } else { (a, b) };
+                let r =
+                    rect(c.x + c.width * a, line.rect.min.y, c.width * (b - a), line.rect.height());
+                match areas[first..].last_mut() {
+                    Some(l) if (l.max.x - r.min.x).abs() < 0.01 => l.max.x = r.max.x,
+                    Some(l) if (l.min.x - r.max.x).abs() < 0.01 => l.min.x = r.min.x,
+                    _ => areas.push(r),
+                }
+            }
+            // A selected line break shows as a narrow block.
+            if from <= line.end && to > line.end && areas.len() == first {
+                areas.push(rect(line.x_of(line.end), line.rect.min.y, 4.0, line.rect.height()));
+            }
+        }
+        areas
+    }
+}
+
+#[derive(PartialEq, Eq, Hash)]
+struct LayoutKey {
+    text: String,
+    size: u32,
+    weight: Weight,
+    monospace: bool,
+    line_height: u32,
+    max_lines: usize,
+    width: Option<u32>,
+}
+
+struct Cached {
+    layout: Arc<TextLayout>,
+    used: u64,
+    time: f64,
+}
+
+/// Finds fonts, shapes text and remembers the result.
+pub struct TextEngine {
+    fonts: FontSystem,
+    raster: SwashCache,
+    cache: HashMap<LayoutKey, Cached>,
+    /// Physical pixels per point.
+    pixels: f32,
+    family: Option<String>,
+    mono_family: Option<String>,
+    frame: u64,
+    now: f64,
+    retention: (u64, f64),
+}
+
+impl Default for TextEngine {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl TextEngine {
+    /// Interface fonts to look for, the best first.
+    const FAMILIES: &[&str] = if cfg!(target_os = "macos") || cfg!(target_os = "ios") {
+        &[".SF NS", "SF Pro Text", "Helvetica Neue"]
+    } else if cfg!(target_os = "windows") {
+        &["Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI"]
+    } else {
+        &["Inter", "Cantarell", "Ubuntu", "Roboto", "Noto Sans", "DejaVu Sans"]
+    };
+    const MONO_FAMILIES: &[&str] = &[
+        "SF Mono",
+        "Menlo",
+        "Cascadia Mono",
+        "Consolas",
+        "JetBrains Mono",
+        "Noto Sans Mono",
+        "DejaVu Sans Mono",
+    ];
+
+    /// An engine with the fonts of the system.
+    pub fn new() -> Self {
+        Self::with_fonts(FontSystem::new())
+    }
+
+    /// An engine that only knows the given font files, for the same result on every machine.
+    pub fn from_fonts(files: impl IntoIterator<Item = Vec<u8>>) -> Self {
+        let files = files.into_iter().map(|f| fontdb::Source::Binary(Arc::new(f)));
+        let mut db = fontdb::Database::new();
+        files.for_each(|f| {
+            db.load_font_source(f);
+        });
+        Self::with_fonts(FontSystem::new_with_locale_and_db("en-US".into(), db))
+    }
+
+    fn with_fonts(fonts: FontSystem) -> Self {
+        let mut engine = Self {
+            fonts,
+            raster: SwashCache::new(),
+            cache: HashMap::new(),
+            family: None,
+            mono_family: None,
+            pixels: 1.0,
+            frame: 0,
+            now: 0.0,
+            retention: (240, 30.0),
+        };
+        engine.family = engine.first_installed(Self::FAMILIES);
+        engine.mono_family = engine.first_installed(Self::MONO_FAMILIES);
+        engine
+    }
+
+    fn first_installed(&self, names: &[&str]) -> Option<String> {
+        let has =
+            |name: &str| self.fonts.db().faces().any(|f| f.families.iter().any(|(n, _)| n == name));
+        names.iter().find(|n| has(n)).map(|n| n.to_string())
+    }
+
+    /// Adds a font file and returns the names of its families.
+    pub fn add_font(&mut self, file: Vec<u8>) -> Vec<String> {
+        let db = self.fonts.db_mut();
+        let ids = db.load_font_source(fontdb::Source::Binary(Arc::new(file)));
+        let mut names: Vec<String> = ids
+            .iter()
+            .filter_map(|id| db.face(*id))
+            .flat_map(|f| f.families.iter().map(|(n, _)| n.clone()))
+            .collect();
+        names.sort();
+        names.dedup();
+        self.cache.clear();
+        names
+    }
+
+    /// Family used for text, or `None` for the default of the font database.
+    pub fn family(&self) -> Option<&str> {
+        self.family.as_deref()
+    }
+
+    /// Switches to another font family.
+    pub fn set_family(&mut self, name: impl Into<String>) {
+        self.family = Some(name.into());
+        self.cache.clear();
+    }
+
+    /// Keeps unused layouts for this many frames and seconds, whichever is longer.
+    pub fn set_retention(&mut self, frames: u64, seconds: f64) {
+        self.retention = (frames, seconds);
+    }
+
+    /// Starts a frame at `now` seconds and drops layouts that were not used for long. Lines
+    /// are a whole number of physical pixels high, so `pixels_per_point` is needed too.
+    pub fn begin_frame(&mut self, now: f64, pixels_per_point: f32) {
+        if self.pixels != pixels_per_point && pixels_per_point > 0.0 {
+            self.pixels = pixels_per_point;
+            self.cache.clear();
+        }
+        self.frame += 1;
+        self.now = now;
+        if self.frame.is_multiple_of(64) {
+            let (frame, (frames, seconds)) = (self.frame, self.retention);
+            self.cache.retain(|_, c| frame - c.used <= frames || now - c.time <= seconds);
+        }
+    }
+
+    /// Number of remembered layouts.
+    pub fn cached_layouts(&self) -> usize {
+        self.cache.len()
+    }
+
+    /// Lays out text, wrapped at `width` points when given.
+    pub fn layout(&mut self, text: &str, style: &TextStyle, width: Option<f32>) -> Arc<TextLayout> {
+        let width = width.filter(|w| w.is_finite()).map(|w| w.max(1.0));
+        let key = LayoutKey {
+            text: text.to_owned(),
+            size: style.size.to_bits(),
+            weight: style.weight,
+            monospace: style.monospace,
+            line_height: style.line_height.to_bits(),
+            max_lines: style.max_lines,
+            width: width.map(f32::to_bits),
+        };
+        if let Some(c) = self.cache.get_mut(&key) {
+            (c.used, c.time) = (self.frame, self.now);
+            return c.layout.clone();
+        }
+        let layout = Arc::new(self.shape(text, style, width));
+        let cached = Cached { layout: layout.clone(), used: self.frame, time: self.now };
+        self.cache.insert(key, cached);
+        layout
+    }
+
+    fn shape(&mut self, text: &str, style: &TextStyle, width: Option<f32>) -> TextLayout {
+        // The shaper does not accept a size of zero.
+        let size = if style.size.is_finite() { style.size.clamp(0.5, 2000.0) } else { 14.0 };
+        let row = (size * style.line_height * self.pixels).round().max(1.0) / self.pixels;
+        let family = match (style.monospace, &self.family, &self.mono_family) {
+            (true, _, Some(name)) | (false, Some(name), _) => Family::Name(name),
+            (true, ..) => Family::Monospace,
+            (false, ..) => Family::SansSerif,
+        };
+        let attrs = Attrs::new().family(family).weight(fontdb::Weight(style.weight.number()));
+
+        let mut buffer = Buffer::new(&mut self.fonts, Metrics::new(size, row));
+        buffer.set_wrap(if width.is_some() { Wrap::WordOrGlyph } else { Wrap::None });
+        if style.max_lines > 0 {
+            let limit = EllipsizeHeightLimit::Lines(style.max_lines);
+            buffer.set_ellipsize(Ellipsize::End(limit));
+        }
+        buffer.set_size(width, None);
+        buffer.set_text(text, &attrs, Shaping::Advanced, None);
+        buffer.shape_until_scroll(&mut self.fonts, false);
+
+        let mut starts = Vec::with_capacity(buffer.lines.len());
+        let mut at = 0;
+        for line in &buffer.lines {
+            starts.push(at);
+            at += line.text().len() + line.ending().as_str().len();
+        }
+
+        let mut out = TextLayout {
+            size: Vec2::ZERO,
+            lines: Vec::new(),
+            glyphs: Vec::new(),
+            text: text.to_owned(),
+        };
+        for run in buffer.layout_runs() {
+            let base = starts[run.line_i];
+            let mut clusters: Vec<Cluster> = Vec::with_capacity(run.glyphs.len());
+            for g in run.glyphs {
+                out.glyphs.push(Glyph {
+                    position: vec2(
+                        g.x + g.font_size * g.x_offset,
+                        run.line_y + g.y - g.font_size * g.y_offset,
+                    ),
+                    size: g.font_size,
+                    font: g.font_id,
+                    index: g.glyph_id,
+                    weight: g.font_weight,
+                    flags: g.cache_key_flags,
+                });
+                let (start, end) = (base + g.start, base + g.end);
+                match clusters.last_mut() {
+                    // Marks above and below a letter belong to the same cluster.
+                    Some(c) if c.start == start && c.end == end => {
+                        let right = (c.x + c.width).max(g.x + g.w);
+                        c.x = c.x.min(g.x);
+                        c.width = right - c.x;
+                    }
+                    _ if end > start => clusters.push(Cluster {
+                        start,
+                        end,
+                        x: g.x,
+                        width: g.w,
+                        rtl: g.level.is_rtl(),
+                    }),
+                    _ => {}
+                }
+            }
+            let start = clusters.iter().map(|c| c.start).min().unwrap_or(base);
+            let end = clusters.iter().map(|c| c.end).max().unwrap_or(base);
+            out.size = out.size.max(vec2(run.line_w, run.line_top + run.line_height));
+            out.lines.push(TextLine {
+                start,
+                end,
+                rect: rect(0.0, run.line_top, run.line_w, run.line_height),
+                clusters,
+            });
+        }
+        // Text that is empty or ends in a line break still has a line for the caret.
+        let ends_open =
+            text.ends_with('\n') && out.lines.last().is_none_or(|l| l.start < text.len());
+        if out.lines.is_empty() || (ends_open && style.max_lines == 0) {
+            let y = out.size.y;
+            let end = text.len();
+            let area = rect(0.0, y, 0.0, row);
+            out.lines.push(TextLine { start: end, end, rect: area, clusters: Vec::new() });
+            out.size.y = y + row;
+        }
+        out
+    }
+
+    /// Draws one glyph into pixels. `None` for glyphs without any, such as a space.
+    pub fn rasterize(&mut self, key: GlyphKey) -> Option<GlyphImage> {
+        let image = self.raster.get_image_uncached(&mut self.fonts, key.0)?;
+        let (width, height) = (image.placement.width, image.placement.height);
+        if width == 0 || height == 0 {
+            return None;
+        }
+        let (colored, data) = match image.content {
+            SwashContent::Mask => (false, image.data),
+            SwashContent::Color => (true, image.data),
+            // Coverage per color channel is averaged: glass behind text has no fixed color
+            // that sub-pixel rendering could rely on.
+            SwashContent::SubpixelMask => {
+                let gray = |p: &[u8]| ((p[0] as u16 + p[1] as u16 + p[2] as u16) / 3) as u8;
+                (false, image.data.as_chunks::<4>().0.iter().map(|p| gray(p)).collect())
+            }
+        };
+        let (left, top) = (image.placement.left, image.placement.top);
+        Some(GlyphImage { width, height, left, top, colored, data })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const BODY: TextStyle = TextStyle::new(14.0);
+
+    #[test]
+    fn wraps_and_measures() {
+        let mut t = TextEngine::new();
+        let one = t.layout("The quick brown fox jumps", &BODY, None);
+        assert_eq!(one.lines.len(), 1);
+        assert!(one.size.x > 100.0 && one.size.x < 250.0, "{:?}", one.size);
+        let many = t.layout("The quick brown fox jumps", &BODY, Some(60.0));
+        assert!(many.lines.len() >= 3);
+        assert!(many.size.x <= 60.5);
+        assert!((many.size.y - many.lines.len() as f32 * 18.0).abs() < 0.1);
+    }
+
+    #[test]
+    fn caret_and_hit_agree() {
+        let mut t = TextEngine::new();
+        for text in ["Hello world", "one\ntwo\n", "สวัสดีครับ ที่นี่", "a\u{1F468}\u{200D}\u{1F469}b", ""]
+        {
+            let l = t.layout(text, &BODY, None);
+            use unicode_segmentation::UnicodeSegmentation;
+            for i in text.grapheme_indices(true).map(|(i, _)| i).chain([text.len()]) {
+                let c = l.caret(i);
+                assert_eq!(l.index_at(c.center()), i, "{text:?} at {i}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_final_line_break_opens_one_line() {
+        let mut t = TextEngine::new();
+        assert_eq!(t.layout("a", &BODY, None).lines.len(), 1);
+        assert_eq!(t.layout("a\n", &BODY, None).lines.len(), 2);
+        assert_eq!(t.layout("a\n\n", &BODY, None).lines.len(), 3);
+        assert_eq!(t.layout("", &BODY, None).lines.len(), 1);
+        assert_eq!(t.layout("a\r\nb", &BODY, None).lines[1].start, 3);
+    }
+
+    #[test]
+    fn long_text_ends_in_an_ellipsis() {
+        let mut t = TextEngine::new();
+        let l = t.layout(&"word ".repeat(50), &BODY.max_lines(1), Some(100.0));
+        assert_eq!(l.lines.len(), 1);
+        assert!(l.size.x <= 100.5);
+    }
+
+    #[test]
+    fn selection_covers_the_text() {
+        let mut t = TextEngine::new();
+        let l = t.layout("Hello world", &BODY, None);
+        let all = l.selection(0, 11);
+        assert_eq!(all.len(), 1);
+        assert!((all[0].width() - l.size.x).abs() < 0.5);
+        assert_eq!(l.selection(5, 0), l.selection(0, 5));
+        assert!(l.selection(3, 3).is_empty());
+    }
+
+    #[test]
+    fn layouts_are_kept_while_used_and_dropped_later() {
+        let mut t = TextEngine::new();
+        let a = t.layout("kept", &BODY, None);
+        assert!(Arc::ptr_eq(&a, &t.layout("kept", &BODY, None)));
+        for i in 0..400 {
+            t.begin_frame(i as f64, 1.0);
+        }
+        assert_eq!(t.cached_layouts(), 0);
+    }
+
+    #[test]
+    fn glyphs_have_pixels() {
+        let mut t = TextEngine::new();
+        let l = t.layout("g ", &BODY, None);
+        let (key, _) = l.glyphs[0].place(vec2(10.3, 20.0), 2.0);
+        let image = t.rasterize(key).unwrap();
+        assert_eq!(image.data.len(), (image.width * image.height) as usize);
+        assert!(image.data.iter().any(|v| *v > 200));
+        let (space, _) = l.glyphs[1].place(Vec2::ZERO, 2.0);
+        assert!(t.rasterize(space).is_none());
+    }
+
+    #[test]
+    fn odd_sizes_do_not_panic() {
+        let mut t = TextEngine::new();
+        for size in [0.0, -3.0, f32::NAN, 1e9] {
+            t.layout("x", &TextStyle::new(size), Some(-1.0));
+        }
+    }
+}

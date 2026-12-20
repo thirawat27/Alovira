@@ -1,0 +1,122 @@
+//! System settings. The ones for appearance change the showcase itself.
+
+use alovira::prelude::*;
+
+use crate::shell::over_wallpaper;
+
+/// The app.
+pub struct Settings {
+    name: String,
+    password: String,
+    about: String,
+    airplane: bool,
+    wifi: bool,
+    bluetooth: bool,
+    volume: f32,
+    alerts: usize,
+    badges: bool,
+    copies: u32,
+    line: f32,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            name: "Nok".into(),
+            password: "a long secret".into(),
+            about: "Photographer and cyclist.\nLives by the river.".into(),
+            airplane: false,
+            wifi: true,
+            bluetooth: true,
+            volume: 0.6,
+            alerts: 0,
+            badges: true,
+            copies: 3,
+            line: 42.0,
+        }
+    }
+}
+
+impl Settings {
+    /// Shows the app.
+    pub fn ui(&mut self, ui: &mut Ui) {
+        over_wallpaper(ui, |ui| {
+            ui.section("Account", |ui| {
+                let width = ((ui.available_width() - ui.spacing) * 0.5).min(260.0);
+                ui.row(|ui| {
+                    let name = TextField::new("Name", &mut self.name).icon(Icon::User);
+                    ui.add(name.width(width));
+                    let secret = TextField::new("Password", &mut self.password).password();
+                    ui.add(secret.icon(Icon::Lock).width(width));
+                });
+                ui.add(TextField::new("About you", &mut self.about).rows(3));
+            });
+            ui.section("Connections", |ui| self.connections(ui));
+            ui.section("Appearance", appearance);
+            ui.section("Notifications", |ui| {
+                ui.row(|ui| {
+                    ui.spacing = 22.0;
+                    for (i, name) in ["Banners", "Sounds", "None"].into_iter().enumerate() {
+                        ui.radio(name, &mut self.alerts, i);
+                    }
+                });
+                ui.checkbox("Show badges on icons", &mut self.badges);
+            });
+            ui.section("Printing", |ui| {
+                ui.setting("Copies", |ui| {
+                    ui.label(self.copies.to_string());
+                    ui.stepper("Copies", &mut self.copies, 1..=10);
+                });
+                ui.separator();
+                ui.setting("Line height (drag sideways)", |ui| {
+                    let line = DragValue::new("Line height", &mut self.line);
+                    ui.add(line.speed(0.5).range(0.0..=100.0).suffix(" pt"));
+                });
+            });
+        });
+    }
+
+    fn connections(&mut self, ui: &mut Ui) {
+        let row = |title, icon, color| Setting::new(title).icon(icon, color);
+        row("Airplane Mode", Icon::Airplane, Color::ORANGE)
+            .show(ui, |ui| ui.toggle("", &mut self.airplane));
+        ui.separator();
+        ui.enabled(!self.airplane, |ui| {
+            row("Wi-Fi", Icon::Wifi, Color::BLUE).show(ui, |ui| ui.toggle("", &mut self.wifi));
+            ui.separator();
+            row("Bluetooth", Icon::Bluetooth, Color::INDIGO)
+                .show(ui, |ui| ui.toggle("", &mut self.bluetooth));
+        });
+        ui.separator();
+        row("Volume", Icon::Speaker, Color::PINK).show(ui, |ui| {
+            ui.add(Slider::new("", &mut self.volume, 0.0..=1.0).width(180.0).tint(Color::PINK))
+        });
+    }
+}
+
+fn appearance(ui: &mut Ui) {
+    let mut accent = ui.ctx.theme.accent;
+    ui.setting("Accent color", |ui| ui.color_picker("", &mut accent));
+    ui.ctx.theme.accent = accent;
+    ui.separator();
+    let mut size = ui.ctx.theme.body_size;
+    ui.setting("Text size", |ui| {
+        ui.label(format!("{size:.0}"));
+        ui.stepper("", &mut size, 11.0..=18.0)
+    });
+    ui.ctx.theme.body_size = size;
+    let t = &ui.ctx.theme;
+    let mut on = [t.reduce_transparency, t.reduce_motion, t.increase_contrast, t.adaptive];
+    let names = [
+        "Reduce transparency",
+        "Reduce motion",
+        "Increase contrast",
+        "Adapt glass to what is below",
+    ];
+    for (name, on) in names.into_iter().zip(&mut on) {
+        ui.separator();
+        ui.setting(name, |ui| ui.toggle("", on));
+    }
+    let t = &mut ui.ctx.theme;
+    [t.reduce_transparency, t.reduce_motion, t.increase_contrast, t.adaptive] = on;
+}

@@ -1,0 +1,168 @@
+//! Runs a program without a window.
+
+use std::time::Instant;
+
+use alovira_core::context::{Command, FrameOutput, Repaint, Viewport};
+use alovira_core::input::Event;
+use alovira_core::{Context, TextEngine, vec2};
+use alovira_wgpu::{Gpu, GpuError, Power, Quality, Renderer, Stats, read_pixels, wgpu};
+
+use crate::Program;
+
+/// Pixels of a frame: 8 bit RGBA, row by row from the top.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Picture {
+    /// Width in pixels.
+    pub width: u32,
+    /// Height in pixels.
+    pub height: u32,
+    /// The pixels.
+    pub rgba: Vec<u8>,
+}
+
+impl Picture {
+    /// Color of one pixel, or `None` outside.
+    pub fn pixel(&self, x: u32, y: u32) -> Option<[u8; 4]> {
+        if x >= self.width || y >= self.height {
+            return None;
+        }
+        let at = (y as usize * self.width as usize + x as usize) * 4;
+        self.rgba.get(at..at + 4)?.try_into().ok()
+    }
+}
+
+/// Runs a program with a simulated clock, for tests and pictures.
+pub struct Headless {
+    /// State of the interface.
+    pub ctx: Context,
+    /// Draws the frames.
+    pub renderer: Renderer,
+    /// Commands for the window that nobody carried out.
+    pub commands: Vec<Command>,
+    /// What the last frame took.
+    pub stats: Stats,
+    gpu: Gpu,
+    target: wgpu::Texture,
+    viewport: Viewport,
+    time: f64,
+    repaint: Repaint,
+    /// What the last frame returned.
+    pub output: Option<FrameOutput>,
+}
+
+impl Headless {
+    const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
+
+    /// Prepares pictures of this size in pixels, with `scale` pixels per point.
+    pub fn new(width: u32, height: u32, scale: f32) -> Result<Self, GpuError> {
+        let instance = Gpu::instance();
+        let gpu = pollster::block_on(Gpu::open(&instance, None, Power::Low))?;
+        let mut renderer = Renderer::new(&gpu.device, &gpu.queue, Self::FORMAT);
+        renderer.quality = Quality::Full;
+        let target = Self::target(&gpu, width, height);
+        Ok(Self {
+            ctx: Context::new(TextEngine::new()),
+            renderer,
+            commands: Vec::new(),
+            stats: Stats::default(),
+            gpu,
+            target,
+            viewport: Viewport {
+                size: vec2(width as f32, height as f32) / scale,
+                pixels_per_point: scale,
+            },
+            time: 0.0,
+            repaint: Repaint::Now,
+            output: None,
+        })
+    }
+
+    fn target(gpu: &Gpu, width: u32, height: u32) -> wgpu::Texture {
+        gpu.device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("alovira picture"),
+            size: wgpu::Extent3d { width, height, depth_or_array_layers: 1 },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: Self::FORMAT,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+            view_formats: &[],
+            texture_binding_view_dimension: None,
+        })
+    }
+
+    /// Changes the size, as when a window is resized.
+    pub fn resize(&mut self, width: u32, height: u32, scale: f32) {
+        self.target = Self::target(&self.gpu, width, height);
+        let size = vec2(width as f32, height as f32) / scale;
+        self.viewport = Viewport { size, pixels_per_point: scale };
+    }
+
+    /// Name of the graphics card and how it is used.
+    pub fn describe(&self) -> String {
+        let info = self.gpu.adapter.get_info();
+        format!("{} ({})", info.name, info.backend)
+    }
+
+    /// Runs one frame `dt` seconds after the last one.
+    pub fn step(
+        &mut self,
+        program: &mut impl Program,
+        dt: f64,
+        events: impl IntoIterator<Item = Event>,
+    ) {
+        self.time += dt;
+        let start = Instant::now();
+        let out = self.ctx.run(self.viewport, self.time, events, |ctx| {
+            alovira_widgets::run(ctx, |ui| program.ui(ui))
+        });
+        let ui_time = start.elapsed();
+        out.commands.iter().for_each(|c| self.renderer.apply(c));
+        let view = self.target.create_view(&wgpu::TextureViewDescriptor::default());
+        self.stats = self.renderer.render(&view, self.viewport, &out, &mut self.ctx.text);
+        let encode_time = start.elapsed() - ui_time;
+        // Waiting makes every run the same.
+        _ = self.gpu.device.poll(wgpu::PollType::wait_indefinitely());
+        self.repaint = out.repaint;
+        let mut changed = false;
+        self.renderer.take_measurements(|id, m| changed |= self.ctx.set_measurement(id, m));
+        if changed {
+            self.repaint = Repaint::Now;
+        }
+        crate::host::record(&mut self.ctx.performance, ui_time, encode_time, dt, self.stats);
+        self.commands.extend(
+            out.commands
+                .iter()
+                .filter(|c| !matches!(c, Command::UploadImage { .. } | Command::RemoveImage(_)))
+                .cloned(),
+        );
+        self.output = Some(out);
+    }
+
+    /// Runs frames until nothing moves any more, at most for `seconds` of simulated time.
+    /// Returns whether everything came to rest.
+    pub fn settle(&mut self, program: &mut impl Program, seconds: f64) -> bool {
+        let end = self.time + seconds;
+        let mut calm = 0;
+        while calm < 6 {
+            if self.time >= end {
+                return false;
+            }
+            self.step(program, 1.0 / 60.0, []);
+            calm = if self.repaint == Repaint::Now { 0 } else { calm + 1 };
+        }
+        true
+    }
+
+    /// When the program wants its next frame.
+    pub fn repaint(&self) -> Repaint {
+        self.repaint
+    }
+
+    /// Reads the pixels of the last frame.
+    pub fn picture(&self) -> Picture {
+        let (width, height) = (self.target.width(), self.target.height());
+        let rgba = read_pixels(&self.gpu.device, &self.gpu.queue, &self.target);
+        Picture { width, height, rgba: rgba.unwrap_or_default() }
+    }
+}

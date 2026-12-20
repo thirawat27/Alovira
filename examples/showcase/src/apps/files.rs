@@ -1,0 +1,197 @@
+//! A file browser with a hundred thousand files, and a spreadsheet.
+
+use alovira::prelude::*;
+
+use crate::shell::DOCK;
+
+const COUNT: usize = 100_000;
+const KINDS: [(&str, Icon); 4] = [
+    ("Document", Icon::Document),
+    ("Picture", Icon::Photo),
+    ("Song", Icon::Music),
+    ("Code", Icon::Code),
+];
+
+/// The app.
+pub struct Files {
+    view: usize,
+    sort: usize,
+    selected: usize,
+    history: Vec<usize>,
+    updating: bool,
+}
+
+impl Default for Files {
+    fn default() -> Self {
+        Self { view: 0, sort: 0, selected: 3, history: Vec::new(), updating: false }
+    }
+}
+
+fn kind(i: usize) -> (&'static str, Icon) {
+    KINDS[(i * 7 + i / 5) % KINDS.len()]
+}
+
+fn size(i: usize) -> String {
+    format!("{} KB", (i * 7919) % 9000 + 12)
+}
+
+impl Files {
+    /// Shows the app.
+    pub fn ui(&mut self, ui: &mut Ui) {
+        ui.padded(Insets { left: 24.0, top: 20.0, right: 24.0, bottom: 0.0 }, |ui| {
+            ui.spacing = 14.0;
+            ui.row(|ui| {
+                ui.heading("Files");
+                ui.segmented(&mut self.view, &["List", "Sheet"]);
+                ui.row_right(|ui| {
+                    ui.combo_sized("Sort", &mut self.sort, &["Newest", "Oldest"], 130.0);
+                    let back = ui.enabled(!self.history.is_empty(), |ui| {
+                        ui.add(Button::icon_only(Icon::ChevronLeft)).tooltip(ui, "Back")
+                    });
+                    if back.clicked()
+                        && let Some(i) = self.history.pop()
+                    {
+                        self.selected = i;
+                    }
+                });
+            });
+            if self.view == 1 {
+                sheet(ui);
+                return;
+            }
+            let area = ui.available();
+            // A narrow window only has room for the list.
+            let side = if area.width() > 640.0 { 250.0 } else { -18.0 };
+            let list = Rect::from_min_max(area.min, area.max - vec2(side + 18.0, 0.0));
+            let info = Rect::from_min_max(vec2(area.max.x - side, area.min.y), area.max);
+            ui.at(Id::new("files"), list, |ui| self.list(ui));
+            if side > 0.0 {
+                ui.at(Id::new("details"), info, |ui| {
+                    Scroll::vertical().insets(0.0, DOCK).show(ui, |ui| self.details(ui));
+                });
+            }
+        });
+    }
+
+    fn list(&mut self, ui: &mut Ui) {
+        ui.spacing = 0.0;
+        let newest = self.sort == 0;
+        Scroll::vertical().insets(0.0, DOCK).fade(0.0, 30.0).show_rows(
+            ui,
+            38.0,
+            COUNT,
+            |ui, rows| {
+                for row in rows {
+                    let i = if newest { COUNT - row } else { row + 1 };
+                    let id = ui.name(("file", i));
+                    let r =
+                        ui.allocate_response(id, vec2(ui.available_width(), 38.0), Sense::Click);
+                    let name = format!("Scan {i}");
+                    let layout = ui.layout_text(&name, &ui.ctx.theme.body(), None);
+                    let size = ui.layout_text(&size(i), &ui.ctx.theme.body().monospace(), None);
+                    let (s, accent) = (ui.surface, ui.ctx.theme.accent);
+                    let on = i == self.selected;
+                    let fill = if on {
+                        accent
+                    } else if r.hovered {
+                        s.strong_fill()
+                    } else {
+                        s.fill().fade(if row % 2 == 0 { 0.8 } else { 0.0 })
+                    };
+                    let (ink, soft) =
+                        if on { (Color::WHITE, Color::WHITE) } else { (s.text(), s.secondary()) };
+                    let y = r.rect.center().y;
+                    let mut painter = ui.painter();
+                    painter.fill(r.rect, 10.0, fill);
+                    painter.icon(vec2(r.rect.min.x + 22.0, y), 18.0, kind(i).1, ink);
+                    painter.text(vec2(r.rect.min.x + 44.0, y - layout.size.y * 0.5), &layout, ink);
+                    let x = r.rect.max.x - 18.0 - size.size.x;
+                    painter.text(vec2(x, y - size.size.y * 0.5), &size, soft);
+                    ui.describe(|| {
+                        let node =
+                            alovira::AccessNode::new(id, alovira::Role::ListItem, r.rect, name);
+                        node.selected(on)
+                    });
+                    if r.clicked && !on {
+                        self.history.push(self.selected);
+                        self.selected = i;
+                    }
+                }
+            },
+        );
+    }
+
+    fn details(&mut self, ui: &mut Ui) {
+        let i = self.selected;
+        let (name, icon) = kind(i);
+        ui.section(format!("Scan {i}"), |ui| {
+            ui.row(|ui| {
+                let r = ui.allocate(vec2(64.0, 64.0));
+                let accent = ui.ctx.theme.accent;
+                ui.painter().fill(r, 14.0, Paint::vertical(accent.lerp(Color::WHITE, 0.3), accent));
+                ui.painter().icon(r.center(), 34.0, icon, Color::WHITE);
+                ui.column(120.0, |ui| {
+                    ui.spacing = 2.0;
+                    ui.strong(name);
+                    ui.secondary(size(i));
+                });
+            });
+            ui.collapsing_open("Information", |ui| {
+                let rows = [["Owner", "You"], ["Pages", "4"], ["Shared", "No"]];
+                ui.table(&["Property", "Value"], &rows);
+            });
+            ui.collapsing("Where it is", |ui| ui.secondary("Documents, Scans, 2026"));
+        });
+        ui.section("Storage", |ui| {
+            ui.row(|ui| {
+                ui.add(Gauge::new("64%", 0.64).diameter(64.0).tint(Color::BLUE));
+                ui.column(130.0, |ui| {
+                    ui.strong("128 of 200 GB");
+                    if ui.link("Empty the trash").clicked() {
+                        ui.toast_with(Icon::Trash, "The trash is empty");
+                    }
+                });
+            });
+            ui.row(|ui| {
+                let label = if self.updating { "Stop" } else { "Update" };
+                self.updating ^= ui.add(Button::new(label).small().id("update")).clicked();
+                if self.updating {
+                    ui.spinner();
+                }
+            });
+        });
+    }
+}
+
+/// Cells that scroll in both directions.
+fn sheet(ui: &mut Ui) {
+    const CELL: Vec2 = vec2(96.0, 30.0);
+    let (columns, rows) = (26, 60);
+    let area = Scroll::both().id("sheet").insets(0.0, DOCK);
+    area.show(ui, |ui| {
+        let size = vec2(CELL.x * columns as f32, CELL.y * rows as f32);
+        let r = ui.allocate(size);
+        let seen = ui.clip();
+        let (style, line) = (ui.ctx.theme.body(), ui.surface.separator());
+        let (ink, soft) = (ui.surface.text(), ui.surface.secondary());
+        for row in 0..rows {
+            for column in 0..columns {
+                let at = r.min + vec2(CELL.x * column as f32, CELL.y * row as f32);
+                let cell = Rect::from_min_size(at, CELL);
+                if !cell.intersects(seen) {
+                    continue;
+                }
+                let letter = char::from(b'A' + column as u8);
+                let (text, ink) = match row {
+                    0 => (letter.to_string(), soft),
+                    _ => (format!("{}", (row * 37 + column * 91) % 1000), ink),
+                };
+                let layout = ui.layout_text(&text, &style, None);
+                let mut painter = ui.painter();
+                painter.text(at + vec2(10.0, (CELL.y - layout.size.y) * 0.5), &layout, ink);
+                painter.fill(rect(at.x, cell.max.y - 1.0, CELL.x, 1.0), 0.0, line);
+                painter.fill(rect(cell.max.x - 1.0, at.y, 1.0, CELL.y), 0.0, line);
+            }
+        }
+    });
+}

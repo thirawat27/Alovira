@@ -1,0 +1,32 @@
+//! Core of the Alovira UI framework: geometry, color, motion, input and text.
+//!
+//! Nothing in this crate knows about a GPU or a window, so every rule in it can be tested
+//! without either.
+
+pub mod access;
+pub mod backdrop;
+pub mod color;
+pub mod context;
+pub mod geometry;
+pub mod icon;
+pub mod id;
+pub mod input;
+pub mod material;
+pub mod paint;
+pub mod spring;
+pub mod text;
+pub mod theme;
+pub mod ui;
+
+pub use access::{AccessNode, Role};
+pub use color::Color;
+pub use context::{Context, Cursor, Order, Response, Sense};
+pub use geometry::{Corners, Insets, Rect, Vec2, rect, vec2};
+pub use icon::Icon;
+pub use id::Id;
+pub use material::Material;
+pub use paint::{Glass, ImageId, Mask, Outline, Paint, Painter};
+pub use spring::{Motion, Spring, SpringRect, SpringVec2};
+pub use text::{TextEngine, TextLayout, TextStyle, Weight};
+pub use theme::{Surface, Theme};
+pub use ui::{Align, Placed, Ui, Widget};

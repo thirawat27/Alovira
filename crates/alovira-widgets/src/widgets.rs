@@ -1,0 +1,591 @@
+//! The short way to every widget.
+
+use std::hash::Hash;
+use std::ops::RangeInclusive;
+
+use alovira_core::access::Role;
+use alovira_core::{
+    Color, Context, Corners, Icon, Id, ImageId, Material, Placed, Response, TextStyle, Ui, Vec2,
+};
+
+use crate::util::semibold;
+use crate::{
+    Button, Gauge, MenuButton, MenuItem, Number, Progress, Scroll, Segmented, Setting, Slider,
+    TabBar, Text, TextField, Toggle, button, card, choice, dialog, drag, field, numbers, popup,
+    show, toast, tooltip,
+};
+
+/// Runs a program for one frame and draws the messages it wants to show.
+pub fn run<R>(ctx: &mut Context, f: impl FnOnce(&mut Ui) -> R) -> R {
+    Ui::root(ctx, |ui| {
+        let result = f(ui);
+        toast::show(ui);
+        result
+    })
+}
+
+fn say(ui: &mut Ui, text: &str, style: TextStyle, color: Color, role: Role) -> Response {
+    let r = ui.text_as(text, &style, color, role);
+    let mut response = Response::idle(Id::new(text), r);
+    response.pointer = ui.ctx.input.pointer;
+    let seen = r.intersect(ui.clip());
+    response.hovered = response.pointer.is_some_and(|p| seen.contains(p));
+    response
+}
+
+/// Every widget as a method of [`Ui`].
+///
+/// Widgets find their state by their label. Two widgets of one region may share a label, and
+/// [`Ui::keyed`] tells the items of a list apart.
+pub trait Widgets {
+    // ---- Text ----
+
+    /// Text.
+    fn label<'t>(&mut self, text: impl Into<Text<'t>>) -> Response;
+    /// Less important text.
+    fn secondary<'t>(&mut self, text: impl Into<Text<'t>>) -> Response;
+    /// Small text.
+    fn caption<'t>(&mut self, text: impl Into<Text<'t>>) -> Response;
+    /// Bold text.
+    fn strong<'t>(&mut self, text: impl Into<Text<'t>>) -> Response;
+    /// Title of a page.
+    fn heading<'t>(&mut self, text: impl Into<Text<'t>>) -> Response;
+    /// Title of a part of a page.
+    fn subheading<'t>(&mut self, text: impl Into<Text<'t>>) -> Response;
+    /// Text that reacts to clicks.
+    fn link<'t>(&mut self, text: impl Into<Text<'t>>) -> Response;
+    /// Text that opens a web address.
+    fn hyperlink<'t>(&mut self, text: impl Into<Text<'t>>, url: &str) -> Response;
+
+    // ---- Buttons ----
+
+    /// A button. See [`Button`] for more.
+    fn button<'t>(&mut self, label: impl Into<Text<'t>>) -> Response;
+    /// The most important button.
+    fn prominent_button<'t>(&mut self, label: impl Into<Text<'t>>) -> Response;
+    /// A round button with an icon.
+    fn icon_button(&mut self, icon: Icon) -> Response;
+    /// Icon buttons on one piece of glass, each with its name. Returns the clicked one.
+    fn button_group(&mut self, items: &[(Icon, &str)]) -> Option<usize>;
+    /// A round button that splits into colored drops. Returns the clicked one.
+    fn split_button(&mut self, icon: Icon, items: &[(Icon, Color)]) -> Option<usize>;
+
+    // ---- Values ----
+
+    /// Chooses a number. See [`Slider`] for more.
+    fn slider<'t, T: Number>(
+        &mut self,
+        name: impl Into<Text<'t>>,
+        value: &mut T,
+        range: RangeInclusive<T>,
+    ) -> Response;
+    /// Changes a number by one.
+    fn stepper<'t, T: Number>(
+        &mut self,
+        name: impl Into<Text<'t>>,
+        value: &mut T,
+        range: RangeInclusive<T>,
+    ) -> Response;
+    /// A switch. See [`Toggle`] for more.
+    fn toggle<'t>(&mut self, label: impl Into<Text<'t>>, on: &mut bool) -> Response;
+    /// A check box.
+    fn checkbox<'t>(&mut self, label: impl Into<Text<'t>>, on: &mut bool) -> Response;
+    /// One choice of a group. A click stores `option` in `value`.
+    fn radio<'t, T: PartialEq>(
+        &mut self,
+        label: impl Into<Text<'t>>,
+        value: &mut T,
+        option: T,
+    ) -> Response;
+    /// Picks one of a few options. See [`Segmented`] for more.
+    fn segmented<S: AsRef<str>>(&mut self, selected: &mut usize, labels: &[S]) -> Response;
+    /// Picks one of many options from a menu. Returns whether it changed.
+    fn combo<'t, S: AsRef<str>>(
+        &mut self,
+        name: impl Into<Text<'t>>,
+        selected: &mut usize,
+        options: &[S],
+    ) -> bool;
+    /// Like [`Widgets::combo`] with a width in points.
+    fn combo_sized<'t, S: AsRef<str>>(
+        &mut self,
+        name: impl Into<Text<'t>>,
+        selected: &mut usize,
+        options: &[S],
+        width: f32,
+    ) -> bool;
+    /// Picks a color.
+    fn color_picker<'t>(&mut self, name: impl Into<Text<'t>>, color: &mut Color) -> Response;
+    /// A line of text. See [`TextField`] for more.
+    fn text_field<'t>(&mut self, hint: impl Into<Text<'t>>, text: &mut String) -> Response;
+    /// A field to search with.
+    fn search_field<'t>(&mut self, hint: impl Into<Text<'t>>, text: &mut String) -> Response;
+
+    // ---- Menus ----
+
+    /// A button that opens a menu.
+    fn menu<'t, R>(
+        &mut self,
+        label: impl Into<Text<'t>>,
+        items: impl FnOnce(&mut Ui) -> R,
+    ) -> Option<R>;
+    /// A line of a menu. Returns whether it was chosen, which also closes the menu.
+    fn item<'t>(&mut self, label: impl Into<Text<'t>>) -> bool;
+
+    // ---- Navigation ----
+
+    /// Rows for a side bar. Returns whether another one was chosen.
+    fn nav_list<S: AsRef<str>>(&mut self, selected: &mut usize, rows: &[(Icon, S)]) -> bool;
+    /// A floating bar of tabs at the bottom of the region. Returns whether it changed.
+    fn tab_bar<S: AsRef<str>>(&mut self, selected: &mut usize, tabs: &[(Icon, S)]) -> bool;
+
+    // ---- Feedback ----
+
+    /// A bar that fills from 0 to 1.
+    fn progress(&mut self, value: f32) -> Response;
+    /// A ring that fills from 0 to 1 around a label.
+    fn gauge<'t>(&mut self, label: impl Into<Text<'t>>, value: f32) -> Response;
+    /// Shows that something is going on.
+    fn spinner(&mut self) -> Response;
+    /// Shows a message at the top of the window for a moment.
+    fn toast(&mut self, text: impl Into<String>);
+    /// The same with an icon.
+    fn toast_with(&mut self, icon: Icon, text: impl Into<String>);
+
+    // ---- Groups ----
+
+    /// A line between things.
+    fn separator(&mut self);
+    /// Groups content on a surface.
+    fn card<R>(&mut self, content: impl FnOnce(&mut Ui) -> R) -> Placed<R>;
+    /// A card with a title.
+    fn section<'t, R>(
+        &mut self,
+        title: impl Into<Text<'t>>,
+        content: impl FnOnce(&mut Ui) -> R,
+    ) -> Placed<R>;
+    /// Groups content on glass.
+    fn glass_card<R>(
+        &mut self,
+        material: Material,
+        content: impl FnOnce(&mut Ui) -> R,
+    ) -> Placed<R>;
+    /// A title with controls at the end of the row. See [`Setting`] for more.
+    fn setting<'t, R>(
+        &mut self,
+        title: impl Into<Text<'t>>,
+        controls: impl FnOnce(&mut Ui) -> R,
+    ) -> R;
+    /// A title that shows or hides content. It starts closed.
+    fn collapsing<'t, R>(
+        &mut self,
+        title: impl Into<Text<'t>>,
+        content: impl FnOnce(&mut Ui) -> R,
+    ) -> Option<R>;
+    /// The same, but it starts open.
+    fn collapsing_open<'t, R>(
+        &mut self,
+        title: impl Into<Text<'t>>,
+        content: impl FnOnce(&mut Ui) -> R,
+    ) -> Option<R>;
+    /// Content that scrolls in the space that is left. See [`Scroll`] for more.
+    fn scroll<R>(&mut self, content: impl FnOnce(&mut Ui) -> R) -> R;
+    /// A table with equally wide columns.
+    fn table<H: AsRef<str>, C: AsRef<str>, W: AsRef<[C]>>(&mut self, header: &[H], rows: &[W]);
+    /// An image of a size in points.
+    fn image(
+        &mut self,
+        image: ImageId,
+        size: impl Into<Vec2>,
+        corners: impl Into<Corners>,
+    ) -> Response;
+    /// Fills the region with an image and keeps its proportions. `size` is the one of the
+    /// image. Takes no space.
+    fn wallpaper(&mut self, image: ImageId, size: impl Into<Vec2>);
+
+    // ---- Over the window ----
+
+    /// A panel in the middle that has to be dealt with first. Shows while `open` is true.
+    fn modal<R>(
+        &mut self,
+        name: impl Hash,
+        open: &mut bool,
+        width: f32,
+        content: impl FnOnce(&mut Ui) -> R,
+    ) -> Option<R>;
+    /// A question with buttons, of which the last is the suggested one. Returns the clicked
+    /// one and closes.
+    fn alert(
+        &mut self,
+        open: &mut bool,
+        title: &str,
+        message: &str,
+        buttons: &[&str],
+    ) -> Option<usize>;
+    /// A panel that rises from the bottom. Shows while `open` is true.
+    fn sheet<R>(
+        &mut self,
+        name: impl Hash,
+        open: &mut bool,
+        size: impl Into<Vec2>,
+        content: impl FnOnce(&mut Ui) -> R,
+    ) -> Option<R>;
+
+    // ---- Drag and drop ----
+
+    /// Makes content draggable. `key` stays the same when the item moves to another list.
+    fn drag_source<T: 'static>(
+        &mut self,
+        key: impl Hash,
+        payload: T,
+        content: impl FnMut(&mut Ui),
+    ) -> Response;
+    /// A region that takes values of one type. Returns the one that was dropped.
+    fn drop_zone<T: 'static, R>(
+        &mut self,
+        key: impl Hash,
+        min_size: impl Into<Vec2>,
+        content: impl FnOnce(&mut Ui) -> R,
+    ) -> (R, Option<T>);
+    /// A list that can be dragged into another order. Returns whether it changed. Equal
+    /// items need something that tells them apart.
+    fn reorder<T: Hash>(
+        &mut self,
+        key: impl Hash,
+        items: &mut Vec<T>,
+        content: impl FnMut(&mut Ui, &T),
+    ) -> bool;
+}
+
+impl Widgets for Ui<'_> {
+    fn label<'t>(&mut self, text: impl Into<Text<'t>>) -> Response {
+        say(self, &text.into(), self.ctx.theme.body(), self.surface.text(), Role::Label)
+    }
+
+    fn secondary<'t>(&mut self, text: impl Into<Text<'t>>) -> Response {
+        say(self, &text.into(), self.ctx.theme.body(), self.surface.secondary(), Role::Label)
+    }
+
+    fn caption<'t>(&mut self, text: impl Into<Text<'t>>) -> Response {
+        say(self, &text.into(), self.ctx.theme.caption(), self.surface.secondary(), Role::Label)
+    }
+
+    fn strong<'t>(&mut self, text: impl Into<Text<'t>>) -> Response {
+        let style = semibold(self.ctx.theme.body_size);
+        say(self, &text.into(), style, self.surface.text(), Role::Label)
+    }
+
+    fn heading<'t>(&mut self, text: impl Into<Text<'t>>) -> Response {
+        say(self, &text.into(), self.ctx.theme.title(), self.surface.text(), Role::Heading)
+    }
+
+    fn subheading<'t>(&mut self, text: impl Into<Text<'t>>) -> Response {
+        say(self, &text.into(), semibold(17.0), self.surface.text(), Role::Heading)
+    }
+
+    fn link<'t>(&mut self, text: impl Into<Text<'t>>) -> Response {
+        button::link(self, &text.into())
+    }
+
+    fn hyperlink<'t>(&mut self, text: impl Into<Text<'t>>, url: &str) -> Response {
+        let r = self.link(text);
+        if r.clicked {
+            self.ctx.open_url(url);
+        }
+        r
+    }
+
+    fn button<'t>(&mut self, label: impl Into<Text<'t>>) -> Response {
+        self.add(Button::new(label))
+    }
+
+    fn prominent_button<'t>(&mut self, label: impl Into<Text<'t>>) -> Response {
+        self.add(Button::new(label).prominent())
+    }
+
+    fn icon_button(&mut self, icon: Icon) -> Response {
+        self.add(Button::icon_only(icon))
+    }
+
+    fn button_group(&mut self, items: &[(Icon, &str)]) -> Option<usize> {
+        button::button_group(self, items)
+    }
+
+    fn split_button(&mut self, icon: Icon, items: &[(Icon, Color)]) -> Option<usize> {
+        button::split_button(self, icon, items)
+    }
+
+    fn slider<'t, T: Number>(
+        &mut self,
+        name: impl Into<Text<'t>>,
+        value: &mut T,
+        range: RangeInclusive<T>,
+    ) -> Response {
+        self.add(Slider::new(name.into(), value, range))
+    }
+
+    fn stepper<'t, T: Number>(
+        &mut self,
+        name: impl Into<Text<'t>>,
+        value: &mut T,
+        range: RangeInclusive<T>,
+    ) -> Response {
+        numbers::stepper(self, &name.into(), value, range)
+    }
+
+    fn toggle<'t>(&mut self, label: impl Into<Text<'t>>, on: &mut bool) -> Response {
+        self.add(Toggle::new(label.into(), on))
+    }
+
+    fn checkbox<'t>(&mut self, label: impl Into<Text<'t>>, on: &mut bool) -> Response {
+        choice::checkbox(self, &label.into(), on)
+    }
+
+    fn radio<'t, T: PartialEq>(
+        &mut self,
+        label: impl Into<Text<'t>>,
+        value: &mut T,
+        option: T,
+    ) -> Response {
+        let mut r = choice::radio(self, &label.into(), *value == option);
+        if r.clicked && *value != option {
+            *value = option;
+            r.changed = true;
+        }
+        r
+    }
+
+    fn segmented<S: AsRef<str>>(&mut self, selected: &mut usize, labels: &[S]) -> Response {
+        self.add(Segmented::new(selected, labels))
+    }
+
+    fn combo<'t, S: AsRef<str>>(
+        &mut self,
+        name: impl Into<Text<'t>>,
+        selected: &mut usize,
+        options: &[S],
+    ) -> bool {
+        self.combo_sized(name, selected, options, 180.0)
+    }
+
+    fn combo_sized<'t, S: AsRef<str>>(
+        &mut self,
+        name: impl Into<Text<'t>>,
+        selected: &mut usize,
+        options: &[S],
+        width: f32,
+    ) -> bool {
+        popup::combo(self, &name.into(), selected, options, width)
+    }
+
+    fn color_picker<'t>(&mut self, name: impl Into<Text<'t>>, color: &mut Color) -> Response {
+        popup::color_picker(self, &name.into(), color)
+    }
+
+    fn text_field<'t>(&mut self, hint: impl Into<Text<'t>>, text: &mut String) -> Response {
+        self.add(TextField::new(hint.into(), text))
+    }
+
+    fn search_field<'t>(&mut self, hint: impl Into<Text<'t>>, text: &mut String) -> Response {
+        self.add(TextField::new(hint.into(), text).search())
+    }
+
+    fn menu<'t, R>(
+        &mut self,
+        label: impl Into<Text<'t>>,
+        items: impl FnOnce(&mut Ui) -> R,
+    ) -> Option<R> {
+        MenuButton::new(label).show(self, items)
+    }
+
+    fn item<'t>(&mut self, label: impl Into<Text<'t>>) -> bool {
+        self.add(MenuItem::new(label)).clicked
+    }
+
+    fn nav_list<S: AsRef<str>>(&mut self, selected: &mut usize, rows: &[(Icon, S)]) -> bool {
+        show::nav_list(self, selected, rows)
+    }
+
+    fn tab_bar<S: AsRef<str>>(&mut self, selected: &mut usize, tabs: &[(Icon, S)]) -> bool {
+        TabBar::new(selected, tabs).show(self).changed
+    }
+
+    fn progress(&mut self, value: f32) -> Response {
+        self.add(Progress::new("Progress", value))
+    }
+
+    fn gauge<'t>(&mut self, label: impl Into<Text<'t>>, value: f32) -> Response {
+        self.add(Gauge::new(label, value))
+    }
+
+    fn spinner(&mut self) -> Response {
+        show::spinner(self, 24.0)
+    }
+
+    fn toast(&mut self, text: impl Into<String>) {
+        toast::toast(self.ctx, None, text);
+    }
+
+    fn toast_with(&mut self, icon: Icon, text: impl Into<String>) {
+        toast::toast(self.ctx, Some(icon), text);
+    }
+
+    fn separator(&mut self) {
+        show::separator(self);
+    }
+
+    fn card<R>(&mut self, content: impl FnOnce(&mut Ui) -> R) -> Placed<R> {
+        card::card(self, content)
+    }
+
+    fn section<'t, R>(
+        &mut self,
+        title: impl Into<Text<'t>>,
+        content: impl FnOnce(&mut Ui) -> R,
+    ) -> Placed<R> {
+        card::section(self, &title.into(), content)
+    }
+
+    fn glass_card<R>(
+        &mut self,
+        material: Material,
+        content: impl FnOnce(&mut Ui) -> R,
+    ) -> Placed<R> {
+        card::glass_card(self, material, content)
+    }
+
+    fn setting<'t, R>(
+        &mut self,
+        title: impl Into<Text<'t>>,
+        controls: impl FnOnce(&mut Ui) -> R,
+    ) -> R {
+        Setting::new(title).show(self, controls)
+    }
+
+    fn collapsing<'t, R>(
+        &mut self,
+        title: impl Into<Text<'t>>,
+        content: impl FnOnce(&mut Ui) -> R,
+    ) -> Option<R> {
+        show::collapsing(self, &title.into(), false, content)
+    }
+
+    fn collapsing_open<'t, R>(
+        &mut self,
+        title: impl Into<Text<'t>>,
+        content: impl FnOnce(&mut Ui) -> R,
+    ) -> Option<R> {
+        show::collapsing(self, &title.into(), true, content)
+    }
+
+    fn scroll<R>(&mut self, content: impl FnOnce(&mut Ui) -> R) -> R {
+        Scroll::vertical().show(self, content)
+    }
+
+    fn table<H: AsRef<str>, C: AsRef<str>, W: AsRef<[C]>>(&mut self, header: &[H], rows: &[W]) {
+        show::table(self, header, rows);
+    }
+
+    fn image(
+        &mut self,
+        image: ImageId,
+        size: impl Into<Vec2>,
+        corners: impl Into<Corners>,
+    ) -> Response {
+        show::image(self, image, size.into(), corners.into())
+    }
+
+    fn wallpaper(&mut self, image: ImageId, size: impl Into<Vec2>) {
+        card::cover(self, self.area(), image, size.into());
+    }
+
+    fn modal<R>(
+        &mut self,
+        name: impl Hash,
+        open: &mut bool,
+        width: f32,
+        content: impl FnOnce(&mut Ui) -> R,
+    ) -> Option<R> {
+        dialog::modal(self, name, open, width, content)
+    }
+
+    fn alert(
+        &mut self,
+        open: &mut bool,
+        title: &str,
+        message: &str,
+        buttons: &[&str],
+    ) -> Option<usize> {
+        dialog::alert(self, open, title, message, buttons)
+    }
+
+    fn sheet<R>(
+        &mut self,
+        name: impl Hash,
+        open: &mut bool,
+        size: impl Into<Vec2>,
+        content: impl FnOnce(&mut Ui) -> R,
+    ) -> Option<R> {
+        dialog::sheet(self, name, open, size.into(), content)
+    }
+
+    fn drag_source<T: 'static>(
+        &mut self,
+        key: impl Hash,
+        payload: T,
+        content: impl FnMut(&mut Ui),
+    ) -> Response {
+        drag::drag_source(self, Id::new("drag source").with(key), payload, content)
+    }
+
+    fn drop_zone<T: 'static, R>(
+        &mut self,
+        key: impl Hash,
+        min_size: impl Into<Vec2>,
+        content: impl FnOnce(&mut Ui) -> R,
+    ) -> (R, Option<T>) {
+        drag::drop_zone(self, key, min_size.into(), content)
+    }
+
+    fn reorder<T: Hash>(
+        &mut self,
+        key: impl Hash,
+        items: &mut Vec<T>,
+        content: impl FnMut(&mut Ui, &T),
+    ) -> bool {
+        drag::reorder(self, key, items, content)
+    }
+}
+
+/// More to do with the response of a widget.
+pub trait ResponseExt {
+    /// Shows a name once the pointer rested on the widget.
+    fn tooltip(self, ui: &mut Ui, text: &str) -> Self;
+
+    /// Whether Enter was pressed in a text field in this frame. The field then keeps the
+    /// focus, so that one can go on typing.
+    fn submitted(&self, ui: &mut Ui) -> bool;
+
+    /// Opens a menu when the widget is clicked with the secondary button.
+    fn context_menu<R>(&self, ui: &mut Ui, items: impl FnOnce(&mut Ui) -> R) -> Option<R>;
+}
+
+impl ResponseExt for Response {
+    fn tooltip(self, ui: &mut Ui, text: &str) -> Self {
+        tooltip::tooltip(ui, &self, text);
+        self
+    }
+
+    fn submitted(&self, ui: &mut Ui) -> bool {
+        let frame = ui.ctx.frame();
+        let now = ui.ctx.try_get::<u64>(field::submitted_key(self.id)) == Some(frame);
+        if now {
+            ui.ctx.set_focus(Some(self.id));
+        }
+        now
+    }
+
+    fn context_menu<R>(&self, ui: &mut Ui, items: impl FnOnce(&mut Ui) -> R) -> Option<R> {
+        popup::context_menu(ui, self, 200.0, items)
+    }
+}

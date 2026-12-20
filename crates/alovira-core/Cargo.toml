@@ -1,0 +1,17 @@
+[package]
+name = "alovira-core"
+description = "Platform independent core of the Alovira UI framework"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+cosmic-text.workspace = true
+unicode-segmentation.workspace = true
+zeno.workspace = true
+
+[lints]
+workspace = true

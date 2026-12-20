@@ -1,0 +1,547 @@
+//! Bubbles that grow out of a control, and the menus made of them.
+
+use alovira_core::access::{AccessNode, Role};
+use alovira_core::input::Key;
+use alovira_core::spring::{Spring, SpringRect};
+use alovira_core::{
+    Color, Context, Corners, Cursor, Icon, Id, Insets, Motion, Order, Rect, Response, Sense,
+    Surface, Ui, Vec2, Widget, vec2,
+};
+
+use crate::press::press;
+use crate::util::{Text, fade, glass, keep_inside, medium, mix, semibold, smoothstep};
+
+#[derive(Clone, Copy)]
+struct State {
+    shape: SpringRect,
+    t: Spring,
+    height: f32,
+    anchor: Rect,
+    opened: u64,
+}
+
+/// The popup whose content is being shown, so that a menu item can close it.
+#[derive(Clone, Copy)]
+struct Shown {
+    id: Id,
+    ready: bool,
+}
+
+fn shown_key() -> Id {
+    Id::new("popup being shown")
+}
+
+/// How far the glass of a popup has formed, 0 to 1. The control below it fades by this.
+pub(crate) fn presence(ctx: &mut Context, id: Id) -> f32 {
+    ctx.try_get::<State>(id).map_or(0.0, |s| smoothstep(0.0, 0.4, s.t.value))
+}
+
+/// Shows a bubble that grows out of `anchor` while [`Context::is_open`] is true for `id`. It
+/// closes when the user clicks elsewhere or presses Escape.
+pub fn popup<R>(
+    ui: &mut Ui,
+    id: Id,
+    anchor: Rect,
+    width: f32,
+    content: impl FnOnce(&mut Ui) -> R,
+) -> Option<R> {
+    const GAP: f32 = 8.0;
+    let open = ui.ctx.is_open(id);
+    let frame = ui.ctx.frame();
+    let state = match ui.ctx.try_get::<State>(id) {
+        Some(s) => s,
+        None if open => State {
+            shape: SpringRect::new(anchor),
+            t: Spring::new(0.0),
+            height: 60.0,
+            anchor,
+            opened: frame,
+        },
+        None => return None,
+    };
+    if ui.ctx.is_hidden() {
+        return None;
+    }
+    let mut s = state;
+
+    // Scrolling or dragging the control carries its bubble along.
+    let moved = anchor.center() - s.anchor.center();
+    s.shape.center.x.value += moved.x;
+    s.shape.center.y.value += moved.y;
+    s.anchor = anchor;
+
+    let screen = ui.ctx.screen();
+    let size = vec2(width, s.height);
+    let fits_below = anchor.max.y + 6.0 + size.y <= screen.max.y - GAP;
+    let fits_above = anchor.max.y - size.y >= GAP;
+    let y = if fits_below || !fits_above { anchor.min.y } else { anchor.max.y - size.y };
+    let left = anchor.center().x < screen.center().x;
+    let x = if left { anchor.min.x } else { anchor.max.x - size.x };
+    let full = keep_inside(Rect::from_min_size(vec2(x, y), size), screen.shrink(GAP));
+
+    let (dt, m) = (ui.ctx.dt(), |r, d| Motion::new(r, d));
+    let (target, center, grow, goal, fade_in) = if open {
+        (full, m(0.36, 0.80), m(0.40, 0.72), 1.0, m(0.30, 1.0))
+    } else {
+        (anchor, m(0.30, 0.95), m(0.30, 0.95), 0.0, m(0.24, 1.0))
+    };
+    let (center, grow, fade_in) =
+        (ui.ctx.motion(center), ui.ctx.motion(grow), ui.ctx.motion(fade_in));
+    let mut moving = s.shape.step(target, center, grow, dt);
+    moving |= s.t.step(goal, fade_in, dt);
+    let t = s.t.value.clamp(0.0, 1.0);
+    if !open && (!moving || t < 0.01) {
+        ui.ctx.take::<State>(id);
+        ui.ctx.request_repaint();
+        return None;
+    }
+    if moving {
+        ui.ctx.request_repaint();
+    }
+
+    let shape = s.shape.value();
+    let presence = smoothstep(0.0, 0.4, t);
+    let seen = smoothstep(0.30, 0.85, t);
+    let corners = mix(anchor.height() * 0.5, 22.0, t).min(shape.height() * 0.5);
+    let (regular, thick) = (ui.ctx.theme.regular, ui.ctx.theme.thick);
+    let dark = if ui.ctx.theme.dark { 1.0 } else { 0.0 };
+    let result = ui.layer(Order::Popup, id, full, Surface::glass(dark), |ui| {
+        ui.interact(id.with("body"), shape, Sense::Hover);
+        let mut g = glass(shape, corners, regular.lerp(thick, t));
+        g.presence = presence;
+        ui.surface = ui.glass(id.with("glass"), g, false);
+        if !open && seen <= 0.01 {
+            return None;
+        }
+        let place = full.translate((shape.center() - full.center()) * 0.6).shrink(GAP);
+        let clip = shape.shrink(1.0);
+        let before = ui.ctx.try_get::<Shown>(shown_key());
+        ui.ctx.set(shown_key(), Shown { id, ready: seen > 0.6 });
+        let placed = ui.faded(seen, |ui| {
+            ui.clipped(clip, |ui| {
+                ui.enabled(true, |ui| {
+                    ui.at(id.with("content"), place, |ui| {
+                        ui.spacing = 2.0;
+                        content(ui)
+                    })
+                })
+            })
+        });
+        match before {
+            Some(b) => ui.ctx.set(shown_key(), b),
+            None => _ = ui.ctx.take::<Shown>(shown_key()),
+        }
+        let soft = 10.0 * (1.0 - smoothstep(0.30, 0.95, t));
+        ui.painter().blur(clip, corners, soft, presence);
+        let height = placed.rect.height() + 2.0 * GAP;
+        if (height - s.height).abs() > 0.5 {
+            s.height = height;
+            ui.ctx.request_relayout();
+        }
+        Some(placed.inner)
+    });
+
+    if open {
+        let outside = ui.ctx.input.pressed
+            && frame > s.opened + 1
+            && ui.ctx.input.pointer.is_none_or(|p| !shape.union(anchor).contains(p));
+        if outside || ui.ctx.input.take_key(Key::Escape) {
+            ui.ctx.set_open(id, false);
+        }
+    }
+    ui.ctx.set(id, s);
+    result.inner
+}
+
+/// One line of a menu. Clicking it closes the menu.
+#[must_use = "a menu item only appears with `ui.add`"]
+pub struct MenuItem<'a> {
+    label: Text<'a>,
+    icon: Option<Icon>,
+    shortcut: Text<'a>,
+    checked: bool,
+    destructive: bool,
+    keeps_open: bool,
+}
+
+impl<'a> MenuItem<'a> {
+    /// An item with a label.
+    pub fn new(label: impl Into<Text<'a>>) -> Self {
+        Self {
+            label: label.into(),
+            icon: None,
+            shortcut: "".into(),
+            checked: false,
+            destructive: false,
+            keeps_open: false,
+        }
+    }
+
+    /// Puts an icon before the label.
+    pub fn icon(mut self, icon: Icon) -> Self {
+        self.icon = Some(icon);
+        self
+    }
+
+    /// Shows a shortcut. The program has to react to the keys itself.
+    pub fn shortcut(mut self, keys: impl Into<Text<'a>>) -> Self {
+        self.shortcut = keys.into();
+        self
+    }
+
+    /// Shows a check mark.
+    pub fn checked(mut self, on: bool) -> Self {
+        self.checked = on;
+        self
+    }
+
+    /// Shows it in red, for actions that destroy something.
+    pub fn destructive(mut self) -> Self {
+        self.destructive = true;
+        self
+    }
+
+    /// Leaves the menu open after a click, for items that are switched on and off.
+    pub fn keep_open(mut self) -> Self {
+        self.keeps_open = true;
+        self
+    }
+}
+
+impl Widget for MenuItem<'_> {
+    fn show(self, ui: &mut Ui) -> Response {
+        let id = ui.name(("item", &*self.label));
+        let mut r = ui.allocate_response(id, vec2(ui.available_width(), 36.0), Sense::Click);
+        ui.focusable(&r);
+        if r.hovered {
+            ui.ctx.set_cursor(Cursor::Hand);
+        }
+        let menu = ui.ctx.try_get::<Shown>(shown_key());
+        // Press on the menu button, slide to an item and let go there.
+        if ui.is_enabled()
+            && ui.ctx.input.released
+            && !r.clicked
+            && menu.is_some_and(|m| m.ready)
+            && let Some(p) = ui.ctx.input.pointer
+            && r.rect.intersect(ui.clip()).contains(p)
+        {
+            let start = ui.ctx.input.press_origin;
+            r.clicked = !r.rect.contains(start) && start.distance(p) > 12.0;
+        }
+        if r.clicked
+            && !self.keeps_open
+            && let Some(m) = menu
+        {
+            ui.ctx.set_open(m.id, false);
+        }
+
+        let hover = fade(ui.ctx, id.with("hover"), r.hovered);
+        let s = ui.surface;
+        let ink = if self.destructive { Color::RED } else { s.text() };
+        let style = medium(ui.ctx.theme.body_size);
+        let label = ui.layout_text(&self.label, &style, None);
+        let small = ui.ctx.theme.caption();
+        let keys = ui.layout_text(&self.shortcut, &small, None);
+        let (y, mut x) = (r.rect.center().y, r.rect.min.x + 12.0);
+        let mut painter = ui.painter();
+        painter.fill(r.rect, 14.0, s.fill().fade(hover));
+        if let Some(icon) = self.icon {
+            painter.icon(vec2(x + 9.0, y), 18.0, icon, ink);
+            x += 30.0;
+        }
+        painter.text(vec2(x, y - label.size.y * 0.5), &label, ink);
+        let mut end = r.rect.max.x - 12.0;
+        if self.checked {
+            painter.icon(vec2(end - 8.0, y), 16.0, Icon::Check, ink);
+            end -= 24.0;
+        }
+        painter.text(vec2(end - keys.size.x, y - keys.size.y * 0.5), &keys, s.secondary());
+        ui.focus_ring(id, r.rect.shrink(3.5), 10.5);
+        ui.describe(|| {
+            let node = AccessNode::new(id, Role::MenuItem, r.rect, self.label);
+            if self.checked { node.selected(true) } else { node }
+        });
+        r
+    }
+}
+
+/// A button that opens a menu.
+#[must_use = "a menu button only appears with `show`"]
+pub struct MenuButton<'a> {
+    label: Text<'a>,
+    icon: Option<Icon>,
+    chevron: bool,
+    menu_width: f32,
+    min_width: f32,
+    name: Option<Text<'a>>,
+}
+
+impl<'a> MenuButton<'a> {
+    /// A button with a label.
+    pub fn new(label: impl Into<Text<'a>>) -> Self {
+        Self {
+            label: label.into(),
+            icon: None,
+            chevron: false,
+            menu_width: 230.0,
+            min_width: 0.0,
+            name: None,
+        }
+    }
+
+    /// A round button with only an icon.
+    pub fn icon_only(icon: Icon) -> Self {
+        Self::new("").icon(icon)
+    }
+
+    /// Puts an icon before the label.
+    pub fn icon(mut self, icon: Icon) -> Self {
+        self.icon = Some(icon);
+        self
+    }
+
+    /// Shows arrows at the end, as for a choice.
+    pub fn chevron(mut self) -> Self {
+        self.chevron = true;
+        self
+    }
+
+    /// Width of the menu.
+    pub fn menu_width(mut self, width: f32) -> Self {
+        self.menu_width = width;
+        self
+    }
+
+    /// Makes the button at least this wide, with the label at its start.
+    pub fn min_width(mut self, width: f32) -> Self {
+        self.min_width = width;
+        self
+    }
+
+    /// Identity and name for screen readers, for a button whose label changes.
+    pub fn name(mut self, name: impl Into<Text<'a>>) -> Self {
+        self.name = Some(name.into());
+        self
+    }
+
+    /// Shows the button and, while it is open, the menu. Returns what the menu returned.
+    pub fn show<R>(self, ui: &mut Ui, menu: impl FnOnce(&mut Ui) -> R) -> Option<R> {
+        let key = self.name.as_deref().unwrap_or(&self.label);
+        let id = ui.name(("menu", key, self.icon));
+        let height = ui.ctx.theme.control_height;
+        let style = semibold(ui.ctx.theme.body_size);
+        let label = (!self.label.is_empty()).then(|| ui.layout_text(&self.label, &style, None));
+        let icon = if self.icon.is_some() { 17.0 } else { 0.0 };
+        let gap = if self.icon.is_some() && label.is_some() { 7.0 } else { 0.0 };
+        let arrows = if self.chevron { 18.0 } else { 0.0 };
+        let content = label.as_ref().map_or(0.0, |l| l.size.x) + icon + gap;
+        let from_left = label.is_some() && self.min_width > 0.0;
+        let width = if label.is_some() || self.chevron {
+            (content + arrows + 30.0).max(self.min_width)
+        } else {
+            height
+        };
+        let r = ui.allocate_response(id, vec2(width, height), Sense::Click);
+        ui.focusable(&r);
+        if r.hovered {
+            ui.ctx.set_cursor(Cursor::Hand);
+        }
+        let popup_id = id.with("popup");
+        let enabled = ui.is_enabled();
+        let p = press(ui, &r, if enabled { 1.0 } else { 0.0 });
+        let before = presence(ui.ctx, popup_id);
+        // Pressing is enough, so that one can slide to an item and let go.
+        if (r.pressed || r.clicked) && before < 0.5 {
+            ui.ctx.set_open(popup_id, true);
+        }
+        // The bubble takes the place of the button.
+        let fade = 1.0 - before;
+        let surface = if ui.surface.glass {
+            let fill = ui.surface.fill().fade(fade * (1.0 + 0.5 * p.hover));
+            ui.painter().fill(p.rect, Corners::Capsule, fill);
+            ui.surface
+        } else {
+            let mut g = glass(p.rect, Corners::Capsule, ui.ctx.theme.regular);
+            p.apply(&mut g);
+            g.presence = fade;
+            ui.glass(id, g, true)
+        };
+        let (ink, k) = (surface.text(), p.scale);
+        let center = p.rect.center();
+        let start = if from_left {
+            p.rect.min.x + 15.0 * k
+        } else {
+            center.x - (content + arrows) * k * 0.5
+        };
+        let mut painter = ui.painter().faded(fade);
+        if let Some(i) = self.icon {
+            painter.icon(vec2(start + icon * k * 0.5, center.y), icon * k, i, ink);
+        }
+        if let Some(l) = &label {
+            let at = vec2(start + (icon + gap) * k, center.y - l.size.y * k * 0.5);
+            painter.text_scaled(at, l, ink, k);
+        }
+        if self.chevron {
+            let at = vec2(p.rect.max.x - 18.0 * k, center.y);
+            painter.icon(at, 15.0 * k, Icon::ChevronUpDown, surface.secondary());
+        }
+        ui.focus_ring(id, p.rect, Corners::Capsule);
+        let open = ui.ctx.is_open(popup_id);
+        ui.describe(|| {
+            let role = if self.chevron { Role::ComboBox } else { Role::Button };
+            let name = match (&self.name, self.icon) {
+                (Some(n), _) => n.to_string(),
+                (None, Some(i)) if self.label.is_empty() => i.label().into(),
+                (None, None) if self.label.is_empty() => "Menu".into(),
+                _ => self.label.to_string(),
+            };
+            let node = AccessNode::new(id, role, r.rect, name).expanded(open);
+            if self.chevron { node.value(self.label.to_string()) } else { node }
+        });
+        popup(ui, popup_id, p.rect, self.menu_width.max(width), menu)
+    }
+}
+
+/// Shows a choice of options in a menu. Returns whether another one was chosen.
+pub(crate) fn combo<S: AsRef<str>>(
+    ui: &mut Ui,
+    name: &str,
+    selected: &mut usize,
+    options: &[S],
+    width: f32,
+) -> bool {
+    let now = (*selected).min(options.len().saturating_sub(1));
+    let label = options.get(now).map_or("", AsRef::as_ref);
+    let button = MenuButton::new(label).name(name).chevron().min_width(width).menu_width(width);
+    let chosen = button.show(ui, |ui| {
+        let mut chosen = None;
+        for (i, o) in options.iter().enumerate() {
+            if ui.add(MenuItem::new(o.as_ref()).checked(i == now)).clicked {
+                chosen = Some(i);
+            }
+        }
+        chosen
+    });
+    match chosen.flatten() {
+        Some(i) if i != *selected => {
+            *selected = i;
+            true
+        }
+        _ => false,
+    }
+}
+
+/// Shows a menu where a widget was clicked with the secondary button.
+pub(crate) fn context_menu<R>(
+    ui: &mut Ui,
+    target: &Response,
+    width: f32,
+    menu: impl FnOnce(&mut Ui) -> R,
+) -> Option<R> {
+    let id = target.id.with("context menu");
+    let place = id.with("place");
+    if target.secondary_clicked {
+        let at = target.pointer.unwrap_or(target.rect.center());
+        ui.ctx.take::<State>(id);
+        ui.ctx.set(place, at);
+        ui.ctx.set_open(id, true);
+    }
+    let at: Vec2 = ui.ctx.try_get(place)?;
+    popup(ui, id, Rect::from_center_size(at, Vec2::splat(18.0)), width, menu)
+}
+
+/// Shows a color that opens a picker when it is clicked.
+pub(crate) fn color_picker(ui: &mut Ui, name: &str, color: &mut Color) -> Response {
+    let id = ui.name(("color", name));
+    let mut r = ui.allocate_response(id, vec2(46.0, 30.0), Sense::Click);
+    ui.focusable(&r);
+    if r.hovered {
+        ui.ctx.set_cursor(Cursor::Hand);
+    }
+    let popup_id = id.with("popup");
+    let before = *color;
+    if r.clicked {
+        let open = ui.ctx.is_open(popup_id);
+        ui.ctx.set_open(popup_id, !open);
+    }
+    let p = press(ui, &r, 1.0);
+    let mut m = ui.ctx.theme.regular;
+    (m.tint, m.tint_follow) = (color.alpha(0.95), 0.4);
+    let mut g = glass(p.rect, Corners::Capsule, m);
+    (g.brightness, g.glow) = (0.02 * p.amount.max(0.0), p.glow);
+    ui.glass(id, g, true);
+    ui.focus_ring(id, p.rect, Corners::Capsule);
+
+    popup(ui, popup_id, p.rect, 244.0, |ui| picker(ui, id, color));
+    r.changed = *color != before;
+    let shown = hex(*color);
+    ui.describe(|| AccessNode::new(id, Role::ColorWell, r.rect, name).value(shown));
+    r
+}
+
+fn hex(c: Color) -> String {
+    let [r, g, b, _] = c.to_array().map(|v| (v.clamp(0.0, 1.0) * 255.0).round() as u8);
+    format!("#{r:02X}{g:02X}{b:02X}")
+}
+
+fn picker(ui: &mut Ui, id: Id, color: &mut Color) {
+    let hue_id = id.with("hue");
+    let [h, mut s, mut v] = color.to_hsv();
+    // Grays have no hue, so the last one is kept.
+    let mut hue: f32 = ui.ctx.try_get(hue_id).unwrap_or(h);
+    if s > 0.01 && Color::from_hsv(hue, s, v) != *color {
+        hue = h;
+    }
+    ui.align = alovira_core::Align::Center;
+    ui.space(6.0);
+
+    let pad = ui.allocate_response(id.with("pad"), vec2(212.0, 140.0), Sense::Drag);
+    let area = pad.rect;
+    if let Some(p) = pad.pointer.filter(|_| pad.held) {
+        s = ((p.x - area.min.x) / area.width()).clamp(0.0, 1.0);
+        v = 1.0 - ((p.y - area.min.y) / area.height()).clamp(0.0, 1.0);
+        *color = Color::from_hsv(hue, s, v).alpha(color.a);
+    }
+    ui.space(6.0);
+    let bar = ui.allocate_response(id.with("bar"), vec2(212.0, 22.0), Sense::Drag);
+    if let Some(p) = bar.pointer.filter(|_| bar.held) {
+        hue = ((p.x - bar.rect.min.x - 8.0) / (bar.rect.width() - 16.0)).clamp(0.0, 0.999);
+        *color = Color::from_hsv(hue, s, v).alpha(color.a);
+    }
+    ui.ctx.set(hue_id, hue);
+
+    let lift = |ui: &mut Ui, r: &Response| {
+        ui.ctx.animate(r.id.with("lift"), if r.held { 1.0 } else { 0.0 }, Motion::PRESS).max(0.0)
+    };
+    let (pad_lift, bar_lift) = (lift(ui, &pad), lift(ui, &bar));
+    let lens = ui.ctx.theme.lens;
+    let mut painter = ui.painter();
+    painter.fill(area, 14.0, Color::from_hsv(hue, 1.0, 1.0));
+    let clear = |c: Color| c.alpha(0.0);
+    let across = alovira_core::Paint::horizontal(Color::WHITE, clear(Color::WHITE));
+    let down = alovira_core::Paint::vertical(clear(Color::BLACK), Color::BLACK);
+    painter.fill(area, 14.0, across);
+    painter.fill(area, 14.0, down);
+
+    let track = bar.rect.inset(Insets::symmetric(0.0, 6.0));
+    let mut colors = painter.inside(alovira_core::Outline::new(track, Corners::Capsule));
+    for i in 0..6 {
+        let part = |n: i32| track.min.x + track.width() * n as f32 / 6.0;
+        let r = Rect::from_min_max(vec2(part(i), track.min.y), vec2(part(i + 1), track.max.y));
+        let tone = |n: i32| Color::from_hsv(n as f32 / 6.0, 0.95, 1.0);
+        let paint = alovira_core::Paint::horizontal(tone(i), tone(i + 1));
+        colors.fill(r, Corners::Sharp, paint);
+    }
+    let at = area.min + vec2(area.width() * s, area.height() * (1.0 - v));
+    let ring = Rect::from_center_size(at, Vec2::splat(20.0 + 14.0 * pad_lift));
+    let mut painter = ui.painter();
+    painter.glass(glass(ring, Corners::Capsule, lens));
+    painter.stroke(ring, Corners::Capsule, 2.0, Color::WHITE.alpha(0.95));
+    let x = bar.rect.min.x + 8.0 + (bar.rect.width() - 16.0) * hue;
+    let knob = vec2(26.0, 20.0) + Vec2::splat(8.0 * bar_lift);
+    let knob = Rect::from_center_size(vec2(x, bar.rect.center().y), knob);
+    painter.glass(glass(knob, Corners::Capsule, lens));
+
+    let (style, ink) = (ui.ctx.theme.caption(), ui.surface.secondary());
+    ui.text(&hex(*color), &style, ink);
+}

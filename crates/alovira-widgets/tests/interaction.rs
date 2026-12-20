@@ -1,0 +1,1001 @@
+//! Uses the widgets like a person would, without a window or a graphics card.
+
+use std::time::Duration;
+
+use alovira_core::access::{AccessNode, AccessRequest, Role};
+use alovira_core::context::{Command, FrameOutput, Repaint, Viewport};
+use alovira_core::input::{Event, Key, Modifiers};
+use alovira_core::paint::Op;
+use alovira_core::{
+    Color, Context, Corners, Icon, Id, Mask, Outline, Rect, Sense, Ui, Vec2, rect, vec2,
+};
+use alovira_widgets::{
+    Button, MenuButton, ResponseExt, Scroll, Segmented, Slider, TextField, Toggle, Widgets, Window,
+    run,
+};
+
+const VIEWPORT: Viewport = Viewport { size: vec2(800.0, 600.0), pixels_per_point: 1.0 };
+
+/// A window with a page that shows and changes `state`.
+struct Sim<S> {
+    ctx: Context,
+    time: f64,
+    state: S,
+    page: fn(&mut Ui, &mut S),
+    out: FrameOutput,
+}
+
+impl<S> Sim<S> {
+    fn new(state: S, page: fn(&mut Ui, &mut S)) -> Self {
+        let mut ctx = Context::default();
+        let out = ctx.run(VIEWPORT, 0.0, [], |_| {});
+        let mut sim = Self { ctx, time: 0.0, state, page, out };
+        sim.idle(2);
+        sim
+    }
+
+    fn frame(&mut self, events: impl IntoIterator<Item = Event>) {
+        self.time += 1.0 / 60.0;
+        let (state, page) = (&mut self.state, self.page);
+        self.out = self.ctx.run(VIEWPORT, self.time, events, |ctx| run(ctx, |ui| page(ui, state)));
+    }
+
+    fn idle(&mut self, frames: usize) {
+        for _ in 0..frames {
+            self.frame([]);
+        }
+    }
+
+    fn click(&mut self, at: Vec2) {
+        self.frame([Event::PointerMoved(at)]);
+        self.frame([Event::PointerDown]);
+        self.frame([Event::PointerUp]);
+        self.idle(1);
+    }
+
+    fn pull(&mut self, from: Vec2, to: Vec2) {
+        self.frame([Event::PointerMoved(from)]);
+        self.frame([Event::PointerDown]);
+        for i in 1..=20 {
+            self.frame([Event::PointerMoved(from.lerp(to, i as f32 / 20.0))]);
+        }
+    }
+
+    fn drag(&mut self, from: Vec2, to: Vec2) {
+        self.pull(from, to);
+        self.idle(30);
+        self.frame([Event::PointerUp]);
+        self.idle(1);
+    }
+
+    fn key(&mut self, key: Key) {
+        self.frame([Event::Key(key)]);
+    }
+
+    fn type_text(&mut self, text: &str) {
+        self.frame([Event::Text(text.into())]);
+    }
+
+    fn node(&self, name: &str) -> &AccessNode {
+        let nodes = self.out.access.as_ref().expect("accessibility is on");
+        nodes.iter().find(|n| n.name == name).unwrap_or_else(|| panic!("no {name:?} in {nodes:#?}"))
+    }
+}
+
+/// A region at (50, 50) with a size of 600 x 500.
+fn region(ui: &mut Ui, f: impl FnOnce(&mut Ui)) {
+    ui.at(Id::new("region"), rect(50.0, 50.0, 600.0, 500.0), f);
+}
+
+#[derive(Default)]
+struct Form {
+    clicks: u32,
+    rect: Rect,
+    rects: Vec<Rect>,
+    on: bool,
+    value: f64,
+    index: usize,
+    text: String,
+    changes: u32,
+}
+
+// ---- Buttons ----
+
+#[test]
+fn a_button_counts_clicks_but_not_presses_that_leave() {
+    let mut s = Sim::new(Form::default(), |ui, s| {
+        region(ui, |ui| {
+            let r = ui.button("Press me");
+            s.rect = r.rect;
+            s.clicks += u32::from(r.clicked);
+        });
+    });
+    let at = s.state.rect.center();
+    s.click(at);
+    s.drag(at, vec2(700.0, 500.0));
+    assert_eq!(s.state.clicks, 1);
+    assert!(s.state.rect.width() > 40.0);
+}
+
+#[test]
+fn a_click_asks_for_another_frame() {
+    let mut s = Sim::new(false, |ui, on| {
+        let r = ui.interact(Id::new("area"), rect(0.0, 0.0, 50.0, 50.0), Sense::Click);
+        *on ^= r.clicked;
+    });
+    s.frame([Event::PointerMoved(vec2(20.0, 20.0))]);
+    s.frame([Event::PointerDown]);
+    s.frame([Event::PointerUp]);
+    assert!(s.state);
+    assert_eq!(s.out.repaint, Repaint::Now);
+}
+
+#[test]
+fn a_disabled_button_does_nothing() {
+    let mut s = Sim::new(Form::default(), |ui, s| {
+        region(ui, |ui| {
+            let r = ui.enabled(false, |ui| ui.button("Press me"));
+            s.clicks += u32::from(r.clicked);
+        });
+    });
+    s.click(vec2(70.0, 65.0));
+    assert_eq!(s.state.clicks, 0);
+}
+
+#[test]
+fn space_and_enter_press_the_focused_button() {
+    let mut s = Sim::new(Form::default(), |ui, s| {
+        region(ui, |ui| s.clicks += u32::from(ui.button("Press me").clicked));
+    });
+    s.key(Key::Tab);
+    s.key(Key::Space);
+    s.key(Key::Enter);
+    s.idle(1);
+    assert_eq!(s.state.clicks, 2);
+}
+
+// ---- Values ----
+
+#[test]
+fn a_slider_stops_at_both_ends() {
+    let mut s = Sim::new(Form { value: 0.5, ..Form::default() }, |ui, s| {
+        region(ui, |ui| {
+            ui.add(Slider::new("Value", &mut s.value, 0.0..=1.0).width(300.0));
+        });
+    });
+    s.drag(vec2(200.0, 65.0), vec2(700.0, 65.0));
+    assert_eq!(s.state.value, 1.0);
+    s.drag(vec2(330.0, 65.0), vec2(0.0, 65.0));
+    assert_eq!(s.state.value, 0.0);
+}
+
+#[test]
+fn a_slider_that_shows_progress_lets_the_window_sleep() {
+    let mut s = Sim::new(Form { value: 0.5, ..Form::default() }, |ui, s| {
+        region(ui, |ui| {
+            ui.add(Slider::new("Value", &mut s.value, 0.0..=1.0).width(300.0));
+        });
+    });
+    s.idle(120);
+    // Less than two points, as the position of a song moves every second.
+    s.state.value += 0.006;
+    s.idle(1);
+    assert_eq!(s.out.repaint, Repaint::Wait);
+    // A longer way is still animated.
+    s.state.value = 0.9;
+    s.idle(1);
+    assert_eq!(s.out.repaint, Repaint::Now);
+    // It comes to rest although it is moved on before that.
+    for _ in 0..4 {
+        s.idle(59);
+        s.state.value += 0.006;
+        s.idle(1);
+    }
+    assert_eq!(s.out.repaint, Repaint::Wait);
+}
+
+#[test]
+fn a_slider_snaps_to_its_steps() {
+    let mut s = Sim::new(Form::default(), |ui, s| {
+        region(ui, |ui| {
+            ui.add(Slider::new("Value", &mut s.value, 0.0..=10.0).width(300.0).step(2.5));
+        });
+    });
+    s.drag(vec2(68.0, 65.0), vec2(210.0, 65.0));
+    assert_eq!(s.state.value, 5.0);
+}
+
+#[test]
+fn a_toggle_can_be_clicked_and_dragged() {
+    let mut s = Sim::new(Form::default(), |ui, s| {
+        region(ui, |ui| {
+            ui.row(|ui| ui.add(Toggle::new("", &mut s.on)));
+        });
+    });
+    s.click(vec2(75.0, 65.0));
+    assert!(s.state.on);
+    s.idle(60);
+    s.drag(vec2(97.0, 65.0), vec2(45.0, 65.0));
+    assert!(!s.state.on);
+}
+
+#[test]
+fn segments_react_to_clicks_drags_and_keys() {
+    let mut s = Sim::new(Form::default(), |ui, s| {
+        region(ui, |ui| {
+            ui.add(Segmented::new(&mut s.index, &["One", "Two", "Three"]).width(300.0));
+        });
+    });
+    s.click(vec2(300.0, 65.0));
+    assert_eq!(s.state.index, 2);
+    s.idle(60);
+    s.drag(vec2(300.0, 65.0), vec2(200.0, 65.0));
+    assert_eq!(s.state.index, 1);
+    s.key(Key::Tab);
+    s.key(Key::Left);
+    s.idle(1);
+    assert_eq!(s.state.index, 0);
+}
+
+#[test]
+fn the_tab_bar_can_be_dragged() {
+    let mut s = Sim::new(0, |ui, index| {
+        let tabs = [
+            (Icon::Home, "Home"),
+            (Icon::Search, "Find"),
+            (Icon::Heart, "Like"),
+            (Icon::User, "Me"),
+        ];
+        alovira_widgets::TabBar::new(index, &tabs).center(vec2(400.0, 500.0)).show(ui);
+    });
+    s.drag(vec2(285.0, 500.0), vec2(439.0, 500.0));
+    assert_eq!(s.state, 2);
+}
+
+// ---- Text ----
+
+fn field(ui: &mut Ui, s: &mut Form) {
+    region(ui, |ui| {
+        let r = ui.add(TextField::new("Name", &mut s.text).width(300.0));
+        s.changes += u32::from(r.changed);
+        s.rect = r.rect;
+    });
+}
+
+const COMMAND: Modifiers = Modifiers { shift: false, ctrl: true, alt: false, command: true };
+
+#[test]
+fn text_is_typed_copied_and_replaced() {
+    let mut s = Sim::new(Form::default(), field);
+    s.click(vec2(100.0, 65.0));
+    s.type_text("Hello glass");
+    s.frame([Event::Modifiers(COMMAND)]);
+    s.key(Key::Char('a'));
+    s.key(Key::Char('c'));
+    let copied = |c: &Command| matches!(c, Command::Copy(t) if t == "Hello glass");
+    assert!(s.out.commands.iter().any(copied), "{:?}", s.out.commands);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.type_text("X");
+    s.type_text("YZ");
+    s.key(Key::Left);
+    s.key(Key::Backspace);
+    assert_eq!(s.state.text, "XZ");
+}
+
+#[test]
+fn undo_goes_back_word_by_word() {
+    let mut s = Sim::new(Form::default(), field);
+    s.click(vec2(100.0, 65.0));
+    for c in "one twoo".chars() {
+        s.type_text(&c.to_string());
+    }
+    s.key(Key::Backspace);
+    let shortcut = |s: &mut Sim<Form>, shift: bool| {
+        s.frame([Event::Modifiers(Modifiers { shift, ..COMMAND }), Event::Key(Key::Char('z'))]);
+        s.state.text.clone()
+    };
+    let undone: Vec<_> = (0..4).map(|_| shortcut(&mut s, false)).collect();
+    assert_eq!(undone, ["one twoo", "one ", "", ""]);
+    let redone: Vec<_> = (0..2).map(|_| shortcut(&mut s, true)).collect();
+    assert_eq!(redone, ["one ", "one twoo"]);
+}
+
+#[test]
+fn an_input_method_composes_text() {
+    let mut s = Sim::new(Form { text: "ab".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.frame([Event::Compose("にほ".into(), Some(6))]);
+    s.key(Key::Backspace);
+    assert!(s.out.text_caret.is_some());
+    assert_eq!(s.state.text, "ab");
+    s.frame([Event::Compose(String::new(), None), Event::Text("日本".into())]);
+    s.idle(3);
+    assert_eq!((s.state.text.as_str(), s.state.changes), ("ab日本", 1));
+}
+
+#[test]
+fn thai_text_is_edited_by_whole_characters() {
+    let mut s = Sim::new(Form { text: "ที่นี่".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::Left);
+    s.type_text("ก");
+    assert_eq!(s.state.text, "ที่กนี่");
+    s.key(Key::End);
+    s.type_text("ครับ");
+    assert_eq!(s.state.text, "ที่กนี่ครับ");
+}
+
+#[test]
+fn a_resting_caret_only_blinks() {
+    let mut s = Sim::new(Form { text: "text".into(), ..Form::default() }, field);
+    s.click(vec2(100.0, 65.0));
+    s.idle(60);
+    let Repaint::After(wait) = s.out.repaint else { panic!("{:?}", s.out.repaint) };
+    assert!(wait > Duration::ZERO && wait <= Duration::from_millis(560), "{wait:?}");
+}
+
+#[test]
+fn enter_submits_and_the_field_keeps_the_focus() {
+    let mut s = Sim::new(Form::default(), |ui, s| {
+        region(ui, |ui| {
+            let r = ui.text_field("Message", &mut s.text);
+            if r.submitted(ui) {
+                s.clicks += 1;
+                s.text.clear();
+            }
+        });
+    });
+    s.click(vec2(100.0, 65.0));
+    for word in ["one", "two"] {
+        s.type_text(word);
+        s.key(Key::Enter);
+        assert_eq!(s.state.text, "");
+    }
+    s.idle(3);
+    assert_eq!(s.state.clicks, 2);
+}
+
+// ---- Menus ----
+
+#[test]
+fn a_combo_box_picks_and_closes() {
+    let mut s = Sim::new(Form::default(), |ui, s| {
+        region(ui, |ui| {
+            ui.combo_sized("Fruit", &mut s.index, &["Apple", "Pear", "Plum"], 160.0);
+        });
+    });
+    s.click(vec2(100.0, 65.0));
+    s.idle(60);
+    s.click(vec2(100.0, 50.0 + 8.0 + 38.0 + 18.0));
+    s.idle(60);
+    assert_eq!(s.state.index, 1);
+    s.click(vec2(100.0, 50.0 + 8.0 + 76.0 + 18.0));
+    s.idle(10);
+    assert_eq!(s.state.index, 1);
+}
+
+#[test]
+fn a_menu_opens_by_holding_and_letting_go_on_an_item() {
+    let mut s = Sim::new(Form::default(), |ui, s| {
+        region(ui, |ui| {
+            MenuButton::new("File").show(ui, |ui| {
+                s.clicks += u32::from(ui.item("New"));
+                s.index += usize::from(ui.item("Open"));
+            });
+        });
+    });
+    s.drag(vec2(65.0, 65.0), vec2(100.0, 114.0));
+    assert_eq!((s.state.clicks, s.state.index), (0, 1));
+}
+
+#[test]
+fn a_menu_closes_on_clicks_elsewhere_and_escape() {
+    let mut s = Sim::new(false, |ui, shown| {
+        region(ui, |ui| *shown = ui.menu("File", |ui| ui.item("New")).is_some());
+    });
+    s.click(vec2(65.0, 65.0));
+    s.idle(60);
+    assert!(s.state);
+    s.click(vec2(700.0, 500.0));
+    s.idle(60);
+    assert!(!s.state);
+    s.click(vec2(65.0, 65.0));
+    s.idle(60);
+    assert!(s.state);
+    s.key(Key::Escape);
+    s.idle(60);
+    assert!(!s.state);
+}
+
+// ---- Scrolling ----
+
+#[test]
+fn scrolling_past_the_end_springs_back() {
+    let mut s = Sim::new(Form::default(), |ui, s| {
+        region(ui, |ui| {
+            Scroll::vertical().height(200.0).show(ui, |ui| {
+                for i in 0..30 {
+                    let r = ui.label(format!("Row {i}")).rect;
+                    if i == 0 {
+                        s.rect = r;
+                    }
+                }
+            });
+        });
+    });
+    let start = s.state.rect.min.y;
+    s.frame([Event::PointerMoved(vec2(100.0, 100.0))]);
+    s.frame([Event::Scroll(vec2(0.0, -100.0))]);
+    s.idle(60);
+    assert!((s.state.rect.min.y - start + 100.0).abs() <= 1.0, "{}", s.state.rect.min.y);
+    for _ in 0..10 {
+        s.frame([Event::Scroll(vec2(0.0, 500.0))]);
+    }
+    s.idle(120);
+    assert!((s.state.rect.min.y - start).abs() <= 0.6, "{}", s.state.rect.min.y);
+}
+
+#[test]
+fn areas_in_each_other_share_the_wheel() {
+    let mut s = Sim::new(Form { rects: vec![Rect::ZERO; 2], ..Form::default() }, |ui, s| {
+        region(ui, |ui| {
+            Scroll::vertical().height(300.0).show(ui, |ui| {
+                Scroll::horizontal().height(60.0).show(ui, |ui| {
+                    for i in 0..40 {
+                        let r = ui.button(format!("B{i}")).rect;
+                        if i == 0 {
+                            s.rects[0] = r;
+                        }
+                    }
+                });
+                s.rects[1] = ui.label("Row 0").rect;
+                for i in 1..40 {
+                    ui.label(format!("Row {i}"));
+                }
+            });
+        });
+    });
+    let places = |s: &Sim<Form>| (s.state.rects[0].min, s.state.rects[1].min);
+    let start = places(&s);
+    s.frame([Event::PointerMoved(vec2(200.0, 80.0))]);
+    s.frame([Event::Scroll(vec2(-150.0, 0.0))]);
+    s.idle(60);
+    let side = places(&s);
+    assert!((side.0.x - start.0.x + 150.0).abs() <= 1.0, "{side:?}");
+    assert!((side.1.y - start.1.y).abs() <= 0.5);
+
+    s.frame([Event::Modifiers(Modifiers { shift: true, ..Modifiers::default() })]);
+    s.frame([Event::Scroll(vec2(0.0, -100.0))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(60);
+    let shift = places(&s);
+    assert!((shift.0.x - side.0.x + 100.0).abs() <= 1.0, "{shift:?}");
+
+    s.frame([Event::Scroll(vec2(0.0, -80.0))]);
+    s.idle(60);
+    let down = places(&s);
+    assert!((down.1.y - shift.1.y + 80.0).abs() <= 1.0, "{down:?}");
+    assert!((down.0.x - shift.0.x).abs() <= 0.5);
+}
+
+#[test]
+fn a_long_list_only_shows_visible_rows() {
+    let mut s = Sim::new((0..0, 0.0), |ui, s| {
+        region(ui, |ui| {
+            s.1 = 24.0 + ui.spacing;
+            s.0 = Scroll::vertical().height(300.0).show_rows(ui, 24.0, 100_000, |ui, rows| {
+                for _ in rows.clone() {
+                    ui.allocate(vec2(100.0, 24.0));
+                }
+                rows
+            });
+        });
+    });
+    assert_eq!(s.state.0.start, 0);
+    assert!(s.state.0.len() < 20, "{:?}", s.state.0);
+    s.frame([Event::PointerMoved(vec2(100.0, 100.0))]);
+    for _ in 0..50 {
+        s.frame([Event::Scroll(vec2(0.0, -2000.0))]);
+    }
+    let (rows, stride) = s.state.clone();
+    assert!(rows.start as f32 >= 90_000.0 / stride && rows.len() < 20, "{rows:?}");
+}
+
+fn twenty_buttons(ui: &mut Ui, s: &mut Form) {
+    region(ui, |ui| {
+        Scroll::vertical().height(200.0).show(ui, |ui| {
+            s.rects = (0..20).map(|i| ui.button(format!("Button {i}")).rect).collect();
+        });
+    });
+}
+
+#[test]
+fn the_focus_scrolls_into_view() {
+    let view = rect(50.0, 50.0, 600.0, 200.0);
+    let mut s = Sim::new(Form::default(), twenty_buttons);
+    assert!(s.state.rects[14].min.y > view.max.y);
+    for _ in 0..15 {
+        s.key(Key::Tab);
+        s.idle(60);
+    }
+    assert!(view.contains_rect(s.state.rects[14]), "{:?}", s.state.rects[14]);
+
+    let mut s = Sim::new(Form::default(), twenty_buttons);
+    s.ctx.set_accessibility(true);
+    s.idle(2);
+    let id = s.node("Button 17").id;
+    s.ctx.access_request(id, AccessRequest::Focus);
+    s.idle(60);
+    assert!(view.contains_rect(s.state.rects[17]), "{:?}", s.state.rects[17]);
+}
+
+#[test]
+fn a_small_area_survives_and_a_wide_one_centers_its_content() {
+    let mut s = Sim::new(Rect::ZERO, |ui, r| {
+        ui.at(Id::new("wide"), rect(0.0, 0.0, 1000.0, 600.0), |ui| {
+            Scroll::vertical().id("wide").height(300.0).content_width(400.0).show(ui, |ui| {
+                *r = ui.label("Text").rect;
+            });
+            Scroll::vertical().id("small").height(20.0).show(ui, |ui| {
+                for i in 0..20 {
+                    ui.label(format!("Row {i}"));
+                }
+            });
+        });
+    });
+    s.idle(3);
+    assert_eq!(s.state.min.x, 300.0);
+}
+
+#[test]
+fn masks_in_a_scroll_area_keep_its_fade() {
+    let s = Sim::new(0, |ui, index| {
+        region(ui, |ui| {
+            Scroll::vertical().height(200.0).fade(20.0, 20.0).show(ui, |ui| {
+                for i in 0..10 {
+                    ui.keyed(i, |ui| ui.segmented(index, &["One", "Two"]));
+                }
+            });
+        });
+    });
+    let masks = &s.out.draws.masks;
+    assert!(!masks.is_empty());
+    let fade: &Mask = &masks[0];
+    let area = Outline::new(rect(20.0, 50.0, 660.0, 200.0), Corners::Sharp);
+    assert_eq!(fade.outline, area);
+    // Every drawing that is masked more than once starts with the fade of the area.
+    for d in s.out.draws.draws.iter().filter(|d| d.masks.1 - d.masks.0 > 0) {
+        assert_eq!(&masks[d.masks.0 as usize], fade);
+    }
+}
+
+#[test]
+fn a_list_follows_new_content_to_its_end() {
+    let mut s = Sim::new((30, 30, Rect::ZERO), |ui, (rows, known, last)| {
+        region(ui, |ui| {
+            let area = Scroll::vertical().height(200.0);
+            if rows != known {
+                *known = *rows;
+                area.scroll_to_end(ui);
+            }
+            area.show(ui, |ui| {
+                for i in 0..*rows {
+                    *last = ui.label(format!("Row {i}")).rect;
+                }
+            });
+        });
+    });
+    assert!(s.state.2.min.y > 250.0);
+    s.state.0 = 40;
+    s.idle(90);
+    assert!((s.state.2.max.y - 250.0).abs() <= 1.0, "{:?}", s.state.2);
+}
+
+// ---- Over the window ----
+
+#[test]
+fn an_alert_blocks_the_page() {
+    struct Page {
+        open: bool,
+        rect: Rect,
+        clicks: u32,
+        answer: Option<usize>,
+    }
+    let page = Page { open: true, rect: Rect::ZERO, clicks: 0, answer: None };
+    let mut s = Sim::new(page, |ui, s| {
+        region(ui, |ui| {
+            let r = ui.button("Below");
+            s.rect = r.rect;
+            s.clicks += u32::from(r.clicked);
+        });
+        let answer = ui.alert(&mut s.open, "Delete?", "It is gone then.", &["Keep", "Delete"]);
+        s.answer = s.answer.or(answer);
+    });
+    s.idle(60);
+    s.click(s.state.rect.center());
+    assert_eq!((s.state.clicks, s.state.open), (0, true));
+    s.ctx.set_accessibility(true);
+    s.idle(2);
+    s.click(s.node("Delete").rect.center());
+    assert_eq!((s.state.answer, s.state.open), (Some(1), false));
+    s.idle(60);
+    s.click(s.state.rect.center());
+    assert_eq!(s.state.clicks, 1, "the page works again");
+}
+
+#[test]
+fn a_sheet_closes_when_it_is_pulled_down() {
+    let mut s = Sim::new(true, |ui, open| {
+        ui.sheet("sheet", open, vec2(400.0, 300.0), |ui| ui.label("Content"));
+    });
+    s.idle(90);
+    let grip = vec2(400.0, 600.0 - 300.0 - 14.0 + 12.0);
+    s.drag(grip, grip + vec2(0.0, 40.0));
+    assert!(s.state, "a short pull springs back");
+    s.idle(90);
+    s.drag(grip, grip + vec2(0.0, 150.0));
+    assert!(!s.state);
+    s.idle(120);
+    assert_eq!(s.out.repaint, Repaint::Wait);
+    s.state = true;
+    s.idle(60);
+    s.key(Key::Escape);
+    assert!(!s.state);
+}
+
+#[test]
+fn toasts_come_and_go() {
+    let mut s = Sim::new(true, |ui, say| {
+        if std::mem::take(say) {
+            ui.toast("Saved");
+            ui.toast_with(Icon::Check, "Sent");
+        }
+    });
+    s.ctx.set_accessibility(true);
+    s.idle(40);
+    assert!(s.node("Saved").rect.max.y < s.node("Sent").rect.min.y + 1.0);
+    s.idle(240);
+    assert_eq!(s.out.repaint, Repaint::Wait);
+    assert!(!s.out.access.as_ref().unwrap().iter().any(|n| n.name == "Saved"));
+}
+
+#[test]
+fn a_window_keeps_its_close_button_when_it_moves() {
+    let mut s = Sim::new(true, |ui, open| {
+        Window::new("Tools").position(vec2(100.0, 100.0)).width(240.0).open(open).show(ui, |ui| {
+            ui.label("Content");
+        });
+    });
+    s.idle(60);
+    s.drag(vec2(220.0, 123.0), vec2(320.0, 223.0));
+    assert!(s.state);
+    s.click(vec2(224.0, 223.0));
+    assert!(!s.state);
+}
+
+#[test]
+fn controls_stay_put_inside_a_moving_window() {
+    struct Tools {
+        form: Form,
+        corner: Vec2,
+    }
+    let mut s = Sim::new(Tools { form: Form::default(), corner: Vec2::ZERO }, |ui, s| {
+        let w = Window::new("Tools").position(vec2(100.0, 100.0)).width(300.0);
+        w.show(ui, |ui| {
+            s.corner = ui.area().min;
+            let f = &mut s.form;
+            let slider = ui.slider("Volume", &mut f.value, 0.0..=1.0).rect;
+            let toggle = ui.toggle("Muted", &mut f.on).rect;
+            let segments = ui.segmented(&mut f.index, &["One", "Two"]).rect;
+            f.rects = vec![slider, toggle, segments];
+        });
+    });
+    s.idle(60);
+    let places = |s: &Sim<Tools>| -> Vec<Vec2> {
+        s.state.form.rects.iter().map(|r| r.min - s.state.corner).collect()
+    };
+    let glass = |s: &Sim<Tools>| -> Vec<Vec2> {
+        let glass = s.out.draws.draws.iter().filter_map(|d| match &d.op {
+            Op::Glass(g) => Some(g.shapes[0].0.rect.center() - s.state.corner),
+            _ => None,
+        });
+        glass.collect()
+    };
+    let (before, glass_before) = (places(&s), glass(&s));
+    assert_eq!(glass_before.len(), 4, "window, two thumbs and a lens");
+    s.frame([Event::PointerMoved(vec2(250.0, 123.0))]);
+    s.frame([Event::PointerDown]);
+    for i in 1..20 {
+        s.frame([Event::PointerMoved(vec2(250.0 + 13.3 * i as f32, 123.0 + 7.7 * i as f32))]);
+        assert_eq!(places(&s), before);
+        for (a, b) in glass(&s).iter().zip(&glass_before).skip(1) {
+            assert!(a.distance(*b) < 0.51, "{a:?} {b:?}");
+        }
+    }
+}
+
+// ---- Rest ----
+
+#[test]
+fn an_unused_window_stops_drawing() {
+    let mut s = Sim::new(Form::default(), |ui, s| {
+        region(ui, |ui| {
+            ui.button("Button");
+            ui.add(Slider::new("Value", &mut s.value, 0.0..=1.0).width(300.0));
+            ui.toggle("Toggle", &mut s.on);
+            ui.segmented(&mut s.index, &["One", "Two"]);
+            ui.progress(s.value as f32);
+        });
+        ui.tab_bar(&mut s.index, &[(Icon::Home, "Home"), (Icon::User, "Me")]);
+    });
+    s.drag(vec2(70.0, 110.0), vec2(250.0, 110.0));
+    assert!(s.state.value > 0.0);
+    s.frame([Event::PointerMoved(vec2(799.0, 1.0))]);
+    s.idle(240);
+    assert_eq!(s.out.repaint, Repaint::Wait);
+}
+
+#[test]
+fn hidden_content_is_prepared_but_out_of_reach() {
+    let mut s = Sim::new(0, |ui, clicks| {
+        ui.hidden(|ui| {
+            region(ui, |ui| {
+                *clicks += u32::from(ui.button("Button").clicked);
+                Scroll::vertical().show(ui, |ui| {
+                    for i in 0..20 {
+                        ui.label(format!("Row {i}"));
+                    }
+                });
+            });
+        });
+    });
+    s.click(vec2(70.0, 65.0));
+    s.key(Key::Tab);
+    s.key(Key::Enter);
+    s.idle(60);
+    assert_eq!(s.state, 0);
+    assert_eq!(s.out.repaint, Repaint::Wait);
+    assert!(s.ctx.text.cached_layouts() > 10);
+}
+
+#[test]
+fn state_outlives_a_visit_to_another_page() {
+    let mut s = Sim::new((), |_, ()| {});
+    s.ctx.set(Id::new("kept"), 7_i32);
+    s.idle(2000);
+    assert_eq!(s.ctx.try_get::<i32>(Id::new("kept")), Some(7));
+}
+
+// ---- Screen readers ----
+
+#[test]
+fn screen_readers_can_use_everything() {
+    let page = |ui: &mut Ui, s: &mut Form| {
+        region(ui, |ui| {
+            s.clicks += u32::from(ui.button("Save").clicked);
+            ui.add(Slider::new("Volume", &mut s.value, 0.0..=1.0).step(0.1));
+            ui.toggle("Wi-Fi", &mut s.on);
+            ui.text_field("Name", &mut s.text);
+        });
+    };
+    let mut s = Sim::new(Form { value: 0.5, ..Form::default() }, page);
+    assert!(s.out.access.is_none(), "nothing is recorded without a reader");
+    s.ctx.set_accessibility(true);
+    s.idle(2);
+    assert_eq!(s.node("Save").role, Role::Button);
+    assert_eq!(s.node("Volume").role, Role::Slider);
+    assert_eq!((s.node("Wi-Fi").role, s.node("Wi-Fi").toggled), (Role::Switch, Some(false)));
+    assert_eq!((s.node("Name").role, s.node("Name").focusable), (Role::TextInput, true));
+
+    let requests = [
+        ("Save", AccessRequest::Click),
+        ("Volume", AccessRequest::Increment),
+        ("Wi-Fi", AccessRequest::Click),
+        ("Name", AccessRequest::SetText("Ada".into())),
+    ];
+    for (name, request) in requests {
+        let id = s.node(name).id;
+        s.ctx.access_request(id, request);
+        s.idle(2);
+    }
+    assert_eq!((s.state.clicks, s.state.on, s.state.text.as_str()), (1, true, "Ada"));
+    assert!((s.state.value - 0.6).abs() < 1e-9, "{}", s.state.value);
+}
+
+#[test]
+fn a_setting_names_the_control_in_it() {
+    let mut s = Sim::new(false, |ui, on| {
+        region(ui, |ui| ui.setting("Wi-Fi", |ui| _ = ui.toggle("", on)));
+    });
+    s.ctx.set_accessibility(true);
+    s.idle(2);
+    let nodes = s.out.access.as_ref().unwrap();
+    let switch = nodes.iter().find(|n| n.role == Role::Switch).unwrap();
+    assert_eq!(switch.name, "Wi-Fi");
+    assert_eq!(switch.rect.max.x, 650.0, "controls are at the end of the row");
+}
+
+// ---- Drag and drop ----
+
+#[test]
+fn an_item_moves_to_another_list() {
+    #[derive(Default)]
+    struct Lists {
+        from: Vec<&'static str>,
+        to: Vec<&'static str>,
+        rects: Vec<Rect>,
+        drops: u32,
+    }
+    let lists = Lists { from: vec!["a", "b"], ..Lists::default() };
+    let mut s = Sim::new(lists, |ui, s| {
+        region(ui, |ui| {
+            ui.row(|ui| {
+                ui.column(200.0, |ui| {
+                    s.rects.clear();
+                    for (i, name) in s.from.iter().enumerate() {
+                        let r = ui.drag_source(name, i, |ui| _ = ui.button(*name));
+                        s.rects.push(r.rect);
+                    }
+                });
+                let (_, dropped) = ui.drop_zone::<usize, _>("zone", vec2(200.0, 200.0), |ui| {
+                    for name in &s.to {
+                        ui.label(*name);
+                    }
+                });
+                if let Some(i) = dropped {
+                    s.drops += 1;
+                    let item = s.from.remove(i);
+                    s.to.push(item);
+                }
+            });
+        });
+    });
+    let at = s.state.rects[1].center();
+    s.drag(at, vec2(350.0, 150.0));
+    s.idle(60);
+    assert_eq!((s.state.from.as_slice(), s.state.to.as_slice()), (&["a"][..], &["b"][..]));
+    assert_eq!(s.state.drops, 1);
+    assert_eq!(s.out.repaint, Repaint::Wait, "it comes to rest");
+}
+
+#[derive(Default)]
+struct List {
+    items: Vec<u32>,
+    places: [Rect; 5],
+}
+
+fn list() -> Sim<List> {
+    Sim::new(List { items: vec![1, 2, 3, 4], ..List::default() }, |ui, s| {
+        region(ui, |ui| {
+            let places = &mut s.places;
+            ui.reorder("list", &mut s.items, |ui, item| {
+                let r = ui.add(Button::new(format!("Item {item}"))).rect;
+                places[*item as usize] = r;
+            });
+        });
+    })
+}
+
+#[test]
+fn a_list_can_be_put_in_another_order() {
+    let mut s = list();
+    let p = s.state.places;
+    s.drag(p[1].center(), vec2(p[1].center().x, p[3].max.y - 4.0));
+    assert_eq!(s.state.items, [2, 3, 1, 4]);
+    s.idle(120);
+    assert_eq!(s.out.repaint, Repaint::Wait);
+    assert!((s.state.places[2].min.y - p[1].min.y).abs() < 0.1, "no gap is left");
+}
+
+#[test]
+fn items_make_room_for_the_dragged_one() {
+    let mut s = list();
+    let p = s.state.places;
+    s.pull(p[1].center(), vec2(p[1].center().x, p[3].min.y + 30.0));
+    s.idle(40);
+    let y = |i: usize| s.state.places[i].min.y;
+    assert!((y(2) - p[1].min.y).abs() <= 1.0, "{} {}", y(2), p[1].min.y);
+    assert!((y(3) - p[2].min.y).abs() <= 1.0, "{} {}", y(3), p[2].min.y);
+    assert!((y(4) - p[4].min.y).abs() <= 1.0, "{} {}", y(4), p[4].min.y);
+}
+
+#[test]
+fn a_dragged_item_is_drawn_once() {
+    let mut s = list();
+    let p = s.state.places;
+    s.pull(p[1].center(), vec2(p[1].center().x, p[3].min.y + 30.0));
+    s.idle(40);
+    let draws = &s.out.draws.draws;
+    let seen = |d: &&alovira_core::paint::Draw| {
+        d.opacity > 0.0 && matches!(&d.op, Op::Text { layout, .. } if layout.text() == "Item 1")
+    };
+    assert_eq!(draws.iter().filter(seen).count(), 1);
+}
+
+#[test]
+fn escape_puts_a_dragged_item_back() {
+    let mut s = list();
+    let p = s.state.places;
+    s.pull(p[1].center(), vec2(p[1].center().x, p[3].max.y));
+    s.key(Key::Escape);
+    s.idle(30);
+    s.frame([Event::PointerUp]);
+    s.idle(90);
+    assert_eq!(s.state.items, [1, 2, 3, 4]);
+    assert_eq!(s.out.repaint, Repaint::Wait);
+}
+
+// ---- Navigation and the rest ----
+
+#[test]
+fn a_page_drawn_before_the_side_bar_is_not_late() {
+    let mut s = Sim::new((0, 0), |ui, (selected, page)| {
+        *page = *selected;
+        region(ui, |ui| {
+            ui.nav_list(selected, &[(Icon::Home, "Home"), (Icon::User, "Me")]);
+        });
+    });
+    s.frame([Event::PointerMoved(vec2(100.0, 110.0))]);
+    s.frame([Event::PointerDown]);
+    assert_eq!(s.state, (1, 1));
+}
+
+#[test]
+fn colors_are_picked() {
+    let mut s = Sim::new(Color::RED, |ui, c| {
+        region(ui, |ui| _ = ui.color_picker("Accent", c));
+    });
+    s.ctx.set_accessibility(true);
+    s.idle(1);
+    assert_eq!(s.node("Accent").value.as_deref().map(str::len), Some(7));
+    s.click(vec2(70.0, 65.0));
+    s.idle(60);
+    // The left edge of the pad has no color at all.
+    s.drag(vec2(150.0, 120.0), vec2(0.0, 0.0));
+    let [r, g, b, _] = s.state.to_array();
+    assert!(r > 0.99 && g > 0.99 && b > 0.99, "{:?}", s.state);
+}
+
+#[test]
+fn collapsed_content_opens_and_closes() {
+    let mut s = Sim::new((false, 0.0), |ui, s| {
+        region(ui, |ui| {
+            s.0 = ui.collapsing("More", |ui| ui.label("Inside")).is_some();
+            s.1 = ui.label("After").rect.min.y;
+        });
+    });
+    let closed = s.state.1;
+    assert!(!s.state.0);
+    s.click(vec2(100.0, 65.0));
+    s.idle(90);
+    assert!(s.state.0 && s.state.1 > closed + 10.0, "{:?} {closed}", s.state);
+    s.click(vec2(100.0, 65.0));
+    s.idle(90);
+    assert_eq!(s.state, (false, closed));
+}
+
+#[test]
+fn every_widget_survives_odd_values() {
+    let mut s = Sim::new(Form::default(), |ui, s| {
+        ui.at(Id::new("tiny"), rect(0.0, 0.0, 3.0, 3.0), |ui| {
+            let none: [&str; 0] = [];
+            ui.add(Slider::new("", &mut s.value, 1.0..=1.0));
+            ui.progress(f32::NAN);
+            ui.gauge("", f32::INFINITY);
+            ui.segmented(&mut s.index, &none);
+            ui.combo("", &mut s.index, &none);
+            ui.text_field("", &mut s.text);
+            ui.table(&none, &[none]);
+            ui.reorder("none", &mut Vec::<u32>::new(), |_, _| {});
+            ui.section("", |_| {});
+            ui.setting("", |_| {});
+            ui.spinner();
+        });
+        let none: [(Icon, &str); 0] = [];
+        ui.nav_list(&mut s.index, &none);
+        ui.tab_bar(&mut s.index, &none);
+    });
+    s.state.index = 9;
+    s.click(vec2(1.0, 1.0));
+    s.idle(10);
+}

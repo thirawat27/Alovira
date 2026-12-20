@@ -1,0 +1,21 @@
+[package]
+name = "alovira"
+description = "A user interface framework with glass, springs and little code"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+readme = "../../README.md"
+keywords = ["gui", "ui", "glass", "wgpu", "immediate-mode"]
+categories = ["gui"]
+
+[dependencies]
+alovira-core.workspace = true
+alovira-shell.workspace = true
+alovira-wgpu.workspace = true
+alovira-widgets.workspace = true
+
+[lints]
+workspace = true

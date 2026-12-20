@@ -1,0 +1,50 @@
+//! Widgets for Alovira.
+//!
+//! Everything starts from a [`Ui`](alovira_core::Ui): the methods of [`Widgets`] cover what most programs need,
+//! and the builders, such as [`Button`], have the rest.
+//!
+//! ```
+//! use alovira_core::Ui;
+//! use alovira_widgets::{Button, Widgets};
+//!
+//! fn player(ui: &mut Ui, volume: &mut f32, muted: &mut bool) {
+//!     ui.heading("Now playing");
+//!     ui.slider("Volume", volume, 0.0..=1.0);
+//!     ui.toggle("Muted", muted);
+//!     if ui.add(Button::new("Next").prominent()).clicked() {
+//!         *volume = 0.5;
+//!     }
+//! }
+//! ```
+
+mod button;
+mod card;
+mod choice;
+mod dialog;
+mod drag;
+mod editor;
+mod field;
+mod numbers;
+mod popup;
+mod press;
+mod scroll;
+mod show;
+mod thumb;
+mod toast;
+mod tooltip;
+mod util;
+mod widgets;
+mod window;
+
+pub use button::{Button, tinted_glass};
+pub use choice::{Segmented, TabBar, Toggle};
+pub use field::TextField;
+pub use numbers::{DragValue, Number, Slider};
+pub use popup::{MenuButton, MenuItem, popup};
+pub use press::{Press, press, rubber};
+pub use scroll::Scroll;
+pub use show::{Gauge, Progress, Setting};
+pub use toast::toast;
+pub use util::Text;
+pub use widgets::{ResponseExt, Widgets, run};
+pub use window::{Panel, Window};

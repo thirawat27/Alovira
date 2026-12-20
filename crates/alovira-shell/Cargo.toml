@@ -1,0 +1,22 @@
+[package]
+name = "alovira-shell"
+description = "Window, keyboard, clipboard and screen reader for Alovira programs"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+accesskit.workspace = true
+accesskit_winit.workspace = true
+alovira-core.workspace = true
+alovira-wgpu.workspace = true
+alovira-widgets.workspace = true
+arboard.workspace = true
+pollster.workspace = true
+winit.workspace = true
+
+[lints]
+workspace = true

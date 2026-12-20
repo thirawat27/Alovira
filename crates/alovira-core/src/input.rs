@@ -1,0 +1,281 @@
+//! What the user did since the last frame.
+
+use std::path::PathBuf;
+
+use crate::geometry::Vec2;
+
+/// Keys that widgets react to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[allow(missing_docs)]
+pub enum Key {
+    /// A printable key, in lower case.
+    Char(char),
+    Enter,
+    Escape,
+    Tab,
+    Space,
+    Backspace,
+    Delete,
+    Left,
+    Right,
+    Up,
+    Down,
+    Home,
+    End,
+    PageUp,
+    PageDown,
+}
+
+/// Keys held while something else happens.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Modifiers {
+    /// Shift.
+    pub shift: bool,
+    /// Control.
+    pub ctrl: bool,
+    /// Alt, or Option on macOS.
+    pub alt: bool,
+    /// The key for shortcuts: Command on macOS, Control elsewhere.
+    pub command: bool,
+}
+
+/// Something that happened in the window.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Event {
+    /// The pointer moved to a position in points.
+    PointerMoved(Vec2),
+    /// The pointer left the window.
+    PointerLeft,
+    /// The primary button went down.
+    PointerDown,
+    /// The primary button was let go.
+    PointerUp,
+    /// The secondary button was clicked.
+    SecondaryClick,
+    /// The wheel or a touch pad scrolled, in points.
+    Scroll(Vec2),
+    /// A key went down, or repeats while held.
+    Key(Key),
+    /// Text was typed.
+    Text(String),
+    /// Text an input method is still composing, and the byte its caret is at. The text is
+    /// empty when it stops.
+    Compose(String, Option<usize>),
+    /// Text came from the clipboard.
+    Paste(String),
+    /// The held modifier keys changed.
+    Modifiers(Modifiers),
+    /// The window gained or lost the focus.
+    Focus(bool),
+    /// A file was dropped on the window.
+    FileDropped(PathBuf),
+}
+
+/// Input of one frame, plus what is held.
+#[derive(Clone, Debug, Default)]
+pub struct Input {
+    /// Pointer position, or `None` outside the window.
+    pub pointer: Option<Vec2>,
+    /// Movement of the pointer during this frame.
+    pub pointer_delta: Vec2,
+    /// Whether the primary button is held.
+    pub down: bool,
+    /// The primary button went down in this frame.
+    pub pressed: bool,
+    /// The primary button was let go in this frame.
+    pub released: bool,
+    /// The press in this frame is the second of a double click.
+    pub double_clicked: bool,
+    /// The secondary button was clicked.
+    pub secondary_clicked: bool,
+    /// Where the current or last press started.
+    pub press_origin: Vec2,
+    /// Scroll distance in points.
+    pub scroll: Vec2,
+    /// Held modifier keys.
+    pub modifiers: Modifiers,
+    /// Text typed in this frame.
+    pub text: String,
+    /// Text an input method is composing.
+    pub composition: String,
+    /// Byte in [`Input::composition`] where the caret is, when the input method tells.
+    pub composition_caret: Option<usize>,
+    /// Text pasted in this frame.
+    pub paste: Option<String>,
+    /// Files dropped on the window in this frame.
+    pub files: Vec<PathBuf>,
+    /// Whether the window has the focus.
+    pub focused: bool,
+    keys: Vec<Key>,
+    last_press: Option<(f64, Vec2)>,
+}
+
+impl Input {
+    /// Longest time between the presses of a double click, in seconds.
+    pub const DOUBLE_CLICK_TIME: f64 = 0.35;
+    /// Farthest distance between the presses of a double click, in points.
+    pub const DOUBLE_CLICK_DISTANCE: f32 = 5.0;
+
+    /// Input of a window that has the focus.
+    pub fn new() -> Self {
+        Self { focused: true, ..Self::default() }
+    }
+
+    /// Forgets what happened in the last frame and keeps what is held.
+    pub fn begin_frame(&mut self) {
+        self.pointer_delta = Vec2::ZERO;
+        self.pressed = false;
+        self.released = false;
+        self.double_clicked = false;
+        self.secondary_clicked = false;
+        self.scroll = Vec2::ZERO;
+        self.text.clear();
+        self.paste = None;
+        self.files.clear();
+        self.keys.clear();
+    }
+
+    /// Whether `event` has to wait for the next frame because this one already holds a
+    /// press or release that it would hide.
+    pub fn must_defer(&self, event: &Event) -> bool {
+        match event {
+            Event::PointerDown | Event::PointerMoved(_) | Event::PointerLeft => {
+                self.pressed || self.released
+            }
+            Event::PointerUp => self.released,
+            _ => false,
+        }
+    }
+
+    /// Adds an event that happened at `time` seconds.
+    pub fn apply(&mut self, event: &Event, time: f64) {
+        match event {
+            Event::PointerMoved(p) if p.is_finite() => {
+                if let Some(old) = self.pointer {
+                    self.pointer_delta += *p - old;
+                }
+                self.pointer = Some(*p);
+            }
+            Event::PointerMoved(_) => {}
+            // A held button keeps its pointer, so drags go on outside the window.
+            Event::PointerLeft if !self.down => self.pointer = None,
+            Event::PointerLeft => {}
+            Event::PointerDown => {
+                let p = self.pointer.unwrap_or_default();
+                self.double_clicked = self.last_press.is_some_and(|(t, q)| {
+                    time - t <= Self::DOUBLE_CLICK_TIME
+                        && p.distance(q) <= Self::DOUBLE_CLICK_DISTANCE
+                });
+                // A third press starts over instead of pairing with the second.
+                self.last_press = (!self.double_clicked).then_some((time, p));
+                self.down = true;
+                self.pressed = true;
+                self.press_origin = p;
+            }
+            Event::PointerUp => {
+                self.released |= self.down;
+                self.down = false;
+            }
+            Event::SecondaryClick => self.secondary_clicked = true,
+            Event::Scroll(d) if d.is_finite() => self.scroll += *d,
+            Event::Scroll(_) => {}
+            Event::Key(k) => self.keys.push(*k),
+            Event::Text(t) => self.text.extend(t.chars().filter(|c| !c.is_control())),
+            Event::Compose(t, caret) => {
+                self.composition.clone_from(t);
+                self.composition_caret = *caret;
+            }
+            Event::Paste(t) => self.paste = Some(t.clone()),
+            Event::FileDropped(p) => self.files.push(p.clone()),
+            Event::Modifiers(m) => self.modifiers = *m,
+            Event::Focus(on) => {
+                self.focused = *on;
+                if !on {
+                    self.modifiers = Modifiers::default();
+                    self.composition.clear();
+                    self.released |= self.down;
+                    self.down = false;
+                }
+            }
+        }
+    }
+
+    /// Whether a key was pressed and not taken yet.
+    pub fn key(&self, key: Key) -> bool {
+        self.keys.contains(&key)
+    }
+
+    /// Takes one press of a key, so nothing else reacts to it.
+    pub fn take_key(&mut self, key: Key) -> bool {
+        let found = self.keys.iter().position(|k| *k == key);
+        if let Some(i) = found {
+            self.keys.remove(i);
+        }
+        found.is_some()
+    }
+
+    /// Takes a shortcut such as Ctrl+S, or Command+S on macOS.
+    pub fn take_shortcut(&mut self, key: char) -> bool {
+        self.modifiers.command && self.take_key(Key::Char(key))
+    }
+
+    /// Takes every key press, in order.
+    pub fn take_keys(&mut self) -> Vec<Key> {
+        std::mem::take(&mut self.keys)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::geometry::vec2;
+
+    fn press(i: &mut Input, t: f64) -> bool {
+        i.begin_frame();
+        i.apply(&Event::PointerDown, t);
+        let double = i.double_clicked;
+        i.begin_frame();
+        i.apply(&Event::PointerUp, t + 0.05);
+        double
+    }
+
+    #[test]
+    fn double_click_needs_time_and_place() {
+        let mut i = Input::default();
+        i.apply(&Event::PointerMoved(vec2(10.0, 10.0)), 0.0);
+        assert!(!press(&mut i, 0.0));
+        assert!(press(&mut i, 0.3));
+        assert!(!press(&mut i, 0.5), "a third press starts over");
+        assert!(!press(&mut i, 2.0));
+        i.apply(&Event::PointerMoved(vec2(40.0, 10.0)), 2.1);
+        assert!(!press(&mut i, 2.2));
+    }
+
+    #[test]
+    fn a_fast_click_is_spread_over_frames() {
+        let mut i = Input::default();
+        i.apply(&Event::PointerDown, 0.0);
+        assert!(!i.must_defer(&Event::PointerUp));
+        i.apply(&Event::PointerUp, 0.0);
+        assert!(i.must_defer(&Event::PointerDown));
+        assert!(i.must_defer(&Event::PointerMoved(Vec2::ZERO)));
+    }
+
+    #[test]
+    fn losing_focus_lets_go() {
+        let mut i = Input::default();
+        i.apply(&Event::PointerDown, 0.0);
+        i.begin_frame();
+        i.apply(&Event::Focus(false), 0.1);
+        assert!(i.released && !i.down);
+    }
+
+    #[test]
+    fn a_key_is_taken_once() {
+        let mut i = Input::default();
+        i.apply(&Event::Modifiers(Modifiers { command: true, ..Default::default() }), 0.0);
+        i.apply(&Event::Key(Key::Char('s')), 0.0);
+        assert!(i.take_shortcut('s'));
+        assert!(!i.take_shortcut('s'));
+    }
+}

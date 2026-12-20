@@ -1,0 +1,16 @@
+[package]
+name = "alovira-widgets"
+description = "Buttons, sliders, menus, windows and more for Alovira"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+alovira-core.workspace = true
+unicode-segmentation.workspace = true
+
+[lints]
+workspace = true

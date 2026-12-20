@@ -1,0 +1,87 @@
+//! Surfaces that group content.
+
+use alovira_core::{Color, Insets, Material, Placed, Rect, Ui, Vec2, vec2};
+
+use crate::util::{glass, semibold};
+
+const PADDING: Insets = Insets::symmetric(18.0, 16.0);
+
+/// Places content on a surface that is drawn first and therefore uses the size it had in the
+/// last frame.
+fn backed<R>(
+    ui: &mut Ui,
+    kind: &str,
+    back: impl FnOnce(&mut Ui, alovira_core::Id, Rect),
+    content: impl FnOnce(&mut Ui) -> R,
+) -> Placed<R> {
+    let id = ui.name(kind);
+    let height = ui.ctx.try_get::<f32>(id).unwrap_or_else(|| {
+        ui.ctx.request_relayout();
+        0.0
+    });
+    let size = vec2(ui.available_width(), height);
+    let place = Rect::from_min_size(ui.cursor(), size).snap(ui.ctx.pixels_per_point());
+    let surface = ui.surface;
+    if height > 0.0 {
+        back(ui, id, place);
+    }
+    let placed = ui.padded(PADDING, content);
+    ui.surface = surface;
+    let new = placed.rect.height();
+    if (new - height).abs() > 0.5 {
+        ui.ctx.set(id, new);
+        ui.ctx.request_relayout();
+    }
+    placed
+}
+
+/// Groups content on a nearly opaque surface.
+pub(crate) fn card<R>(ui: &mut Ui, content: impl FnOnce(&mut Ui) -> R) -> Placed<R> {
+    let color = if ui.surface.darkness > 0.5 {
+        Color::gray(0.13).alpha(0.88)
+    } else {
+        Color::WHITE.alpha(0.86)
+    };
+    backed(ui, "card", |ui, _, r| ui.painter().fill(r, 20.0, color), content)
+}
+
+/// A card that starts with a title.
+pub(crate) fn section<R>(
+    ui: &mut Ui,
+    title: &str,
+    content: impl FnOnce(&mut Ui) -> R,
+) -> Placed<R> {
+    let style = semibold(ui.ctx.theme.body_size + 1.0);
+    card(ui, |ui| {
+        let ink = ui.surface.text();
+        ui.text_as(title, &style, ink, alovira_core::access::Role::Heading);
+        content(ui)
+    })
+}
+
+/// Groups content on glass.
+pub(crate) fn glass_card<R>(
+    ui: &mut Ui,
+    material: Material,
+    content: impl FnOnce(&mut Ui) -> R,
+) -> Placed<R> {
+    let dark = if ui.ctx.theme.dark { 1.0 } else { 0.0 };
+    let on_glass = alovira_core::Surface::glass(dark);
+    let back = |ui: &mut Ui, id, r: Rect| {
+        ui.surface = ui.glass(id, glass(r, 24.0, material), false);
+    };
+    backed(ui, "glass card", back, |ui| {
+        let surface = if ui.surface.glass { ui.surface } else { on_glass };
+        ui.on_surface(surface, content)
+    })
+}
+
+/// Draws an image that fills an area and keeps its proportions. It goes a little past the
+/// area, so glass at the edge of the window has something to bend.
+pub(crate) fn cover(ui: &mut Ui, area: Rect, image: alovira_core::ImageId, size: Vec2) {
+    let area = area.expand(64.0);
+    let k = (area.width() / size.x.max(1.0)).max(area.height() / size.y.max(1.0));
+    let part = vec2(area.width() / (size.x * k), area.height() / (size.y * k));
+    let part = Rect::from_center_size(vec2(0.5, 0.5), part);
+    ui.painter().image_part(area, alovira_core::Corners::Sharp, image, part, Color::WHITE);
+}

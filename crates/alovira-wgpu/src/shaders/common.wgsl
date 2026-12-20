@@ -1,0 +1,88 @@
+// Shared by all shaders: the data of a frame and the distance to rounded shapes.
+// Distances are in physical pixels, negative inside. Colors stay in their sRGB encoding.
+
+struct Frame {
+    // Size of the scene texture, which is a little larger than the window.
+    scene: vec2f,
+    window: vec2f,
+    clear: vec4f,
+    // Physical pixels per point.
+    scale: f32,
+    // 0 is full quality, 1 leaves out shadows, 2 also leaves out the costly reads.
+    thrift: u32,
+}
+
+struct Outline {
+    center: vec2f,
+    half_size: vec2f,
+    radii: vec2f,
+    exponent: f32,
+    // 1 keeps the outside. Only masks use it.
+    outside: f32,
+    // Color of the glass, or the soft sides of a mask: left, top, right, bottom.
+    extra: vec4f,
+}
+
+@group(0) @binding(0) var<uniform> frame: Frame;
+@group(0) @binding(1) var smooth_sampler: sampler;
+@group(0) @binding(2) var<storage, read> masks: array<Outline>;
+
+struct Edge {
+    distance: f32,
+    normal: vec2f,
+}
+
+const HALF_EDGE = 0.72;
+
+fn coverage(distance: f32) -> f32 {
+    return 1.0 - smoothstep(-HALF_EDGE, HALF_EDGE, distance);
+}
+
+fn edge_of(o: Outline, p: vec2f) -> Edge {
+    let v = p - o.center;
+    let side = select(vec2f(-1.0), vec2f(1.0), v >= vec2f(0.0));
+    let r = clamp(o.radii, vec2f(0.001), max(o.half_size, vec2f(0.001)));
+    let q = abs(v) - (o.half_size - r);
+    if q.x > 0.0 && q.y > 0.0 {
+        // In a corner the outline is a superellipse. Dividing its value by its slope gives
+        // a good distance near the edge, which is where it matters.
+        let u = q / r;
+        let n = o.exponent;
+        let size = pow(pow(u.x, n) + pow(u.y, n), 1.0 / n);
+        let slope = pow(u, vec2f(n - 1.0)) * pow(size, 1.0 - n) / r;
+        let steep = max(length(slope), 1e-6);
+        return Edge((size - 1.0) / steep, side * slope / steep);
+    }
+    let d = q - r;
+    if d.x > d.y {
+        return Edge(d.x, vec2f(side.x, 0.0));
+    }
+    return Edge(d.y, vec2f(0.0, side.y));
+}
+
+fn masked(first: u32, last: u32, p: vec2f) -> f32 {
+    var left = 1.0;
+    for (var i = first; i < last; i++) {
+        let m = masks[i];
+        var inside = coverage(edge_of(m, p).distance);
+        let near = vec4f(p - (m.center - m.half_size), (m.center + m.half_size) - p);
+        let soft = smoothstep(vec4f(0.0), max(m.extra, vec4f(0.001)), near.xyzw);
+        let on = select(vec4f(1.0), soft, m.extra > vec4f(0.0));
+        inside *= on.x * on.y * on.z * on.w;
+        left *= mix(inside, 1.0 - inside, m.outside);
+    }
+    return left;
+}
+
+fn clipped(clip: vec4f, p: vec2f) -> bool {
+    return any(p < clip.xy) || any(p > clip.zw);
+}
+
+// Corner `i` of a triangle strip that covers `area`.
+fn corner_of(area: vec4f, i: u32) -> vec2f {
+    return mix(area.xy, area.zw, vec2f(f32(i & 1u), f32(i >> 1u)));
+}
+
+fn to_screen(p: vec2f) -> vec4f {
+    return vec4f(p / frame.scene * vec2f(2.0, -2.0) + vec2f(-1.0, 1.0), 0.0, 1.0);
+}

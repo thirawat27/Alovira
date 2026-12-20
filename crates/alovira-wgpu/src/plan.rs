@@ -1,0 +1,512 @@
+//! Decides in which pass things are drawn and which part of the window changes.
+//!
+//! Glass looks through to what was drawn before it, so it has to wait for a later pass than
+//! everything below. Things that do not overlap share a pass, which keeps passes few.
+//! Nothing in here needs a GPU.
+
+use std::collections::HashSet;
+
+/// A rectangle in whole pixels.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub struct Area {
+    pub x0: i32,
+    pub y0: i32,
+    pub x1: i32,
+    pub y1: i32,
+}
+
+impl Area {
+    pub const fn new(x0: i32, y0: i32, x1: i32, y1: i32) -> Self {
+        Self { x0, y0, x1, y1 }
+    }
+
+    pub const fn is_empty(self) -> bool {
+        self.x1 <= self.x0 || self.y1 <= self.y0
+    }
+
+    pub const fn width(self) -> i32 {
+        self.x1 - self.x0
+    }
+
+    pub const fn height(self) -> i32 {
+        self.y1 - self.y0
+    }
+
+    pub const fn pixels(self) -> u64 {
+        if self.is_empty() { 0 } else { self.width() as u64 * self.height() as u64 }
+    }
+
+    pub fn intersect(self, o: Self) -> Self {
+        Self::new(self.x0.max(o.x0), self.y0.max(o.y0), self.x1.min(o.x1), self.y1.min(o.y1))
+    }
+
+    pub fn union(self, o: Self) -> Self {
+        if self.is_empty() {
+            return o;
+        }
+        if o.is_empty() {
+            return self;
+        }
+        Self::new(self.x0.min(o.x0), self.y0.min(o.y0), self.x1.max(o.x1), self.y1.max(o.y1))
+    }
+
+    pub fn overlaps(self, o: Self) -> bool {
+        !self.intersect(o).is_empty()
+    }
+
+    pub const fn grow(self, d: i32) -> Self {
+        Self::new(self.x0 - d, self.y0 - d, self.x1 + d, self.y1 + d)
+    }
+
+    /// Grows to multiples of `step`.
+    pub const fn align(self, step: i32) -> Self {
+        Self::new(
+            self.x0.div_euclid(step) * step,
+            self.y0.div_euclid(step) * step,
+            (self.x1 + step - 1).div_euclid(step) * step,
+            (self.y1 + step - 1).div_euclid(step) * step,
+        )
+    }
+}
+
+/// What the planner knows about something to draw.
+#[derive(Clone, Copy, Debug)]
+pub struct Item {
+    /// Pixels it can change.
+    pub bounds: Area,
+    /// Changes whenever it looks different.
+    pub hash: u64,
+    /// Set for things that look through to what lies below.
+    pub glass: Option<Reads>,
+}
+
+/// How glass uses what lies below.
+#[derive(Clone, Copy, Debug)]
+pub struct Reads {
+    /// The glass without its shadow.
+    pub body: Area,
+    /// Where its shadow can be seen.
+    pub shadow: Area,
+    /// Pixels it looks at.
+    pub read: Area,
+    /// Most blurred level it needs.
+    pub level: u32,
+}
+
+/// Most passes of a frame. Deeper stacks of glass share the last one.
+pub const MAX_PASSES: usize = 64;
+/// Size of the squares that are compared between frames. The smallest blur level has one
+/// pixel for each.
+pub const TILE: i32 = 32;
+const CELL: i32 = 8;
+/// Most areas that are redrawn separately.
+const MAX_AREAS: usize = 4;
+
+/// Folds a value into a hash. The order matters.
+pub const fn mix(hash: u64, value: u64) -> u64 {
+    let x = (hash.rotate_left(23) ^ value).wrapping_mul(0x9E37_79B9_7F4A_7C15);
+    x ^ (x >> 29)
+}
+
+/// Hash of raw data.
+pub fn hash_bytes(seed: u64, bytes: &[u8]) -> u64 {
+    let mut h = mix(seed, bytes.len() as u64);
+    let (words, rest) = bytes.as_chunks::<8>();
+    for w in words {
+        h = mix(h, u64::from_le_bytes(*w));
+    }
+    for b in rest {
+        h = mix(h, u64::from(*b));
+    }
+    h
+}
+
+/// What to draw in a frame.
+#[derive(Debug, Default)]
+pub struct Plan {
+    /// Items of each pass, in drawing order.
+    pub passes: Vec<Vec<u32>>,
+    /// Parts of the window to draw again. They do not overlap.
+    pub redraw: Vec<Area>,
+    /// For each pass the areas to copy for its glass, with the deepest blur level.
+    pub captures: Vec<(Vec<Area>, u32)>,
+    /// Whether glass looks at its backdrop again, by item.
+    pub rereads: Vec<bool>,
+}
+
+/// Plans frames and remembers the last one.
+#[derive(Default)]
+pub struct Planner {
+    size: (i32, i32),
+    tiles: Vec<u64>,
+    old_tiles: Vec<u64>,
+    looks: HashSet<u64>,
+    cells: Vec<(u8, u8)>,
+}
+
+impl Planner {
+    /// Forgets the last frame, so the next one is drawn in full.
+    pub fn invalidate(&mut self) {
+        self.old_tiles.clear();
+        self.looks.clear();
+    }
+
+    /// Plans a frame. `size` is a multiple of [`TILE`].
+    pub fn plan(&mut self, size: (i32, i32), items: &[Item]) -> Plan {
+        if self.size != size {
+            self.size = size;
+            self.invalidate();
+        }
+        let mut plan = Plan { rereads: vec![false; items.len()], ..Plan::default() };
+        self.assign_passes(items, &mut plan);
+        self.find_changes(items, &mut plan);
+        plan
+    }
+
+    fn screen(&self) -> Area {
+        Area::new(0, 0, self.size.0, self.size.1)
+    }
+
+    fn cells_in(&self, a: Area) -> impl Iterator<Item = usize> + use<> {
+        grid(a, CELL, self.size.0)
+    }
+
+    fn tiles_in(&self, a: Area) -> impl Iterator<Item = usize> + use<> {
+        grid(a, TILE, self.size.0)
+    }
+
+    fn assign_passes(&mut self, items: &[Item], plan: &mut Plan) {
+        // Each cell knows how many passes have drawn into it, and the last pass with a
+        // shadow over it.
+        self.cells.clear();
+        self.cells.resize(((self.size.0 / CELL) * (self.size.1 / CELL)) as usize, (0, 0));
+        let screen = self.screen();
+        let top = |cells: &[(u8, u8)], at: &mut dyn Iterator<Item = usize>| {
+            at.fold((0, 0), |(d, s), i| (d.max(cells[i].0), s.max(cells[i].1)))
+        };
+        for (index, item) in items.iter().enumerate() {
+            let bounds = item.bounds.intersect(screen);
+            if bounds.is_empty() {
+                continue;
+            }
+            let pass = match item.glass {
+                None => {
+                    let (drawn, shadow) = top(&self.cells, &mut self.cells_in(bounds));
+                    let pass = drawn.saturating_sub(1).max(shadow);
+                    for i in self.cells_in(bounds) {
+                        self.cells[i].0 = pass + 1;
+                    }
+                    pass
+                }
+                Some(g) => {
+                    let body = g.body.intersect(bounds);
+                    if body.is_empty() {
+                        continue;
+                    }
+                    let (drawn, shadow) = top(&self.cells, &mut self.cells_in(body));
+                    let pass = drawn.max(shadow).clamp(1, MAX_PASSES as u8 - 1);
+                    for i in self.cells_in(g.shadow.intersect(bounds)) {
+                        self.cells[i].1 = self.cells[i].1.max(pass);
+                    }
+                    for i in self.cells_in(body) {
+                        self.cells[i].0 = pass + 1;
+                    }
+                    pass
+                }
+            } as usize;
+            if plan.passes.len() <= pass {
+                plan.passes.resize_with(pass + 1, Vec::new);
+            }
+            plan.passes[pass].push(index as u32);
+        }
+    }
+
+    fn find_changes(&mut self, items: &[Item], plan: &mut Plan) {
+        let screen = self.screen();
+        let count = ((self.size.0 / TILE) * (self.size.1 / TILE)) as usize;
+        self.tiles.clear();
+        self.tiles.resize(count, 0);
+        let full = self.old_tiles.len() != count;
+        let mut looks = HashSet::with_capacity(self.looks.len());
+        let mut dirty = vec![false; count];
+        // Glass that changed, by its area. Glass above it has to look again.
+        let mut changed: Vec<Area> = Vec::new();
+
+        for (pass, list) in plan.passes.iter().enumerate() {
+            let before = changed.len();
+            for &i in list {
+                let item = &items[i as usize];
+                let Some(g) = item.glass else { continue };
+                let read = g.read.intersect(screen);
+                let mut below = mix(item.hash, pass as u64);
+                for t in self.tiles_in(read) {
+                    below = mix(below, self.tiles[t]);
+                }
+                looks.insert(below);
+                let again = full
+                    || !self.looks.contains(&below)
+                    || changed[..before].iter().any(|a| a.overlaps(read));
+                if again {
+                    plan.rereads[i as usize] = true;
+                    let bounds = item.bounds.intersect(screen);
+                    changed.push(bounds);
+                    for t in self.tiles_in(read).chain(self.tiles_in(bounds)) {
+                        dirty[t] = true;
+                    }
+                }
+            }
+            for &i in list {
+                let item = &items[i as usize];
+                for t in self.tiles_in(item.bounds.intersect(screen)) {
+                    self.tiles[t] = mix(self.tiles[t], item.hash);
+                }
+            }
+        }
+
+        if full {
+            plan.redraw.push(screen);
+        } else {
+            for (d, (a, b)) in dirty.iter_mut().zip(self.tiles.iter().zip(&self.old_tiles)) {
+                *d |= a != b;
+            }
+            plan.redraw = areas(&mut dirty, self.size.0 / TILE);
+        }
+
+        for list in &plan.passes {
+            let (mut rects, mut level) = (Vec::new(), 0);
+            for &i in list.iter().filter(|i| plan.rereads[**i as usize]) {
+                if let Some(g) = items[i as usize].glass {
+                    level = level.max(g.level);
+                    // What is copied has to be drawn again in this frame, or it would show
+                    // things that lie above the glass.
+                    let read = g.read.align(TILE).intersect(screen);
+                    if !read.is_empty() {
+                        join(&mut rects, read, &plan.redraw);
+                    }
+                }
+            }
+            plan.captures.push((rects, level));
+        }
+        std::mem::swap(&mut self.tiles, &mut self.old_tiles);
+        self.looks = looks;
+    }
+}
+
+fn grid(a: Area, step: i32, width: i32) -> impl Iterator<Item = usize> + use<> {
+    let g = a.align(step);
+    let (cols, rows) = if a.is_empty() {
+        (0..0, 0..0)
+    } else {
+        (g.x0 / step..g.x1 / step, g.y0 / step..g.y1 / step)
+    };
+    let stride = width / step;
+    rows.flat_map(move |y| cols.clone().map(move |x| (y * stride + x) as usize))
+}
+
+/// Adds an area to a list and merges what touches, as long as the result lies inside one of
+/// the `limits`.
+fn join(list: &mut Vec<Area>, mut new: Area, limits: &[Area]) {
+    while let Some(i) = list.iter().position(|a| {
+        let u = a.union(new);
+        a.grow(TILE).overlaps(new) && limits.iter().any(|l| l.intersect(u) == u)
+    }) {
+        new = new.union(list.swap_remove(i));
+    }
+    list.push(new);
+}
+
+/// Covers the marked tiles with a few areas that do not overlap.
+fn areas(dirty: &mut [bool], stride: i32) -> Vec<Area> {
+    let mut found: Vec<Area> = Vec::new();
+    let rows = dirty.len() as i32 / stride.max(1);
+    let mut todo = Vec::new();
+    for start in 0..dirty.len() {
+        if !std::mem::take(&mut dirty[start]) {
+            continue;
+        }
+        let mut area = Area::default();
+        todo.push(start as i32);
+        while let Some(i) = todo.pop() {
+            let (x, y) = (i % stride, i / stride);
+            area = area.union(Area::new(x, y, x + 1, y + 1));
+            for (nx, ny) in [(x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)] {
+                if nx >= 0 && ny >= 0 && nx < stride && ny < rows {
+                    let n = ny * stride + nx;
+                    if std::mem::take(&mut dirty[n as usize]) {
+                        todo.push(n);
+                    }
+                }
+            }
+        }
+        found.push(area);
+    }
+    loop {
+        // Merges what overlaps, and what is cheapest to merge when there are too many.
+        let waste =
+            |a: Area, b: Area| a.union(b).pixels() as i64 - a.pixels() as i64 - b.pixels() as i64;
+        let mut best: Option<(i64, usize, usize)> = None;
+        for i in 0..found.len() {
+            for j in 0..i {
+                let cost =
+                    if found[i].overlaps(found[j]) { i64::MIN } else { waste(found[i], found[j]) };
+                if best.is_none_or(|b| cost < b.0) {
+                    best = Some((cost, i, j));
+                }
+            }
+        }
+        match best {
+            Some((cost, i, j)) if cost <= 0 || found.len() > MAX_AREAS => {
+                let a = found.swap_remove(i);
+                found[j] = found[j].union(a);
+            }
+            _ => break,
+        }
+    }
+    let to_px = |a: Area| Area::new(a.x0 * TILE, a.y0 * TILE, a.x1 * TILE, a.y1 * TILE);
+    found.into_iter().map(to_px).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const SIZE: (i32, i32) = (640, 640);
+
+    fn shape(x: i32, y: i32, w: i32, h: i32, hash: u64) -> Item {
+        Item { bounds: Area::new(x, y, x + w, y + h), hash, glass: None }
+    }
+
+    fn glass(x: i32, y: i32, w: i32, h: i32, hash: u64) -> Item {
+        let body = Area::new(x, y, x + w, y + h);
+        Item {
+            bounds: body.grow(10),
+            hash,
+            glass: Some(Reads { body, shadow: body, read: body.grow(20), level: 2 }),
+        }
+    }
+
+    fn passes(items: &[Item]) -> Vec<Vec<u32>> {
+        Planner::default().plan(SIZE, items).passes
+    }
+
+    #[test]
+    fn glass_side_by_side_shares_a_pass() {
+        let p = passes(&[
+            shape(0, 0, 640, 640, 1),
+            glass(50, 50, 50, 50, 2),
+            glass(200, 50, 50, 50, 3),
+        ]);
+        assert_eq!(p, [vec![0], vec![1, 2]]);
+    }
+
+    #[test]
+    fn stacked_glass_needs_a_pass_each() {
+        let p = passes(&[
+            shape(0, 0, 640, 640, 1),
+            glass(50, 50, 100, 100, 2),
+            shape(60, 60, 10, 10, 3),
+            glass(60, 60, 50, 50, 4),
+        ]);
+        assert_eq!(p, [vec![0], vec![1, 2], vec![3]], "a label goes with the glass below it");
+    }
+
+    #[test]
+    fn sliders_side_by_side_need_two_passes() {
+        let items: Vec<_> = (0..5)
+            .flat_map(|i| [shape(20, 40 + i * 100, 200, 8, 1), glass(50, 30 + i * 100, 30, 24, 2)])
+            .collect();
+        assert_eq!(passes(&items).len(), 2);
+    }
+
+    #[test]
+    fn things_on_a_shadow_are_drawn_after_it() {
+        let mut g = glass(100, 100, 50, 50, 1);
+        if let Some(r) = &mut g.glass {
+            r.shadow = r.body.grow(32);
+        }
+        g.bounds = g.bounds.grow(40);
+        assert_eq!(passes(&[g, shape(160, 160, 8, 8, 2)]), [vec![], vec![0, 1]]);
+    }
+
+    #[test]
+    fn nothing_outside_the_window_is_planned() {
+        assert!(passes(&[glass(-200, 0, 50, 50, 1), shape(700, 0, 5, 5, 1)]).is_empty());
+    }
+
+    #[test]
+    fn deep_stacks_end_in_the_last_pass() {
+        let items: Vec<_> = (0..100).map(|i| glass(50, 50, 100, 100, i)).collect();
+        assert_eq!(passes(&items).len(), MAX_PASSES);
+    }
+
+    #[test]
+    fn a_still_window_draws_nothing() {
+        let items = [shape(0, 0, 640, 640, 1), glass(50, 50, 50, 50, 2)];
+        let mut p = Planner::default();
+        assert_eq!(p.plan(SIZE, &items).redraw, [Area::new(0, 0, 640, 640)]);
+        let again = p.plan(SIZE, &items);
+        assert!(again.redraw.is_empty() && again.captures.iter().all(|c| c.0.is_empty()));
+    }
+
+    #[test]
+    fn far_changes_are_drawn_separately() {
+        let mut items =
+            [shape(0, 0, 640, 640, 1), shape(5, 5, 10, 10, 2), shape(600, 600, 10, 10, 3)];
+        let mut p = Planner::default();
+        p.plan(SIZE, &items);
+        items[1].hash = 8;
+        items[2].hash = 9;
+        let r = p.plan(SIZE, &items).redraw;
+        assert_eq!(r, [Area::new(0, 0, 32, 32), Area::new(576, 576, 640, 640)]);
+    }
+
+    #[test]
+    fn glass_looks_again_only_when_something_below_changes() {
+        let mut items = [
+            shape(0, 0, 640, 640, 1),
+            shape(60, 60, 10, 10, 2),
+            glass(50, 50, 100, 100, 3),
+            glass(80, 80, 40, 40, 4),
+            glass(400, 400, 40, 40, 5),
+            shape(410, 410, 5, 5, 6),
+        ];
+        let mut p = Planner::default();
+        p.plan(SIZE, &items);
+        items[5].hash = 7;
+        assert_eq!(p.plan(SIZE, &items).rereads, [false; 6], "a label above does not matter");
+        items[1].hash = 8;
+        let plan = p.plan(SIZE, &items);
+        assert_eq!(plan.rereads, [false, false, true, true, false, false]);
+        for (captures, _) in &plan.captures {
+            for c in captures {
+                assert!(plan.redraw.iter().any(|r| r.intersect(*c) == *c));
+            }
+        }
+    }
+
+    #[test]
+    fn redrawn_areas_never_overlap() {
+        let mut seed = 7u64;
+        let mut random = |n: u64| {
+            seed = mix(seed, 1);
+            (seed % n) as usize
+        };
+        for _ in 0..200 {
+            let mut dirty = vec![false; 400];
+            for _ in 0..random(40) {
+                dirty[random(400)] = true;
+            }
+            let wanted = dirty.clone();
+            let found = areas(&mut dirty, 20);
+            assert!(found.len() <= MAX_AREAS);
+            for (i, a) in found.iter().enumerate() {
+                assert!(found[..i].iter().all(|b| !a.overlaps(*b)));
+            }
+            for (i, _) in wanted.iter().enumerate().filter(|w| *w.1) {
+                let (x, y) = (i as i32 % 20 * 32, i as i32 / 20 * 32);
+                let t = Area::new(x, y, x + 32, y + 32);
+                assert!(found.iter().any(|a| a.intersect(t) == t));
+            }
+        }
+    }
+}

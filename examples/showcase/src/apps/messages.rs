@@ -1,0 +1,250 @@
+//! A messenger.
+
+use std::time::Duration;
+
+use alovira::prelude::*;
+
+use crate::shell::DOCK;
+
+struct Chat {
+    name: &'static str,
+    color: Color,
+    messages: Vec<(bool, String)>,
+    draft: String,
+    /// When the other side answers.
+    answer_at: Option<f64>,
+}
+
+/// The app.
+pub struct Messages {
+    chats: Vec<Chat>,
+    open: usize,
+    search: String,
+}
+
+impl Default for Messages {
+    fn default() -> Self {
+        let chat = |name, color, lines: &[(bool, &str)]| Chat {
+            name,
+            color,
+            messages: lines.iter().map(|(mine, t)| (*mine, (*t).to_string())).collect(),
+            draft: String::new(),
+            answer_at: None,
+        };
+        let chats = vec![
+            chat(
+                "Mali",
+                Color::PINK,
+                &[
+                    (false, "Are we still on for Saturday?"),
+                    (true, "Yes! The ferry leaves at nine."),
+                    (false, "Perfect. I will bring coffee and the small camera."),
+                    (true, "Bring a jacket as well, it gets windy out there."),
+                    (false, "เจอกันที่ท่าเรือนะ 🌊"),
+                    (true, "แล้วเจอกัน"),
+                    (false, "One more thing: can you send me the map you drew last time?"),
+                ],
+            ),
+            chat(
+                "Design Team",
+                Color::INDIGO,
+                &[
+                    (false, "The new icons are in the shared folder."),
+                    (true, "They look great on dark backgrounds."),
+                    (false, "Next: the empty states."),
+                ],
+            ),
+            chat("Jonas", Color::ORANGE, &[(false, "Dinner at seven?"), (true, "On my way.")]),
+            chat("Aunt Pim", Color::GREEN, &[(false, "The mangoes are ripe. Come soon!")]),
+            chat("Book Club", Color::PURPLE, &[(false, "Chapter twelve by Monday, please.")]),
+            chat("Kenji", Color::TEAL, &[(true, "Thanks for the ride."), (false, "Any time.")]),
+        ];
+        Self { chats, open: 0, search: String::new() }
+    }
+}
+
+impl Messages {
+    /// Shows the app.
+    pub fn ui(&mut self, ui: &mut Ui) {
+        let area = ui.area().inset(Insets { bottom: DOCK - 16.0, ..Insets::default() });
+        let list = Rect::from_min_size(area.min, vec2(258.0, area.height()));
+        let thread = Rect::from_min_max(vec2(list.max.x, area.min.y), area.max);
+        let (fill, whole) = (ui.surface.fill().fade(0.6), ui.area().height());
+        ui.painter().fill(rect(list.min.x, list.min.y, list.width(), whole), 0.0, fill);
+        ui.at(Id::new("chats"), list, |ui| self.list(ui));
+        self.thread(ui, thread);
+    }
+
+    fn list(&mut self, ui: &mut Ui) {
+        ui.padded(Insets { left: 16.0, top: 20.0, right: 16.0, bottom: 10.0 }, |ui| {
+            ui.spacing = 12.0;
+            ui.heading("Messages");
+            ui.search_field("Search", &mut self.search);
+        });
+        let wanted = self.search.to_lowercase();
+        Scroll::vertical().show(ui, |ui| {
+            ui.padded((10.0, 4.0), |ui| {
+                ui.spacing = 4.0;
+                for (i, chat) in self.chats.iter().enumerate() {
+                    if !chat.name.to_lowercase().contains(&wanted) {
+                        continue;
+                    }
+                    let last = chat.messages.last().map_or("", |m| m.1.as_str());
+                    if row(ui, chat, last, i == self.open).clicked() {
+                        self.open = i;
+                    }
+                }
+            });
+        });
+    }
+
+    fn thread(&mut self, ui: &mut Ui, area: Rect) {
+        let now = ui.ctx.time();
+        let open = self.open;
+        let chat = &mut self.chats[open];
+        let messages = Scroll::vertical().id(open).insets(84.0, 84.0).fade(70.0, 60.0);
+        if let Some(t) = chat.answer_at {
+            if now >= t {
+                chat.answer_at = None;
+                chat.messages.push((false, "Sounds good 👍".into()));
+                ui.ctx.request_relayout();
+            } else {
+                ui.ctx.request_repaint_after(Duration::from_secs_f64(t - now));
+            }
+        }
+        ui.at(Id::new("thread"), area, |ui| {
+            let known = ui.id().with(("known", open));
+            let count = chat.messages.len() + usize::from(chat.answer_at.is_some());
+            if ui.ctx.try_get::<usize>(known) != Some(count) {
+                ui.ctx.set(known, count);
+                messages.scroll_to_end(ui);
+            }
+            let mut gone = None;
+            messages.show(ui, |ui| {
+                ui.padded((22.0, 0.0), |ui| {
+                    ui.spacing = 8.0;
+                    for (i, (mine, text)) in chat.messages.iter().enumerate() {
+                        let r = bubble(ui, i, *mine, text);
+                        r.context_menu(ui, |ui| {
+                            if ui.add(MenuItem::new("Copy").icon(Icon::Copy)).clicked() {
+                                ui.ctx.copy_text(text.as_str());
+                                ui.toast_with(Icon::Check, "Copied");
+                            }
+                            let delete = MenuItem::new("Delete").icon(Icon::Trash).destructive();
+                            if ui.add(delete).clicked() {
+                                gone = Some(i);
+                            }
+                        });
+                    }
+                    if chat.answer_at.is_some() {
+                        ui.spinner();
+                    }
+                });
+            });
+            if let Some(i) = gone {
+                chat.messages.remove(i);
+            }
+        });
+
+        let top = rect(area.min.x + 14.0, area.min.y + 14.0, area.width() - 28.0, 52.0);
+        let material = ui.ctx.theme.regular;
+        let bar = |name, r| {
+            Panel::new(name, r).corners(Corners::Capsule).material(material).padding((10.0, 8.0))
+        };
+        bar("chat header", top).show(ui, |ui| {
+            ui.row(|ui| {
+                avatar(ui, chat.name, chat.color, 36.0);
+                ui.strong(chat.name);
+                ui.row_right(|ui| {
+                    for (icon, what) in [(Icon::Phone, "Call"), (Icon::Camera, "Video call")] {
+                        let r = ui.add(Button::icon_only(icon).plain()).tooltip(ui, what);
+                        if r.clicked() {
+                            ui.toast_with(icon, format!("{what} to {}", chat.name));
+                        }
+                    }
+                });
+            });
+        });
+
+        let bottom = rect(area.min.x + 14.0, area.max.y - 66.0, area.width() - 28.0, 52.0);
+        bar("composer", bottom).show(ui, |ui| {
+            ui.row(|ui| {
+                let width = (ui.available_width() - 46.0).max(60.0);
+                let field = TextField::new("Message", &mut chat.draft).width(width);
+                let entered = ui.add(field).submitted(ui);
+                let ready = !chat.draft.trim().is_empty();
+                let send = Button::icon_only(Icon::ArrowUp).prominent();
+                let clicked = ui.enabled(ready, |ui| ui.add(send)).clicked();
+                if ready && (entered || clicked) {
+                    let text = std::mem::take(&mut chat.draft).trim().to_string();
+                    chat.messages.push((true, text));
+                    chat.answer_at = Some(now + 1.4);
+                    ui.ctx.request_repaint();
+                }
+            });
+        });
+    }
+}
+
+fn avatar(ui: &mut Ui, name: &str, color: Color, size: f32) {
+    let r = ui.allocate(Vec2::splat(size));
+    let paint = Paint::vertical(color.lerp(Color::WHITE, 0.35), color);
+    let letter: String = name.chars().take(1).collect();
+    let style = TextStyle::new(size * 0.42).weight(Weight::Semibold);
+    let layout = ui.layout_text(&letter, &style, None);
+    let mut painter = ui.painter();
+    painter.fill(r, Corners::Capsule, paint);
+    painter.text_centered(r, &layout, Color::WHITE, 1.0);
+}
+
+fn row(ui: &mut Ui, chat: &Chat, last: &str, open: bool) -> Response {
+    let id = ui.name(("chat", chat.name));
+    let place = Rect::from_min_size(ui.cursor(), vec2(ui.available_width(), 58.0));
+    let r = ui.interact(id, place, Sense::Click);
+    ui.focusable(&r);
+    ui.describe(|| {
+        alovira::AccessNode::new(id, alovira::Role::ListItem, place, chat.name).selected(open)
+    });
+    let s = ui.surface;
+    let accent = ui.ctx.theme.accent;
+    let fill = if open { accent } else { s.fill().fade(if r.hovered { 1.0 } else { 0.0 }) };
+    ui.painter().fill(place, 14.0, fill);
+    ui.focus_ring(id, place.shrink(3.5), 10.5);
+    let (ink, soft) =
+        if open { (Color::WHITE, Color::WHITE.alpha(0.8)) } else { (s.text(), s.secondary()) };
+    ui.padded((10.0, 9.0), |ui| {
+        ui.row(|ui| {
+            avatar(ui, chat.name, chat.color, 40.0);
+            let width = ui.available_width();
+            ui.column(width, |ui| {
+                ui.spacing = 1.0;
+                let body = ui.ctx.theme.body().max_lines(1);
+                ui.text(chat.name, &body.weight(Weight::Semibold), ink);
+                ui.text(last, &body, soft);
+            });
+        });
+    });
+    r
+}
+
+fn bubble(ui: &mut Ui, i: usize, mine: bool, text: &str) -> Response {
+    const PADDING: Vec2 = vec2(14.0, 9.0);
+    let most = (ui.available_width() * 0.68).max(80.0);
+    let style = ui.ctx.theme.body();
+    let layout = ui.layout_text(text, &style, Some(most - 2.0 * PADDING.x));
+    let size = layout.size + PADDING * 2.0;
+    let line = ui.allocate(vec2(ui.available_width(), size.y));
+    let x = if mine { line.max.x - size.x } else { line.min.x };
+    let place = rect(x, line.min.y, size.x, size.y);
+    let (fill, ink) = if mine {
+        (ui.ctx.theme.accent, Color::WHITE)
+    } else {
+        (ui.surface.strong_fill(), ui.surface.text())
+    };
+    let mut painter = ui.painter();
+    painter.fill(place, 18.0, fill);
+    painter.text(place.min + PADDING, &layout, ink);
+    let id = ui.name(("message", i));
+    ui.describe(|| alovira::AccessNode::new(id, alovira::Role::Label, place, text));
+    ui.interact(id, place, Sense::Hover)
+}
