@@ -421,7 +421,7 @@ impl<P: Program> Host<P> {
             }
         };
         #[cfg(not(windows))]
-        drop(large);
+        let _ = large;
         let window = events.create_window(attributes).map_err(|e| error("no window", e))?;
         let window = Arc::new(window);
         // This has to happen before the window is shown.

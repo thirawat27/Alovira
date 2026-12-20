@@ -15,6 +15,9 @@ Changed:
 - A picture of a film reaches the graphics card about four times as fast.
 - Long lists, tables and pages with much text take less time for each frame.
 - `TextLine::glyphs` tells which glyphs belong to a line.
+- `Context::follow_theme` turns the color behind everything light or dark before the first frame, and
+  `Gpu::for_surface` opens a graphics card for a surface that exists. Both are for programs with a
+  window of their own.
 - The example `greenhouse` has a new look, with pictures that it draws itself.
 
 Fixed:
