@@ -385,8 +385,9 @@ fn smaller_pipeline(device: &wgpu::Device, layout: &wgpu::BindGroupLayout) -> wg
 /// An image at half its size, each pixel the mean of up to four.
 fn halved((w, h): (u32, u32), pixels: &[u8]) -> ((u32, u32), Vec<u8>) {
     let (nw, nh) = ((w / 2).max(1), (h / 2).max(1));
-    let mut out = Vec::with_capacity((nw * nh * 4) as usize);
-    let row = |y: u32| pixels[(y * w * 4) as usize..][..(w * 4) as usize].as_chunks::<4>().0;
+    let stride = w as usize * 4;
+    let mut out = Vec::with_capacity(nw as usize * nh as usize * 4);
+    let row = |y: u32| pixels[y as usize * stride..][..stride].as_chunks::<4>().0;
     let mean = |a: [u8; 4], b: [u8; 4], c: [u8; 4], d: [u8; 4]| {
         let sum = |i: usize| u32::from(a[i]) + u32::from(b[i]) + u32::from(c[i]) + u32::from(d[i]);
         std::array::from_fn::<u8, 4, _>(|i| ((sum(i) + 2) / 4) as u8)

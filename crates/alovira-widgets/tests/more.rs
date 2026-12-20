@@ -1,63 +1,22 @@
 //! Uses popovers, split views, islands, wheels, swipe rows and charts like a person would.
 
+mod common;
+
 use alovira_core::access::{AccessNode, AccessRequest};
-use alovira_core::context::{FrameOutput, Repaint, Viewport};
+use alovira_core::context::Repaint;
 use alovira_core::input::{Event, Key};
-use alovira_core::{Color, Context, Icon, Id, Rect, Ui, Vec2, rect, vec2};
+use alovira_core::{Color, Context, Icon, Id, Rect, Ui, rect, vec2};
 use alovira_widgets::{
-    Chart, Island, Pane, ResponseExt, Slider, Split, Stage, Swipe, Time, TimePicker, Wheel,
-    Widgets, run,
+    Chart, Island, Pane, ResponseExt, Slider, Split, Stage, Swipe, Time, TimePicker, Wheel, Widgets,
 };
-
-const VIEWPORT: Viewport = Viewport { size: vec2(800.0, 600.0), pixels_per_point: 1.0 };
-
-/// A window with a page that shows and changes `state`.
-struct Sim<S> {
-    ctx: Context,
-    time: f64,
-    state: S,
-    page: fn(&mut Ui, &mut S),
-    out: FrameOutput,
-}
+use common::Sim;
 
 impl<S> Sim<S> {
     fn new(state: S, page: fn(&mut Ui, &mut S)) -> Self {
         let mut ctx = Context::default();
         ctx.set_accessibility(true);
-        let out = ctx.run(VIEWPORT, 0.0, [], |_| {});
-        let mut sim = Self { ctx, time: 0.0, state, page, out };
-        sim.idle(2);
-        sim
-    }
-
-    fn frame(&mut self, events: impl IntoIterator<Item = Event>) {
-        self.time += 1.0 / 60.0;
-        let (state, page) = (&mut self.state, self.page);
-        self.out = self.ctx.run(VIEWPORT, self.time, events, |ctx| run(ctx, |ui| page(ui, state)));
-    }
-
-    fn idle(&mut self, frames: usize) {
-        for _ in 0..frames {
-            self.frame([]);
-        }
-    }
-
-    fn click(&mut self, at: Vec2) {
-        self.frame([Event::PointerMoved(at)]);
-        self.frame([Event::PointerDown]);
-        self.frame([Event::PointerUp]);
-        self.idle(60);
-    }
-
-    fn drag(&mut self, from: Vec2, to: Vec2) {
-        self.frame([Event::PointerMoved(from)]);
-        self.frame([Event::PointerDown]);
-        for i in 1..=20 {
-            self.frame([Event::PointerMoved(from.lerp(to, i as f32 / 20.0))]);
-        }
-        self.idle(30);
-        self.frame([Event::PointerUp]);
-        self.idle(60);
+        // Long enough for everything that opens or closes.
+        Self::start(ctx, 60, state, page)
     }
 
     fn key(&mut self, key: Key) {
@@ -578,4 +537,112 @@ fn a_chart_moves_to_new_values_and_then_rests() {
     s.idle(1);
     assert_eq!(s.out.repaint, Repaint::Now);
     s.rests();
+}
+
+// ---- One thing in another ----
+
+#[derive(Default)]
+struct Nested {
+    button: Rect,
+    choice: usize,
+    open: bool,
+}
+
+const SIZES: [&str; 8] = ["One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight"];
+
+#[test]
+fn a_choice_in_a_popover_leaves_it_open() {
+    let mut s = Sim::new(Nested::default(), |ui, s| {
+        ui.at(Id::new("at"), rect(300.0, 40.0, 200.0, 40.0), |ui| {
+            let r = ui.button("Open");
+            s.button = r.rect;
+            let shown = r.popover(ui, 220.0, |ui| ui.combo("Size", &mut s.choice, &SIZES));
+            s.open = shown.is_some();
+        });
+    });
+    s.click(s.state.button.center());
+    s.click(s.rect("Size").center());
+    let at = s.rect("Seven").center();
+    s.frame([Event::PointerMoved(at)]);
+    s.frame([Event::PointerDown]);
+    // People hold the button for longer than a bubble takes to close.
+    s.idle(40);
+    s.frame([Event::PointerUp]);
+    s.idle(60);
+    assert_eq!((s.state.choice, s.state.open), (6, true));
+    s.click(vec2(20.0, 580.0));
+    assert!(!s.state.open, "a click elsewhere still closes it");
+}
+
+#[test]
+fn a_menu_in_an_island_leaves_it_open() {
+    let mut s = Sim::new(Nested { open: true, ..Nested::default() }, |ui, s| {
+        Island::new("i").expanded(320.0, 90.0).show(ui, &mut s.open, |ui, stage| {
+            if stage == Stage::Expanded {
+                ui.combo("Size", &mut s.choice, &SIZES);
+            }
+        });
+    });
+    s.idle(60);
+    s.click(s.rect("Size").center());
+    s.click(s.rect("Seven").center());
+    assert_eq!((s.state.choice, s.state.open), (6, true));
+    s.click(vec2(20.0, 580.0));
+    assert!(!s.state.open);
+}
+
+#[test]
+fn a_wheel_follows_a_list_that_got_shorter() {
+    let mut s = Sim::new((7, 10, false), |ui, (index, count, wraps)| {
+        let labels: Vec<String> = (0..*count).map(|i| i.to_string()).collect();
+        let wheel = Wheel::new("n", index, &labels);
+        ui.add(if *wraps { wheel.wrap() } else { wheel });
+    });
+    s.idle(30);
+    (s.state.0, s.state.1) = (1, 5);
+    s.idle(60);
+    assert_eq!(s.state.0, 1);
+
+    let mut s = Sim::new((0, 12, true), s.page);
+    // Once around and on to the eighth option.
+    let at = vec2(40.0, 80.0);
+    s.frame([Event::PointerMoved(at)]);
+    for _ in 0..19 {
+        s.frame([Event::Scroll(vec2(0.0, -56.0))]);
+    }
+    s.idle(60);
+    assert_eq!(s.state.0, 7);
+    s.state.1 = 10;
+    s.idle(60);
+    assert_eq!(s.state.0, 7, "the choice exists in the shorter list as well");
+}
+
+#[test]
+fn a_row_that_is_disabled_while_fingers_move_it_rests() {
+    let mut s = Sim::new(true, |ui, on| {
+        ui.enabled(*on, |ui| {
+            let row = Swipe::new("a").action(Icon::Trash, "Delete", Color::RED);
+            row.show(ui, |ui| _ = ui.label("A letter"));
+        });
+    });
+    s.frame([Event::PointerMoved(vec2(60.0, 10.0))]);
+    s.frame([Event::Scroll(vec2(-30.0, 0.0))]);
+    s.state = false;
+    s.rests();
+}
+
+#[test]
+fn losing_the_window_does_not_finish_a_swipe() {
+    let mut s = Sim::new(None, |ui, chosen| {
+        let row = Swipe::new("a").action(Icon::Trash, "Delete", Color::RED);
+        *chosen = row.show(ui, |ui| _ = ui.label("A letter")).or(*chosen);
+    });
+    s.frame([Event::PointerMoved(vec2(700.0, 10.0))]);
+    s.frame([Event::PointerDown]);
+    for i in 1..=20 {
+        s.frame([Event::PointerMoved(vec2(700.0 - 33.0 * i as f32, 10.0))]);
+    }
+    s.frame([Event::Focus(false)]);
+    s.idle(30);
+    assert_eq!(s.state, None);
 }

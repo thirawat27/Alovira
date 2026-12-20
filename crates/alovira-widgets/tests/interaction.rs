@@ -1,9 +1,11 @@
 //! Uses the widgets like a person would, without a window or a graphics card.
 
+mod common;
+
 use std::time::Duration;
 
 use alovira_core::access::{AccessNode, AccessRequest, Role};
-use alovira_core::context::{Command, FrameOutput, Repaint, Viewport};
+use alovira_core::context::{Command, Repaint};
 use alovira_core::input::{Event, Key, Modifiers};
 use alovira_core::paint::Op;
 use alovira_core::{
@@ -11,61 +13,13 @@ use alovira_core::{
 };
 use alovira_widgets::{
     Button, CalendarNames, CommandPalette, Date, DatePicker, MenuButton, PaletteItem, ResponseExt,
-    Scroll, Segmented, Slider, TextField, Toggle, Widgets, Window, run,
+    Scroll, Segmented, Slider, TextField, Toggle, Widgets, Window,
 };
-
-const VIEWPORT: Viewport = Viewport { size: vec2(800.0, 600.0), pixels_per_point: 1.0 };
-
-/// A window with a page that shows and changes `state`.
-struct Sim<S> {
-    ctx: Context,
-    time: f64,
-    state: S,
-    page: fn(&mut Ui, &mut S),
-    out: FrameOutput,
-}
+use common::Sim;
 
 impl<S> Sim<S> {
     fn new(state: S, page: fn(&mut Ui, &mut S)) -> Self {
-        let mut ctx = Context::default();
-        let out = ctx.run(VIEWPORT, 0.0, [], |_| {});
-        let mut sim = Self { ctx, time: 0.0, state, page, out };
-        sim.idle(2);
-        sim
-    }
-
-    fn frame(&mut self, events: impl IntoIterator<Item = Event>) {
-        self.time += 1.0 / 60.0;
-        let (state, page) = (&mut self.state, self.page);
-        self.out = self.ctx.run(VIEWPORT, self.time, events, |ctx| run(ctx, |ui| page(ui, state)));
-    }
-
-    fn idle(&mut self, frames: usize) {
-        for _ in 0..frames {
-            self.frame([]);
-        }
-    }
-
-    fn click(&mut self, at: Vec2) {
-        self.frame([Event::PointerMoved(at)]);
-        self.frame([Event::PointerDown]);
-        self.frame([Event::PointerUp]);
-        self.idle(1);
-    }
-
-    fn pull(&mut self, from: Vec2, to: Vec2) {
-        self.frame([Event::PointerMoved(from)]);
-        self.frame([Event::PointerDown]);
-        for i in 1..=20 {
-            self.frame([Event::PointerMoved(from.lerp(to, i as f32 / 20.0))]);
-        }
-    }
-
-    fn drag(&mut self, from: Vec2, to: Vec2) {
-        self.pull(from, to);
-        self.idle(30);
-        self.frame([Event::PointerUp]);
-        self.idle(1);
+        Self::start(Context::default(), 1, state, page)
     }
 
     fn key(&mut self, key: Key) {
@@ -1133,4 +1087,171 @@ fn a_day_is_picked_with_the_keyboard() {
     sim.idle(60);
     sim.key(Key::Left);
     assert_eq!(sim.state, day(2027, 2, 10), "a closed calendar takes no keys");
+}
+
+// ---- Input that comes all at once, or ends without a click ----
+
+#[test]
+fn keys_and_letters_of_one_frame_keep_their_order() {
+    let mut s = Sim::new(Form::default(), |ui, s| {
+        region(ui, |ui| {
+            let r = ui.text_field("Code", &mut s.text);
+            s.rect = r.rect;
+            s.clicks += u32::from(r.submitted(ui));
+        });
+    });
+    s.click(s.state.rect.center());
+    // A bar code scanner types faster than the window draws.
+    let typed = |t: &str| Event::Text(t.into());
+    s.frame([typed("a"), typed("b"), Event::Key(Key::Backspace), typed("c")]);
+    s.idle(3);
+    assert_eq!(s.state.text, "ac");
+    s.frame([typed("d"), Event::Key(Key::Enter)]);
+    s.idle(3);
+    assert_eq!((s.state.text.as_str(), s.state.clicks), ("acd", 1));
+}
+
+#[test]
+fn a_shortcut_that_is_over_in_one_frame_counts() {
+    let mut s = Sim::new(0, |ui, n| *n += u32::from(ui.ctx.input.take_shortcut('s')));
+    let held = Modifiers { ctrl: true, command: true, ..Modifiers::default() };
+    let events = [
+        Event::Modifiers(held),
+        Event::Key(Key::Char('s')),
+        Event::Modifiers(Modifiers::default()),
+    ];
+    s.frame(events);
+    s.idle(2);
+    assert_eq!(s.state, 1);
+    assert_eq!(s.ctx.input.modifiers, Modifiers::default());
+}
+
+#[test]
+fn a_secondary_click_stays_where_it_was() {
+    let mut s = Sim::new(Form::default(), |ui, s| {
+        region(ui, |ui| {
+            let r = ui.button("Press me");
+            s.rect = r.rect;
+            s.clicks += u32::from(r.secondary_clicked);
+        });
+    });
+    s.frame([Event::PointerMoved(s.state.rect.center())]);
+    s.frame([Event::SecondaryClick, Event::PointerMoved(vec2(700.0, 500.0))]);
+    s.idle(2);
+    assert_eq!(s.state.clicks, 1);
+}
+
+#[test]
+fn losing_the_window_is_not_a_click() {
+    let mut s = Sim::new(Form::default(), |ui, s| {
+        region(ui, |ui| {
+            let r = ui.button("Delete");
+            s.rects = vec![r.rect];
+            s.clicks += u32::from(r.clicked);
+            s.rects.push(ui.add(Toggle::new("", &mut s.on)).rect);
+            s.rects.push(ui.segmented(&mut s.index, &["One", "Two"]).rect);
+        });
+    });
+    let second = s.state.rects[2];
+    let places = [
+        s.state.rects[0].center(),
+        s.state.rects[1].center(),
+        vec2(second.max.x - 20.0, second.center().y),
+    ];
+    for at in places {
+        s.frame([Event::PointerMoved(at)]);
+        s.frame([Event::PointerDown]);
+        s.frame([Event::Focus(false)]);
+        s.frame([Event::Focus(true)]);
+        s.idle(2);
+    }
+    assert_eq!((s.state.clicks, s.state.on, s.state.index), (0, false, 0));
+}
+
+#[test]
+fn a_press_that_leaves_changes_neither_switch_nor_choice() {
+    let mut s = Sim::new(Form::default(), |ui, s| {
+        region(ui, |ui| {
+            s.rects = vec![ui.add(Toggle::new("", &mut s.on)).rect];
+            s.rects.push(ui.segmented(&mut s.index, &["One", "Two"]).rect);
+        });
+        let tabs = [(Icon::Star, "A"), (Icon::Star, "B")];
+        s.changes += u32::from(ui.tab_bar(&mut 0, &tabs));
+    });
+    let second = s.state.rects[1];
+    let choice = vec2(second.max.x - 20.0, second.center().y);
+    for at in [s.state.rects[0].center(), choice, vec2(440.0, 540.0)] {
+        s.drag(at, vec2(at.x, 300.0));
+    }
+    assert_eq!((s.state.on, s.state.index, s.state.changes), (false, 0, 0));
+}
+
+#[test]
+fn a_password_hides_where_its_words_are_from_every_key() {
+    let mut s = Sim::new(Form::default(), |ui, s| {
+        region(ui, |ui| s.rect = ui.add(TextField::new("Password", &mut s.text).password()).rect);
+    });
+    s.click(s.state.rect.center());
+    s.type_text("two words");
+    let held = Modifiers { ctrl: true, command: true, ..Modifiers::default() };
+    s.frame([Event::Modifiers(held)]);
+    s.key(Key::Backspace);
+    assert_eq!(s.state.text, "two word");
+}
+
+// ---- Things that are on their way out ----
+
+#[test]
+fn a_sheet_that_closes_gets_no_clicks() {
+    let mut s = Sim::new(Form { on: true, ..Form::default() }, |ui, s| {
+        ui.sheet("pay", &mut s.on, (400.0, 300.0), |ui| {
+            let r = ui.interact(Id::new("pay"), ui.available(), Sense::Click);
+            s.rect = r.rect;
+            s.clicks += u32::from(r.clicked);
+        });
+    });
+    s.idle(90);
+    s.frame([Event::PointerMoved(s.state.rect.center())]);
+    s.frame([Event::Key(Key::Escape)]);
+    s.frame([Event::PointerDown]);
+    s.frame([Event::PointerUp]);
+    s.idle(60);
+    assert_eq!((s.state.on, s.state.clicks), (false, 0));
+}
+
+#[test]
+fn a_double_click_on_a_menu_item_chooses_it_once() {
+    let mut s = Sim::new(Form::default(), |ui, s| {
+        region(ui, |ui| {
+            MenuButton::new("Edit").show(ui, |ui| {
+                let r = ui.add(alovira_widgets::MenuItem::new("Duplicate"));
+                s.rect = r.rect;
+                s.clicks += u32::from(r.clicked);
+            });
+        });
+    });
+    s.click(vec2(70.0, 65.0));
+    s.idle(60);
+    s.click(s.state.rect.center());
+    s.frame([Event::PointerDown]);
+    s.frame([Event::PointerUp]);
+    s.idle(60);
+    assert_eq!(s.state.clicks, 1);
+}
+
+// ---- Layers ----
+
+#[test]
+fn a_click_on_the_page_does_not_bring_it_above_what_floats() {
+    let mut s = Sim::new(false, |ui, clicked| {
+        ui.interact(Id::new("page"), rect(0.0, 0.0, 800.0, 600.0), Sense::Click);
+        let place = rect(100.0, 100.0, 100.0, 100.0);
+        let surface = ui.surface;
+        ui.layer(alovira_core::Order::Content, Id::new("cover"), place, surface, |ui| {
+            *clicked |= ui.interact(Id::new("on top"), place, Sense::Click).clicked;
+        });
+    });
+    s.click(vec2(500.0, 500.0));
+    s.click(vec2(150.0, 150.0));
+    assert!(s.state, "the page covered what lies above it");
 }

@@ -113,26 +113,7 @@ impl Weather {
                 ui.row_right(|ui| ui.segmented(&mut self.unit, &["°C", "°F"]));
             });
             let material = ui.ctx.theme.thick;
-            ui.glass_card(material, |ui| {
-                ui.row(|ui| {
-                    ui.spacing = 22.0;
-                    let icon = ui.allocate(Vec2::splat(84.0));
-                    let tint = ui.surface.text();
-                    ui.painter().icon(icon.center(), 76.0, city.icon, tint);
-                    ui.column(200.0, |ui| {
-                        ui.spacing = 0.0;
-                        ui.strong(city.name);
-                        let style = TextStyle::new(64.0).weight(Weight::Semibold);
-                        let now = self.degrees(city.now);
-                        ui.text(&now, &style, tint);
-                        ui.secondary(city.sky);
-                    });
-                    ui.row_right(|ui| {
-                        let (low, high) = (self.degrees(city.low), self.degrees(city.high));
-                        ui.secondary(format!("{low} to {high}"));
-                    });
-                });
-            });
+            ui.glass_card(material, |ui| self.today(ui, city));
             ui.glass_card(material, |ui| {
                 ui.caption("NEXT 24 HOURS");
                 let hours = Scroll::horizontal().id("hours").height(92.0).fade_sides(26.0, 26.0);
@@ -150,24 +131,7 @@ impl Weather {
                     ui.glass_card(material, |ui| self.week(ui, city));
                 }
                 if side == 1 || !wide {
-                    ui.glass_card(material, |ui| {
-                        ui.caption("RIGHT NOW");
-                        ui.space(4.0);
-                        ui.row(|ui| {
-                            ui.spacing = 18.0;
-                            let percent = format!("{:.0}%", city.humidity * 100.0);
-                            dial(ui, "Humidity", &percent, city.humidity, Color::TEAL);
-                            let wind = format!("{:.0} km/h", city.wind);
-                            dial(ui, "Wind", &wind, city.wind / 60.0, Color::GREEN);
-                            dial(
-                                ui,
-                                "UV",
-                                &format!("{:.0}", city.uv),
-                                city.uv / 11.0,
-                                Color::ORANGE,
-                            );
-                        });
-                    });
+                    ui.glass_card(material, |ui| right_now(ui, city));
                     ui.glass_card(material, |ui| {
                         ui.caption("AIR QUALITY");
                         ui.strong("Good");
@@ -178,6 +142,27 @@ impl Weather {
             });
         });
         self.add_city(ui);
+    }
+
+    fn today(&self, ui: &mut Ui, city: &City) {
+        ui.row(|ui| {
+            ui.spacing = 22.0;
+            let icon = ui.allocate(Vec2::splat(84.0));
+            let tint = ui.surface.text();
+            ui.painter().icon(icon.center(), 76.0, city.icon, tint);
+            ui.column(200.0, |ui| {
+                ui.spacing = 0.0;
+                ui.strong(city.name);
+                let style = TextStyle::new(64.0).weight(Weight::Semibold);
+                let now = self.degrees(city.now);
+                ui.text(&now, &style, tint);
+                ui.secondary(city.sky);
+            });
+            ui.row_right(|ui| {
+                let (low, high) = (self.degrees(city.low), self.degrees(city.high));
+                ui.secondary(format!("{low} to {high}"));
+            });
+        });
     }
 
     fn hour(&self, ui: &mut Ui, city: &City, hour: usize) {
@@ -256,5 +241,18 @@ fn dial(ui: &mut Ui, name: &str, value: &str, part: f32, color: Color) {
         ui.align = Align::Center;
         ui.add(Gauge::new(value, part).diameter(84.0).tint(color));
         ui.caption(name);
+    });
+}
+
+fn right_now(ui: &mut Ui, city: &City) {
+    ui.caption("RIGHT NOW");
+    ui.space(4.0);
+    ui.row(|ui| {
+        ui.spacing = 18.0;
+        let percent = format!("{:.0}%", city.humidity * 100.0);
+        dial(ui, "Humidity", &percent, city.humidity, Color::TEAL);
+        let wind = format!("{:.0} km/h", city.wind);
+        dial(ui, "Wind", &wind, city.wind / 60.0, Color::GREEN);
+        dial(ui, "UV", &format!("{:.0}", city.uv), city.uv / 11.0, Color::ORANGE);
     });
 }

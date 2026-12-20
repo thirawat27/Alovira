@@ -1,6 +1,7 @@
 //! Rows of a list that can be pulled aside to reach what can be done with them.
 
 use std::hash::Hash;
+use std::time::Duration;
 
 use alovira_core::access::{AccessNode, Role};
 use alovira_core::input::Key;
@@ -56,6 +57,25 @@ struct State {
     scrolled: Option<f64>,
 }
 
+impl State {
+    /// The arrow keys open and close the row. A click elsewhere or another open row closes it.
+    fn use_keys(&mut self, ui: &mut Ui, r: &Response) {
+        let first = r.focused && ui.ctx.shows_focus(r.id);
+        if first && ui.ctx.input.take_key(Key::Left) {
+            self.open = true;
+            ui.ctx.set(open_row(), Some(r.id));
+        }
+        if first && ui.ctx.input.take_key(Key::Right) {
+            self.open = false;
+        }
+        let pointer = ui.ctx.input.pointer;
+        let elsewhere = ui.ctx.input.pressed && pointer.is_none_or(|p| !r.rect.contains(p));
+        if self.open && (elsewhere || ui.ctx.get::<Option<Id>>(open_row()) != Some(r.id)) {
+            self.open = false;
+        }
+    }
+}
+
 /// Name of the place that keeps which row is open. There is only one at a time.
 fn open_row() -> Id {
     Id::new("open swipe row")
@@ -84,82 +104,26 @@ impl<'a> Swipe<'a> {
         let mut s: State = ui.ctx.get(id);
         let cursor = ui.cursor();
         let row = rect(cursor.x, cursor.y, ui.available_width(), s.height);
-        let most = self.actions.len() as f32 * (Self::WIDTH + Self::GAP);
-        let (now, dt) = (ui.ctx.time(), ui.ctx.dt());
         let mut chosen = None;
 
         // It is registered first, so what lies in the row gets its clicks, but not the pull.
         let pull = ui.ctx.input.pointer.map_or(Vec2::ZERO, |p| p - ui.ctx.input.press_origin);
         let sideways = pull.x.abs() > 6.0 && pull.x.abs() > pull.y.abs();
-        if sideways && ui.is_enabled() && !self.actions.is_empty() {
+        let enabled = ui.is_enabled() && !self.actions.is_empty();
+        if sideways && enabled {
             ui.ctx.take_press(id, row.intersect(ui.clip()));
         }
         let r = ui.interact(id, row, Sense::Drag);
-        let enabled = ui.is_enabled() && !self.actions.is_empty();
         if enabled {
             ui.focusable(&r);
-            let wheel = ui.ctx.wheel(id, row.intersect(ui.clip()), true, false).x;
-            let limit = |x: f32| if x < 0.0 { rubber(x, 24.0) } else { x.min(row.width()) };
-            let mut let_go = false;
-            if ui.ctx.input.pressed {
-                (s.grab, s.pulled, s.scrolled) = (s.x.value, false, None);
+            if self.pull(ui, &mut s, &r, sideways, pull.x) {
+                chosen = Some(self.actions.len() - 1);
             }
-            if r.held {
-                s.pulled |= sideways;
-                if s.pulled {
-                    let x = limit(s.grab - pull.x);
-                    if dt > 0.0 {
-                        s.x.velocity += ((x - s.x.value) / dt - s.x.velocity) * 0.35;
-                    }
-                    s.x.value = x;
-                }
-            }
-            if wheel != 0.0 && !r.held {
-                let x = limit(s.x.value - wheel);
-                s.scrolled = Some(now);
-                s.x = Spring::new(x);
-            }
-            if let Some(t) = s.scrolled {
-                let left = Self::REST - (now - t);
-                let_go = left <= 0.0;
-                ui.ctx.request_repaint_after(std::time::Duration::from_secs_f64(left.max(0.001)));
-            }
-            if let_go || (r.released && s.pulled) {
-                let x = s.x.value + 0.1 * s.x.velocity;
-                // Only the hand can pull it all the way, because fingers on a pad slide on.
-                if s.x.value > (0.6 * row.width()).max(most + 40.0) && !let_go {
-                    chosen = Some(self.actions.len() - 1);
-                }
-                s.open = chosen.is_none() && x > 0.5 * most;
-                s.scrolled = None;
-                if s.open {
-                    ui.ctx.set(open_row(), Some(id));
-                }
-            }
-            let first = r.focused && ui.ctx.shows_focus(id);
-            if first && ui.ctx.input.take_key(Key::Left) {
-                s.open = true;
-                ui.ctx.set(open_row(), Some(id));
-            }
-            if first && ui.ctx.input.take_key(Key::Right) {
-                s.open = false;
-            }
-            let pointer = ui.ctx.input.pointer;
-            let elsewhere = ui.ctx.input.pressed && pointer.is_none_or(|p| !row.contains(p));
-            if s.open && (elsewhere || ui.ctx.get::<Option<Id>>(open_row()) != Some(id)) {
-                s.open = false;
-            }
-        }
-        let moved_by_hand = (r.held && s.pulled) || s.scrolled.is_some();
-        if moved_by_hand {
-            ui.ctx.request_repaint();
+            s.use_keys(ui, &r);
         } else {
-            let motion = ui.ctx.motion(Motion::new(0.34, 0.86));
-            let goal = if s.open { most } else { 0.0 };
-            if s.x.step_within(goal, motion, dt, 0.05) {
-                ui.ctx.request_repaint();
-            }
+            s.scrolled = None;
         }
+        self.settle(ui, &mut s, &r);
 
         let ppp = ui.ctx.pixels_per_point();
         let x = (s.x.value * ppp).round() / ppp;
@@ -185,18 +149,7 @@ impl<'a> Swipe<'a> {
             chosen = self.buttons(ui, id, row, x).or(chosen);
         }
         if enabled {
-            let items = |ui: &mut Ui| {
-                let mut picked = None;
-                for (i, (icon, name, color)) in self.actions.iter().enumerate() {
-                    let item = MenuItem::new(&**name).icon(*icon);
-                    let item = if *color == Color::RED { item.destructive() } else { item };
-                    if ui.add(item).clicked {
-                        picked = Some(i);
-                    }
-                }
-                picked
-            };
-            chosen = context_menu(ui, &r, 190.0, items).flatten().or(chosen);
+            chosen = context_menu(ui, &r, 190.0, |ui| self.menu(ui)).flatten().or(chosen);
         }
         if chosen.is_some() {
             s.open = false;
@@ -204,6 +157,79 @@ impl<'a> Swipe<'a> {
         }
         ui.ctx.set(id, s);
         chosen
+    }
+
+    /// How far the row is pulled when all actions have their width.
+    fn width(&self) -> f32 {
+        self.actions.len() as f32 * (Self::WIDTH + Self::GAP)
+    }
+
+    /// Follows the pointer or the fingers on a touch pad, and decides where the row belongs when
+    /// they let go. `by` is how far the pointer is from where it was pressed. Returns whether the
+    /// row was pulled all the way.
+    fn pull(&self, ui: &mut Ui, s: &mut State, r: &Response, sideways: bool, by: f32) -> bool {
+        let (row, now, dt) = (r.rect, ui.ctx.time(), ui.ctx.dt());
+        let wheel = ui.ctx.wheel(r.id, row.intersect(ui.clip()), true, false).x;
+        let limit = |x: f32| if x < 0.0 { rubber(x, 24.0) } else { x.min(row.width()) };
+        if ui.ctx.input.pressed {
+            (s.grab, s.pulled, s.scrolled) = (s.x.value, false, None);
+        }
+        if r.held {
+            s.pulled |= sideways;
+            if s.pulled {
+                let x = limit(s.grab - by);
+                if dt > 0.0 {
+                    s.x.velocity += ((x - s.x.value) / dt - s.x.velocity) * 0.35;
+                }
+                s.x.value = x;
+            }
+        }
+        if wheel != 0.0 && !r.held {
+            s.scrolled = Some(now);
+            s.x = Spring::new(limit(s.x.value - wheel));
+        }
+        let mut let_go = false;
+        if let Some(t) = s.scrolled {
+            let left = Self::REST - (now - t);
+            let_go = left <= 0.0;
+            ui.ctx.request_repaint_after(Duration::from_secs_f64(left.max(0.001)));
+        }
+        if !let_go && !(r.released && s.pulled) {
+            return false;
+        }
+        let most = self.width();
+        // Only the hand can pull it all the way, because fingers on a pad slide on.
+        let by_hand = !let_go && !ui.ctx.input.canceled;
+        let all_the_way = s.x.value > (0.6 * row.width()).max(most + 40.0) && by_hand;
+        s.open = !all_the_way && s.x.value + 0.1 * s.x.velocity > 0.5 * most;
+        s.scrolled = None;
+        if s.open {
+            ui.ctx.set(open_row(), Some(r.id));
+        }
+        all_the_way
+    }
+
+    /// Glides to where the row belongs while nothing holds it.
+    fn settle(&self, ui: &mut Ui, s: &mut State, r: &Response) {
+        let moved_by_hand = (r.held && s.pulled) || s.scrolled.is_some();
+        let motion = ui.ctx.motion(Motion::new(0.34, 0.86));
+        let goal = if s.open { self.width() } else { 0.0 };
+        if moved_by_hand || s.x.step_within(goal, motion, ui.ctx.dt(), 0.05) {
+            ui.ctx.request_repaint();
+        }
+    }
+
+    /// The same actions in a menu. Returns the one that was picked.
+    fn menu(&self, ui: &mut Ui) -> Option<usize> {
+        let mut picked = None;
+        for (i, (icon, name, color)) in self.actions.iter().enumerate() {
+            let item = MenuItem::new(&**name).icon(*icon);
+            let item = if *color == Color::RED { item.destructive() } else { item };
+            if ui.add(item).clicked {
+                picked = Some(i);
+            }
+        }
+        picked
     }
 
     /// Where an action is while the row is pulled by `x`.

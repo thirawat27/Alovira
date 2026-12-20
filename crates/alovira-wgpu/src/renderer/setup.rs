@@ -1,0 +1,278 @@
+//! What a renderer makes once: pipelines, the layouts of their bindings, and buffers.
+
+/// How the resources of the shaders are bound.
+pub(super) struct Layouts {
+    pub shape: wgpu::BindGroupLayout,
+    pub glass: wgpu::BindGroupLayout,
+    pub picture: wgpu::BindGroupLayout,
+    pub measure: wgpu::BindGroupLayout,
+}
+
+impl Layouts {
+    pub fn new(device: &wgpu::Device) -> Self {
+        let results = buffer_entry(3, wgpu::BufferBindingType::Storage { read_only: false });
+        let computes =
+            |e| wgpu::BindGroupLayoutEntry { visibility: wgpu::ShaderStages::COMPUTE, ..e };
+        Self {
+            shape: layout(
+                device,
+                "alovira shapes",
+                &[uniform(0), sampler_entry(1), storage(2), storage(3), texture(4), texture(5)],
+            ),
+            glass: layout(
+                device,
+                "alovira glass",
+                &[uniform(0), sampler_entry(1), storage(2), storage(3), storage(4)],
+            ),
+            picture: layout(device, "alovira picture", &[texture(0)]),
+            measure: layout(
+                device,
+                "alovira measure",
+                &[texture(0), sampler_entry(1), storage(2), results].map(computes),
+            ),
+        }
+    }
+}
+
+pub(super) fn make_sampler(device: &wgpu::Device) -> wgpu::Sampler {
+    device.create_sampler(&wgpu::SamplerDescriptor {
+        label: Some("alovira"),
+        mag_filter: wgpu::FilterMode::Linear,
+        min_filter: wgpu::FilterMode::Linear,
+        mipmap_filter: wgpu::MipmapFilterMode::Linear,
+        ..Default::default()
+    })
+}
+
+/// A buffer that grows with what is written to it.
+pub(super) struct Storage {
+    label: &'static str,
+    pub buffer: wgpu::Buffer,
+}
+
+impl Storage {
+    pub fn new(device: &wgpu::Device, label: &'static str, size: u64) -> Self {
+        Self { label, buffer: Self::buffer(device, label, size) }
+    }
+
+    fn buffer(device: &wgpu::Device, label: &str, size: u64) -> wgpu::Buffer {
+        device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some(label),
+            size,
+            usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        })
+    }
+
+    /// Writes the data and returns whether the buffer had to be replaced by a larger one.
+    pub fn write(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, data: &[u8]) -> bool {
+        let grows = data.len() as u64 > self.buffer.size();
+        if grows {
+            let size = (data.len() as u64).next_power_of_two();
+            self.buffer = Self::buffer(device, self.label, size);
+        }
+        if !data.is_empty() {
+            queue.write_buffer(&self.buffer, 0, data);
+        }
+        grows
+    }
+}
+
+pub(super) struct Pipelines {
+    pub shape: wgpu::RenderPipeline,
+    pub glass: wgpu::RenderPipeline,
+    pub coated: wgpu::RenderPipeline,
+    pub solid: wgpu::RenderPipeline,
+    pub halve: wgpu::RenderPipeline,
+    pub wipe: wgpu::RenderPipeline,
+    pub present: wgpu::RenderPipeline,
+    pub measure: wgpu::ComputePipeline,
+}
+
+impl Pipelines {
+    pub fn new(
+        device: &wgpu::Device,
+        (scene, target): (wgpu::TextureFormat, wgpu::TextureFormat),
+        layouts: &Layouts,
+    ) -> Self {
+        const COMMON: &str = include_str!("../shaders/common.wgsl");
+        const FINISH: &str = include_str!("../shaders/finish.wgsl");
+        let module = |label, parts: &[&str]| {
+            device.create_shader_module(wgpu::ShaderModuleDescriptor {
+                label: Some(label),
+                source: wgpu::ShaderSource::Wgsl(parts.concat().into()),
+            })
+        };
+        let shape_code = module("alovira shape", &[COMMON, include_str!("../shaders/shape.wgsl")]);
+        let glass_code =
+            module("alovira glass", &[COMMON, include_str!("../shaders/glass.wgsl"), FINISH]);
+        let screen_code =
+            module("alovira screen", &[COMMON, include_str!("../shaders/screen.wgsl")]);
+        let measure_code = module("alovira measure", &[include_str!("../shaders/measure.wgsl")]);
+
+        let pipeline_layout = |groups: &[Option<&wgpu::BindGroupLayout>]| {
+            device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                label: Some("alovira"),
+                bind_group_layouts: groups,
+                ..Default::default()
+            })
+        };
+        let shape_group = pipeline_layout(&[Some(&layouts.shape), Some(&layouts.picture)]);
+        let glass_group = pipeline_layout(&[Some(&layouts.glass), Some(&layouts.picture)]);
+        let over = Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING);
+        let on_glass = |label, code, entries, format, blend| {
+            render_pipeline(device, label, &glass_group, code, entries, (format, blend))
+        };
+        let glass =
+            |label, entry| on_glass(label, &glass_code, ("glass_vertex", entry), scene, over);
+        let screen = |label, entry, format| {
+            on_glass(label, &screen_code, ("screen_vertex", entry), format, None)
+        };
+        Self {
+            shape: render_pipeline(
+                device,
+                "alovira shape",
+                &shape_group,
+                &shape_code,
+                ("shape_vertex", "shape_fragment"),
+                (scene, over),
+            ),
+            glass: glass("alovira glass", "glass_fragment"),
+            coated: glass("alovira coated glass", "coated_fragment"),
+            solid: glass("alovira solid", "solid_fragment"),
+            halve: screen("alovira blur", "halve_fragment", scene),
+            wipe: screen("alovira wipe", "wipe_fragment", scene),
+            present: screen("alovira present", "present_fragment", target),
+            measure: device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+                label: Some("alovira measure"),
+                layout: Some(&pipeline_layout(&[Some(&layouts.measure)])),
+                module: &measure_code,
+                entry_point: Some("measure"),
+                compilation_options: Default::default(),
+                cache: None,
+            }),
+        }
+    }
+}
+
+/// A pipeline that draws strips of triangles, with the names of its shaders.
+fn render_pipeline(
+    device: &wgpu::Device,
+    label: &str,
+    layout: &wgpu::PipelineLayout,
+    code: &wgpu::ShaderModule,
+    entries: (&str, &str),
+    (format, blend): (wgpu::TextureFormat, Option<wgpu::BlendState>),
+) -> wgpu::RenderPipeline {
+    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: Some(label),
+        layout: Some(layout),
+        vertex: wgpu::VertexState {
+            module: code,
+            entry_point: Some(entries.0),
+            compilation_options: Default::default(),
+            buffers: &[],
+        },
+        primitive: wgpu::PrimitiveState {
+            topology: wgpu::PrimitiveTopology::TriangleStrip,
+            ..Default::default()
+        },
+        depth_stencil: None,
+        multisample: Default::default(),
+        fragment: Some(wgpu::FragmentState {
+            module: code,
+            entry_point: Some(entries.1),
+            compilation_options: Default::default(),
+            targets: &[Some(wgpu::ColorTargetState {
+                format,
+                blend,
+                write_mask: wgpu::ColorWrites::ALL,
+            })],
+        }),
+        multiview_mask: None,
+        cache: None,
+    })
+}
+
+fn layout(
+    device: &wgpu::Device,
+    label: &str,
+    entries: &[wgpu::BindGroupLayoutEntry],
+) -> wgpu::BindGroupLayout {
+    device
+        .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor { label: Some(label), entries })
+}
+
+fn entry(binding: u32, ty: wgpu::BindingType) -> wgpu::BindGroupLayoutEntry {
+    let visibility = wgpu::ShaderStages::VERTEX_FRAGMENT;
+    wgpu::BindGroupLayoutEntry { binding, visibility, ty, count: None }
+}
+
+fn buffer_entry(binding: u32, ty: wgpu::BufferBindingType) -> wgpu::BindGroupLayoutEntry {
+    entry(
+        binding,
+        wgpu::BindingType::Buffer { ty, has_dynamic_offset: false, min_binding_size: None },
+    )
+}
+
+fn uniform(binding: u32) -> wgpu::BindGroupLayoutEntry {
+    buffer_entry(binding, wgpu::BufferBindingType::Uniform)
+}
+
+fn storage(binding: u32) -> wgpu::BindGroupLayoutEntry {
+    buffer_entry(binding, wgpu::BufferBindingType::Storage { read_only: true })
+}
+
+fn sampler_entry(binding: u32) -> wgpu::BindGroupLayoutEntry {
+    entry(binding, wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering))
+}
+
+fn texture(binding: u32) -> wgpu::BindGroupLayoutEntry {
+    entry(
+        binding,
+        wgpu::BindingType::Texture {
+            sample_type: wgpu::TextureSampleType::Float { filterable: true },
+            view_dimension: wgpu::TextureViewDimension::D2,
+            multisampled: false,
+        },
+    )
+}
+
+pub(super) fn make_texture(
+    device: &wgpu::Device,
+    label: &str,
+    (width, height): (u32, u32),
+    levels: u32,
+    format: wgpu::TextureFormat,
+    usage: wgpu::TextureUsages,
+) -> wgpu::Texture {
+    device.create_texture(&wgpu::TextureDescriptor {
+        label: Some(label),
+        size: wgpu::Extent3d { width, height, depth_or_array_layers: 1 },
+        mip_level_count: levels,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format,
+        usage,
+        view_formats: &[],
+        texture_binding_view_dimension: None,
+    })
+}
+
+/// Binds resources in order, starting at 0.
+pub(super) fn bind<'a, const N: usize, const M: usize>(
+    device: &wgpu::Device,
+    layout: &wgpu::BindGroupLayout,
+    common: [wgpu::BindingResource<'a>; N],
+    own: [wgpu::BindingResource<'a>; M],
+) -> wgpu::BindGroup {
+    let entries: Vec<_> = (0..)
+        .zip(common.into_iter().chain(own))
+        .map(|(binding, resource)| wgpu::BindGroupEntry { binding, resource })
+        .collect();
+    device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: Some("alovira"),
+        layout,
+        entries: &entries,
+    })
+}

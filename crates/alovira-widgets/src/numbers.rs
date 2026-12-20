@@ -119,8 +119,113 @@ impl<'a, T: Number> Slider<'a, T> {
     }
 }
 
+/// Where the values of a slider are along its track.
+#[derive(Clone, Copy)]
+struct Scale {
+    /// Smallest and largest value.
+    ends: (f64, f64),
+    /// Positions of these two.
+    track: (f32, f32),
+    step: Option<f64>,
+}
+
+impl Scale {
+    fn span(&self) -> f64 {
+        (self.ends.1 - self.ends.0).max(1e-6)
+    }
+
+    fn position(&self, v: f64) -> f32 {
+        let (x0, x1) = self.track;
+        x0 + (x1 - x0) * ((v - self.ends.0) / self.span()).clamp(0.0, 1.0) as f32
+    }
+
+    /// The closest value that is allowed at a position.
+    fn value(&self, x: f32) -> f64 {
+        let ((lo, hi), (x0, x1)) = (self.ends, self.track);
+        let at = ((x - x0) / (x1 - x0).max(1.0)).clamp(0.0, 1.0) as f64;
+        let v = lo + self.span() * at;
+        match self.step {
+            Some(s) => (lo + ((v - lo) / s).round() * s).clamp(lo, hi),
+            None => v.clamp(lo, hi),
+        }
+    }
+
+    fn clamp(&self, v: f64) -> f64 {
+        v.clamp(self.ends.0, self.ends.1)
+    }
+
+    /// How far a key moves the value.
+    fn key_step(&self) -> f64 {
+        self.step.unwrap_or(self.span() / 40.0)
+    }
+}
+
+impl<T: Number> Slider<'_, T> {
+    /// Moves the value with the pointer. Grabbing the thumb keeps it in place, pressing the track
+    /// moves it there. Returns how far the thumb is pulled past an end.
+    fn drag(&mut self, t: &mut Thumb, r: &Response, scale: &Scale, reach: f32) -> f32 {
+        let (left, (x0, x1)) = (r.rect.min.x, scale.track);
+        let Some(x) = t.drag(r, left, scale.track, reach) else { return 0.0 };
+        let new = T::from_f64(scale.value(x));
+        let way = scale.position(new.to_f64()) - scale.position(self.value.to_f64());
+        if (r.pressed || r.delta.x != 0.0) && way.abs() > 1e-3 {
+            *self.value = new;
+        }
+        let pointer = r.pointer.map_or(0.0, |p| p.x - left) - t.grab();
+        rubber(pointer - pointer.clamp(x0, x1), 10.0 * self.scale)
+    }
+
+    /// Moves the value with the keys, and for a screen reader.
+    fn use_keys(&mut self, ui: &mut Ui, r: &Response, scale: &Scale) {
+        if r.focused {
+            let mut by = 0.0;
+            for (key, d) in
+                [(Key::Right, 1.0), (Key::Up, 1.0), (Key::Left, -1.0), (Key::Down, -1.0)]
+            {
+                while ui.ctx.input.take_key(key) {
+                    by += d;
+                }
+            }
+            for (asked, d) in [(AccessRequest::Increment, 1.0), (AccessRequest::Decrement, -1.0)] {
+                if ui.ctx.take_access(r.id, |q| *q == asked).is_some() {
+                    by += d;
+                }
+            }
+            if by != 0.0 {
+                let v = self.value.to_f64() + by * scale.key_step();
+                *self.value = T::from_f64(scale.clamp(v));
+            }
+        }
+        if let Some(v) = requested(ui, r.id) {
+            *self.value = T::from_f64(scale.clamp(v));
+        }
+    }
+
+    /// Draws the track, filled up to `at`, with dots for a few steps.
+    fn draw_track(&self, ui: &mut Ui, r: Rect, at: f32, scale: &Scale) {
+        let (k, y, left) = (self.scale, r.center().y, r.min.x);
+        let line = 7.2 * k;
+        let track = rect(left, y - line * 0.5, r.width(), line);
+        let filled = rect(left, track.min.y, at.clamp(line, r.width().max(line)), line);
+        let tint = self.tint.unwrap_or(ui.ctx.theme.accent);
+        let empty = self.track.unwrap_or(ui.surface.strong_fill());
+        let mut painter = ui.painter();
+        painter.fill(track, Corners::Round(line * 0.5), empty);
+        painter.fill(filled, Corners::Round(line * 0.5), tint);
+        let Some(step) = scale.step else { return };
+        let n = (scale.span() / step).round();
+        if (1.0..=12.0).contains(&n) {
+            for i in 0..=n as u32 {
+                let x = left + scale.position(scale.ends.0 + i as f64 * step);
+                let dot = Rect::from_center_size(vec2(x, y), Vec2::splat(2.0 * k));
+                painter.fill(dot, Corners::Capsule, Color::BLACK.alpha(0.16));
+            }
+        }
+    }
+}
+
 impl<T: Number> Widget for Slider<'_, T> {
-    fn show(self, ui: &mut Ui) -> Response {
+    fn show(mut self, ui: &mut Ui) -> Response {
         let k = self.scale;
         let id = ui.name(("slider", &*self.name));
         let width = self.width.unwrap_or(ui.available_width().clamp(80.0, 420.0));
@@ -132,57 +237,18 @@ impl<T: Number> Widget for Slider<'_, T> {
             ui.ctx.set_cursor(Cursor::Grab);
         }
 
-        let (lo, hi) = limits(&self.range);
-        let span = (hi - lo).max(1e-6);
-        let (x0, x1) = (rest.x * 0.5, (width - rest.x * 0.5).max(rest.x * 0.5));
-        let place = |v: f64| x0 + (x1 - x0) * ((v - lo) / span).clamp(0.0, 1.0) as f32;
-        let snapped = |v: f64| match self.step {
-            Some(s) => (lo + ((v - lo) / s).round() * s).clamp(lo, hi),
-            None => v.clamp(lo, hi),
+        let scale = Scale {
+            ends: limits(&self.range),
+            track: (rest.x * 0.5, (width - rest.x * 0.5).max(rest.x * 0.5)),
+            step: self.step,
         };
         let before = *self.value;
-        let mut t = Thumb::load(ui.ctx, id, place(before.to_f64()));
-
-        let left = r.rect.min.x;
-        let mut over = 0.0;
-        // Grabbing the thumb keeps it in place, pressing the track moves it there.
-        if let Some(x) = t.drag(&r, left, (x0, x1), 0.24 * lifted.x) {
-            let at = ((x - x0) / (x1 - x0).max(1.0)).clamp(0.0, 1.0) as f64;
-            let new = T::from_f64(snapped(lo + span * at));
-            let moved = r.pressed || r.delta.x != 0.0;
-            if moved && (place(new.to_f64()) - place(before.to_f64())).abs() > 1e-3 {
-                *self.value = new;
-            }
-            let pointer = r.pointer.map_or(0.0, |p| p.x - left) - t.grab();
-            over = rubber(pointer - pointer.clamp(x0, x1), 10.0 * k);
-        }
-        if r.focused {
-            let step = self.step.unwrap_or(span / 40.0);
-            let input = &mut ui.ctx.input;
-            let mut by = 0.0;
-            for (key, d) in
-                [(Key::Right, 1.0), (Key::Up, 1.0), (Key::Left, -1.0), (Key::Down, -1.0)]
-            {
-                while input.take_key(key) {
-                    by += d;
-                }
-            }
-            for (asked, d) in [(AccessRequest::Increment, 1.0), (AccessRequest::Decrement, -1.0)] {
-                if ui.ctx.take_access(id, |q| *q == asked).is_some() {
-                    by += d;
-                }
-            }
-            if by != 0.0 {
-                let v = self.value.to_f64() + by * step;
-                *self.value = T::from_f64(v.clamp(lo, hi));
-            }
-        }
-        if let Some(v) = requested(ui, id) {
-            *self.value = T::from_f64(v.clamp(lo, hi));
-        }
+        let mut t = Thumb::load(ui.ctx, id, scale.position(before.to_f64()));
+        let over = self.drag(&mut t, &r, &scale, 0.24 * lifted.x);
+        self.use_keys(ui, &r, &scale);
         r.changed = *self.value != before;
 
-        let target = place(self.value.to_f64()) + over;
+        let target = scale.position(self.value.to_f64()) + over;
         if !r.held && !r.released && !r.changed {
             t.nudge(target);
         }
@@ -196,39 +262,16 @@ impl<T: Number> Widget for Slider<'_, T> {
         let goal = Goal { target, follow, raised: r.held, rest, lifted, flex };
         t.step(&goal, ui.ctx.theme.reduce_motion, ui.ctx.dt());
 
-        let y = r.rect.center().y;
-        let thumb = t.rect(left, y, ui.ctx.pixels_per_point());
-        let line = 7.2 * k;
-        let track = rect(left, y - line * 0.5, width, line);
-        let filled = rect(left, track.min.y, t.position().clamp(line, width.max(line)), line);
-        let tint = self.tint.unwrap_or(ui.ctx.theme.accent);
-        let empty = self.track.unwrap_or(ui.surface.strong_fill());
-        let knob = self.thumb.unwrap_or(ui.surface.thumb());
-        let mut painter = ui.painter();
-        painter.fill(track, Corners::Round(line * 0.5), empty);
-        painter.fill(filled, Corners::Round(line * 0.5), tint);
-        if let Some(s) = self.step {
-            let n = (span / s).round();
-            if (1.0..=12.0).contains(&n) {
-                for i in 0..=n as u32 {
-                    let x = left + place(lo + i as f64 * s);
-                    let dot = Rect::from_center_size(vec2(x, y), Vec2::splat(2.0 * k));
-                    painter.fill(dot, Corners::Capsule, Color::BLACK.alpha(0.16));
-                }
-            }
-        }
-        let g = thumb_glass(ui, &t, thumb, k, knob);
+        self.draw_track(ui, r.rect, t.position(), &scale);
+        let thumb = t.rect(r.rect.min.x, r.rect.center().y, ui.ctx.pixels_per_point());
+        let g = thumb_glass(ui, &t, thumb, k, self.thumb.unwrap_or(ui.surface.thumb()));
         ui.painter().glass(g);
         ui.focus_ring(id, thumb, Corners::Capsule);
         t.save(ui.ctx, id);
-        let now = self.value.to_f64();
+        let (now, (lo, hi)) = (self.value.to_f64(), scale.ends);
         ui.describe(|| {
-            AccessNode::new(id, Role::Slider, r.rect, self.name).number(
-                now,
-                lo,
-                hi,
-                self.step.unwrap_or(span / 40.0),
-            )
+            let node = AccessNode::new(id, Role::Slider, r.rect, self.name);
+            node.number(now, lo, hi, scale.key_step())
         });
         r
     }

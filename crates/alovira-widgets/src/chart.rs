@@ -4,7 +4,8 @@ use std::ops::RangeInclusive;
 
 use alovira_core::access::{AccessNode, Role};
 use alovira_core::{
-    Color, Corners, Order, Paint, Rect, Response, Sense, Surface, Ui, Vec2, Widget, rect, vec2,
+    Color, Corners, Order, Paint, Painter, Rect, Response, Sense, Surface, Ui, Vec2, Widget, rect,
+    vec2,
 };
 
 use crate::util::{Text, glass, keep_inside, medium, semibold};
@@ -99,6 +100,11 @@ impl Axis {
         let n = raw / power;
         let nice = [1.0, 2.0, 2.5, 5.0, 10.0].into_iter().find(|s| n <= s * 1.0001);
         nice.unwrap_or(10.0) * power
+    }
+
+    /// How far up a value is, from 0 to 1.
+    fn part(self, v: f32) -> f32 {
+        (v - self.low) / (self.high - self.low)
     }
 
     fn ticks(self) -> impl Iterator<Item = f32> {
@@ -427,6 +433,222 @@ fn thinned(values: &[f32], x: impl Fn(usize) -> f32, pixels: f32) -> Vec<Vec<(f3
     runs
 }
 
+/// Where the values of a chart go.
+#[derive(Clone, Copy)]
+struct Plot {
+    rect: Rect,
+    axis: Axis,
+    /// Places from left to right.
+    count: usize,
+    /// Series of bars, which stand side by side at every place.
+    bars: usize,
+    dark: bool,
+    ppp: f32,
+}
+
+impl Plot {
+    fn y(&self, v: f32) -> f32 {
+        self.rect.max.y - self.axis.part(v).clamp(0.0, 1.0) * self.rect.height()
+    }
+
+    /// The line of zero, or the end of the axis that is closest to it.
+    fn base(&self) -> f32 {
+        self.y(0f32.clamp(self.axis.low, self.axis.high))
+    }
+
+    fn band(&self) -> f32 {
+        self.rect.width() / self.count.max(1) as f32
+    }
+
+    /// Lines alone reach from side to side. Bars stand in the middle of their place.
+    fn reaches(&self) -> bool {
+        self.bars == 0 && self.count > 1
+    }
+
+    fn x(&self, i: usize) -> f32 {
+        if self.reaches() {
+            self.rect.min.x + self.rect.width() * i as f32 / (self.count - 1) as f32
+        } else {
+            self.rect.min.x + self.band() * (i as f32 + 0.5)
+        }
+    }
+
+    /// The place that is closest to the pointer.
+    fn place(&self, x: f32) -> usize {
+        let x = x - self.rect.min.x;
+        let last = self.count.saturating_sub(1) as f32;
+        let i = if self.reaches() {
+            (x / self.rect.width() * last).round()
+        } else {
+            (x / self.band()).floor()
+        };
+        i.clamp(0.0, last) as usize
+    }
+
+    /// Lines at the edge are drawn in full.
+    fn clip(&self) -> Rect {
+        self.rect.expand(6.0)
+    }
+}
+
+impl Chart<'_> {
+    /// Draws the axis with its lines. Returns the space that is left for the values.
+    fn draw_axis(&self, ui: &mut Ui, space: Rect, axis: Axis) -> Rect {
+        let (caption, soft) = (ui.ctx.theme.caption(), ui.surface.secondary());
+        let ticks: Vec<_> = axis
+            .ticks()
+            .map(|v| (v, ui.layout_text(&(tick(v, axis) + &self.unit), &caption, None)))
+            .collect();
+        let gutter = ticks.iter().map(|t| t.1.size.x).fold(0.0, f32::max) + 10.0;
+        let names = if self.labels.is_empty() { 0.0 } else { 18.0 };
+        let min = space.min + vec2(gutter, 7.0);
+        let max = vec2(space.max.x - 6.0, space.max.y - 7.0 - names);
+        let left = Rect::from_min_max(min, max.max(min + Vec2::splat(1.0)));
+        let ppp = ui.ctx.pixels_per_point();
+        let line = ui.surface.separator();
+        let mut painter = ui.painter();
+        for (v, text) in &ticks {
+            let y = left.max.y - axis.part(*v) * left.height();
+            let rule = rect(left.min.x, y - 0.5, left.width(), 1.0).snap(ppp);
+            painter.fill(rule, Corners::Sharp, line);
+            let at = vec2(left.min.x - 10.0 - text.size.x, y - text.size.y * 0.5);
+            painter.text(at, text, soft);
+        }
+        left
+    }
+
+    /// Draws the names of the places, as many as there is room for.
+    fn draw_labels(&self, ui: &mut Ui, whole: Rect, plot: &Plot) {
+        let (caption, soft) = (ui.ctx.theme.caption(), ui.surface.secondary());
+        let shown = self.labels.iter().take(plot.count);
+        let texts: Vec<_> = shown.map(|l| ui.layout_text(l, &caption, None)).collect();
+        let widest = texts.iter().map(|t| t.size.x).fold(0.0, f32::max) + 10.0;
+        let pace = if plot.count > 1 { plot.x(1) - plot.x(0) } else { f32::MAX };
+        let every = (widest / pace.max(0.01)).ceil().max(1.0) as usize;
+        let mut painter = ui.painter();
+        for (i, text) in texts.iter().enumerate().step_by(every) {
+            let x = plot.x(i) - text.size.x * 0.5;
+            let x = x.min(whole.max.x - text.size.x).max(whole.min.x);
+            painter.text(vec2(x, plot.rect.max.y + 8.0), text, soft);
+        }
+    }
+
+    /// Draws all series. Bars beside the place under the pointer step back.
+    fn draw_series(&self, ui: &mut Ui, plot: &Plot, values: &[Vec<f32>], place: Option<usize>) {
+        let mut bar = 0;
+        for (n, (s, values)) in self.series.iter().zip(values).enumerate() {
+            let color = self.color_of(n, plot.dark);
+            if s.kind == Kind::Bars {
+                draw_bars(ui, plot, bar, values, color, place);
+                bar += 1;
+            } else {
+                draw_line(ui, plot, values, color, s.kind == Kind::Area);
+            }
+        }
+    }
+
+    /// Marks the place under the pointer.
+    fn draw_mark(&self, ui: &mut Ui, plot: &Plot, values: &[Vec<f32>], i: usize) {
+        let (x, soft) = (plot.x(i), ui.surface.secondary());
+        let mut painter = ui.painter().clipped(plot.clip());
+        if plot.bars == 0 {
+            let line = rect(x - 0.5, plot.rect.min.y, 1.0, plot.rect.height()).snap(plot.ppp);
+            painter.fill(line, Corners::Sharp, soft.fade(0.6));
+        }
+        let ring = if plot.dark { Color::gray(0.10) } else { Color::WHITE };
+        for (n, (s, values)) in self.series.iter().zip(values).enumerate() {
+            let Some(v) = values.get(i).filter(|v| v.is_finite()) else { continue };
+            if s.kind != Kind::Bars {
+                let dot = |d| Rect::from_center_size(vec2(x, plot.y(*v)), Vec2::splat(d));
+                painter.fill(dot(12.0), Corners::Capsule, ring);
+                painter.fill(dot(8.0), Corners::Capsule, self.color_of(n, plot.dark));
+            }
+        }
+    }
+}
+
+/// Draws the bars of one series, which is the one at `n` of those with bars.
+fn draw_bars(
+    ui: &mut Ui,
+    plot: &Plot,
+    n: usize,
+    values: &[f32],
+    color: Color,
+    place: Option<usize>,
+) {
+    const MOST: f32 = 24.0;
+    let (bars, base) = (plot.bars as f32, plot.base());
+    let gap = if plot.bars > 1 { 2.0 } else { 0.0 };
+    let room = plot.band() * 0.74 / bars - gap;
+    let width = room.clamp(1.0 / plot.ppp, MOST);
+    let left = (n as f32 - 0.5 * bars) * (width + gap) + 0.5 * gap;
+    for (i, v) in values.iter().enumerate().filter(|(_, v)| v.is_finite()) {
+        let (x, y) = (plot.x(i) + left, plot.y(*v));
+        let body = Rect::from_min_max(vec2(x, y.min(base)), vec2(x + width, y.max(base)));
+        let body = if width > 3.0 { body.snap(plot.ppp) } else { body };
+        if body.height() < 0.5 {
+            continue;
+        }
+        // Only the end is round. The other corners lie behind the line of zero.
+        let mut whole = body;
+        if y <= base {
+            whole.max.y += 8.0;
+        } else {
+            whole.min.y -= 8.0;
+        }
+        let calm = if place.is_some_and(|p| p != i) { 0.55 } else { 1.0 };
+        let corners = Corners::Round(4f32.min(width * 0.4));
+        let mut painter = ui.painter().clipped(plot.clip().intersect(body));
+        painter.fill(whole, corners, color.fade(calm));
+    }
+}
+
+/// Draws the line of one series, over a thin color when it is an area.
+fn draw_line(ui: &mut Ui, plot: &Plot, values: &[f32], color: Color, area: bool) {
+    let mut painter = ui.painter().clipped(plot.clip());
+    for run in &thinned(values, |i| plot.x(i), plot.rect.width()) {
+        if area {
+            wash(&mut painter, run, plot, color);
+        }
+        for pair in run.windows(2) {
+            let [a, b] = [pair[0], pair[1]].map(|(x, v)| vec2(x, plot.y(v)));
+            painter.line(a, b, 2.0, color);
+        }
+        // A value between two gaps is a dot.
+        if let [(x, v)] = run[..] {
+            let dot = Rect::from_center_size(vec2(x, plot.y(v)), Vec2::splat(5.0));
+            painter.fill(dot, Corners::Capsule, color);
+        }
+    }
+}
+
+/// Fills the space between a line and the one of zero with a thin color, in narrow strips.
+fn wash(painter: &mut Painter<'_>, run: &[(f32, f32)], plot: &Plot, color: Color) {
+    let (Some(first), Some(last)) = (run.first(), run.last()) else { return };
+    let base = plot.base();
+    let strip = 2.0 / plot.ppp;
+    let start = (first.0 / strip).ceil() as i64;
+    let end = (last.0 / strip).floor() as i64;
+    let mut at = 0;
+    for n in start..end {
+        let x = n as f32 * strip;
+        let middle = x + 0.5 * strip;
+        while at + 2 < run.len() && run[at + 1].0 < middle {
+            at += 1;
+        }
+        let (a, b) = (run[at], run[(at + 1).min(run.len() - 1)]);
+        let t = ((middle - a.0) / (b.0 - a.0).max(1e-6)).clamp(0.0, 1.0);
+        let y = plot.y(a.1) + (plot.y(b.1) - plot.y(a.1)) * t;
+        // Strong at the line, and gone where a line at the edge of the chart would end.
+        let reach = plot.rect.height().max(1.0);
+        let edge = 0.26 * ((y - base).abs() / reach).clamp(0.15, 1.0).sqrt();
+        let (from, to) = (color.alpha(edge), color.alpha(0.02));
+        let r = Rect::from_min_max(vec2(x, y.min(base)), vec2(x + strip, y.max(base)));
+        let paint = if y <= base { Paint::vertical(from, to) } else { Paint::vertical(to, from) };
+        painter.fill(r, Corners::Sharp, paint);
+    }
+}
+
 impl Widget for Chart<'_> {
     fn show(self, ui: &mut Ui) -> Response {
         let id = ui.name(("chart", &*self.name));
@@ -439,178 +661,35 @@ impl Widget for Chart<'_> {
             ui.allocate_response(id, size, Sense::Hover)
         };
         let values = self.follow(ui, id);
-        let count = values.iter().map(Vec::len).max().unwrap_or(0);
         let axis = self.axis(&values);
         let dark = ui.surface.darkness > 0.5;
-        let caption = ui.ctx.theme.caption();
-        let ppp = ui.ctx.pixels_per_point();
-        let soft = ui.surface.secondary();
 
-        let mut plot = r.rect.shrink(if self.plain { 2.0 } else { 0.0 });
-        plot.min.y += self.legend(ui, r.rect, dark);
-        if !self.plain {
-            let ticks: Vec<_> = axis
-                .ticks()
-                .map(|v| (v, ui.layout_text(&(tick(v, axis) + &self.unit), &caption, None)))
-                .collect();
-            let gutter = ticks.iter().map(|t| t.1.size.x).fold(0.0, f32::max) + 10.0;
-            plot = Rect::from_min_max(plot.min + vec2(gutter, 7.0), plot.max - vec2(6.0, 7.0));
-            if !self.labels.is_empty() {
-                plot.max.y -= 18.0;
-            }
-            plot = Rect::from_min_max(plot.min, plot.max.max(plot.min + Vec2::splat(1.0)));
-            let line = ui.surface.separator();
-            let mut painter = ui.painter();
-            for (v, text) in &ticks {
-                let y = plot.max.y - (v - axis.low) / (axis.high - axis.low) * plot.height();
-                let rule = rect(plot.min.x, y - 0.5, plot.width(), 1.0).snap(ppp);
-                painter.fill(rule, Corners::Sharp, line);
-                let at = vec2(plot.min.x - 10.0 - text.size.x, y - text.size.y * 0.5);
-                painter.text(at, text, soft);
-            }
-        }
-        let y_of = |v: f32| {
-            let t = ((v - axis.low) / (axis.high - axis.low)).clamp(0.0, 1.0);
-            plot.max.y - t * plot.height()
+        let mut space = r.rect.shrink(if self.plain { 2.0 } else { 0.0 });
+        space.min.y += self.legend(ui, r.rect, dark);
+        let plot = Plot {
+            rect: if self.plain { space } else { self.draw_axis(ui, space, axis) },
+            axis,
+            count: values.iter().map(Vec::len).max().unwrap_or(0),
+            bars: self.series.iter().filter(|s| s.kind == Kind::Bars).count(),
+            dark,
+            ppp: ui.ctx.pixels_per_point(),
         };
-        // Bars stand in the middle of their place. Lines alone reach from side to side.
-        let bars = self.series.iter().filter(|s| s.kind == Kind::Bars).count();
-        let band = plot.width() / count.max(1) as f32;
-        let x_of = |i: usize| match bars {
-            0 if count > 1 => plot.min.x + plot.width() * i as f32 / (count - 1) as f32,
-            _ => plot.min.x + band * (i as f32 + 0.5),
-        };
-
-        if !self.plain && count > 0 {
-            let texts: Vec<_> =
-                self.labels.iter().take(count).map(|l| ui.layout_text(l, &caption, None)).collect();
-            let widest = texts.iter().map(|t| t.size.x).fold(0.0, f32::max) + 10.0;
-            let pace = if count > 1 { x_of(1) - x_of(0) } else { f32::MAX };
-            let every = (widest / pace.max(0.01)).ceil().max(1.0) as usize;
-            let mut painter = ui.painter();
-            for (i, text) in texts.iter().enumerate().step_by(every) {
-                let x = x_of(i) - text.size.x * 0.5;
-                let x = x.min(r.rect.max.x - text.size.x).max(r.rect.min.x);
-                painter.text(vec2(x, plot.max.y + 8.0), text, soft);
-            }
+        if !self.plain && plot.count > 0 {
+            self.draw_labels(ui, r.rect, &plot);
         }
-
-        let hovered = r.pointer.filter(|p| r.hovered && count > 0 && plot.expand(8.0).contains(*p));
-        let place = hovered.map(|p| {
-            let i = match bars {
-                0 if count > 1 => ((p.x - plot.min.x) / plot.width() * (count - 1) as f32).round(),
-                _ => ((p.x - plot.min.x) / band).floor(),
-            };
-            i.clamp(0.0, (count - 1) as f32) as usize
-        });
-
-        let base = y_of(0f32.clamp(axis.low, axis.high));
-        let clip = plot.expand(6.0);
-        let mut bar = 0;
-        for (n, (s, values)) in self.series.iter().zip(&values).enumerate() {
-            let color = self.color_of(n, dark);
-            if s.kind == Kind::Bars {
-                let gap = if bars > 1 { 2.0 } else { 0.0 };
-                let room = band * 0.74 / bars as f32 - gap;
-                let width = room.clamp(1.0 / ppp, 24.0);
-                let left = (bar as f32 - 0.5 * bars as f32) * (width + gap) + 0.5 * gap;
-                bar += 1;
-                for (i, v) in values.iter().enumerate().filter(|(_, v)| v.is_finite()) {
-                    let (x, y) = (x_of(i) + left, y_of(*v));
-                    let body =
-                        Rect::from_min_max(vec2(x, y.min(base)), vec2(x + width, y.max(base)));
-                    let body = if width > 3.0 { body.snap(ppp) } else { body };
-                    if body.height() < 0.5 {
-                        continue;
-                    }
-                    // Only the end is round. The other corners lie behind the line of zero.
-                    let mut whole = body;
-                    if y <= base {
-                        whole.max.y += 8.0
-                    } else {
-                        whole.min.y -= 8.0
-                    }
-                    let calm = if place.is_some_and(|p| p != i) { 0.55 } else { 1.0 };
-                    let corners = Corners::Round(4f32.min(width * 0.4));
-                    let mut painter = ui.painter().clipped(clip.intersect(body));
-                    painter.fill(whole, corners, color.fade(calm));
-                }
-                continue;
-            }
-            let mut painter = ui.painter().clipped(clip);
-            let runs = thinned(values, x_of, plot.width());
-            for run in &runs {
-                if s.kind == Kind::Area {
-                    wash(&mut painter, run, &y_of, base, plot, color, ppp);
-                }
-                for pair in run.windows(2) {
-                    let [a, b] = [pair[0], pair[1]].map(|(x, v)| vec2(x, y_of(v)));
-                    painter.line(a, b, 2.0, color);
-                }
-                // A value between two gaps is a dot.
-                if let [(x, v)] = run[..] {
-                    let dot = Rect::from_center_size(vec2(x, y_of(v)), Vec2::splat(5.0));
-                    painter.fill(dot, Corners::Capsule, color);
-                }
-            }
-        }
+        let near = plot.rect.expand(8.0);
+        let hovered = r.pointer.filter(|p| r.hovered && plot.count > 0 && near.contains(*p));
+        let place = hovered.map(|p| plot.place(p.x));
+        self.draw_series(ui, &plot, &values, place);
         if let Some(i) = place {
-            let x = x_of(i);
-            let mut painter = ui.painter().clipped(clip);
-            if bars == 0 {
-                let line = rect(x - 0.5, plot.min.y, 1.0, plot.height()).snap(ppp);
-                painter.fill(line, Corners::Sharp, soft.fade(0.6));
-            }
-            let ring = if dark { Color::gray(0.10) } else { Color::WHITE };
-            for (n, (s, values)) in self.series.iter().zip(&values).enumerate() {
-                let Some(v) = values.get(i).filter(|v| v.is_finite()) else { continue };
-                if s.kind != Kind::Bars {
-                    let dot = |d| Rect::from_center_size(vec2(x, y_of(*v)), Vec2::splat(d));
-                    painter.fill(dot(12.0), Corners::Capsule, ring);
-                    painter.fill(dot(8.0), Corners::Capsule, self.color_of(n, dark));
-                }
-            }
-            self.tip(ui, id, plot, x, i, axis);
+            self.draw_mark(ui, &plot, &values, i);
+            self.tip(ui, id, plot.rect, plot.x(i), i, axis);
         }
         ui.describe(|| AccessNode::new(id, Role::Image, r.rect, &*self.name).value(self.summary()));
         if !self.live {
             ui.ctx.set(id, Shown(values));
         }
         r
-    }
-}
-
-/// Fills the space between a line and the one of zero with a thin color, in narrow strips.
-fn wash(
-    painter: &mut alovira_core::Painter<'_>,
-    run: &[(f32, f32)],
-    y_of: &impl Fn(f32) -> f32,
-    base: f32,
-    plot: Rect,
-    color: Color,
-    ppp: f32,
-) {
-    let (Some(first), Some(last)) = (run.first(), run.last()) else { return };
-    let strip = 2.0 / ppp;
-    let start = (first.0 / strip).ceil() as i64;
-    let end = (last.0 / strip).floor() as i64;
-    let mut at = 0;
-    for n in start..end {
-        let x = n as f32 * strip;
-        let middle = x + 0.5 * strip;
-        while at + 2 < run.len() && run[at + 1].0 < middle {
-            at += 1;
-        }
-        let (a, b) = (run[at], run[(at + 1).min(run.len() - 1)]);
-        let t = ((middle - a.0) / (b.0 - a.0).max(1e-6)).clamp(0.0, 1.0);
-        let y = y_of(a.1) + (y_of(b.1) - y_of(a.1)) * t;
-        // Strong at the line, and gone where a line at the edge of the chart would end.
-        let reach = (plot.height()).max(1.0);
-        let edge = 0.26 * ((y - base).abs() / reach).clamp(0.15, 1.0).sqrt();
-        let (from, to) = (color.alpha(edge), color.alpha(0.02));
-        let r = Rect::from_min_max(vec2(x, y.min(base)), vec2(x + strip, y.max(base)));
-        let paint = if y <= base { Paint::vertical(from, to) } else { Paint::vertical(to, from) };
-        painter.fill(r, Corners::Sharp, paint);
     }
 }
 

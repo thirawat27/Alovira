@@ -120,6 +120,34 @@ fn centered_text(ui: &mut Ui, text: &str, style: &TextStyle, color: Color) {
     ui.describe(|| alovira_core::AccessNode::new(id, alovira_core::access::Role::Label, r, text));
 }
 
+/// Lets the user pull a sheet down by its upper edge, which closes it after a part of its height.
+/// Returns whether it is held.
+fn pull_down(ui: &mut Ui, id: Id, body: Rect, height: f32, open: &mut bool) -> bool {
+    let pull_id = id.with("pull");
+    let strip = Rect::from_min_size(body.min, vec2(body.width(), 34.0));
+    let grip = ui.interact(id.with("grip"), strip, Sense::Drag);
+    if grip.hovered || grip.held {
+        ui.ctx.set_cursor(Cursor::Grab);
+    }
+    let mut pull: f32 = ui.ctx.get(pull_id);
+    if grip.held {
+        let d = grip.pointer.map_or(0.0, |p| p.y - ui.ctx.input.press_origin.y);
+        pull = if d < 0.0 { rubber(d, 24.0) } else { d };
+    }
+    if grip.released {
+        if pull > 0.28 * height {
+            *open = false;
+        }
+        pull = 0.0;
+    }
+    ui.ctx.set(pull_id, pull);
+    ui.ctx.set(pull_id, grip.held);
+    if grip.held || grip.released {
+        ui.ctx.request_repaint();
+    }
+    grip.held
+}
+
 /// Shows a panel that rises from the bottom of the window. It can be pulled down to close it.
 pub(crate) fn sheet<R>(
     ui: &mut Ui,
@@ -134,8 +162,7 @@ pub(crate) fn sheet<R>(
     }
     let id = Id::new(("sheet", Id::new(key)));
     let pull_id = id.with("pull");
-    let mut pull: f32 = ui.ctx.get(pull_id);
-    let dragging: bool = ui.ctx.get(pull_id);
+    let (pull, dragging): (f32, bool) = (ui.ctx.get(pull_id), ui.ctx.get(pull_id));
     let travel = size.y + 40.0;
     let motion =
         if dragging { Motion::new(0.08, 1.0) } else { ui.ctx.motion(Motion::new(0.42, 0.82)) };
@@ -159,28 +186,9 @@ pub(crate) fn sheet<R>(
         let dim = ui.interact(id.with("dim"), screen, Sense::Click);
         ui.painter().fill(screen.expand(64.0), Corners::Sharp, Color::BLACK.alpha(0.22 * k));
         ui.interact(id.with("body"), body, Sense::Hover);
-        let strip = Rect::from_min_size(body.min, vec2(body.width(), 34.0));
-        let grip = ui.interact(id.with("grip"), strip, Sense::Drag);
-        if grip.hovered || grip.held {
-            ui.ctx.set_cursor(Cursor::Grab);
-        }
-        if grip.held {
-            let d = grip.pointer.map_or(0.0, |p| p.y - ui.ctx.input.press_origin.y);
-            pull = if d < 0.0 { rubber(d, 24.0) } else { d };
-        }
-        if grip.released {
-            if pull > 0.28 * size.y {
-                *open = false;
-            }
-            pull = 0.0;
-        }
+        let held = pull_down(ui, id, body, size.y, open);
         if dim.clicked {
             *open = false;
-        }
-        ui.ctx.set(pull_id, pull);
-        ui.ctx.set(pull_id, grip.held);
-        if grip.held || grip.released {
-            ui.ctx.request_repaint();
         }
         let mut g = glass(body, CORNERS, ui.ctx.theme.thick);
         g.presence = k.max(0.4);
@@ -190,8 +198,10 @@ pub(crate) fn sheet<R>(
         let ink = ui.surface.tertiary();
         ui.painter().fill(mark, Corners::Capsule, ink);
         let area = place.inset(Insets { left: 24.0, top: 34.0, right: 24.0, bottom: 20.0 });
-        let inner = ui.clipped(body, |ui| ui.at(id.with("content"), area, content)).inner;
-        if !grip.held {
+        let inner = ui.clipped(body, |ui| {
+            ui.reachable(usable, |ui| ui.at(id.with("content"), area, content)).inner
+        });
+        if !held {
             let soft = 10.0 * (1.0 - smoothstep(0.5, 1.0, k));
             ui.painter().blur(body.shrink(2.0), CORNERS - 2.0, soft, k);
         }

@@ -147,43 +147,52 @@ impl Messages {
         });
 
         let top = rect(area.min.x + 14.0, area.min.y + 14.0, area.width() - 28.0, 52.0);
-        let material = ui.ctx.theme.regular;
-        let bar = |name, r| {
-            Panel::new(name, r).corners(Corners::Capsule).material(material).padding((10.0, 8.0))
-        };
-        bar("chat header", top).show(ui, |ui| {
-            ui.row(|ui| {
-                avatar(ui, chat.name, chat.color, 36.0);
-                ui.strong(chat.name);
-                ui.row_right(|ui| {
-                    for (icon, what) in [(Icon::Phone, "Call"), (Icon::Camera, "Video call")] {
-                        let r = ui.add(Button::icon_only(icon).plain()).tooltip(ui, what);
-                        if r.clicked() {
-                            ui.toast_with(icon, format!("{what} to {}", chat.name));
-                        }
-                    }
-                });
-            });
-        });
-
+        header(ui, top, chat);
         let bottom = rect(area.min.x + 14.0, area.max.y - 66.0, area.width() - 28.0, 52.0);
-        bar("composer", bottom).show(ui, |ui| {
-            ui.row(|ui| {
-                let width = (ui.available_width() - 46.0).max(60.0);
-                let field = TextField::new("Message", &mut chat.draft).width(width);
-                let entered = ui.add(field).submitted(ui);
-                let ready = !chat.draft.trim().is_empty();
-                let send = Button::icon_only(Icon::ArrowUp).prominent();
-                let clicked = ui.enabled(ready, |ui| ui.add(send)).clicked();
-                if ready && (entered || clicked) {
-                    let text = std::mem::take(&mut chat.draft).trim().to_string();
-                    chat.messages.push((true, text));
-                    chat.answer_at = Some(now + 1.4);
-                    ui.ctx.request_repaint();
+        composer(ui, bottom, chat);
+    }
+}
+
+/// A bar of glass over the messages.
+fn bar(ui: &Ui, name: &'static str, place: Rect) -> Panel {
+    let material = ui.ctx.theme.regular;
+    Panel::new(name, place).corners(Corners::Capsule).material(material).padding((10.0, 8.0))
+}
+
+fn header(ui: &mut Ui, place: Rect, chat: &Chat) {
+    bar(ui, "chat header", place).show(ui, |ui| {
+        ui.row(|ui| {
+            avatar(ui, chat.name, chat.color, 36.0);
+            ui.strong(chat.name);
+            ui.row_right(|ui| {
+                for (icon, what) in [(Icon::Phone, "Call"), (Icon::Camera, "Video call")] {
+                    let r = ui.add(Button::icon_only(icon).plain()).tooltip(ui, what);
+                    if r.clicked() {
+                        ui.toast_with(icon, format!("{what} to {}", chat.name));
+                    }
                 }
             });
         });
-    }
+    });
+}
+
+fn composer(ui: &mut Ui, place: Rect, chat: &mut Chat) {
+    bar(ui, "composer", place).show(ui, |ui| {
+        ui.row(|ui| {
+            let width = (ui.available_width() - 46.0).max(60.0);
+            let field = TextField::new("Message", &mut chat.draft).width(width);
+            let entered = ui.add(field).submitted(ui);
+            let ready = !chat.draft.trim().is_empty();
+            let send = Button::icon_only(Icon::ArrowUp).prominent();
+            let clicked = ui.enabled(ready, |ui| ui.add(send)).clicked();
+            if ready && (entered || clicked) {
+                let text = std::mem::take(&mut chat.draft).trim().to_string();
+                chat.messages.push((true, text));
+                chat.answer_at = Some(ui.ctx.time() + 1.4);
+                ui.ctx.request_repaint();
+            }
+        });
+    });
 }
 
 fn avatar(ui: &mut Ui, name: &str, color: Color, size: f32) {

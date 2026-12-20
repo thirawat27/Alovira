@@ -1,0 +1,119 @@
+//! What a graphics card draws into the window.
+
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+use alovira_wgpu::{Gpu, Quality, Renderer, Stats, wgpu};
+use winit::dpi::PhysicalSize;
+use winit::window::Window;
+
+use super::Error;
+
+/// Why a frame could not be shown.
+pub enum Missed {
+    /// The surface no longer fits the window, and will next time.
+    Stale,
+    /// Nobody can see the window, or the system is busy.
+    Unseen,
+}
+
+/// What draws into the window.
+pub struct Picture {
+    surface: wgpu::Surface<'static>,
+    config: wgpu::SurfaceConfiguration,
+    gpu: Gpu,
+    pub renderer: Renderer,
+    /// The graphics card is gone.
+    gone: Arc<AtomicBool>,
+    /// How often in a row the surface was lost.
+    losses: u32,
+    /// The surface no longer fits the window.
+    pub stale: bool,
+    /// The next frame is shown even if it looks like the last one.
+    pub expose: bool,
+}
+
+impl Picture {
+    /// Prepares drawing into a window of this size.
+    pub fn new(
+        surface: wgpu::Surface<'static>,
+        gpu: Gpu,
+        size: PhysicalSize<u32>,
+        (vsync, quality, see_through): (bool, Quality, bool),
+    ) -> Result<Self, Error> {
+        let mut config = surface
+            .get_default_config(&gpu.adapter, size.width.max(1), size.height.max(1))
+            .ok_or_else(|| Error("the graphics card cannot draw into this window".into()))?;
+        // Colors are mixed as they are, so the surface must not convert them.
+        let formats = surface.get_capabilities(&gpu.adapter).formats;
+        let wanted = [wgpu::TextureFormat::Bgra8Unorm, wgpu::TextureFormat::Rgba8Unorm];
+        if let Some(f) = wanted.into_iter().find(|f| formats.contains(f)) {
+            config.format = f;
+        }
+        config.present_mode =
+            if vsync { wgpu::PresentMode::AutoVsync } else { wgpu::PresentMode::AutoNoVsync };
+        config.desired_maximum_frame_latency = 1;
+        let mode = gpu.see_through_mode(&surface).filter(|_| see_through);
+        let new = if mode.is_some() { Renderer::see_through } else { Renderer::new };
+        config.alpha_mode = mode.unwrap_or(config.alpha_mode);
+        let mut renderer = new(&gpu.device, &gpu.queue, config.format);
+        renderer.quality = quality;
+        surface.configure(&gpu.device, &config);
+        let gone = Arc::default();
+        Ok(Self { surface, config, gpu, renderer, gone, losses: 0, stale: false, expose: true })
+    }
+
+    /// Calls `wake` when the graphics card is gone, so that a window at rest notices it too.
+    pub fn watch(&self, wake: impl Fn() + Send + 'static) {
+        let gone = self.gone.clone();
+        self.gpu.device.set_device_lost_callback(move |_, _| {
+            gone.store(true, Ordering::Release);
+            wake();
+        });
+    }
+
+    /// Whether nothing can be drawn any more, until the graphics card is opened again.
+    pub fn is_lost(&self) -> bool {
+        /// A surface that is lost may come back with a new size or mode.
+        const PATIENCE: u32 = 3;
+        self.losses >= PATIENCE || self.gone.load(Ordering::Acquire)
+    }
+
+    /// Makes the surface as large as the window.
+    pub fn fit(&mut self, size: PhysicalSize<u32>) {
+        if self.stale || (self.config.width, self.config.height) != (size.width, size.height) {
+            (self.config.width, self.config.height) = (size.width, size.height);
+            self.surface.configure(&self.gpu.device, &self.config);
+            (self.stale, self.expose) = (false, true);
+        }
+    }
+
+    /// The texture to draw the next frame into.
+    pub fn texture(&mut self) -> Result<wgpu::SurfaceTexture, Missed> {
+        use wgpu::CurrentSurfaceTexture as Current;
+        let current = self.surface.get_current_texture();
+        self.losses = if matches!(current, Current::Lost) { self.losses + 1 } else { 0 };
+        match current {
+            Current::Success(t) => Ok(t),
+            Current::Suboptimal(t) => {
+                self.stale = true;
+                Ok(t)
+            }
+            Current::Outdated | Current::Lost => {
+                self.stale = true;
+                Err(Missed::Stale)
+            }
+            _ => Err(Missed::Unseen),
+        }
+    }
+
+    /// Draws the prepared frame and shows it.
+    pub fn show(&mut self, texture: wgpu::SurfaceTexture, window: &Window) -> Stats {
+        let view = texture.texture.create_view(&wgpu::TextureViewDescriptor::default());
+        let stats = self.renderer.draw(&view);
+        self.expose = false;
+        window.pre_present_notify();
+        self.gpu.queue.present(texture);
+        stats
+    }
+}

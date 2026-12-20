@@ -200,62 +200,18 @@ impl Scroll {
         if ui.is_enabled() {
             s.target -= ui.ctx.wheel(id, seen, scrolls[0], scrolls[1]);
         }
-        let most = (s.content - view.size()).max(Vec2::ZERO);
-        let (dt, calm) = (ui.ctx.dt(), ui.ctx.theme.reduce_motion);
-        for (axis, on) in scrolls.into_iter().enumerate() {
-            let end = if on { part(most, axis) } else { 0.0 };
-            let target = part_mut(&mut s.target, axis);
-            let inside = target.clamp(0.0, end);
-            let mut over = *target - inside;
-            if over != 0.0 {
-                let limit = if calm { 0.5 } else { 46.0 };
-                over = rubber(over, limit) * (-11.0 * dt).exp();
-                over = if over.abs() < 0.4 { 0.0 } else { over };
-                ui.ctx.request_repaint();
-            }
-            *target = inside + over;
-        }
-        if s.shown.step(s.target, Motion::new(0.17, 1.0), dt) {
-            ui.ctx.request_repaint();
-        }
+        let most = s.most(view);
+        s.glide(ui, scrolls, most);
 
         let ppp = ui.ctx.pixels_per_point();
         let snap = |v: f32| (v * ppp).round() / ppp;
         let offset = vec2(snap(s.shown.x.value), snap(s.shown.y.value));
-        let mut width = view.width();
-        let mut start = view.min - offset + vec2(0.0, self.insets.top);
-        match (self.axes, self.content_width) {
-            (Axes::Vertical, Some(w)) if w < width => {
-                start.x += ((width - w) * 0.5).floor();
-                width = w;
-            }
-            (Axes::Both, w) => width = w.unwrap_or(width),
-            // Children of a row are in the middle of the area.
-            (Axes::Horizontal, _) => {
-                start.y += ((view.height() - s.content.y) * 0.5).max(0.0);
-            }
-            _ => {}
-        }
+        let area = self.content_area(view, offset, s.content.y);
         // Room for shadows and swelling where nothing is cut off by scrolling.
         let room = vec2(if scrolls[0] { 0.0 } else { 30.0 }, if scrolls[1] { 0.0 } else { 30.0 });
         let clip = view.expand2(room);
-        let feather = |edge: f32, hidden: f32, axis: usize| {
-            if part(most, axis) > 0.5 { edge * (hidden / 24.0).clamp(0.0, 1.0) } else { 0.0 }
-        };
-        let f = self.fade;
-        let mask = (f != Insets::default()).then(|| Mask {
-            outline: Outline::new(clip, Corners::Sharp),
-            feather: Insets {
-                left: feather(f.left, offset.x, 0),
-                right: feather(f.right, most.x - offset.x, 0),
-                top: feather(f.top, offset.y, 1),
-                bottom: feather(f.bottom, most.y - offset.y, 1),
-            },
-            outside: false,
-        });
+        let mask = self.mask(clip, offset, most);
 
-        let height = (view.height() - self.insets.top - self.insets.bottom).max(0.0);
-        let area = rect(start.x, start.y, width, height);
         let visible = Rect::from_min_size(offset, view.size());
         let revealed = ui.ctx.reveal();
         let inside = |ui: &mut Ui| {
@@ -281,74 +237,112 @@ impl Scroll {
             s.content = content_size;
             ui.ctx.request_repaint();
         }
-        let most = (s.content - view.size()).max(Vec2::ZERO);
+        let most = s.most(view);
 
         if std::mem::take(&mut s.to_end) {
             s.target =
                 vec2(if scrolls[0] { most.x } else { 0.0 }, if scrolls[1] { most.y } else { 0.0 });
             ui.ctx.request_repaint();
         }
-
         // A widget in this area got the focus from the keyboard.
         if revealed.is_none()
             && let Some(r) = ui.ctx.reveal()
         {
-            let (lo, hi) = (
-                view.min + vec2(12.0, 12.0 + self.insets.top),
-                view.max - vec2(12.0, 12.0 + self.insets.bottom),
-            );
-            for (axis, on) in scrolls.into_iter().enumerate() {
-                let by = if part(r.min, axis) < part(lo, axis)
-                    || part(r.size(), axis) > part(hi - lo, axis)
-                {
-                    part(r.min - lo, axis)
-                } else {
-                    part(r.max - hi, axis).max(0.0)
-                };
-                if on && by != 0.0 {
-                    let to = part(offset, axis) + by;
-                    *part_mut(&mut s.target, axis) = to.clamp(0.0, part(most, axis));
-                    ui.ctx.request_repaint();
-                }
-            }
+            self.reveal(ui, &mut s, r, view, offset);
         }
 
-        let now = ui.ctx.time();
         if (s.target, s.shown.value()) != before {
-            s.moved = Some(now);
+            s.moved = Some(ui.ctx.time());
         }
         for (axis, on) in scrolls.into_iter().enumerate() {
             if on && part(most, axis) > 1.0 {
-                self.bar(ui, id, view, &mut s, axis, most, scrolls[0] && scrolls[1]);
+                let crossed = axis == 0 && scrolls[1] && most.y > 1.0;
+                let track = self.track(view, axis, crossed);
+                self.bar(ui, id.with(("bar", axis)), view, &mut s, track);
             }
         }
         ui.ctx.set(id, s);
         placed.inner
     }
 
-    #[allow(clippy::too_many_arguments)]
-    fn bar(
-        &self,
-        ui: &mut Ui,
-        id: Id,
-        view: Rect,
-        s: &mut State,
-        axis: usize,
-        most: Vec2,
-        both: bool,
-    ) {
+    /// Where the content is laid out while it is scrolled by `offset`.
+    fn content_area(&self, view: Rect, offset: Vec2, content_height: f32) -> Rect {
+        let mut width = view.width();
+        let mut start = view.min - offset + vec2(0.0, self.insets.top);
+        match (self.axes, self.content_width) {
+            (Axes::Vertical, Some(w)) if w < width => {
+                start.x += ((width - w) * 0.5).floor();
+                width = w;
+            }
+            (Axes::Both, w) => width = w.unwrap_or(width),
+            // Children of a row are in the middle of the area.
+            (Axes::Horizontal, _) => {
+                start.y += ((view.height() - content_height) * 0.5).max(0.0);
+            }
+            _ => {}
+        }
+        let height = (view.height() - self.insets.top - self.insets.bottom).max(0.0);
+        rect(start.x, start.y, width, height)
+    }
+
+    /// Dissolves the edges behind which there is more.
+    fn mask(&self, clip: Rect, offset: Vec2, most: Vec2) -> Option<Mask> {
+        let feather = |edge: f32, hidden: f32, axis: usize| {
+            if part(most, axis) > 0.5 { edge * (hidden / 24.0).clamp(0.0, 1.0) } else { 0.0 }
+        };
+        let f = self.fade;
+        (f != Insets::default()).then(|| Mask {
+            outline: Outline::new(clip, Corners::Sharp),
+            feather: Insets {
+                left: feather(f.left, offset.x, 0),
+                right: feather(f.right, most.x - offset.x, 0),
+                top: feather(f.top, offset.y, 1),
+                bottom: feather(f.bottom, most.y - offset.y, 1),
+            },
+            outside: false,
+        })
+    }
+
+    /// Scrolls just enough to show a place in the content.
+    fn reveal(&self, ui: &mut Ui, s: &mut State, r: Rect, view: Rect, offset: Vec2) {
+        let lo = view.min + vec2(12.0, 12.0 + self.insets.top);
+        let hi = view.max - vec2(12.0, 12.0 + self.insets.bottom);
+        let scrolls = [self.axes != Axes::Vertical, self.axes != Axes::Horizontal];
+        let most = s.most(view);
+        for (axis, on) in scrolls.into_iter().enumerate() {
+            let before = part(r.min, axis) < part(lo, axis);
+            let too_large = part(r.size(), axis) > part(hi - lo, axis);
+            let by = if before || too_large {
+                part(r.min - lo, axis)
+            } else {
+                part(r.max - hi, axis).max(0.0)
+            };
+            if on && by != 0.0 {
+                let to = part(offset, axis) + by;
+                *part_mut(&mut s.target, axis) = to.clamp(0.0, part(most, axis));
+                ui.ctx.request_repaint();
+            }
+        }
+    }
+
+    /// The way a scroll bar can go. `crossed` keeps it clear of the other one.
+    fn track(&self, view: Rect, axis: usize, crossed: bool) -> Track {
         let (from, to) = if axis == 1 {
             let (top, bottom) = (self.insets.top.max(6.0), self.insets.bottom.max(6.0));
             (view.min.y + top, view.max.y - bottom)
         } else {
-            let other = both && most.y > 1.0;
-            (view.min.x + 6.0, view.max.x - if other { 14.0 } else { 6.0 })
+            (view.min.x + 6.0, view.max.x - if crossed { 14.0 } else { 6.0 })
         };
+        Track { axis, from, to }
+    }
+
+    fn bar(&self, ui: &mut Ui, id: Id, view: Rect, s: &mut State, track: Track) {
+        let Track { axis, from, to } = track;
         let track = to - from;
         if track < 8.0 {
             return;
         }
-        let end = part(most, axis);
+        let end = part(s.most(view), axis);
         let shown = part(s.shown.value(), axis);
         let over = (shown - shown.clamp(0.0, end)).abs();
         let length = part(view.size(), axis) / part(s.content, axis).max(1.0) * track;
@@ -356,15 +350,16 @@ impl Scroll {
         let length = (length - 0.6 * over).max(length.min(12.0));
         let place = |offset: f32| from + (track - length) * (offset / end).clamp(0.0, 1.0);
 
-        let id = id.with(("bar", axis));
-        let across = 10.0 + self.bar_inset;
-        let at = place(shown);
-        let hit = if axis == 1 {
-            rect(view.max.x - across, at, across, length)
-        } else {
-            rect(at, view.max.y - across, length, across)
+        // A strip of the bar, this far from the edge of the area and this thick.
+        let strip = |at: f32, inset: f32, thick: f32| {
+            if axis == 1 {
+                rect(view.max.x - inset - thick, at, thick, length)
+            } else {
+                rect(at, view.max.y - inset - thick, length, thick)
+            }
         };
-        let r = ui.interact(id, hit, Sense::Drag);
+        let at = place(shown);
+        let r = ui.interact(id, strip(at, 0.0, 10.0 + self.bar_inset), Sense::Drag);
         if let Some(p) = r.pointer.filter(|_| r.held && track > length) {
             let p = part(p, axis);
             if r.pressed {
@@ -390,14 +385,45 @@ impl Scroll {
         let goal = if on { 1.0 } else { 0.0 };
         let seen = ui.ctx.animate(id.with("seen"), goal, Motion::new(0.3, 1.0));
         let thick = mix(4.0, 7.0, fade(ui.ctx, id.with("thick"), active));
-        let at = place(part(s.shown.value(), axis));
-        let thumb = if axis == 1 {
-            rect(view.max.x - self.bar_inset - thick, at, thick, length)
-        } else {
-            rect(at, view.max.y - self.bar_inset - thick, length, thick)
-        };
+        let thumb = strip(place(part(s.shown.value(), axis)), self.bar_inset, thick);
         let dark = ui.surface.darkness;
         let color = Color::BLACK.alpha(0.38).lerp(Color::WHITE.alpha(0.45), dark);
         ui.painter().fill(thumb, Corners::Capsule, color.fade(seen));
+    }
+}
+
+/// The way a scroll bar can go, along one axis.
+#[derive(Clone, Copy)]
+struct Track {
+    axis: usize,
+    from: f32,
+    to: f32,
+}
+
+impl State {
+    /// The farthest it can be scrolled.
+    fn most(&self, view: Rect) -> Vec2 {
+        (self.content - view.size()).max(Vec2::ZERO)
+    }
+
+    /// Moves toward the target. Past an end it pulls back like rubber.
+    fn glide(&mut self, ui: &mut Ui, scrolls: [bool; 2], most: Vec2) {
+        let (dt, calm) = (ui.ctx.dt(), ui.ctx.theme.reduce_motion);
+        for (axis, on) in scrolls.into_iter().enumerate() {
+            let end = if on { part(most, axis) } else { 0.0 };
+            let target = part_mut(&mut self.target, axis);
+            let inside = target.clamp(0.0, end);
+            let mut over = *target - inside;
+            if over != 0.0 {
+                let limit = if calm { 0.5 } else { 46.0 };
+                over = rubber(over, limit) * (-11.0 * dt).exp();
+                over = if over.abs() < 0.4 { 0.0 } else { over };
+                ui.ctx.request_repaint();
+            }
+            *target = inside + over;
+        }
+        if self.shown.step(self.target, Motion::new(0.17, 1.0), dt) {
+            ui.ctx.request_repaint();
+        }
     }
 }

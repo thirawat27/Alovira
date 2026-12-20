@@ -1,5 +1,36 @@
 # Changelog
 
+## Unreleased
+
+Added:
+
+- `Input::canceled` tells that a press ended because the window lost the focus, and not by hand.
+- `Context::is_covered` tells whether the pointer is over a layer above the current one, such as a
+  menu that was opened from it.
+- `Ui::reachable` takes away the input of widgets without dimming them.
+- `Program::images_lost` is called when the graphics card was gone and is back, to give the images
+  their pixels again.
+
+Fixed:
+
+- A window stayed frozen for good, and kept the processor busy, once the graphics card was lost, such
+  as by an update of its driver. It now opens the card again.
+- A minimized window kept a whole processor busy. It now rests until it is back.
+- Faint dots of other letters could show at the edge of icons while they change their size.
+- The example `embed` drew far more frames than the screen can show, which took a whole processor.
+- Emoji could vanish for good once so many had been on screen that the space for them was emptied.
+- A window that loses the focus while the button is down no longer clicks, drops or finishes a swipe.
+- A press that is pulled off a switch, a choice or a tab bar before it ends no longer changes it.
+- Keys, letters, pasted text and modifier keys that arrive within one frame keep their order. Text
+  from a bar code scanner could come out wrong, and a shortcut that was over within one frame was
+  lost. A secondary click counts where it was, also when the pointer moves on in the same frame.
+- `Ctrl`+`Backspace` in a password field no longer shows where its words are.
+- A sheet that is closing takes no more clicks, and a double click on a menu item chooses it once.
+- A click on the page no longer brings the page above what floats over it.
+- A choice in a popover, and a menu in an island, no longer close what they are in.
+- A wheel follows a list that got shorter, and a swipe row that is disabled while it moves comes to
+  rest.
+
 ## 0.2.1
 
 Changed:

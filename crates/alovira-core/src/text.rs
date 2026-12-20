@@ -6,7 +6,7 @@ use std::sync::{Arc, Weak};
 
 use cosmic_text::{
     Attrs, Buffer, CacheKey, CacheKeyFlags, Ellipsize, EllipsizeHeightLimit, Family, FontSystem,
-    Metrics, Shaping, SwashCache, SwashContent, Wrap, fontdb, skrifa,
+    LayoutRun, Metrics, Shaping, SwashCache, SwashContent, Wrap, fontdb, skrifa,
 };
 
 use crate::geometry::{Rect, Vec2, rect, vec2};
@@ -189,6 +189,48 @@ pub struct TextLayout {
 }
 
 impl TextLayout {
+    /// Adds a line as it comes from the shaper. Its paragraph starts at `base`.
+    fn add_run(&mut self, run: &LayoutRun<'_>, base: usize) {
+        let mut clusters: Vec<Cluster> = Vec::with_capacity(run.glyphs.len());
+        let first = self.glyphs.len();
+        for g in run.glyphs {
+            self.glyphs.push(Glyph {
+                position: vec2(
+                    g.x + g.font_size * g.x_offset,
+                    run.line_y + g.y - g.font_size * g.y_offset,
+                ),
+                size: g.font_size,
+                font: g.font_id,
+                index: g.glyph_id,
+                weight: g.font_weight,
+                flags: g.cache_key_flags,
+            });
+            let (start, end) = (base + g.start, base + g.end);
+            match clusters.last_mut() {
+                // Marks above and below a letter belong to the same cluster.
+                Some(c) if c.start == start && c.end == end => {
+                    let right = (c.x + c.width).max(g.x + g.w);
+                    c.x = c.x.min(g.x);
+                    c.width = right - c.x;
+                }
+                _ if end > start => {
+                    clusters.push(Cluster { start, end, x: g.x, width: g.w, rtl: g.level.is_rtl() })
+                }
+                _ => {}
+            }
+        }
+        let start = clusters.iter().map(|c| c.start).min().unwrap_or(base);
+        let end = clusters.iter().map(|c| c.end).max().unwrap_or(base);
+        self.size = self.size.max(vec2(run.line_w, run.line_top + run.line_height));
+        self.lines.push(TextLine {
+            start,
+            end,
+            rect: rect(0.0, run.line_top, run.line_w, run.line_height),
+            glyphs: first..self.glyphs.len(),
+            clusters,
+        });
+    }
+
     /// Adds lines of another layout below the ones that are there. `moved` tells where a byte of
     /// its text is in this one.
     fn add_lines(&mut self, from: &Self, lines: Range<usize>, moved: impl Fn(usize) -> usize) {
@@ -664,80 +706,25 @@ impl TextEngine {
         // The shaper does not accept a size of zero.
         let size = if style.size.is_finite() { style.size.clamp(0.5, 2000.0) } else { 14.0 };
         let row = (size * style.line_height * self.pixels).round().max(1.0) / self.pixels;
-        let family = match (style.monospace, &self.family, &self.mono_family) {
-            (true, _, Some(name)) | (false, Some(name), _) => Family::Name(name),
-            (true, ..) => Family::Monospace,
-            (false, ..) => Family::SansSerif,
-        };
-        let attrs = Attrs::new().family(family).weight(fontdb::Weight(style.weight.number()));
-
-        let mut buffer = Buffer::new(&mut self.fonts, Metrics::new(size, row));
-        buffer.set_wrap(if width.is_some() { Wrap::WordOrGlyph } else { Wrap::None });
-        if style.max_lines > 0 {
-            let limit = EllipsizeHeightLimit::Lines(style.max_lines);
-            buffer.set_ellipsize(Ellipsize::End(limit));
-        }
-        buffer.set_size(width, None);
-        buffer.set_text(text, &attrs, Shaping::Advanced, None);
-        buffer.shape_until_scroll(&mut self.fonts, false);
-
-        let mut starts = Vec::with_capacity(buffer.lines.len());
-        let mut at = 0;
-        for line in &buffer.lines {
-            starts.push(at);
-            at += line.text().len() + line.ending().as_str().len();
-        }
-
+        let buffer = self.shape_buffer(text, style, width, Metrics::new(size, row));
         let mut out = TextLayout {
             size: Vec2::ZERO,
             lines: Vec::new(),
             glyphs: Vec::new(),
             text: text.to_owned(),
         };
+        // Where each paragraph starts in the text.
+        let starts: Vec<usize> = buffer
+            .lines
+            .iter()
+            .scan(0, |at, line| {
+                let start = *at;
+                *at += line.text().len() + line.ending().as_str().len();
+                Some(start)
+            })
+            .collect();
         for run in buffer.layout_runs() {
-            let base = starts[run.line_i];
-            let mut clusters: Vec<Cluster> = Vec::with_capacity(run.glyphs.len());
-            let first = out.glyphs.len();
-            for g in run.glyphs {
-                out.glyphs.push(Glyph {
-                    position: vec2(
-                        g.x + g.font_size * g.x_offset,
-                        run.line_y + g.y - g.font_size * g.y_offset,
-                    ),
-                    size: g.font_size,
-                    font: g.font_id,
-                    index: g.glyph_id,
-                    weight: g.font_weight,
-                    flags: g.cache_key_flags,
-                });
-                let (start, end) = (base + g.start, base + g.end);
-                match clusters.last_mut() {
-                    // Marks above and below a letter belong to the same cluster.
-                    Some(c) if c.start == start && c.end == end => {
-                        let right = (c.x + c.width).max(g.x + g.w);
-                        c.x = c.x.min(g.x);
-                        c.width = right - c.x;
-                    }
-                    _ if end > start => clusters.push(Cluster {
-                        start,
-                        end,
-                        x: g.x,
-                        width: g.w,
-                        rtl: g.level.is_rtl(),
-                    }),
-                    _ => {}
-                }
-            }
-            let start = clusters.iter().map(|c| c.start).min().unwrap_or(base);
-            let end = clusters.iter().map(|c| c.end).max().unwrap_or(base);
-            out.size = out.size.max(vec2(run.line_w, run.line_top + run.line_height));
-            out.lines.push(TextLine {
-                start,
-                end,
-                rect: rect(0.0, run.line_top, run.line_w, run.line_height),
-                glyphs: first..out.glyphs.len(),
-                clusters,
-            });
+            out.add_run(&run, starts[run.line_i]);
         }
         // Text that is empty or ends in a line break still has a line for the caret.
         let ends_open =
@@ -751,6 +738,32 @@ impl TextEngine {
             out.size.y = y + row;
         }
         out
+    }
+
+    /// Finds the glyphs of a text and breaks it into lines.
+    fn shape_buffer(
+        &mut self,
+        text: &str,
+        style: &TextStyle,
+        width: Option<f32>,
+        metrics: Metrics,
+    ) -> Buffer {
+        let family = match (style.monospace, &self.family, &self.mono_family) {
+            (true, _, Some(name)) | (false, Some(name), _) => Family::Name(name),
+            (true, ..) => Family::Monospace,
+            (false, ..) => Family::SansSerif,
+        };
+        let attrs = Attrs::new().family(family).weight(fontdb::Weight(style.weight.number()));
+        let mut buffer = Buffer::new(&mut self.fonts, metrics);
+        buffer.set_wrap(if width.is_some() { Wrap::WordOrGlyph } else { Wrap::None });
+        if style.max_lines > 0 {
+            let limit = EllipsizeHeightLimit::Lines(style.max_lines);
+            buffer.set_ellipsize(Ellipsize::End(limit));
+        }
+        buffer.set_size(width, None);
+        buffer.set_text(text, &attrs, Shaping::Advanced, None);
+        buffer.shape_until_scroll(&mut self.fonts, false);
+        buffer
     }
 
     /// Draws one glyph into pixels. `None` for glyphs without any, such as a space.

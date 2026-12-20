@@ -1,7 +1,7 @@
 //! A field that finds every command of a program.
 
 use alovira_core::access::{AccessNode, Role};
-use alovira_core::input::Key;
+use alovira_core::input::{Input, Key};
 use alovira_core::{Cursor, Icon, Id, Sense, Ui, Vec2, vec2};
 
 use crate::dialog::modal;
@@ -138,6 +138,13 @@ impl<'a> CommandPalette<'a> {
         self
     }
 
+    fn say_empty(&self, ui: &mut Ui, size: Vec2) {
+        let place = ui.allocate(size);
+        let text = ui.layout_text(&self.empty, &medium(ui.ctx.theme.body_size), None);
+        let ink = ui.surface.secondary();
+        ui.painter().text_centered(place, &text, ink, 1.0);
+    }
+
     /// Shows it while `open` is true. Returns the place of the item that was chosen, and
     /// closes then.
     pub fn show(self, ui: &mut Ui, open: &mut bool, items: &[PaletteItem]) -> Option<usize> {
@@ -156,20 +163,13 @@ impl<'a> CommandPalette<'a> {
             s.seen = frame;
 
             let mut found = find(items, &s.query);
-            let mut steps = 0i64;
-            let mut enter = false;
             // An input method needs these keys while it composes.
-            if usable && ui.ctx.input.composition.is_empty() {
-                let input = &mut ui.ctx.input;
-                while input.take_key(Key::Down) {
-                    steps += 1;
-                }
-                while input.take_key(Key::Up) {
-                    steps -= 1;
-                }
-                enter = input.take_key(Key::Enter);
-                escaped = input.take_key(Key::Escape);
-            }
+            let keys = if usable && ui.ctx.input.composition.is_empty() {
+                Keys::take(&mut ui.ctx.input)
+            } else {
+                Keys::default()
+            };
+            escaped = keys.escape;
             let width = ui.available_width();
             let field = ui.add(TextField::new(&*self.hint, &mut s.query).search().width(width));
             if fresh {
@@ -187,8 +187,8 @@ impl<'a> CommandPalette<'a> {
             s.selected = s.selected.min(n.saturating_sub(1));
             let height = (screen.height() - 190.0)
                 .clamp(Self::ROW, 8.0 * (Self::ROW + Self::SPACING) - Self::SPACING);
-            if steps != 0 && n > 0 {
-                s.selected = (s.selected as i64 + steps).rem_euclid(n as i64) as usize;
+            if keys.steps != 0 && n > 0 {
+                s.selected = (s.selected as i64 + keys.steps).rem_euclid(n as i64) as usize;
                 let top = s.selected as f32 * (Self::ROW + Self::SPACING);
                 let at = scroll.offset(ui).y;
                 let to = at.min(top).max(top + Self::ROW - height);
@@ -196,31 +196,16 @@ impl<'a> CommandPalette<'a> {
                     scroll.scroll_to(ui, vec2(0.0, to));
                 }
             }
-            let mut chosen = (enter && n > 0).then(|| found[s.selected]);
-            if n == 0 {
-                let place = ui.allocate(vec2(width, height));
-                let text = ui.layout_text(&self.empty, &medium(ui.ctx.theme.body_size), None);
-                let ink = ui.surface.secondary();
-                ui.painter().text_centered(place, &text, ink, 1.0);
+            let entered = (keys.enter && n > 0).then(|| found[s.selected]);
+            // The height stays, so the panel does not jump while the user types.
+            let scroll = scroll.height(height);
+            let chosen = if n == 0 {
+                self.say_empty(ui, vec2(width, height));
+                None
             } else {
-                // The height stays, so the panel does not jump while the user types.
-                let moved = ui.ctx.input.pointer_delta != Vec2::ZERO;
-                let spacing = std::mem::replace(&mut ui.spacing, Self::SPACING);
-                ui.spacing = Self::SPACING;
-                scroll.height(height).show_rows(ui, Self::ROW, n, |ui, rows| {
-                    for i in rows {
-                        let r = row(ui, id.with(found[i]), &items[found[i]], i == s.selected);
-                        if r.hovered && moved && i != s.selected {
-                            s.selected = i;
-                            ui.ctx.request_repaint();
-                        }
-                        if r.clicked {
-                            chosen = Some(found[i]);
-                        }
-                    }
-                });
-                ui.spacing = spacing;
-            }
+                show_found(ui, id, scroll, items, &found, &mut s.selected)
+            };
+            let chosen = chosen.or(entered);
             if chosen.is_some() || escaped {
                 ui.ctx.set_focus(s.before);
             }
@@ -234,6 +219,56 @@ impl<'a> CommandPalette<'a> {
         }
         chosen
     }
+}
+
+/// Keys that a palette takes from its field.
+#[derive(Default)]
+struct Keys {
+    /// How far the selection moves down.
+    steps: i64,
+    enter: bool,
+    escape: bool,
+}
+
+impl Keys {
+    fn take(input: &mut Input) -> Self {
+        let mut steps = 0;
+        while input.take_key(Key::Down) {
+            steps += 1;
+        }
+        while input.take_key(Key::Up) {
+            steps -= 1;
+        }
+        Self { steps, enter: input.take_key(Key::Enter), escape: input.take_key(Key::Escape) }
+    }
+}
+
+/// Shows the items that were found. Returns the place of the one that was clicked.
+fn show_found(
+    ui: &mut Ui,
+    id: Id,
+    scroll: Scroll,
+    items: &[PaletteItem],
+    found: &[usize],
+    selected: &mut usize,
+) -> Option<usize> {
+    let mut chosen = None;
+    let moved = ui.ctx.input.pointer_delta != Vec2::ZERO;
+    let spacing = std::mem::replace(&mut ui.spacing, CommandPalette::SPACING);
+    scroll.show_rows(ui, CommandPalette::ROW, found.len(), |ui, rows| {
+        for i in rows {
+            let r = row(ui, id.with(found[i]), &items[found[i]], i == *selected);
+            if r.hovered && moved && i != *selected {
+                *selected = i;
+                ui.ctx.request_repaint();
+            }
+            if r.clicked {
+                chosen = Some(found[i]);
+            }
+        }
+    });
+    ui.spacing = spacing;
+    chosen
 }
 
 fn row(ui: &mut Ui, id: Id, item: &PaletteItem, selected: bool) -> alovira_core::Response {

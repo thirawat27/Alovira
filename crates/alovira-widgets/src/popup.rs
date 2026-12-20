@@ -76,6 +76,9 @@ pub(crate) fn popover<R>(
     })
 }
 
+/// Distance of a bubble from its control, from the edge of the window, and of its content.
+const GAP: f32 = 8.0;
+
 /// Like [`popup`]. With `beside`, the bubble stays clear of the anchor, below or above it.
 fn popup_at<R>(
     ui: &mut Ui,
@@ -85,61 +88,19 @@ fn popup_at<R>(
     beside: bool,
     content: impl FnOnce(&mut Ui) -> R,
 ) -> Option<R> {
-    const GAP: f32 = 8.0;
     // What it grows out of. Beside a control it starts behind it.
     let source = if beside { anchor.scale(0.8) } else { anchor };
     let open = ui.ctx.is_open(id);
     let frame = ui.ctx.frame();
-    let state = match ui.ctx.try_get::<State>(id) {
-        Some(s) => s,
-        None if open => State {
-            shape: SpringRect::new(source),
-            t: Spring::new(0.0),
-            height: 60.0,
-            anchor,
-            opened: frame,
-        },
-        None => return None,
-    };
+    let kept = ui.ctx.try_get::<State>(id);
+    let mut s = kept.or_else(|| open.then(|| State::new(source, anchor, frame)))?;
     if ui.ctx.is_hidden() {
         return None;
     }
-    let mut s = state;
+    s.follow(anchor);
 
-    // Scrolling or dragging the control carries its bubble along.
-    let moved = anchor.center() - s.anchor.center();
-    s.shape.center.x.value += moved.x;
-    s.shape.center.y.value += moved.y;
-    s.anchor = anchor;
-
-    let screen = ui.ctx.screen();
-    let size = vec2(width, s.height);
-    let fits_below = anchor.max.y + 6.0 + size.y <= screen.max.y - GAP;
-    let fits_above = anchor.max.y - size.y >= GAP;
-    let y = if fits_below || !fits_above { anchor.min.y } else { anchor.max.y - size.y };
-    let left = anchor.center().x < screen.center().x;
-    let x = if left { anchor.min.x } else { anchor.max.x - size.x };
-    let place = if beside {
-        let below = screen.max.y - GAP - (anchor.max.y + GAP);
-        let above = anchor.min.y - GAP - (screen.min.y + GAP);
-        let under = size.y <= below || below >= above;
-        let y = if under { anchor.max.y + GAP } else { anchor.min.y - GAP - size.y };
-        vec2(anchor.center().x - 0.5 * size.x, y)
-    } else {
-        vec2(x, y)
-    };
-    let full = keep_inside(Rect::from_min_size(place, size), screen.shrink(GAP));
-
-    let (dt, m) = (ui.ctx.dt(), |r, d| Motion::new(r, d));
-    let (target, center, grow, goal, fade_in) = if open {
-        (full, m(0.36, 0.80), m(0.40, 0.72), 1.0, m(0.30, 1.0))
-    } else {
-        (source, m(0.30, 0.95), m(0.30, 0.95), 0.0, m(0.24, 1.0))
-    };
-    let (center, grow, fade_in) =
-        (ui.ctx.motion(center), ui.ctx.motion(grow), ui.ctx.motion(fade_in));
-    let mut moving = s.shape.step(target, center, grow, dt);
-    moving |= s.t.step(goal, fade_in, dt);
+    let full = full_place(ui.ctx.screen(), anchor, vec2(width, s.height), beside);
+    let moving = s.step(ui.ctx, open, if open { full } else { source });
     let t = s.t.value.clamp(0.0, 1.0);
     if !open && (!moving || t < 0.01) {
         ui.ctx.take::<State>(id);
@@ -156,7 +117,9 @@ fn popup_at<R>(
     let corners = mix(anchor.height() * 0.5, 22.0, t).min(shape.height() * 0.5);
     let (regular, thick) = (ui.ctx.theme.regular, ui.ctx.theme.thick);
     let dark = if ui.ctx.theme.dark { 1.0 } else { 0.0 };
+    let mut covered = false;
     let result = ui.layer(Order::Popup, id, full, Surface::glass(dark), |ui| {
+        covered = ui.ctx.is_covered();
         ui.interact(id.with("body"), shape, Sense::Hover);
         let mut g = glass(shape, corners, regular.lerp(thick, t));
         g.presence = presence;
@@ -166,22 +129,14 @@ fn popup_at<R>(
         }
         let place = full.translate((shape.center() - full.center()) * 0.6).shrink(GAP);
         let clip = shape.shrink(1.0);
-        let before = ui.ctx.try_get::<Shown>(shown_key());
-        ui.ctx.set(shown_key(), Shown { id, ready: seen > 0.6 });
-        let placed = ui.faded(seen, |ui| {
-            ui.clipped(clip, |ui| {
-                ui.enabled(true, |ui| {
-                    ui.at(id.with("content"), place, |ui| {
-                        ui.spacing = 2.0;
-                        content(ui)
-                    })
-                })
-            })
-        });
-        match before {
-            Some(b) => ui.ctx.set(shown_key(), b),
-            None => _ = ui.ctx.take::<Shown>(shown_key()),
-        }
+        let content = |ui: &mut Ui| {
+            ui.spacing = 2.0;
+            content(ui)
+        };
+        let content = |ui: &mut Ui| ui.at(id.with("content"), place, content);
+        let content = |ui: &mut Ui| ui.clipped(clip, |ui| ui.reachable(open, content));
+        let shown = Shown { id, ready: seen > 0.6 };
+        let placed = noted(ui, shown, |ui| ui.faded(seen, content));
         let soft = 10.0 * (1.0 - smoothstep(0.30, 0.95, t));
         ui.painter().blur(clip, corners, soft, presence);
         let height = placed.rect.height() + 2.0 * GAP;
@@ -195,6 +150,7 @@ fn popup_at<R>(
     if open {
         let outside = ui.ctx.input.pressed
             && frame > s.opened + 1
+            && !covered
             && ui.ctx.input.pointer.is_none_or(|p| !shape.union(anchor).contains(p));
         if outside || ui.ctx.input.take_key(Key::Escape) {
             ui.ctx.set_open(id, false);
@@ -202,6 +158,65 @@ fn popup_at<R>(
     }
     ui.ctx.set(id, s);
     result.inner
+}
+
+/// Place of a bubble that is open: where there is room for it, and inside of the window.
+fn full_place(screen: Rect, anchor: Rect, size: Vec2, beside: bool) -> Rect {
+    let place = if beside {
+        let below = screen.max.y - GAP - (anchor.max.y + GAP);
+        let above = anchor.min.y - GAP - (screen.min.y + GAP);
+        let under = size.y <= below || below >= above;
+        let y = if under { anchor.max.y + GAP } else { anchor.min.y - GAP - size.y };
+        vec2(anchor.center().x - 0.5 * size.x, y)
+    } else {
+        let fits_below = anchor.max.y + 6.0 + size.y <= screen.max.y - GAP;
+        let fits_above = anchor.max.y - size.y >= GAP;
+        let y = if fits_below || !fits_above { anchor.min.y } else { anchor.max.y - size.y };
+        let left = anchor.center().x < screen.center().x;
+        let x = if left { anchor.min.x } else { anchor.max.x - size.x };
+        vec2(x, y)
+    };
+    keep_inside(Rect::from_min_size(place, size), screen.shrink(GAP))
+}
+
+impl State {
+    fn new(source: Rect, anchor: Rect, opened: u64) -> Self {
+        // A guess, until the height of the content is known.
+        let height = 60.0;
+        Self { shape: SpringRect::new(source), t: Spring::new(0.0), height, anchor, opened }
+    }
+
+    /// Scrolling or dragging the control carries its bubble along.
+    fn follow(&mut self, anchor: Rect) {
+        let moved = anchor.center() - self.anchor.center();
+        self.shape.center.x.value += moved.x;
+        self.shape.center.y.value += moved.y;
+        self.anchor = anchor;
+    }
+
+    /// Moves toward `target`, open or closed. Returns whether it is still on its way.
+    fn step(&mut self, ctx: &mut Context, open: bool, target: Rect) -> bool {
+        let (center, size, fade, goal) = if open {
+            (Motion::new(0.36, 0.80), Motion::new(0.40, 0.72), Motion::new(0.30, 1.0), 1.0)
+        } else {
+            (Motion::new(0.30, 0.95), Motion::new(0.30, 0.95), Motion::new(0.24, 1.0), 0.0)
+        };
+        let dt = ctx.dt();
+        let moving = self.shape.step(target, ctx.motion(center), ctx.motion(size), dt);
+        self.t.step(goal, ctx.motion(fade), dt) | moving
+    }
+}
+
+/// Runs `f` while `shown` is known as the popup whose content is being shown.
+fn noted<R>(ui: &mut Ui, shown: Shown, f: impl FnOnce(&mut Ui) -> R) -> R {
+    let before = ui.ctx.try_get::<Shown>(shown_key());
+    ui.ctx.set(shown_key(), shown);
+    let result = f(ui);
+    match before {
+        Some(b) => ui.ctx.set(shown_key(), b),
+        None => _ = ui.ctx.take::<Shown>(shown_key()),
+    }
+    result
 }
 
 /// One line of a menu. Clicking it closes the menu.
@@ -271,6 +286,7 @@ impl Widget for MenuItem<'_> {
         // Press on the menu button, slide to an item and let go there.
         if ui.is_enabled()
             && ui.ctx.input.released
+            && !ui.ctx.input.canceled
             && !r.clicked
             && menu.is_some_and(|m| m.ready)
             && let Some(p) = ui.ctx.input.pointer

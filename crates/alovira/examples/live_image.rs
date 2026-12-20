@@ -53,6 +53,12 @@ impl Program for Lamp {
         self.image = ctx.add_image(SIZE.0, SIZE.1, self.picture());
     }
 
+    fn images_lost(&mut self, ctx: &mut Context) {
+        if let Some(image) = self.image {
+            ctx.update_image(image, SIZE.0, SIZE.1, self.picture());
+        }
+    }
+
     fn ui(&mut self, ui: &mut Ui) {
         let Some(image) = self.image else { return };
         if self.plays {

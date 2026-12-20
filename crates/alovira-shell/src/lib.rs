@@ -6,8 +6,10 @@ mod embedded;
 mod events;
 mod headless;
 mod host;
+mod performance;
 
-use alovira_core::{Color, Context, Theme, Ui};
+use alovira_core::context::Viewport;
+use alovira_core::{Color, Context, Theme, Ui, vec2};
 pub use alovira_wgpu::{Power, Quality};
 pub use embedded::{Embedded, Painted};
 pub use events::cursor_icon;
@@ -26,6 +28,11 @@ pub trait Program {
     /// Runs once before the first frame, for example to upload images.
     fn setup(&mut self, _ctx: &mut Context) {}
 
+    /// The graphics card was gone and is back, for example because its driver was updated or it
+    /// had to be started anew. Images lost their pixels with it. Give them new ones with
+    /// [`Context::update_image`], which keeps their ids.
+    fn images_lost(&mut self, _ctx: &mut Context) {}
+
     /// The user wants to close the window. Return `false` to keep it open.
     fn close_requested(&mut self, _ctx: &mut Context) -> bool {
         true
@@ -39,6 +46,11 @@ impl<F: FnMut(&mut Ui)> Program for F {
     fn ui(&mut self, ui: &mut Ui) {
         self(ui);
     }
+}
+
+/// What a window of this size in pixels shows.
+fn viewport((width, height): (u32, u32), scale: f32) -> Viewport {
+    Viewport { size: vec2(width as f32, height as f32) / scale, pixels_per_point: scale }
 }
 
 /// Colors of the title bar for light and dark windows, where the system can change them.

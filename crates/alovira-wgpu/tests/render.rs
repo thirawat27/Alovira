@@ -496,3 +496,32 @@ fn letters_stay_when_their_store_grows() {
     b.show(scene(0));
     assert!(left(b.pixels()) == before, "they are in the same place of the larger store");
 }
+
+#[test]
+fn scaled_icons_show_nothing_of_what_was_in_their_place() {
+    let Some(mut b) = Bench::new(256, 256, 1.0) else { return };
+    let mut fresh = b.beside();
+    (b.view.pixels_per_point, fresh.view.pixels_per_point) = (1.0, 2.0);
+    // Letters that fill their images up to the edge.
+    b.show(|ctx| {
+        let sizes = (0..40).map(|i| TextStyle::new(20.0 + i as f32));
+        let blocks: Vec<_> = sizes.map(|s| ctx.text.layout("\u{2588}", &s, None)).collect();
+        let mut p = painter(ctx.draw_list());
+        blocks.iter().for_each(|t| p.text(Vec2::ZERO, t, Color::WHITE));
+    });
+    // On a screen with another scale, all letters are made again, in the same store.
+    b.view.pixels_per_point = 2.0;
+    let icons = |ctx: &mut Context| {
+        let mut p = painter(ctx.draw_list());
+        p.fill(rect(0.0, 0.0, 256.0, 256.0), 0.0, Color::BLACK);
+        for (i, icon) in Icon::ALL.iter().take(16).enumerate() {
+            let at = vec2((i % 4) as f32 * 30.0 + 18.0, (i / 4) as f32 * 30.0 + 18.0);
+            p.icon(at, 16.6 + 0.2 * i as f32, *icon, Color::WHITE);
+        }
+    };
+    b.show(icons);
+    fresh.show(icons);
+    let (used, fresh) = (b.pixels(), fresh.pixels());
+    let most = used.iter().zip(&fresh).map(|(a, b)| a.abs_diff(*b)).max();
+    assert!(most <= Some(1), "old letters shine through by {most:?}");
+}

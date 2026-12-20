@@ -87,6 +87,9 @@ pub(crate) struct Thumb {
 }
 
 impl Thumb {
+    /// From this lift on it stays up until it has arrived.
+    const FLIES: f32 = 0.3;
+
     pub fn new(position: f32) -> Self {
         Self {
             position: Spring::new(position),
@@ -129,7 +132,9 @@ impl Thumb {
 
     /// Lets the thumb travel as a lens when the value changes without a drag.
     pub fn hop(&mut self) {
-        self.lift.value = self.lift.value.max(0.31);
+        if self.lift.value < Self::FLIES {
+            self.lift.value = Self::FLIES + 0.01;
+        }
     }
 
     /// Moves along when the target shifts a little, without getting faster. Otherwise a thumb
@@ -163,7 +168,7 @@ impl Thumb {
         let motion = |m: Motion| if calm { m.calm() } else { m };
         let mut moving = self.position.step_within(g.target, motion(g.follow), dt, 0.01);
         let far = (self.position.value - g.target).abs() > 0.18 * g.rest.x;
-        let up = g.raised || (far && self.lift.value > 0.3);
+        let up = g.raised || (far && self.lift.value > Self::FLIES);
         let (target, tuning) =
             if up { (1.0, Motion::new(0.27, 0.72)) } else { (0.0, g.flex.settle) };
         moving |= self.lift.step(target, motion(tuning), dt);

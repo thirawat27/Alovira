@@ -41,8 +41,6 @@ struct State {
     /// The option in the middle, also between two. Wheels that wrap count on and on.
     pos: Spring,
     target: i64,
-    /// The option that was reported last, to notice when the program picks another one.
-    shown: usize,
     grab: f32,
     dragged: bool,
     speed: f32,
@@ -112,6 +110,88 @@ impl<'a, S: AsRef<str>> Wheel<'a, S> {
     }
 }
 
+/// The options a wheel can stop at.
+#[derive(Clone, Copy)]
+struct Stops {
+    count: i64,
+    wraps: bool,
+}
+
+impl Stops {
+    fn limit(self, v: i64) -> i64 {
+        if self.wraps { v } else { v.clamp(0, self.count - 1) }
+    }
+
+    /// The turn of an option that is closest to `v`.
+    fn closest(self, v: i64, option: i64) -> i64 {
+        if self.wraps {
+            let (n, way) = (self.count, option - v.rem_euclid(self.count));
+            v + (way + n / 2).rem_euclid(n) - n / 2
+        } else {
+            option
+        }
+    }
+
+    /// Pulls back a wheel that is turned past an end.
+    fn held(self, at: f32) -> f32 {
+        if self.wraps {
+            return at;
+        }
+        let inside = at.clamp(0.0, (self.count - 1) as f32);
+        inside + rubber(at - inside, 1.2)
+    }
+}
+
+impl State {
+    /// Turns the wheel with the pointer.
+    fn turn(&mut self, ui: &mut Ui, r: &Response, stops: Stops) {
+        let Some(p) = r.pointer else { return };
+        if r.pressed {
+            (self.grab, self.dragged, self.speed) = (self.pos.value + p.y / PITCH, false, 0.0);
+        }
+        self.dragged |= r.held && p.distance(ui.ctx.input.press_origin) > 4.0;
+        if r.held && self.dragged {
+            let (at, dt) = (stops.held(self.grab - p.y / PITCH), ui.ctx.dt());
+            if dt > 0.0 {
+                self.speed += ((at - self.pos.value) / dt - self.speed) * 0.35;
+            }
+            self.pos = Spring::new(at);
+            self.target = stops.limit(at.round() as i64);
+            ui.ctx.request_repaint();
+        } else if r.released && self.dragged {
+            // It rolls on for a while.
+            self.target = stops.limit((self.pos.value + 0.16 * self.speed).round() as i64);
+            self.pos.velocity = self.speed;
+        } else if r.clicked {
+            let turn = ((p.y - r.rect.center().y) * TURN / PITCH).clamp(-1.0, 1.0).asin();
+            self.target = stops.limit((self.pos.value + turn / TURN).round() as i64);
+        }
+    }
+
+    /// Turns the wheel with the keys, and for a screen reader.
+    fn use_keys(&mut self, ui: &mut Ui, r: &Response, stops: Stops) {
+        if r.focused {
+            for (key, by) in [(Key::Up, -1), (Key::Down, 1), (Key::PageUp, -5), (Key::PageDown, 5)]
+            {
+                while ui.ctx.input.take_key(key) {
+                    self.target = stops.limit(self.target + by);
+                }
+            }
+            let start = self.target - self.target.rem_euclid(stops.count);
+            for (key, to) in [(Key::Home, start), (Key::End, start + stops.count - 1)] {
+                if ui.ctx.input.take_key(key) {
+                    self.target = to;
+                }
+            }
+        }
+        for (asked, by) in [(AccessRequest::Increment, 1), (AccessRequest::Decrement, -1)] {
+            if ui.ctx.take_access(r.id, |q| *q == asked).is_some() {
+                self.target = stops.limit(self.target + by);
+            }
+        }
+    }
+}
+
 impl<S: AsRef<str>> Widget for Wheel<'_, S> {
     fn show(self, ui: &mut Ui) -> Response {
         let id = ui.name(("wheel", &*self.name));
@@ -122,87 +202,34 @@ impl<S: AsRef<str>> Widget for Wheel<'_, S> {
             return r;
         }
         ui.focusable(&r);
-        let (n, wraps) = (count as i64, self.wraps());
+        let stops = Stops { count: count as i64, wraps: self.wraps() };
         let now = (*self.selected).min(count - 1);
         let mut s = ui.ctx.try_get(id).unwrap_or(State {
             pos: Spring::new(now as f32),
             target: now as i64,
-            shown: now,
             grab: 0.0,
             dragged: false,
             speed: 0.0,
             scrolled: 0.0,
         });
-        if s.shown != now {
-            let mut way = now as i64 - s.target.rem_euclid(n);
-            if wraps {
-                way = (way + n / 2).rem_euclid(n) - n / 2;
-            }
-            s.target += way;
-        }
-        let limit = |v: i64| if wraps { v } else { v.clamp(0, n - 1) };
-        s.target = limit(s.target);
-        let dt = ui.ctx.dt();
-
+        // The program may have picked another option, or changed how many there are.
+        s.target = stops.closest(s.target, now as i64);
         if ui.is_enabled() {
             s.scrolled -= ui.ctx.wheel(id, r.rect.intersect(ui.clip()), false, true).y / 56.0;
         }
-        s.target = limit(s.target + s.scrolled.trunc() as i64);
+        s.target = stops.limit(s.target + s.scrolled.trunc() as i64);
         s.scrolled = s.scrolled.fract();
-        if let Some(p) = r.pointer {
-            if r.pressed {
-                (s.grab, s.dragged, s.speed) = (s.pos.value + p.y / PITCH, false, 0.0);
-            }
-            s.dragged |= r.held && p.distance(ui.ctx.input.press_origin) > 4.0;
-            if r.held && s.dragged {
-                let mut at = s.grab - p.y / PITCH;
-                if !wraps {
-                    let inside = at.clamp(0.0, (n - 1) as f32);
-                    at = inside + rubber(at - inside, 1.2);
-                }
-                if dt > 0.0 {
-                    s.speed += ((at - s.pos.value) / dt - s.speed) * 0.35;
-                }
-                s.pos = Spring::new(at);
-                s.target = limit(at.round() as i64);
-                ui.ctx.request_repaint();
-            } else if r.released && s.dragged {
-                // It rolls on for a while.
-                s.target = limit((s.pos.value + 0.16 * s.speed).round() as i64);
-                s.pos.velocity = s.speed;
-            } else if r.clicked {
-                let turn = ((p.y - r.rect.center().y) * TURN / PITCH).clamp(-1.0, 1.0).asin();
-                s.target = limit((s.pos.value + turn / TURN).round() as i64);
-            }
-        }
-        if r.focused {
-            for (key, by) in [(Key::Up, -1), (Key::Down, 1), (Key::PageUp, -5), (Key::PageDown, 5)]
-            {
-                while ui.ctx.input.take_key(key) {
-                    s.target = limit(s.target + by);
-                }
-            }
-            let start = s.target - s.target.rem_euclid(n);
-            for (key, to) in [(Key::Home, start), (Key::End, start + n - 1)] {
-                if ui.ctx.input.take_key(key) {
-                    s.target = to;
-                }
-            }
-        }
-        for (asked, by) in [(AccessRequest::Increment, 1), (AccessRequest::Decrement, -1)] {
-            if ui.ctx.take_access(id, |q| *q == asked).is_some() {
-                s.target = limit(s.target + by);
-            }
-        }
+        s.turn(ui, &r, stops);
+        s.use_keys(ui, &r, stops);
         if !(r.held && s.dragged) {
             let motion = ui.ctx.motion(Motion::new(0.34, 0.88));
-            if s.pos.step(s.target as f32, motion, dt) {
+            if s.pos.step(s.target as f32, motion, ui.ctx.dt()) {
                 ui.ctx.request_repaint();
             }
         }
-        s.shown = s.target.rem_euclid(n) as usize;
-        if s.shown != now {
-            *self.selected = s.shown;
+        let chosen = s.target.rem_euclid(stops.count) as usize;
+        if chosen != now {
+            *self.selected = chosen;
             r.changed = true;
             ui.ctx.request_repaint();
         }
@@ -214,10 +241,10 @@ impl<S: AsRef<str>> Widget for Wheel<'_, S> {
         self.draw(ui, r.rect, s.pos.value);
         let band = Rect::from_center_size(r.rect.center(), vec2(self.width, PITCH));
         ui.focus_ring(id, band.shrink(3.5), 6.5);
-        let value = self.labels[s.shown].as_ref();
+        let value = self.labels[chosen].as_ref();
         ui.describe(|| {
             let node = AccessNode::new(id, Role::SpinButton, r.rect, self.name).value(value);
-            node.number(s.shown as f64, 0.0, (n - 1) as f64, 1.0)
+            node.number(chosen as f64, 0.0, (count - 1) as f64, 1.0)
         });
         r
     }

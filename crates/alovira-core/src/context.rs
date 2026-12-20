@@ -353,6 +353,8 @@ pub struct Context {
     current: (Order, Id),
 
     hot: Option<Id>,
+    /// Layer of the widget under the pointer.
+    hot_in: Option<(Order, Id)>,
     active: Option<Id>,
     /// Layer of the pressed widget, and what it does with the press.
     active_in: ((Order, Id), Sense),
@@ -405,6 +407,11 @@ impl Context {
     const LIGHT: Color = Color::gray(0.85);
     const DARK: Color = Color::gray(0.11);
 
+    /// The layer of the page.
+    fn root() -> (Order, Id) {
+        (Order::Content, Id::new("root"))
+    }
+
     /// Turns `clear` light or dark with the theme, unless it was set. Every frame does this.
     /// Windows do it as well, to have the right color before their first frame.
     pub fn follow_theme(&mut self) {
@@ -416,7 +423,7 @@ impl Context {
 
     /// Creates a context that uses these fonts.
     pub fn new(text: TextEngine) -> Self {
-        let root = (Order::Content, Id::new("root"));
+        let root = Self::root();
         Self {
             theme: Theme::default(),
             text,
@@ -442,6 +449,7 @@ impl Context {
             raise_counter: 0,
             current: root,
             hot: None,
+            hot_in: None,
             active: None,
             active_in: (root, Sense::Hover),
             wheel_x: None,
@@ -559,13 +567,16 @@ impl Context {
         self.access_nodes.clear();
         self.cursor = Cursor::Arrow;
         self.text_caret = None;
-        self.current = (Order::Content, Id::new("root"));
+        self.current = Self::root();
     }
 
     fn end(&mut self) -> FrameOutput {
         self.sort_layers();
-        for n in &mut self.access_nodes {
-            n.focusable = self.focus_order.contains(&n.id);
+        if !self.access_nodes.is_empty() {
+            let focusable: HashSet<Id> = self.focus_order.iter().copied().collect();
+            for n in &mut self.access_nodes {
+                n.focusable = focusable.contains(&n.id);
+            }
         }
         let mut draws = DrawList::default();
         for key in &self.layer_order {
@@ -630,15 +641,19 @@ impl Context {
         self.raised.retain(|_, r| frame - r.1 < 2);
     }
 
+    /// Where a layer lies among the others.
+    fn rank(raised: &HashMap<(Order, Id), (u64, u64)>, layer: (Order, Id)) -> (Order, u64) {
+        (layer.0, raised.get(&layer).map_or(0, |r| r.0))
+    }
+
     fn sort_layers(&mut self) {
         let raised = &self.raised;
-        let rank = |k: &(Order, Id)| (k.0, raised.get(k).map_or(0, |r| r.0));
-        self.layer_order.sort_by_key(rank);
+        self.layer_order.sort_by_key(|k| Self::rank(raised, *k));
     }
 
     /// Finds what lies under the pointer, from what the last frame placed.
     fn find_targets(&mut self) {
-        (self.hot, self.wheel_x, self.wheel_y) = (None, None, None);
+        (self.hot, self.hot_in, self.wheel_x, self.wheel_y) = (None, None, None, None);
         let Some(p) = self.input.pointer else { return };
         for key in self.layer_order.iter().rev() {
             let Some(layer) = self.layers.get(key) else { continue };
@@ -651,8 +666,10 @@ impl Context {
                 }
             }
             if let Some(hit) = layer.hits.iter().rev().find(|h| h.rect.contains(p)) {
-                self.hot = Some(hit.id);
-                if self.input.pressed || self.input.secondary_clicked {
+                (self.hot, self.hot_in) = (Some(hit.id), Some(*key));
+                // The page itself stays below everything that floats over it.
+                let clicked = self.input.pressed || self.input.secondary_clicked;
+                if clicked && *key != Self::root() {
                     self.raise_counter += 1;
                     self.raised.insert(*key, (self.raise_counter, self.frame));
                 }
@@ -1021,7 +1038,7 @@ impl Context {
         }
         r.clicked = match sense {
             Sense::Press => r.pressed,
-            _ => r.released && over,
+            _ => r.released && over && !self.input.canceled,
         };
         if sense != Sense::Drag && r.focused && self.focus_visible {
             r.clicked |= self.input.take_key(Key::Enter) || self.input.take_key(Key::Space);
@@ -1112,6 +1129,13 @@ impl Context {
         layers.flat_map(|l| &l.hits).any(|h| h.rect.contains(p))
     }
 
+    /// Whether the pointer is over a widget of a layer above the current one, such as a menu that
+    /// was opened from here.
+    pub fn is_covered(&self) -> bool {
+        let rank = |layer| Self::rank(&self.raised, layer);
+        self.hot_in.is_some_and(|hot| rank(hot) > rank(self.current))
+    }
+
     /// Whether the pointer is over nothing that reacts.
     pub fn pointer_is_free(&self) -> bool {
         self.hot.is_none()
@@ -1164,7 +1188,11 @@ impl Context {
 
     /// Takes a value of this type that was let go over an area in this frame.
     pub fn take_drop<T: 'static>(&mut self, area: Rect) -> Option<T> {
-        if !self.input.released || self.dropped || !self.is_dragged_over::<T>(area) {
+        if !self.input.released
+            || self.input.canceled
+            || self.dropped
+            || !self.is_dragged_over::<T>(area)
+        {
             return None;
         }
         self.dropped = true;

@@ -426,13 +426,22 @@ impl<'a> Ui<'a> {
 
     /// Dims widgets and takes away their input while the condition is false.
     pub fn enabled<R>(&mut self, on: bool, f: impl FnOnce(&mut Ui) -> R) -> R {
-        let before = (self.enabled, self.limits.opacity);
+        let opacity = self.limits.opacity;
         if !on && self.enabled {
-            self.enabled = false;
             self.limits.opacity *= 0.4;
         }
+        let result = self.reachable(on, f);
+        self.limits.opacity = opacity;
+        result
+    }
+
+    /// Takes away the input of widgets while the condition is false, and does not dim them. For
+    /// things that are on their way out.
+    pub fn reachable<R>(&mut self, on: bool, f: impl FnOnce(&mut Ui) -> R) -> R {
+        let before = self.enabled;
+        self.enabled &= on;
         let result = f(self);
-        (self.enabled, self.limits.opacity) = before;
+        self.enabled = before;
         result
     }
 

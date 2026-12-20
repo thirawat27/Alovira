@@ -4,10 +4,10 @@ use std::time::Instant;
 
 use alovira_core::context::{Command, FrameOutput, Repaint, Viewport};
 use alovira_core::input::Event;
-use alovira_core::{Color, Context, TextEngine, vec2};
+use alovira_core::{Color, Context, TextEngine};
 use alovira_wgpu::{Gpu, GpuError, Power, Quality, Renderer, Stats, read_pixels, wgpu};
 
-use crate::Program;
+use crate::{Program, viewport};
 
 /// Pixels of a frame: 8 bit RGBA, row by row from the top.
 #[derive(Clone, Debug, PartialEq)]
@@ -87,10 +87,7 @@ impl Headless {
             stats: Stats::default(),
             gpu,
             target,
-            viewport: Viewport {
-                size: vec2(width as f32, height as f32) / scale,
-                pixels_per_point: scale,
-            },
+            viewport: viewport((width, height), scale),
             time: 0.0,
             repaint: Repaint::Now,
             output: None,
@@ -114,8 +111,7 @@ impl Headless {
     /// Changes the size, as when a window is resized.
     pub fn resize(&mut self, width: u32, height: u32, scale: f32) {
         self.target = Self::target(&self.gpu, width, height);
-        let size = vec2(width as f32, height as f32) / scale;
-        self.viewport = Viewport { size, pixels_per_point: scale };
+        self.viewport = viewport((width, height), scale);
     }
 
     /// Name of the graphics card and how it is used.
@@ -149,7 +145,7 @@ impl Headless {
         if changed {
             self.repaint = Repaint::Now;
         }
-        crate::host::record(&mut self.ctx.performance, ui_time, encode_time, dt, self.stats);
+        crate::performance::record(&mut self.ctx.performance, ui_time, encode_time, dt, self.stats);
         self.commands.extend(
             out.commands
                 .iter()

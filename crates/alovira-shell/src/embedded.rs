@@ -2,14 +2,14 @@
 
 use std::time::Instant;
 
-use alovira_core::context::{Command, FrameOutput, Repaint, Viewport};
+use alovira_core::context::{Command, FrameOutput, Repaint};
 use alovira_core::input::Event;
 use alovira_core::{Color, Context, Cursor, ImageId, Rect, TextEngine, rect, vec2};
 use alovira_wgpu::{Renderer, Stats, wgpu};
 use winit::event::WindowEvent;
 
-use crate::Program;
-use crate::events::{Translator, clipboard, open_url};
+use crate::events::{Clipboard, Translator, open_url};
+use crate::{Program, viewport};
 
 /// An interface inside of a program that already draws with wgpu, such as a game or a viewer.
 ///
@@ -41,7 +41,7 @@ pub struct Embedded {
     start: Instant,
     /// Whether the press that goes on now began on the interface.
     owns_press: Option<bool>,
-    clipboard: Option<arboard::Clipboard>,
+    clipboard: Clipboard,
 }
 
 /// What came out of a frame, for the program around.
@@ -80,7 +80,7 @@ impl Embedded {
             events: Vec::new(),
             start: Instant::now(),
             owns_press: None,
-            clipboard: None,
+            clipboard: Clipboard::default(),
         }
     }
 
@@ -157,8 +157,7 @@ impl Embedded {
         program: &mut impl Program,
     ) -> Painted {
         self.renderer.take_measurements(|id, m| _ = self.ctx.set_measurement(id, m));
-        let viewport =
-            Viewport { size: vec2(size.0 as f32, size.1 as f32) / scale, pixels_per_point: scale };
+        let viewport = viewport(size, scale);
         let backdrop = self.has_backdrop.then_some(self.backdrop);
         let events = std::mem::take(&mut self.events);
         let out = self.ctx.run(viewport, self.start.elapsed().as_secs_f64(), events, |ctx| {
@@ -187,12 +186,7 @@ impl Embedded {
     /// Carries out what needs no window, and returns the rest.
     fn command(&mut self, c: Command) -> Option<Command> {
         match c {
-            Command::Copy(text) => {
-                if let Some(c) = clipboard(&mut self.clipboard) {
-                    // Another program may hold the clipboard. There is nobody to tell.
-                    _ = c.set_text(text);
-                }
-            }
+            Command::Copy(text) => self.clipboard.copy(text),
             Command::Paste => self.paste(),
             Command::OpenUrl(url) => open_url(&url),
             Command::UploadImage { .. } | Command::RemoveImage(_) => {}
@@ -202,7 +196,6 @@ impl Embedded {
     }
 
     fn paste(&mut self) {
-        let text = clipboard(&mut self.clipboard).and_then(|c| c.get_text().ok());
-        self.events.extend(text.map(Event::Paste));
+        self.events.extend(self.clipboard.text().map(Event::Paste));
     }
 }

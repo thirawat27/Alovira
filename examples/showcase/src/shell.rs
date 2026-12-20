@@ -66,12 +66,25 @@ pub struct Showcase {
 impl Program for Showcase {
     fn setup(&mut self, ctx: &mut Context) {
         ctx.theme.accent = Color::hex(0x0F9A6C);
-        let upload = |i| ctx.add_image(art::COVER, art::COVER, art::cover(i));
-        self.covers = (0..art::COVERS).filter_map(upload).collect();
+        self.covers = (0..art::COVERS).map(|_| ctx.new_image()).collect();
+        self.mark = Some(ctx.new_image());
+        self.images_lost(ctx);
+    }
+
+    /// Computes the pictures, at the start and when the graphics card has lost them.
+    fn images_lost(&mut self, ctx: &mut Context) {
+        for (i, cover) in self.covers.iter().enumerate() {
+            ctx.update_image(*cover, art::COVER, art::COVER, art::cover(i));
+        }
+        // Wallpapers are computed again when they are shown. A dropped picture is gone.
+        let wallpapers = self.wallpapers.iter_mut().filter_map(Option::take);
+        for old in wallpapers.chain(self.dropped.take()) {
+            ctx.remove_image(old.image);
+        }
         let mark = include_bytes!("../../../assets/icon/alovira-256.png");
-        if let Ok(mark) = image::load_from_memory(mark) {
+        if let (Some(id), Ok(mark)) = (self.mark, image::load_from_memory(mark)) {
             let pixels = mark.into_rgba8();
-            self.mark = ctx.add_image(pixels.width(), pixels.height(), pixels.into_raw());
+            ctx.update_image(id, pixels.width(), pixels.height(), pixels.into_raw());
         }
     }
 

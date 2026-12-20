@@ -50,6 +50,41 @@ struct State {
     dragged: bool,
 }
 
+/// The place at a side, with the height as a part of `room`.
+fn resting(room: Rect, right: bool, height: f32) -> Vec2 {
+    let x = if right { room.max.x } else { room.min.x };
+    vec2(x, room.min.y + height * room.height().max(0.0))
+}
+
+impl State {
+    /// Moves the button with the pointer, or to the side where it belongs.
+    fn follow(&mut self, ui: &mut Ui, r: &Response, room: Rect) {
+        if r.pressed {
+            self.grab = r.pointer.unwrap_or_default() - r.rect.center();
+            self.dragged = false;
+        }
+        let far = r.pointer.is_some_and(|p| p.distance(ui.ctx.input.press_origin) > 5.0);
+        self.dragged |= r.held && far;
+        let dt = ui.ctx.dt();
+        if let Some(p) = r.pointer.filter(|_| r.held && self.dragged) {
+            // It stays close to the pointer, and its speed decides where it goes after.
+            let motion = ui.ctx.motion(Motion::new(0.10, 0.9));
+            self.center.step(room.clamp(p - self.grab), motion, dt);
+            ui.ctx.request_repaint();
+            return;
+        }
+        if r.released && self.dragged {
+            let aim = self.center.value() + self.center.velocity() * 0.12;
+            self.right = aim.x > room.center().x;
+            self.height = ((aim.y - room.min.y) / room.height().max(1.0)).clamp(0.0, 1.0);
+        }
+        let motion = ui.ctx.motion(Motion::new(0.42, 0.68));
+        if self.center.step_within(resting(room, self.right, self.height), motion, dt, 0.05) {
+            ui.ctx.request_repaint();
+        }
+    }
+}
+
 impl<'a> Bubble<'a> {
     const MARGIN: f32 = 16.0;
 
@@ -112,14 +147,10 @@ impl<'a> Bubble<'a> {
         let popup_id = id.with("popup");
         let screen = ui.ctx.screen();
         let room = screen.shrink(Self::MARGIN + 0.5 * self.size);
-        let rest = |right: bool, height: f32| {
-            let x = if right { room.max.x } else { room.min.x };
-            vec2(x, room.min.y + height * room.height().max(0.0))
-        };
         let mut s = ui.ctx.try_get(id).unwrap_or_else(|| {
             let (right, height) = (self.start.x >= 0.5, self.start.y.clamp(0.0, 1.0));
             State {
-                center: SpringVec2::new(rest(right, height)),
+                center: SpringVec2::new(resting(room, right, height)),
                 grab: Vec2::ZERO,
                 right,
                 height,
@@ -134,29 +165,7 @@ impl<'a> Bubble<'a> {
             if r.hovered {
                 ui.ctx.set_cursor(Cursor::Hand);
             }
-            if r.pressed {
-                (s.grab, s.dragged) = (r.pointer.unwrap_or_default() - place.center(), false);
-            }
-            s.dragged |=
-                r.held && r.pointer.is_some_and(|p| p.distance(ui.ctx.input.press_origin) > 5.0);
-            let dt = ui.ctx.dt();
-            if let Some(p) = r.pointer.filter(|_| r.held && s.dragged) {
-                // It stays close to the pointer, and its speed decides where it goes after.
-                let motion = ui.ctx.motion(Motion::new(0.10, 0.9));
-                s.center.step(room.clamp(p - s.grab), motion, dt);
-                ui.ctx.request_repaint();
-            } else {
-                if r.released && s.dragged {
-                    let aim = s.center.value() + s.center.velocity() * 0.12;
-                    s.right = aim.x > screen.center().x;
-                    s.height = (aim.y - room.min.y) / room.height().max(1.0);
-                    s.height = s.height.clamp(0.0, 1.0);
-                }
-                let motion = ui.ctx.motion(Motion::new(0.42, 0.68));
-                if s.center.step_within(rest(s.right, s.height), motion, dt, 0.05) {
-                    ui.ctx.request_repaint();
-                }
-            }
+            s.follow(ui, &r, room);
             if r.clicked && !s.dragged {
                 ui.ctx.set_open(popup_id, true);
             }

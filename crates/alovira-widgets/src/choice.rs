@@ -1,15 +1,17 @@
-//! Switches, check boxes, radio buttons, segments and tabs.
+//! Switches, check boxes, radio buttons and segments.
+
+use std::sync::Arc;
 
 use alovira_core::access::{AccessNode, AccessRequest, Role};
 use alovira_core::input::Key;
 use alovira_core::{
-    Color, Corners, Cursor, Glass, Icon, Id, Insets, Mask, Material, Motion, Order, Outline,
-    Painter, Rect, Response, Sense, Spring, Surface, Ui, Vec2, Widget, rect, vec2,
+    Color, Corners, Cursor, Material, Motion, Outline, Rect, Response, Sense, TextLayout, Ui, Vec2,
+    Widget, rect, vec2,
 };
 
 use crate::press::press;
 use crate::thumb::{Flex, Goal, Thumb, thumb_glass};
-use crate::util::{Text, follow, glass, medium, mix, semibold};
+use crate::util::{Text, glass, medium, mix, semibold};
 
 /// Farthest movement of a press that still counts as a tap.
 const TAP: f32 = 4.0;
@@ -19,23 +21,43 @@ fn pulled(ui: &Ui, r: &Response) -> f32 {
     r.pointer.map_or(0.0, |p| (p.x - ui.ctx.input.press_origin.x).abs())
 }
 
-/// Moves a selection with the arrow keys.
-fn arrows(ui: &mut Ui, focused: bool, index: usize, count: usize) -> usize {
-    let mut i = index;
-    if focused {
-        while ui.ctx.input.take_key(Key::Right) {
-            i = (i + 1).min(count.saturating_sub(1));
-        }
-        while ui.ctx.input.take_key(Key::Left) {
-            i = i.saturating_sub(1);
-        }
-    }
-    i
+/// How the user let go of a row of options.
+pub(crate) enum Release {
+    Tap,
+    Drag,
 }
 
-/// Lets a screen reader choose one of several parts of a widget.
-fn asked_for(ui: &mut Ui, id: Id, count: usize) -> Option<usize> {
-    (0..count).find(|i| ui.ctx.take_access(id.with(*i), |q| *q == AccessRequest::Click).is_some())
+/// Whether the user let go of it in this frame, in a way that counts.
+pub(crate) fn let_go(ui: &Ui, r: &Response) -> Option<Release> {
+    let far = pulled(ui, r) > TAP;
+    (r.released && (far || r.clicked)).then_some(if far { Release::Drag } else { Release::Tap })
+}
+
+/// Decides which of `count` options is selected, after the pointer turned `before` into `now`. The
+/// arrow keys move the selection, and a screen reader can ask for one.
+pub(crate) fn choose(
+    ui: &mut Ui,
+    r: &mut Response,
+    (before, mut now): (usize, usize),
+    count: usize,
+    thumb: &mut Thumb,
+) -> usize {
+    if r.focused {
+        while ui.ctx.input.take_key(Key::Right) {
+            now = (now + 1).min(count.saturating_sub(1));
+        }
+        while ui.ctx.input.take_key(Key::Left) {
+            now = now.saturating_sub(1);
+        }
+    }
+    let asked =
+        |i: &usize| ui.ctx.take_access(r.id.with(*i), |q| *q == AccessRequest::Click).is_some();
+    now = (0..count).find(asked).unwrap_or(now);
+    r.changed = now != before;
+    if r.changed {
+        thumb.hop();
+    }
+    now
 }
 
 /// A switch with a label.
@@ -97,24 +119,24 @@ impl Widget for Toggle<'_> {
         let track = rect(r.rect.max.x - width, y - height * 0.5, width, height);
         let track = track.snap(ui.ctx.pixels_per_point());
 
-        let (off, on) = (20.0 * k, width - 20.0 * k);
-        let home = |v: bool| if v { on } else { off };
+        let ends = (20.0 * k, width - 20.0 * k);
+        let home = |v: bool| if v { ends.1 } else { ends.0 };
         let before = *self.on;
         let mut t = Thumb::load(ui.ctx, id, home(before));
         let left = track.min.x;
         let pull = pulled(ui, &r);
-        let dragged = t.drag(&r, left, (off, on), 5.0 * k).filter(|_| pull > 3.0);
-        if r.released {
-            // A press that was dragged off the switch sideways still ends the drag.
-            *self.on = if pull > TAP { t.position() > (off + on) * 0.5 } else { !before };
-        }
-        // Not from the pointer, which was handled above.
-        let asked = r.clicked && !r.released;
+        let dragged = t.drag(&r, left, ends, 5.0 * k).filter(|_| pull > 3.0);
+        // A press that was dragged off the switch sideways still ends the drag.
+        let now = if r.released && pull > TAP {
+            t.position() > (ends.0 + ends.1) * 0.5
+        } else {
+            before ^ r.clicked
+        };
         let key =
             r.focused && (ui.ctx.input.take_key(Key::Space) || ui.ctx.input.take_key(Key::Enter));
-        *self.on ^= asked || key;
+        *self.on = now ^ key;
         r.changed = *self.on != before;
-        if r.changed && t.lift() < 0.3 {
+        if r.changed {
             t.hop();
         }
         let follow =
@@ -130,7 +152,7 @@ impl Widget for Toggle<'_> {
         };
         t.step(&goal, ui.ctx.theme.reduce_motion, ui.ctx.dt());
 
-        let part = ((t.position() - off) / (on - off)).clamp(0.0, 1.0);
+        let part = ((t.position() - ends.0) / (ends.1 - ends.0)).clamp(0.0, 1.0);
         let thumb = t.rect(left, y, ui.ctx.pixels_per_point());
         let s = ui.surface;
         let mut painter = ui.painter();
@@ -276,6 +298,111 @@ impl<'a, S: AsRef<str>> Segmented<'a, S> {
     }
 }
 
+/// Places of options side by side, measured from the left end.
+struct Cells {
+    centers: Vec<f32>,
+    widths: Vec<f32>,
+}
+
+impl Cells {
+    fn new(widths: Vec<f32>) -> Self {
+        let mut edge = 0.0;
+        let center_of = |w: &f32| {
+            edge += w;
+            edge - w * 0.5
+        };
+        Self { centers: widths.iter().map(center_of).collect(), widths }
+    }
+
+    /// First and last center.
+    fn ends(&self) -> (f32, f32) {
+        (self.centers[0], self.centers[self.centers.len() - 1])
+    }
+
+    /// The option whose center is closest.
+    fn nearest(&self, x: f32) -> usize {
+        let d = |i: &usize| (self.centers[*i] - x).abs();
+        (0..self.centers.len()).min_by(|a, b| d(a).total_cmp(&d(b))).unwrap_or(0)
+    }
+
+    /// The option that lies there.
+    fn at(&self, x: f32) -> usize {
+        let inside = |i: &usize| (x - self.centers[*i]).abs() <= self.widths[*i] * 0.5;
+        (0..self.centers.len()).find(inside).unwrap_or(self.nearest(x))
+    }
+
+    fn rect(&self, bar: Rect, i: usize) -> Rect {
+        let x = bar.min.x + self.centers[i] - self.widths[i] * 0.5;
+        rect(x, bar.min.y, self.widths[i], bar.height())
+    }
+}
+
+impl<S: AsRef<str>> Segmented<'_, S> {
+    /// Width of everything, made to fit into `room`, and of each option.
+    fn widths(&self, bold: &[Arc<TextLayout>], n: usize, room: f32) -> (f32, Vec<f32>) {
+        const PADDING: f32 = 36.0;
+        let padding = PADDING * self.scale;
+        let mut widths: Vec<f32> = bold.iter().map(|l| l.size.x + padding).collect();
+        widths.resize(n, padding);
+        if !self.fit {
+            let widest = widths.iter().copied().fold(0.0, f32::max);
+            widths.fill(widest);
+        }
+        let natural: f32 = widths.iter().sum();
+        let width = self.width.unwrap_or(natural).min(room.max(60.0));
+        widths.iter_mut().for_each(|w| *w *= width / natural);
+        (width, widths)
+    }
+
+    /// Draws the track, the face of the thumb and the labels. All labels are drawn in both styles,
+    /// so a thumb between two options shows a part of each in the style of the chosen one.
+    fn draw_labels(
+        &self,
+        ui: &mut Ui,
+        bar: Rect,
+        cells: &Cells,
+        [plain, bold]: [&[Arc<TextLayout>]; 2],
+        (thumb, lift): (Rect, f32),
+    ) {
+        let shape = Outline::new(thumb, Corners::Capsule);
+        let s = ui.surface;
+        let track = self.track.unwrap_or(s.fill());
+        let face = if s.darkness > 0.5 { Color::gray(0.42) } else { Color::WHITE };
+        let face = self.thumb.unwrap_or(face);
+        ui.painter().fill(bar, Corners::Capsule, track);
+        let mut around = ui.painter().outside(shape);
+        for (i, l) in plain.iter().enumerate() {
+            around.text_centered(cells.rect(bar, i), l, s.secondary().fade(0.78), 1.0);
+        }
+        // What is left of the face under the lens keeps the label readable.
+        let cover = mix(1.0, mix(0.68, 0.92, ui.ctx.theme.extra_tint()), lift);
+        ui.painter().fill_outline(shape, face.fade(cover));
+        let mut within = ui.painter().inside(shape);
+        let ink = Color::BLACK.lerp(Color::WHITE, s.darkness);
+        for (i, l) in bold.iter().enumerate() {
+            within.text_centered(cells.rect(bar, i), l, ink, 1.0 + 0.15 * lift);
+        }
+    }
+}
+
+/// Makes the lens of a thumb calm enough to read what lies below it.
+fn calmed(mut m: Material, lift: f32) -> Material {
+    m.tint = Color::TRANSPARENT;
+    m.blur = 0.0;
+    m.refraction *= 0.72;
+    m.depth *= 0.55;
+    m.dispersion *= 0.06;
+    m.dark_edge *= 0.10;
+    m.inner_glow *= 1.9;
+    m.shadow *= 0.48;
+    m.shadow_radius *= 1.0 + 0.7 * lift;
+    m.shadow_offset *= 1.0 + 0.9 * lift;
+    m.shadow_tint *= 0.3;
+    m.saturation = 1.0;
+    (m.light_range.0, m.dark_range.0) = (0.0, 0.0);
+    m
+}
+
 impl<S: AsRef<str>> Widget for Segmented<'_, S> {
     fn show(self, ui: &mut Ui) -> Response {
         let k = self.scale;
@@ -286,61 +413,33 @@ impl<S: AsRef<str>> Widget for Segmented<'_, S> {
         let mut lay =
             |style| -> Vec<_> { names.iter().map(|l| ui.layout_text(l, &style, None)).collect() };
         let (plain, bold) = (lay(medium(font)), lay(semibold(font)));
+        let (width, widths) = self.widths(&bold, n, ui.available_width());
+        let size = vec2(width, 34.0 * k);
+        let cells = Cells::new(widths);
 
-        let mut widths: Vec<f32> = bold.iter().map(|l| l.size.x + 36.0 * k).collect();
-        widths.resize(n, 36.0 * k);
-        if !self.fit {
-            let widest = widths.iter().copied().fold(0.0, f32::max);
-            widths.fill(widest);
-        }
-        let natural: f32 = widths.iter().sum();
-        let width = self.width.unwrap_or(natural).min(ui.available_width().max(60.0));
-        widths.iter_mut().for_each(|w| *w *= width / natural);
-        let height = 34.0 * k;
-
-        let mut r = ui.allocate_response(id, vec2(width, height), Sense::Drag);
+        let mut r = ui.allocate_response(id, size, Sense::Drag);
         ui.focusable(&r);
         if r.hovered {
             ui.ctx.set_cursor(Cursor::Hand);
         }
         let left = r.rect.min.x;
-        let mut edge = 0.0;
-        let center_of = |w: &f32| {
-            edge += w;
-            edge - w * 0.5
-        };
-        let centers: Vec<f32> = widths.iter().map(center_of).collect();
-        let nearest = |x: f32| {
-            let d = |i: &usize| (centers[*i] - x).abs();
-            (0..n).min_by(|a, b| d(a).total_cmp(&d(b))).unwrap_or(0)
-        };
-
         let before = (*self.selected).min(n - 1);
-        let mut now = before;
-        let mut t = Thumb::load(ui.ctx, id, centers[before]);
-        let dragged = t.drag(&r, left, (centers[0], centers[n - 1]), 8.0 * k);
-        if r.released {
-            now = if pulled(ui, &r) > TAP {
-                nearest(t.position())
-            } else {
-                let x = r.pointer.map_or(centers[before], |p| p.x - left);
-                let inside = |i: &usize| (x - centers[*i]).abs() <= widths[*i] * 0.5;
-                (0..n).find(inside).unwrap_or(nearest(x))
-            };
-        }
-        now = arrows(ui, r.focused, now, n);
-        now = asked_for(ui, id, n).unwrap_or(now);
+        let mut t = Thumb::load(ui.ctx, id, cells.centers[before]);
+        let dragged = t.drag(&r, left, cells.ends(), 8.0 * k);
+        let now = match let_go(ui, &r) {
+            Some(Release::Drag) => cells.nearest(t.position()),
+            Some(Release::Tap) => cells.at(r.pointer.map_or(cells.centers[before], |p| p.x - left)),
+            None => before,
+        };
+        let now = choose(ui, &mut r, (before, now), n, &mut t);
         *self.selected = now;
-        r.changed = now != before;
-        if r.changed && t.lift() < 0.3 {
-            t.hop();
-        }
 
-        let target = dragged.unwrap_or(centers[now]);
-        let wide = ui.ctx.animate(id.with("width"), widths[nearest(target)], Motion::SMOOTH);
+        let target = dragged.unwrap_or(cells.centers[now]);
+        let wide = cells.widths[cells.nearest(target)];
+        let wide = ui.ctx.animate(id.with("width"), wide, Motion::SMOOTH);
         let ppp = ui.ctx.pixels_per_point();
         let inset = (0.5 * k * ppp).round().max(1.0) / ppp;
-        let rest = vec2(wide, height - 2.0 * inset);
+        let rest = vec2(wide, size.y - 2.0 * inset);
         let follow = if dragged.is_some() && !r.pressed {
             Motion::new(0.13, 0.9)
         } else {
@@ -351,247 +450,22 @@ impl<S: AsRef<str>> Widget for Segmented<'_, S> {
             follow,
             raised: r.held,
             rest,
-            lifted: vec2(wide * 1.07 + 4.0 * k, height * 1.34),
+            lifted: vec2(wide * 1.07 + 4.0 * k, size.y * 1.34),
             flex: Flex::thumb(rest.y).liquid(ui.ctx.theme.lens.liquidity),
         };
         t.step(&goal, ui.ctx.theme.reduce_motion, ui.ctx.dt());
         let lift = t.lift().clamp(0.0, 1.0);
         let thumb = t.rect(left, r.rect.center().y, ppp);
-        let shape = Outline::new(thumb, Corners::Capsule);
 
-        let s = ui.surface;
-        let track = self.track.unwrap_or(s.fill());
-        let face = if s.darkness > 0.5 { Color::gray(0.42) } else { Color::WHITE };
-        let face = self.thumb.unwrap_or(face);
-        let cell = |i: usize| {
-            let x = left + centers[i] - widths[i] * 0.5;
-            rect(x, r.rect.min.y, widths[i], height)
-        };
-        ui.painter().fill(r.rect, Corners::Capsule, track);
-        // All labels are drawn in both styles, so a thumb between two options shows a part of
-        // each in the style of the chosen one.
-        let mut around = ui.painter().outside(shape);
-        for (i, l) in plain.iter().enumerate() {
-            around.text_centered(cell(i), l, s.secondary().fade(0.78), 1.0);
-        }
-        // What is left of the face under the lens keeps the label readable.
-        let cover = mix(1.0, mix(0.68, 0.92, ui.ctx.theme.extra_tint()), lift);
-        ui.painter().fill_outline(shape, face.fade(cover));
-        let mut within = ui.painter().inside(shape);
-        let ink = Color::BLACK.lerp(Color::WHITE, s.darkness);
-        for (i, l) in bold.iter().enumerate() {
-            within.text_centered(cell(i), l, ink, 1.0 + 0.15 * lift);
-        }
+        self.draw_labels(ui, r.rect, &cells, [&plain, &bold], (thumb, lift));
         let mut g = thumb_glass(ui, &t, thumb, k, Color::TRANSPARENT);
-        let m = &mut g.material;
-        m.tint = Color::TRANSPARENT;
-        m.blur = 0.0;
-        m.refraction *= 0.72;
-        m.depth *= 0.55;
-        m.dispersion *= 0.06;
-        m.dark_edge *= 0.10;
-        m.inner_glow *= 1.9;
-        m.shadow *= 0.48;
-        m.shadow_radius *= 1.0 + 0.7 * lift;
-        m.shadow_offset *= 1.0 + 0.9 * lift;
-        m.shadow_tint *= 0.3;
-        m.saturation = 1.0;
-        (m.light_range.0, m.dark_range.0) = (0.0, 0.0);
+        g.material = calmed(g.material, lift);
         ui.painter().glass(g);
         ui.focus_ring(id, r.rect, Corners::Capsule);
         t.save(ui.ctx, id);
         for (i, name) in names.iter().enumerate() {
-            let place = cell(i);
+            let place = cells.rect(r.rect, i);
             let node = || AccessNode::new(id.with(i), Role::Tab, place, *name);
-            ui.describe(|| node().selected(i == now));
-        }
-        r
-    }
-}
-
-/// A floating bar of tabs. The selection lifts into a drop of clear glass while it is held or
-/// on its way.
-#[must_use = "it only appears with `show`"]
-pub struct TabBar<'a, S> {
-    selected: &'a mut usize,
-    tabs: &'a [(Icon, S)],
-    center: Option<Vec2>,
-    id: Id,
-}
-
-impl<'a, S: AsRef<str>> TabBar<'a, S> {
-    const PITCH: f32 = 77.0;
-    const PILL: Vec2 = vec2(86.0, 54.0);
-    const BLOB: Vec2 = vec2(112.0, 77.0);
-    const PADDING: f32 = 4.0;
-
-    /// A bar with these tabs, of which the one at `selected` is open.
-    pub fn new(selected: &'a mut usize, tabs: &'a [(Icon, S)]) -> Self {
-        Self { selected, tabs, center: None, id: Id::new("tab bar") }
-    }
-
-    /// Where the middle of the bar is. Otherwise it floats at the bottom of the region.
-    pub fn center(mut self, center: Vec2) -> Self {
-        self.center = Some(center);
-        self
-    }
-
-    /// Tells several bars in one window apart.
-    pub fn id(mut self, id: impl std::hash::Hash) -> Self {
-        self.id = Id::new("tab bar").with(id);
-        self
-    }
-
-    /// Shows the bar above the content. The response tells whether another tab was chosen.
-    pub fn show(self, ui: &mut Ui) -> Response {
-        let n = self.tabs.len().max(1);
-        let size = vec2(
-            Self::PITCH * (n - 1) as f32 + Self::PILL.x + 2.0 * Self::PADDING,
-            Self::PILL.y + 2.0 * Self::PADDING,
-        );
-        let area = ui.area();
-        let below = vec2(area.center().x, area.max.y - 30.0 - size.y * 0.5);
-        let center = self.center.unwrap_or(below);
-        let bar = Rect::from_center_size(center, size).snap(ui.ctx.pixels_per_point());
-        let surface = Surface::glass(if ui.ctx.theme.dark { 1.0 } else { 0.0 });
-        ui.layer(Order::Bar, self.id, bar, surface, |ui| self.draw(ui, bar, n)).inner
-    }
-
-    fn draw(self, ui: &mut Ui, bar: Rect, n: usize) -> Response {
-        let id = self.id;
-        let mut r = ui.interact(id, bar, Sense::Drag);
-        ui.focusable(&r);
-        if r.hovered {
-            ui.ctx.set_cursor(Cursor::Hand);
-        }
-        let first = Self::PADDING + Self::PILL.x * 0.5;
-        let home = |i: usize| first + Self::PITCH * i as f32;
-        let nearest =
-            |x: f32| ((x - first) / Self::PITCH).round().clamp(0.0, (n - 1) as f32) as usize;
-
-        let before = (*self.selected).min(n - 1);
-        let mut now = before;
-        let mut t = Thumb::load(ui.ctx, id, home(before));
-        let dragged = t.drag(&r, bar.min.x, (home(0), home(n - 1)), 10.0);
-        if r.released {
-            let tapped = r.pointer.filter(|_| pulled(ui, &r) <= TAP);
-            now = nearest(tapped.map_or(t.position(), |p| p.x - bar.min.x));
-        }
-        now = arrows(ui, r.focused, now, n);
-        now = asked_for(ui, id, n).unwrap_or(now);
-        *self.selected = now;
-        r.changed = now != before;
-        if r.changed && t.lift() < 0.3 {
-            t.hop();
-        }
-        let motion = if dragged.is_some() && !r.pressed {
-            Motion::new(0.12, 0.94)
-        } else {
-            Motion::new(0.30, 0.90)
-        };
-        let goal = Goal {
-            target: dragged.unwrap_or(home(now)),
-            follow: motion,
-            raised: r.held,
-            rest: Self::PILL,
-            lifted: Self::BLOB,
-            flex: Flex::BLOB.liquid(ui.ctx.theme.blob.liquidity),
-        };
-        let calm = ui.ctx.theme.reduce_motion;
-        t.step(&goal, calm, ui.ctx.dt());
-        let lift = t.lift().clamp(0.0, 1.0);
-
-        // The whole bar gives a little under the finger.
-        let held = if r.held { 1.0 } else { 0.0 };
-        let motion = ui.ctx.motion(Motion::new(0.30, 0.74));
-        let give = follow(ui.ctx, id.with("give"), 0.0, held, motion, Spring::PRECISION).max(0.0);
-        let grow = if calm { 0.0 } else { give };
-        let grow = vec2(1.0 + 0.040 * grow, 1.0 + 0.030 * grow);
-        let center = bar.center();
-        let body =
-            Rect::from_center_size(center, vec2(bar.width() * grow.x, bar.height() * grow.y));
-        let x_of = |x: f32| center.x + (bar.min.x + x - center.x) * grow.x;
-
-        let motion = Motion::new(if r.held { 0.16 } else { 0.5 }, 1.0);
-        let light = follow(ui.ctx, id.with("glow"), 0.0, held, motion, Spring::PRECISION);
-        let spot_id = id.with("spot");
-        let mut spot = ui.ctx.try_get(spot_id).unwrap_or(center);
-        if let Some(p) = r.pointer.filter(|_| r.held) {
-            spot = body.clamp(p);
-            ui.ctx.set(spot_id, spot);
-        }
-        let glow = |strength: f32| (light > 0.003).then_some((spot, light * strength));
-
-        // The darkness of the last frame is close enough for the light.
-        let dark_id = id.with("darkness");
-        let last: f32 = ui.ctx.try_get(dark_id).unwrap_or(ui.surface.darkness);
-        let mut g = glass(body, Corners::Capsule, ui.ctx.theme.regular);
-        g.brightness = 0.03 * give;
-        g.glow = glow(mix(0.5, 0.2, last));
-        ui.surface = ui.glass(id, g, true);
-        let (dark, ink) = (ui.surface.darkness, ui.surface.text());
-        ui.ctx.set(dark_id, dark);
-
-        let ppp = ui.ctx.pixels_per_point();
-        let at = Rect::from_center_size(vec2(x_of(t.position()), center.y), t.size);
-        let at = if t.resting { at.snap(ppp) } else { at };
-        let blob = Outline::stretched_capsule(at, t.base, mix(2.18, 2.3, lift));
-        let theme = &ui.ctx.theme;
-        let veil =
-            if theme.reduce_transparency { 1.0 } else { 0.75 * theme.glass_tint.clamp(0.0, 1.0) };
-        let accent = theme.accent.lerp(Color::WHITE, if dark > 0.5 { 0.15 } else { 0.0 });
-        let lens = Material {
-            refraction: theme.blob.refraction * (1.0 - 0.55 * veil),
-            pinch: theme.blob.pinch * (1.0 - 0.6 * veil),
-            dispersion: theme.blob.dispersion * (1.0 - 0.7 * veil),
-            inner_glow: theme.blob.inner_glow + 0.10 * veil,
-            ..theme.blob
-        };
-        let warp = Material {
-            refraction: theme.blob_labels.refraction * (1.0 - 0.55 * veil),
-            dispersion: theme.blob_labels.dispersion * (1.0 - 0.7 * veil),
-            ..theme.blob_labels
-        };
-
-        let shade = Color::BLACK.alpha(mix(0.09, 0.50, dark) * (1.0 - 1.5 * lift).max(0.0));
-        let milk = Color::WHITE.lerp(Color::gray(0.30), dark).alpha(0.85 * veil * lift);
-        let mut painter = ui.painter();
-        painter.fill_outline(blob, shade);
-        painter.fill_outline(blob, milk);
-
-        let style = semibold(10.5);
-        let labels: Vec<_> =
-            self.tabs.iter().map(|(_, l)| ui.layout_text(l.as_ref(), &style, None)).collect();
-        let items = |mut painter: Painter, color: Color, k: f32| {
-            for (i, ((icon, _), label)) in self.tabs.iter().zip(&labels).enumerate() {
-                let c = vec2(x_of(home(i)), center.y);
-                painter.icon(c - vec2(0.0, 7.5 * k), 23.0 * k, *icon, color);
-                let row = Rect::from_center_size(c + vec2(0.0, 14.5 * k), Vec2::ZERO);
-                painter.text_centered(row, label, color, k);
-            }
-        };
-        items(ui.painter().outside(blob), ink, 1.0);
-        let piece = |material: Material| {
-            let mut g = Glass::new(blob, material);
-            (g.darkness, g.presence, g.highlight_angle) = (dark, lift, t.angle);
-            g
-        };
-        let mut lens = piece(lens);
-        lens.glow = glow(mix(0.45, 0.12, dark));
-        ui.painter().glass(lens);
-        items(ui.painter().inside(blob), accent, 1.0 + 0.18 * lift);
-        // Labels bend over the bar only. Where the drop stands proud, the lens is alone.
-        let over = Mask {
-            outline: Outline::new(body.shrink(3.5), Corners::Capsule),
-            feather: Insets::all(6.0),
-            outside: false,
-        };
-        ui.painter().masked(over).glass(piece(warp));
-        ui.focus_ring(id, body, Corners::Capsule);
-        t.save(ui.ctx, id);
-        for (i, (_, label)) in self.tabs.iter().enumerate() {
-            let cell = Rect::from_center_size(vec2(bar.min.x + home(i), center.y), Self::PILL);
-            let node = || AccessNode::new(id.with(i), Role::Tab, cell, label.as_ref());
             ui.describe(|| node().selected(i == now));
         }
         r

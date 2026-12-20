@@ -89,14 +89,22 @@ impl Default for Greenhouse {
 impl Program for Greenhouse {
     fn setup(&mut self, ctx: &mut Context) {
         ctx.clear = Color::hex(0xE6EDE2);
+        for plant in &mut self.plants {
+            plant.image = Some(ctx.new_image());
+        }
+        self.images_lost(ctx);
+    }
+
+    /// Paints the pictures, at the start and when the graphics card has lost them.
+    fn images_lost(&mut self, ctx: &mut Context) {
         // All at once, so the window does not wait for five pictures in a row.
         let pictures = std::thread::scope(|scope| {
             let all: Vec<_> =
                 self.plants.iter().map(|p| scope.spawn(|| p.portrait.paint())).collect();
             all.into_iter().map(|picture| picture.join().unwrap_or_default()).collect::<Vec<_>>()
         });
-        for (plant, picture) in self.plants.iter_mut().zip(pictures) {
-            plant.image = ctx.add_image(SIDE as u32, SIDE as u32, picture);
+        for (image, picture) in self.plants.iter().filter_map(|p| p.image).zip(pictures) {
+            ctx.update_image(image, SIDE as u32, SIDE as u32, picture);
         }
     }
 

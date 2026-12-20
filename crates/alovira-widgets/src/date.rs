@@ -24,6 +24,10 @@ impl Date {
     /// Last day.
     pub const MAX: Self = Self { year: 9999, month: 12, day: 31 };
 
+    fn first_of_month(self) -> Self {
+        Self { day: 1, ..self }
+    }
+
     /// A day, or `None` when there is no such one. January is 1.
     pub fn new(year: i32, month: u8, day: u8) -> Option<Self> {
         let exists = (1..=9999).contains(&year)
@@ -230,6 +234,27 @@ pub struct DatePicker<'a> {
     from_sunday: bool,
 }
 
+/// Size of a day in the calendar.
+const CELL: Vec2 = vec2(39.0, 36.0);
+
+/// The day that the arrow and page keys lead to.
+fn moved_by_keys(ui: &mut Ui, mut date: Date) -> Date {
+    let keys = [
+        (Key::Left, -1, 0),
+        (Key::Right, 1, 0),
+        (Key::Up, -7, 0),
+        (Key::Down, 7, 0),
+        (Key::PageUp, 0, -1),
+        (Key::PageDown, 0, 1),
+    ];
+    for (key, days, months) in keys {
+        while ui.ctx.input.take_key(key) {
+            date = date.add_days(days).add_months(months);
+        }
+    }
+    date
+}
+
 /// The month that is shown, by its first day.
 #[derive(Clone, Copy)]
 struct Page {
@@ -290,40 +315,45 @@ impl<'a> DatePicker<'a> {
     }
 
     fn calendar(&self, ui: &mut Ui, id: Id, date: Date) -> Option<Date> {
-        const CELL: Vec2 = vec2(39.0, 36.0);
         let frame = ui.ctx.frame();
-        let first = |d: Date| Date { day: 1, ..d };
-        let mut page = ui.ctx.try_get::<Page>(id).filter(|p| p.seen + 1 >= frame);
-        let mut page = *page.get_or_insert(Page { month: first(date), seen: frame });
-        page.seen = frame;
+        let page = ui.ctx.try_get::<Page>(id).filter(|p| p.seen + 1 >= frame);
+        let mut month = page.map_or(date.first_of_month(), |p| p.month);
 
-        let mut now = date;
-        let keys = [
-            (Key::Left, -1, 0),
-            (Key::Right, 1, 0),
-            (Key::Up, -7, 0),
-            (Key::Down, 7, 0),
-            (Key::PageUp, 0, -1),
-            (Key::PageDown, 0, 1),
-        ];
-        for (key, days, months) in keys {
-            while ui.ctx.input.take_key(key) {
-                now = now.add_days(days).add_months(months);
-            }
-        }
-        if now != date {
-            now = self.fit(now);
-            page.month = first(now);
+        let moved = moved_by_keys(ui, date);
+        let now = if moved == date { date } else { self.fit(moved) };
+        if moved != date {
+            month = now.first_of_month();
         }
         if ui.ctx.input.take_key(Key::Enter) {
             close_shown(ui);
         }
 
+        self.draw_head(ui, id, &mut month);
+        let left = ui.cursor().x + (ui.available_width() - 7.0 * CELL.x) * 0.5;
+        self.draw_weekdays(ui, left);
+        let area = ui.allocate(vec2(ui.available_width(), 6.0 * CELL.y));
+        let blank = (i64::from(month.weekday()) + i64::from(self.from_sunday)) % 7;
+        let mut picked = (now != date).then_some(now);
+        for n in 0..i64::from(days_in(month.year, month.month)) {
+            let d = Date { day: n as u8 + 1, ..month };
+            let (column, line) = ((n + blank) % 7, (n + blank) / 7);
+            let min = vec2(left + column as f32 * CELL.x, area.min.y + line as f32 * CELL.y);
+            if self.day(ui, id, d, Rect::from_min_size(min, CELL), d == now) {
+                picked = Some(d);
+                close_shown(ui);
+            }
+        }
+        ui.ctx.set(id, Page { month, seen: frame });
+        picked
+    }
+
+    /// The name of the month between two buttons that turn the page.
+    fn draw_head(&self, ui: &mut Ui, id: Id, month: &mut Date) {
         let head = ui.allocate(vec2(ui.available_width(), 38.0));
-        let year = page.month.year + self.names.year_offset;
-        let title = format!("{} {year}", self.names.months[usize::from(page.month.month) - 1]);
+        let year = month.year + self.names.year_offset;
+        let title = format!("{} {year}", self.names.months[usize::from(month.month) - 1]);
         let title = ui.layout_text(&title, &semibold(15.0), None);
-        let (ink, soft, faint) = (ui.surface.text(), ui.surface.secondary(), ui.surface.tertiary());
+        let ink = ui.surface.text();
         ui.painter().text_centered(head, &title, ink, 1.0);
         let y = head.center().y;
         let sides = [
@@ -332,67 +362,53 @@ impl<'a> DatePicker<'a> {
         ];
         for (x, icon, step, name) in sides {
             if corner_button(ui, id.with(step), vec2(x, y), icon, name).clicked {
-                page.month = first(page.month.add_months(step));
+                *month = month.add_months(step).first_of_month();
                 ui.ctx.request_repaint();
             }
         }
+    }
 
-        let left = ui.cursor().x + (ui.available_width() - 7.0 * CELL.x) * 0.5;
-        let days = ui.allocate(vec2(ui.available_width(), 24.0));
-        let small = ui.ctx.theme.caption();
+    fn draw_weekdays(&self, ui: &mut Ui, left: f32) {
+        let row = ui.allocate(vec2(ui.available_width(), 24.0));
+        let (small, soft) = (ui.ctx.theme.caption(), ui.surface.secondary());
         let shift = usize::from(self.from_sunday) * 6;
         for i in 0..7 {
             let name = ui.layout_text(self.names.weekdays[(i + shift) % 7], &small, None);
-            let place = Rect::from_min_size(
-                vec2(left + i as f32 * CELL.x, days.min.y),
-                vec2(CELL.x, days.height()),
-            );
+            let min = vec2(left + i as f32 * CELL.x, row.min.y);
+            let place = Rect::from_min_size(min, vec2(CELL.x, row.height()));
             ui.painter().text_centered(place, &name, soft, 1.0);
         }
+    }
 
-        let area = ui.allocate(vec2(ui.available_width(), 6.0 * CELL.y));
-        let blank = (i64::from(page.month.weekday()) + i64::from(self.from_sunday)) % 7;
-        let mut picked = (now != date).then_some(now);
-        let accent = ui.ctx.theme.accent;
-        for n in 0..i64::from(days_in(page.month.year, page.month.month)) {
-            let d = Date { day: n as u8 + 1, ..page.month };
-            let (column, line) = ((n + blank) % 7, (n + blank) / 7);
-            let min = vec2(left + column as f32 * CELL.x, area.min.y + line as f32 * CELL.y);
-            let cell = Rect::from_min_size(min, CELL);
-            let day_id = id.with(("day", d));
-            let allowed = self.range.contains(&d);
-            let sense = if allowed { Sense::Click } else { Sense::Hover };
-            let r = ui.interact(day_id, cell, sense);
-            if r.clicked {
-                picked = Some(d);
-                close_shown(ui);
-            }
-            let disc = Rect::from_center_size(cell.center(), Vec2::splat(33.0));
-            let hover = fade(ui.ctx, day_id.with("hover"), r.hovered && allowed);
-            if r.hovered && allowed {
-                ui.ctx.set_cursor(Cursor::Hand);
-            }
-            let chosen = d == now;
-            let (style, color) = match (chosen, allowed) {
-                (true, _) => (semibold(14.0), Color::WHITE),
-                (_, true) => (medium(14.0), ink),
-                (_, false) => (medium(14.0), faint),
-            };
-            let number = ui.layout_text(&d.day.to_string(), &style, None);
-            let fill = if chosen { accent } else { ui.surface.fill().fade(hover) };
-            let mut painter = ui.painter();
-            painter.fill(disc, Corners::Capsule, fill);
-            if self.today == Some(d) && !chosen {
-                painter.stroke(disc.shrink(1.0), Corners::Capsule, 1.5, accent);
-            }
-            painter.text_centered(disc, &number, color, 1.0);
-            ui.describe(|| {
-                let name = self.names.say(d, &self.names.months);
-                AccessNode::new(day_id, Role::Button, cell, name).selected(chosen)
-            });
+    /// Shows one day. Returns whether it was clicked.
+    fn day(&self, ui: &mut Ui, id: Id, d: Date, cell: Rect, chosen: bool) -> bool {
+        let id = id.with(("day", d));
+        let allowed = self.range.contains(&d);
+        let r = ui.interact(id, cell, if allowed { Sense::Click } else { Sense::Hover });
+        let disc = Rect::from_center_size(cell.center(), Vec2::splat(33.0));
+        let hover = fade(ui.ctx, id.with("hover"), r.hovered && allowed);
+        if r.hovered && allowed {
+            ui.ctx.set_cursor(Cursor::Hand);
         }
-        ui.ctx.set(id, page);
-        picked
+        let (style, color) = match (chosen, allowed) {
+            (true, _) => (semibold(14.0), Color::WHITE),
+            (_, true) => (medium(14.0), ui.surface.text()),
+            (_, false) => (medium(14.0), ui.surface.tertiary()),
+        };
+        let number = ui.layout_text(&d.day.to_string(), &style, None);
+        let accent = ui.ctx.theme.accent;
+        let fill = if chosen { accent } else { ui.surface.fill().fade(hover) };
+        let mut painter = ui.painter();
+        painter.fill(disc, Corners::Capsule, fill);
+        if self.today == Some(d) && !chosen {
+            painter.stroke(disc.shrink(1.0), Corners::Capsule, 1.5, accent);
+        }
+        painter.text_centered(disc, &number, color, 1.0);
+        ui.describe(|| {
+            let name = self.names.say(d, &self.names.months);
+            AccessNode::new(id, Role::Button, cell, name).selected(chosen)
+        });
+        r.clicked
     }
 
     fn fit(&self, d: Date) -> Date {

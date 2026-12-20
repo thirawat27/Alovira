@@ -126,11 +126,27 @@ pub fn cursor_icon(cursor: Cursor) -> CursorIcon {
 }
 
 /// The clipboard, opened when it is first needed.
-pub fn clipboard(slot: &mut Option<arboard::Clipboard>) -> Option<&mut arboard::Clipboard> {
-    if slot.is_none() {
-        *slot = arboard::Clipboard::new().ok();
+#[derive(Default)]
+pub struct Clipboard(Option<arboard::Clipboard>);
+
+impl Clipboard {
+    fn open(&mut self) -> Option<&mut arboard::Clipboard> {
+        if self.0.is_none() {
+            self.0 = arboard::Clipboard::new().ok();
+        }
+        self.0.as_mut()
     }
-    slot.as_mut()
+
+    pub fn copy(&mut self, text: String) {
+        if let Some(c) = self.open() {
+            // Another program may hold the clipboard. There is nobody to tell.
+            _ = c.set_text(text);
+        }
+    }
+
+    pub fn text(&mut self) -> Option<String> {
+        self.open()?.get_text().ok()
+    }
 }
 
 /// Opens web addresses only: the text may come from outside of the program.

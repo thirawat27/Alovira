@@ -5,7 +5,7 @@ use std::ops::RangeInclusive;
 
 use alovira_core::access::{AccessNode, Role};
 use alovira_core::input::Key;
-use alovira_core::{Corners, Cursor, Id, Motion, Sense, Ui, Vec2, rect};
+use alovira_core::{Corners, Cursor, Id, Motion, Rect, Response, Sense, Ui, Vec2, rect};
 
 use crate::util::{fade, mix};
 
@@ -96,113 +96,155 @@ impl<'a> Split<'a> {
 
     /// Shows both panes in all the space that is left. `content` runs for each pane that can be
     /// seen. Returns whether the size changed, or the pane closed.
-    pub fn show(self, ui: &mut Ui, mut content: impl FnMut(&mut Ui, Pane)) -> bool {
+    pub fn show(mut self, ui: &mut Ui, mut content: impl FnMut(&mut Ui, Pane)) -> bool {
         let id = ui.name(("split", self.name));
         let area = ui.allocate(ui.available().size());
-        let along = |v: Vec2| if self.stacked { v.y } else { v.x };
-        let total = along(area.size());
+        let frame = Frame { area, stacked: self.stacked, sized: self.sized };
+        let total = frame.along(area.size());
         let (low, high) = (*self.range.start(), *self.range.end());
         // A small window wins over the range.
         let high = high.min(total - Self::REST).max(low).min(total.max(0.0));
         let low = low.clamp(0.0, high);
         let own = if self.size.is_finite() { *self.size } else { low };
-        let mut shown = own.clamp(low, high);
-        let mut s = ui.ctx.try_get(id).unwrap_or(State { first_size: own, grab: 0.0 });
+        let before = own.clamp(low, high);
         let was_open = self.open.as_ref().is_none_or(|o| **o);
         let goal = if was_open { 1.0 } else { 0.0 };
         let t = ui.ctx.animate(id.with("open"), goal, Motion::new(0.34, 1.0)).clamp(0.0, 1.0);
 
-        // Place of the line for a size, and the other way round.
-        let turn = |v: f32| if self.sized == Pane::First { v } else { total - v };
-        let strip = |from: f32, to: f32| {
-            if self.stacked {
-                rect(area.min.x, area.min.y + from, area.width(), to - from)
-            } else {
-                rect(area.min.x + from, area.min.y, to - from, area.height())
-            }
-        };
         let line_id = id.with("line");
-        let (mut is_open, mut moved, mut strong) = (was_open, false, false);
-        let middle = turn(shown * t);
+        let mut s = ui.ctx.try_get(id).unwrap_or(State { first_size: own, grab: 0.0 });
+        let (mut shown, mut is_open, mut strong) = (before, was_open, false);
         if t > 0.0 {
-            let r = ui.interact(line_id, strip(middle - 5.0, middle + 5.0), Sense::Drag);
+            let middle = frame.turn(before * t);
+            let r = ui.interact(line_id, frame.strip(middle - REACH, middle + REACH), Sense::Drag);
             ui.focusable(&r);
             strong = r.hovered || r.held || ui.ctx.shows_focus(line_id);
-            let mut wanted = shown;
-            if let Some(p) = r.pointer.filter(|_| r.held) {
-                let p = along(p - area.min);
-                if r.pressed {
-                    s.grab = p - middle;
-                } else if was_open {
-                    wanted = turn(p - s.grab);
-                    is_open = self.open.is_none() || wanted > low * 0.5;
-                }
-            }
-            if r.double_clicked {
-                wanted = s.first_size;
-            }
-            if r.focused {
-                let keys = match self.stacked {
-                    true => [(Key::Up, -16.0), (Key::Down, 16.0)],
-                    false => [(Key::Left, -16.0), (Key::Right, 16.0)],
-                };
-                for (key, by) in keys {
-                    while ui.ctx.input.take_key(key) {
-                        wanted = turn(turn(wanted) + by);
-                    }
-                }
-            }
-            let wanted = wanted.clamp(low, high);
-            if is_open && (wanted - shown).abs() > 0.01 {
-                (shown, moved) = (wanted, true);
+            let dragged = frame.drag(&mut s, &r, middle).filter(|_| was_open);
+            is_open = was_open && (self.open.is_none() || dragged.is_none_or(|w| w > low * 0.5));
+            let wanted = if r.double_clicked { s.first_size } else { dragged.unwrap_or(before) };
+            let wanted = frame.use_keys(ui, &r, wanted).clamp(low, high);
+            if is_open && (wanted - before).abs() > 0.01 {
+                shown = wanted;
                 *self.size = wanted;
                 ui.ctx.request_repaint();
             }
         }
         let closed = was_open && !is_open;
-        if let Some(open) = self.open.filter(|_| closed) {
-            *open = false;
+        if let Some(open) = self.open.as_mut().filter(|_| closed) {
+            **open = false;
             ui.ctx.request_repaint();
         }
         ui.ctx.set(id, s);
 
         let ppp = ui.ctx.pixels_per_point();
-        let edge = (turn(shown * t) * ppp).round() / ppp;
-        for (pane, seen) in [(Pane::First, strip(0.0, edge)), (Pane::Second, strip(edge, total))] {
-            if seen.is_empty() {
-                continue;
+        let edge = (frame.turn(shown * t) * ppp).round() / ppp;
+        for pane in [Pane::First, Pane::Second] {
+            let (seen, whole) = frame.places(pane, edge, shown);
+            if !seen.is_empty() {
+                ui.clipped(seen, |ui| ui.at(id.with(pane), whole, |ui| content(ui, pane)));
             }
-            // A pane that slides in or out keeps its size, so nothing in it is laid out anew.
-            let whole = match (pane == self.sized, pane) {
-                (false, _) => seen,
-                (true, Pane::First) => strip(edge - shown, edge),
-                (true, Pane::Second) => strip(edge, edge + shown),
-            };
-            ui.clipped(seen, |ui| ui.at(id.with(pane), whole, |ui| content(ui, pane)));
         }
-        if t <= 0.0 {
-            return moved || closed;
-        }
-
-        // Once more above the panes, or their content would cover half of the line.
-        let place = strip(edge - 5.0, edge + 5.0);
-        ui.interact(line_id, place, Sense::Hover);
-        if strong {
-            ui.ctx.set_cursor(match self.stacked {
-                true => Cursor::ResizeVertical,
-                false => Cursor::ResizeHorizontal,
+        if t > 0.0 {
+            let place = frame.strip(edge - REACH, edge + REACH);
+            draw_line(ui, line_id, &frame, edge, (strong, t));
+            ui.describe(|| {
+                let node = AccessNode::new(line_id, Role::Slider, place, "Divider");
+                node.number(shown.into(), low.into(), high.into(), KEY_STEP.into())
             });
         }
-        let strong = fade(ui.ctx, line_id.with("hover"), strong);
-        let half = mix(0.5, 1.5, strong);
-        let line = strip(edge - half, edge + half);
-        let line = if strong > 0.0 { line } else { line.snap(ppp) };
-        let color = ui.surface.separator().lerp(ui.ctx.theme.accent, strong).fade(t);
-        ui.painter().fill(line, Corners::Sharp, color);
-        ui.describe(|| {
-            let node = AccessNode::new(line_id, Role::Slider, place, "Divider");
-            node.number(shown.into(), low.into(), high.into(), 16.0)
-        });
-        moved || closed
+        shown != before || closed
     }
+}
+
+/// Distance from the line at which the pointer takes hold of it.
+const REACH: f32 = 5.0;
+
+/// How far an arrow key moves the line.
+const KEY_STEP: f32 = 16.0;
+
+/// The space of both panes, and how they share it.
+struct Frame {
+    area: Rect,
+    stacked: bool,
+    sized: Pane,
+}
+
+impl Frame {
+    /// The part of a vector along which the panes follow each other.
+    fn along(&self, v: Vec2) -> f32 {
+        if self.stacked { v.y } else { v.x }
+    }
+
+    /// Place of the line for a size, and the other way round.
+    fn turn(&self, v: f32) -> f32 {
+        if self.sized == Pane::First { v } else { self.along(self.area.size()) - v }
+    }
+
+    /// The space from one distance to another, all the way across.
+    fn strip(&self, from: f32, to: f32) -> Rect {
+        let area = self.area;
+        if self.stacked {
+            rect(area.min.x, area.min.y + from, area.width(), to - from)
+        } else {
+            rect(area.min.x + from, area.min.y, to - from, area.height())
+        }
+    }
+
+    /// What can be seen of a pane, and its whole place. A pane that slides in or out keeps its
+    /// size, so nothing in it is laid out anew.
+    fn places(&self, pane: Pane, edge: f32, size: f32) -> (Rect, Rect) {
+        let total = self.along(self.area.size());
+        let seen = match pane {
+            Pane::First => self.strip(0.0, edge),
+            Pane::Second => self.strip(edge, total),
+        };
+        let whole = match (pane == self.sized, pane) {
+            (false, _) => seen,
+            (true, Pane::First) => self.strip(edge - size, edge),
+            (true, Pane::Second) => self.strip(edge, edge + size),
+        };
+        (seen, whole)
+    }
+
+    /// The size that the pointer asks for while it holds the line at `middle`.
+    fn drag(&self, s: &mut State, r: &Response, middle: f32) -> Option<f32> {
+        let p = self.along(r.pointer.filter(|_| r.held)? - self.area.min);
+        if r.pressed {
+            s.grab = p - middle;
+            return None;
+        }
+        Some(self.turn(p - s.grab))
+    }
+
+    /// Moves the line with the arrow keys.
+    fn use_keys(&self, ui: &mut Ui, r: &Response, mut size: f32) -> f32 {
+        if !r.focused {
+            return size;
+        }
+        let (back, on) = if self.stacked { (Key::Up, Key::Down) } else { (Key::Left, Key::Right) };
+        for (key, by) in [(back, -KEY_STEP), (on, KEY_STEP)] {
+            while ui.ctx.input.take_key(key) {
+                size = self.turn(self.turn(size) + by);
+            }
+        }
+        size
+    }
+}
+
+/// Draws the line between the panes, and keeps the pointer to itself there: once more above the
+/// panes, or their content would cover half of the line.
+fn draw_line(ui: &mut Ui, id: Id, frame: &Frame, edge: f32, (strong, seen): (bool, f32)) {
+    ui.interact(id, frame.strip(edge - REACH, edge + REACH), Sense::Hover);
+    if strong {
+        ui.ctx.set_cursor(match frame.stacked {
+            true => Cursor::ResizeVertical,
+            false => Cursor::ResizeHorizontal,
+        });
+    }
+    let strong = fade(ui.ctx, id.with("hover"), strong);
+    let half = mix(0.5, 1.5, strong);
+    let line = frame.strip(edge - half, edge + half);
+    let line = if strong > 0.0 { line } else { line.snap(ui.ctx.pixels_per_point()) };
+    let color = ui.surface.separator().lerp(ui.ctx.theme.accent, strong).fade(seen);
+    ui.painter().fill(line, Corners::Sharp, color);
 }

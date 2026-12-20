@@ -1,0 +1,227 @@
+//! A floating bar of tabs.
+
+use alovira_core::access::{AccessNode, Role};
+use alovira_core::{
+    Color, Corners, Cursor, Glass, Icon, Id, Insets, Mask, Material, Motion, Order, Outline,
+    Painter, Rect, Response, Sense, Spring, Surface, Ui, Vec2, vec2,
+};
+
+use crate::choice::{Release, choose, let_go};
+use crate::thumb::{Flex, Goal, Thumb};
+use crate::util::{follow, glass, mix, semibold};
+
+/// A floating bar of tabs. The selection lifts into a drop of clear glass while it is held or
+/// on its way.
+#[must_use = "it only appears with `show`"]
+pub struct TabBar<'a, S> {
+    selected: &'a mut usize,
+    tabs: &'a [(Icon, S)],
+    center: Option<Vec2>,
+    id: Id,
+}
+
+impl<'a, S: AsRef<str>> TabBar<'a, S> {
+    const PITCH: f32 = 77.0;
+    const PILL: Vec2 = vec2(86.0, 54.0);
+    const BLOB: Vec2 = vec2(112.0, 77.0);
+    const PADDING: f32 = 4.0;
+
+    /// A bar with these tabs, of which the one at `selected` is open.
+    pub fn new(selected: &'a mut usize, tabs: &'a [(Icon, S)]) -> Self {
+        Self { selected, tabs, center: None, id: Id::new("tab bar") }
+    }
+
+    /// Where the middle of the bar is. Otherwise it floats at the bottom of the region.
+    pub fn center(mut self, center: Vec2) -> Self {
+        self.center = Some(center);
+        self
+    }
+
+    /// Tells several bars in one window apart.
+    pub fn id(mut self, id: impl std::hash::Hash) -> Self {
+        self.id = Id::new("tab bar").with(id);
+        self
+    }
+
+    /// Shows the bar above the content. The response tells whether another tab was chosen.
+    pub fn show(self, ui: &mut Ui) -> Response {
+        let n = self.tabs.len().max(1);
+        let size = vec2(
+            Self::PITCH * (n - 1) as f32 + Self::PILL.x + 2.0 * Self::PADDING,
+            Self::PILL.y + 2.0 * Self::PADDING,
+        );
+        let area = ui.area();
+        let below = vec2(area.center().x, area.max.y - 30.0 - size.y * 0.5);
+        let center = self.center.unwrap_or(below);
+        let bar = Rect::from_center_size(center, size).snap(ui.ctx.pixels_per_point());
+        let surface = Surface::glass(if ui.ctx.theme.dark { 1.0 } else { 0.0 });
+        ui.layer(Order::Bar, self.id, bar, surface, |ui| self.draw(ui, bar, n)).inner
+    }
+
+    /// Center of a tab, from the left end of the bar.
+    fn home(i: usize) -> f32 {
+        Self::PADDING + Self::PILL.x * 0.5 + Self::PITCH * i as f32
+    }
+
+    /// The tab that is closest, of `n`.
+    fn nearest(x: f32, n: usize) -> usize {
+        ((x - Self::home(0)) / Self::PITCH).round().clamp(0.0, (n - 1) as f32) as usize
+    }
+
+    fn draw(self, ui: &mut Ui, bar: Rect, n: usize) -> Response {
+        let id = self.id;
+        let mut r = ui.interact(id, bar, Sense::Drag);
+        ui.focusable(&r);
+        if r.hovered {
+            ui.ctx.set_cursor(Cursor::Hand);
+        }
+        let before = (*self.selected).min(n - 1);
+        let mut t = Thumb::load(ui.ctx, id, Self::home(before));
+        let dragged = t.drag(&r, bar.min.x, (Self::home(0), Self::home(n - 1)), 10.0);
+        let now = match let_go(ui, &r) {
+            Some(Release::Drag) => Self::nearest(t.position(), n),
+            Some(Release::Tap) => {
+                Self::nearest(r.pointer.map_or(t.position(), |p| p.x - bar.min.x), n)
+            }
+            None => before,
+        };
+        let now = choose(ui, &mut r, (before, now), n, &mut t);
+        *self.selected = now;
+        let follow = if dragged.is_some() && !r.pressed {
+            Motion::new(0.12, 0.94)
+        } else {
+            Motion::new(0.30, 0.90)
+        };
+        let goal = Goal {
+            target: dragged.unwrap_or(Self::home(now)),
+            follow,
+            raised: r.held,
+            rest: Self::PILL,
+            lifted: Self::BLOB,
+            flex: Flex::BLOB.liquid(ui.ctx.theme.blob.liquidity),
+        };
+        t.step(&goal, ui.ctx.theme.reduce_motion, ui.ctx.dt());
+
+        let body = draw_bar(ui, &r, bar);
+        self.draw_tabs(ui, &t, bar, &body);
+        ui.focus_ring(id, body.rect, Corners::Capsule);
+        t.save(ui.ctx, id);
+        for (i, (_, label)) in self.tabs.iter().enumerate() {
+            let center = vec2(bar.min.x + Self::home(i), bar.center().y);
+            let cell = Rect::from_center_size(center, Self::PILL);
+            let node = || AccessNode::new(id.with(i), Role::Tab, cell, label.as_ref());
+            ui.describe(|| node().selected(i == now));
+        }
+        r
+    }
+
+    /// Draws the tabs with the drop of glass over the chosen one.
+    fn draw_tabs(&self, ui: &mut Ui, t: &Thumb, bar: Rect, body: &Body) {
+        let (dark, ink) = (ui.surface.darkness, ui.surface.text());
+        let lift = t.lift().clamp(0.0, 1.0);
+        let center = bar.center();
+        let x_of = |x: f32| center.x + (bar.min.x + x - center.x) * body.stretch;
+        let at = Rect::from_center_size(vec2(x_of(t.position()), center.y), t.size);
+        let at = if t.resting { at.snap(ui.ctx.pixels_per_point()) } else { at };
+        let blob = Outline::stretched_capsule(at, t.base, mix(2.18, 2.3, lift));
+        let theme = &ui.ctx.theme;
+        let veil =
+            if theme.reduce_transparency { 1.0 } else { 0.75 * theme.glass_tint.clamp(0.0, 1.0) };
+        let accent = theme.accent.lerp(Color::WHITE, if dark > 0.5 { 0.15 } else { 0.0 });
+        let lens = Material {
+            refraction: theme.blob.refraction * (1.0 - 0.55 * veil),
+            pinch: theme.blob.pinch * (1.0 - 0.6 * veil),
+            dispersion: theme.blob.dispersion * (1.0 - 0.7 * veil),
+            inner_glow: theme.blob.inner_glow + 0.10 * veil,
+            ..theme.blob
+        };
+        let warp = Material {
+            refraction: theme.blob_labels.refraction * (1.0 - 0.55 * veil),
+            dispersion: theme.blob_labels.dispersion * (1.0 - 0.7 * veil),
+            ..theme.blob_labels
+        };
+
+        let shade = Color::BLACK.alpha(mix(0.09, 0.50, dark) * (1.0 - 1.5 * lift).max(0.0));
+        let milk = Color::WHITE.lerp(Color::gray(0.30), dark).alpha(0.85 * veil * lift);
+        let mut painter = ui.painter();
+        painter.fill_outline(blob, shade);
+        painter.fill_outline(blob, milk);
+
+        let style = semibold(10.5);
+        let labels: Vec<_> =
+            self.tabs.iter().map(|(_, l)| ui.layout_text(l.as_ref(), &style, None)).collect();
+        let items = |mut painter: Painter, color: Color, k: f32| {
+            for (i, ((icon, _), label)) in self.tabs.iter().zip(&labels).enumerate() {
+                let c = vec2(x_of(Self::home(i)), center.y);
+                painter.icon(c - vec2(0.0, 7.5 * k), 23.0 * k, *icon, color);
+                let row = Rect::from_center_size(c + vec2(0.0, 14.5 * k), Vec2::ZERO);
+                painter.text_centered(row, label, color, k);
+            }
+        };
+        items(ui.painter().outside(blob), ink, 1.0);
+        let piece = |material: Material| {
+            let mut g = Glass::new(blob, material);
+            (g.darkness, g.presence, g.highlight_angle) = (dark, lift, t.angle);
+            g
+        };
+        let mut lens = piece(lens);
+        lens.glow = body.glow(mix(0.45, 0.12, dark));
+        ui.painter().glass(lens);
+        items(ui.painter().inside(blob), accent, 1.0 + 0.18 * lift);
+        // Labels bend over the bar only. Where the drop stands proud, the lens is alone.
+        let over = Mask {
+            outline: Outline::new(body.rect.shrink(3.5), Corners::Capsule),
+            feather: Insets::all(6.0),
+            outside: false,
+        };
+        ui.painter().masked(over).glass(piece(warp));
+    }
+}
+
+/// The bar as it is drawn, which gives a little under the finger.
+struct Body {
+    rect: Rect,
+    /// How much wider it is than at rest.
+    stretch: f32,
+    /// Where the light of the finger is, and how strong.
+    spot: Vec2,
+    light: f32,
+}
+
+impl Body {
+    fn glow(&self, strength: f32) -> Option<(Vec2, f32)> {
+        (self.light > 0.003).then_some((self.spot, self.light * strength))
+    }
+}
+
+/// Draws the glass of the bar, and makes it the surface of the region.
+fn draw_bar(ui: &mut Ui, r: &Response, bar: Rect) -> Body {
+    let id = r.id;
+    let held = if r.held { 1.0 } else { 0.0 };
+    let motion = ui.ctx.motion(Motion::new(0.30, 0.74));
+    let give = follow(ui.ctx, id.with("give"), 0.0, held, motion, Spring::PRECISION).max(0.0);
+    let grow = if ui.ctx.theme.reduce_motion { 0.0 } else { give };
+    let grow = vec2(1.0 + 0.040 * grow, 1.0 + 0.030 * grow);
+    let center = bar.center();
+    let body = Rect::from_center_size(center, vec2(bar.width() * grow.x, bar.height() * grow.y));
+
+    let motion = Motion::new(if r.held { 0.16 } else { 0.5 }, 1.0);
+    let light = follow(ui.ctx, id.with("glow"), 0.0, held, motion, Spring::PRECISION);
+    let spot_id = id.with("spot");
+    let mut spot = ui.ctx.try_get(spot_id).unwrap_or(center);
+    if let Some(p) = r.pointer.filter(|_| r.held) {
+        spot = body.clamp(p);
+        ui.ctx.set(spot_id, spot);
+    }
+    let body = Body { rect: body, stretch: grow.x, spot, light };
+
+    // The darkness of the last frame is close enough for the light.
+    let dark_id = id.with("darkness");
+    let last: f32 = ui.ctx.try_get(dark_id).unwrap_or(ui.surface.darkness);
+    let mut g = glass(body.rect, Corners::Capsule, ui.ctx.theme.regular);
+    g.brightness = 0.03 * give;
+    g.glow = body.glow(mix(0.5, 0.2, last));
+    ui.surface = ui.glass(id, g, true);
+    ui.ctx.set(dark_id, ui.surface.darkness);
+    body
+}

@@ -816,6 +816,9 @@ fn main() -> Result<(), Error> {
   [The showcase](https://github.com/thirawat27/Alovira/blob/main/examples/showcase/build.rs) shows how to link one.
 - `Program::close_requested` may return `false` to keep the window open, for example to ask
   about unsaved work.
+- When the graphics card goes away, for example while its driver is updated, the window opens it
+  again by itself. Images lost their pixels then. Give them back with `Context::update_image` in
+  `Program::images_lost`, or their places stay empty.
 - With several graphics cards, Windows use the one that drives the screen they open on. Pictures
   would have to travel between the cards otherwise, which costs time in every frame.
   `Power::Low` and `Power::High` choose one by its speed.
@@ -899,7 +902,7 @@ cargo run --release -p showcase -- --bench bench.txt
 | A widget loses its state, or two share it | Put it into `ui.keyed(key, …)`, or give a button with a changing label an `.id(…)` |
 | Glass looks flat | It needs something behind it, see [Images](#images) |
 | New data only shows when the mouse moves | Wake the window, see [Background work](#background-work) |
-| The processor is busy while nothing moves | Something asks for frames all the time. Set the environment variable `ALOVIRA_TRACE` to a file name to get one line per frame with its cost, and the input that led to it if there was any |
+| The processor is busy while nothing moves | Something asks for frames all the time. Set the environment variable `ALOVIRA_TRACE` to a file name to get one line per frame with its cost, and the input that led to it if there was any. It also tells when the graphics card was gone |
 
 ## Crates
 

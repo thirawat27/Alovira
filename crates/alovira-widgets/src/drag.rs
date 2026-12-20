@@ -51,108 +51,124 @@ fn draggable<T: 'static>(
     mut content: impl FnMut(&mut Ui),
 ) -> Response {
     let mut s: State = ui.ctx.get(id);
-    let lift = s.lift.value;
-    let seen = match s.phase {
-        Phase::Idle => 1.0,
-        Phase::Dragging if ghost == 0.0 => 0.0,
-        Phase::Pressed | Phase::Dragging => 1.0 - (1.0 - ghost) * lift.clamp(0.0, 1.0),
-        Phase::Landing | Phase::Arrived => 0.0,
-    };
-    let slot = ui.faded(seen, |ui| ui.keyed(id, &mut content)).rect;
+    let slot = ui.faded(s.seen_in_place(ghost), |ui| ui.keyed(id, &mut content)).rect;
     let slot = slot.snap(ui.ctx.pixels_per_point());
     let mut r = ui.interact(id, slot, Sense::Drag);
-    let pointer = r.pointer.unwrap_or(slot.center());
-    let before = s.place;
-
-    if r.pressed {
-        s = State { phase: Phase::Pressed, lift: s.lift, grab: slot.min - pointer, ..s };
-        s.velocity = Vec2::ZERO;
-    }
-    if s.phase == Phase::Pressed {
-        if !r.held {
-            s.phase = Phase::Arrived;
-        } else if pointer.distance(ui.ctx.input.press_origin) > 6.0
-            && ui.ctx.drag_source().is_none()
-        {
-            s.phase = Phase::Dragging;
-            ui.ctx.start_drag(id, payload);
-        }
-    }
-    let mine = ui.ctx.drag_source() == Some(id);
-    if s.phase == Phase::Dragging {
-        if mine && ui.ctx.input.take_key(Key::Escape) {
-            ui.ctx.cancel_drag();
-        }
-        if !r.held || ui.ctx.drag_source() != Some(id) {
-            s.phase = Phase::Landing;
-            let speed = s.velocity.length();
-            let v = s.velocity * (2600.0 / speed.max(2600.0));
-            s.copy = SpringRect::new(s.place);
-            (s.copy.center.x.velocity, s.copy.center.y.velocity) = (v.x, v.y);
-        }
-    }
-
-    let dt = ui.ctx.dt();
-    let mut moving = false;
-    match s.phase {
-        Phase::Pressed | Phase::Dragging => {
-            s.place = Rect::from_min_size(pointer + s.grab, slot.size());
-            if dt > 0.0 && !r.pressed {
-                let v = (s.place.min - before.min) / dt;
-                s.velocity = s.velocity.lerp(v, 0.35);
-            }
-        }
-        Phase::Landing => {
-            let (center, size) = (Motion::new(0.36, 0.84), Motion::new(0.3, 0.9));
-            let (center, size) = (ui.ctx.motion(center), ui.ctx.motion(size));
-            moving |= s.copy.step(slot, center, size, dt);
-            s.place = s.copy.value();
-            if !moving || s.place.center().distance(slot.center()) < 1.0 {
-                s.phase = Phase::Arrived;
-            }
-        }
-        Phase::Arrived | Phase::Idle => {
-            moving |= s.copy.step(slot, Motion::new(0.2, 1.0), Motion::new(0.2, 1.0), dt);
-            s.place = if lift < 0.3 { slot } else { s.copy.value() };
-        }
-    }
-    let up = matches!(s.phase, Phase::Pressed | Phase::Dragging | Phase::Landing);
-    let (goal, motion) =
-        if up { (1.0, Motion::new(0.22, 0.74)) } else { (0.0, Motion::new(0.24, 0.8)) };
-    let motion = ui.ctx.motion(motion);
-    moving |= s.lift.step(goal, motion, dt);
-    if s.phase == Phase::Arrived && s.lift.value < 0.004 && s.lift.velocity.abs() < 0.1 {
-        s = State::default();
-        moving = true;
-    }
-    if moving && s.phase != Phase::Idle {
-        ui.ctx.request_repaint();
-    }
+    s.follow_pointer(ui, &r, payload);
+    s.animate(ui, &r);
     r.changed = s.phase == Phase::Dragging;
     if r.hovered && s.phase != Phase::Dragging {
         ui.ctx.set_cursor(Cursor::Grab);
     }
-
     if s.phase != Phase::Idle {
-        let lift = s.lift.value;
-        let (place, own) = (s.place, ui.surface);
-        ui.layer(Order::Tooltip, Id::new("lifted"), place, Surface::glass(0.0), |ui| {
-            let k = lift.clamp(0.0, 1.2);
-            let mut m = ui.ctx.theme.regular;
-            m.shadow *= 1.0 + 0.6 * k;
-            let mut g = glass(place.expand(10.0 * k), 12.0 + 6.0 * k, m);
-            g.presence = lift.clamp(0.0, 1.0);
-            let plate = ui.glass(id.with("plate"), g, true);
-            let landing = matches!(s.phase, Phase::Landing | Phase::Arrived);
-            let seen = if landing { 1.0 } else { smoothstep(0.0, 0.5, lift) };
-            let surface = if lift > 0.35 { plate } else { own };
-            ui.on_surface(surface, |ui| {
-                ui.faded(seen, |ui| ui.at(id.with("copy"), place, &mut content))
-            });
-        });
+        show_lifted(ui, id, &s, &mut content);
     }
     ui.ctx.set(id, s);
     r
+}
+
+impl State {
+    /// How much of the content is visible in its own place.
+    fn seen_in_place(&self, ghost: f32) -> f32 {
+        match self.phase {
+            Phase::Idle => 1.0,
+            Phase::Dragging if ghost == 0.0 => 0.0,
+            Phase::Pressed | Phase::Dragging => {
+                1.0 - (1.0 - ghost) * self.lift.value.clamp(0.0, 1.0)
+            }
+            Phase::Landing | Phase::Arrived => 0.0,
+        }
+    }
+
+    /// Starts and ends the drag.
+    fn follow_pointer<T: 'static>(&mut self, ui: &mut Ui, r: &Response, payload: T) {
+        let (id, slot) = (r.id, r.rect);
+        let pointer = r.pointer.unwrap_or(slot.center());
+        if r.pressed {
+            self.phase = Phase::Pressed;
+            self.grab = slot.min - pointer;
+            self.velocity = Vec2::ZERO;
+        }
+        if self.phase == Phase::Pressed {
+            let far = pointer.distance(ui.ctx.input.press_origin) > 6.0;
+            if !r.held {
+                self.phase = Phase::Arrived;
+            } else if far && ui.ctx.drag_source().is_none() {
+                self.phase = Phase::Dragging;
+                ui.ctx.start_drag(id, payload);
+            }
+        }
+        if self.phase == Phase::Dragging {
+            if ui.ctx.drag_source() == Some(id) && ui.ctx.input.take_key(Key::Escape) {
+                ui.ctx.cancel_drag();
+            }
+            if !r.held || ui.ctx.drag_source() != Some(id) {
+                self.phase = Phase::Landing;
+                let speed = self.velocity.length();
+                let v = self.velocity * (2600.0 / speed.max(2600.0));
+                self.copy = SpringRect::new(self.place);
+                (self.copy.center.x.velocity, self.copy.center.y.velocity) = (v.x, v.y);
+            }
+        }
+    }
+
+    /// Moves the copy with the pointer, or back to its slot.
+    fn animate(&mut self, ui: &mut Ui, r: &Response) {
+        let (slot, dt) = (r.rect, ui.ctx.dt());
+        let mut moving = false;
+        match self.phase {
+            Phase::Pressed | Phase::Dragging => {
+                let before = self.place;
+                let pointer = r.pointer.unwrap_or(slot.center());
+                self.place = Rect::from_min_size(pointer + self.grab, slot.size());
+                if dt > 0.0 && !r.pressed {
+                    let v = (self.place.min - before.min) / dt;
+                    self.velocity = self.velocity.lerp(v, 0.35);
+                }
+            }
+            Phase::Landing => {
+                let (center, size) = (Motion::new(0.36, 0.84), Motion::new(0.3, 0.9));
+                let (center, size) = (ui.ctx.motion(center), ui.ctx.motion(size));
+                moving |= self.copy.step(slot, center, size, dt);
+                self.place = self.copy.value();
+                if !moving || self.place.center().distance(slot.center()) < 1.0 {
+                    self.phase = Phase::Arrived;
+                }
+            }
+            Phase::Arrived | Phase::Idle => {
+                moving |= self.copy.step(slot, Motion::new(0.2, 1.0), Motion::new(0.2, 1.0), dt);
+                self.place = if self.lift.value < 0.3 { slot } else { self.copy.value() };
+            }
+        }
+        let up = matches!(self.phase, Phase::Pressed | Phase::Dragging | Phase::Landing);
+        let (goal, motion) =
+            if up { (1.0, Motion::new(0.22, 0.74)) } else { (0.0, Motion::new(0.24, 0.8)) };
+        moving |= self.lift.step(goal, ui.ctx.motion(motion), dt);
+        let down = self.lift.value < 0.004 && self.lift.velocity.abs() < 0.1;
+        if self.phase == Phase::Arrived && down {
+            *self = Self::default();
+        }
+        if moving && self.phase != Phase::Idle {
+            ui.ctx.request_repaint();
+        }
+    }
+}
+
+/// Shows the copy that follows the pointer, on a plate of glass.
+fn show_lifted(ui: &mut Ui, id: Id, s: &State, content: &mut impl FnMut(&mut Ui)) {
+    let (lift, place, own) = (s.lift.value, s.place, ui.surface);
+    ui.layer(Order::Tooltip, Id::new("lifted"), place, Surface::glass(0.0), |ui| {
+        let k = lift.clamp(0.0, 1.2);
+        let mut m = ui.ctx.theme.regular;
+        m.shadow *= 1.0 + 0.6 * k;
+        let mut g = glass(place.expand(10.0 * k), 12.0 + 6.0 * k, m);
+        g.presence = lift.clamp(0.0, 1.0);
+        let plate = ui.glass(id.with("plate"), g, true);
+        let landing = matches!(s.phase, Phase::Landing | Phase::Arrived);
+        let seen = if landing { 1.0 } else { smoothstep(0.0, 0.5, lift) };
+        let surface = if lift > 0.35 { plate } else { own };
+        ui.on_surface(surface, |ui| ui.faded(seen, |ui| ui.at(id.with("copy"), place, content)));
+    });
 }
 
 /// Where the lifted copy of a drag source is.

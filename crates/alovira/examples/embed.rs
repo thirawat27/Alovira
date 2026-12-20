@@ -134,6 +134,8 @@ impl Game {
         if surface.get_capabilities(&gpu.adapter).formats.contains(&plain) {
             config.format = plain;
         }
+        // Other modes draw frames that nobody sees.
+        config.present_mode = wgpu::PresentMode::AutoVsync;
         surface.configure(&gpu.device, &config);
 
         let device = &gpu.device;

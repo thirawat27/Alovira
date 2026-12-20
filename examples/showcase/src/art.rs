@@ -196,6 +196,92 @@ fn woven(x: f32, y: f32) -> Color {
     c.lerp(Color::WHITE, 0.13 * round.powi(4) * arch)
 }
 
+/// Width of the soft edges in covers.
+const SOFT: f32 = 2.0 / COVER as f32;
+
+/// Quarter circles on tiles.
+fn tiles((x, y): (f32, f32), p: [Color; 4], seed: f32) -> Color {
+    let (i, j) = ((x * 4.0).floor(), (y * 4.0).floor());
+    let n = i + 4.0 * j + 31.0 * seed;
+    let mut q = vec2(x * 4.0 - i, y * 4.0 - j);
+    if noise(n, 1.0) > 0.5 {
+        q.x = 1.0 - q.x;
+    }
+    if noise(n, 2.0) > 0.5 {
+        q.y = 1.0 - q.y;
+    }
+    let tone = p[1 + (noise(n, 3.0) * 2.99) as usize];
+    p[0].lerp(tone, step(1.0, 1.0 - 4.0 * SOFT, q.length()))
+}
+
+/// A rosette of pointed leaves.
+fn rosette((x, y): (f32, f32), p: [Color; 4], seed: f32) -> Color {
+    let d = vec2(x - 0.5, y - 0.5);
+    let (r, a) = (d.length(), d.y.atan2(d.x));
+    let mut c = p[0];
+    for ring in 0..3 {
+        let n = ring as f32;
+        let reach = 0.44 - 0.13 * n;
+        let turn = (a / TAU * 8.0 + 0.5 * n + 0.25 * seed).rem_euclid(1.0) - 0.5;
+        let t = r / reach;
+        let half = 0.46 * (1.0 - t).max(0.0).powf(0.6);
+        let tone = p[1 + ring].lerp(p[0], if turn > 0.0 { 0.0 } else { 0.22 });
+        c = c.lerp(tone, step(half, half - 0.03, turn.abs()) * step(1.0, 0.985, t));
+    }
+    c
+}
+
+/// Houses at a canal.
+fn houses((x, y): (f32, f32), p: [Color; 4], seed: f32) -> Color {
+    let column = (x * 7.0).floor();
+    let roof = 0.28 + 0.34 * noise(column, seed + 2.0);
+    let mirrored = if y > 0.70 { 1.40 - y } else { y };
+    let house = mirrored > roof;
+    let (fx, fy) = ((x * 7.0).fract(), (mirrored * 16.0).fract());
+    let lit = noise(column + 9.0 * (mirrored * 16.0).floor(), seed) > 0.45;
+    let window = (0.3..0.7).contains(&fx) && (0.3..0.75).contains(&fy) && lit;
+    let wall = p[if (column as usize).is_multiple_of(2) { 2 } else { 3 }];
+    let c = if house && window && y < 0.69 {
+        p[1]
+    } else if house {
+        wall
+    } else {
+        p[0]
+    };
+    if y > 0.70 { c.lerp(p[0], 0.55) } else { c }
+}
+
+/// The moon on nine evenings.
+fn moons((x, y): (f32, f32), p: [Color; 4]) -> Color {
+    let (i, j) = ((x * 3.0).floor(), (y * 3.0).floor());
+    let q = vec2(x * 3.0 - i - 0.5, y * 3.0 - j - 0.5);
+    let phase = (i + 3.0 * j) / 8.0 * 1.5 - 0.75;
+    let moon = step(0.33, 0.33 - 3.0 * SOFT, q.length());
+    let shade = step(0.33, 0.33 - 3.0 * SOFT, (q - vec2(phase, 0.0)).length());
+    p[0].lerp(p[3].lerp(p[1], 1.0 - shade), moon)
+}
+
+/// Rain on umbrellas.
+fn rain((x, y): (f32, f32), p: [Color; 4], seed: f32) -> Color {
+    let mut c = p[0];
+    let (u, v) = (x * 22.0 + y * 5.0, y * 9.0 + noise((x * 22.0 + y * 5.0).floor(), seed) * 5.0);
+    if u.fract() < 0.16 && v.fract() < 0.55 {
+        c = c.lerp(p[3], 0.55);
+    }
+    for i in 0..3 {
+        let n = i as f32;
+        let center = vec2(0.24 + 0.27 * n, 0.80 - 0.13 * ((i * 2 + 1) % 3) as f32);
+        let d = vec2(x, y) - center;
+        let under = (d.x * 12.5).sin().abs() * 0.022;
+        if d.y < -under && d.length() < 0.2 {
+            c = p[1 + i].lerp(Color::WHITE, 0.16 * step(0.0, -0.1, d.x));
+        } else if d.x.abs() < 0.006 && (0.0..0.16).contains(&(d.y + under)) {
+            c = p[2];
+        }
+    }
+    c
+}
+
 /// Computes one of the covers.
 pub fn cover(index: usize) -> Vec<u8> {
     const PALETTES: [[u32; 4]; 5] = [
@@ -207,86 +293,11 @@ pub fn cover(index: usize) -> Vec<u8> {
     ];
     let p = PALETTES[(index * 3 + index / 5) % PALETTES.len()].map(Color::hex);
     let seed = index as f32;
-    let soft = 2.0 / COVER as f32;
     picture(COVER, COVER, move |x, y| match index % 5 {
-        // Quarter circles on tiles.
-        0 => {
-            let (i, j) = ((x * 4.0).floor(), (y * 4.0).floor());
-            let n = i + 4.0 * j + 31.0 * seed;
-            let mut q = vec2(x * 4.0 - i, y * 4.0 - j);
-            if noise(n, 1.0) > 0.5 {
-                q.x = 1.0 - q.x;
-            }
-            if noise(n, 2.0) > 0.5 {
-                q.y = 1.0 - q.y;
-            }
-            let tone = p[1 + (noise(n, 3.0) * 2.99) as usize];
-            p[0].lerp(tone, step(1.0, 1.0 - 4.0 * soft, q.length()))
-        }
-        // A rosette of pointed leaves.
-        1 => {
-            let d = vec2(x - 0.5, y - 0.5);
-            let (r, a) = (d.length(), d.y.atan2(d.x));
-            let mut c = p[0];
-            for ring in 0..3 {
-                let n = ring as f32;
-                let reach = 0.44 - 0.13 * n;
-                let turn = (a / TAU * 8.0 + 0.5 * n + 0.25 * seed).rem_euclid(1.0) - 0.5;
-                let t = r / reach;
-                let half = 0.46 * (1.0 - t).max(0.0).powf(0.6);
-                let tone = p[1 + ring].lerp(p[0], if turn > 0.0 { 0.0 } else { 0.22 });
-                c = c.lerp(tone, step(half, half - 0.03, turn.abs()) * step(1.0, 0.985, t));
-            }
-            c
-        }
-        // Houses at a canal.
-        2 => {
-            let column = (x * 7.0).floor();
-            let roof = 0.28 + 0.34 * noise(column, seed + 2.0);
-            let mirrored = if y > 0.70 { 1.40 - y } else { y };
-            let house = mirrored > roof;
-            let (fx, fy) = ((x * 7.0).fract(), (mirrored * 16.0).fract());
-            let lit = noise(column + 9.0 * (mirrored * 16.0).floor(), seed) > 0.45;
-            let window = (0.3..0.7).contains(&fx) && (0.3..0.75).contains(&fy) && lit;
-            let wall = p[if (column as usize).is_multiple_of(2) { 2 } else { 3 }];
-            let c = if house && window && y < 0.69 {
-                p[1]
-            } else if house {
-                wall
-            } else {
-                p[0]
-            };
-            if y > 0.70 { c.lerp(p[0], 0.55) } else { c }
-        }
-        // The moon on nine evenings.
-        3 => {
-            let (i, j) = ((x * 3.0).floor(), (y * 3.0).floor());
-            let q = vec2(x * 3.0 - i - 0.5, y * 3.0 - j - 0.5);
-            let phase = (i + 3.0 * j) / 8.0 * 1.5 - 0.75;
-            let moon = step(0.33, 0.33 - 3.0 * soft, q.length());
-            let shade = step(0.33, 0.33 - 3.0 * soft, (q - vec2(phase, 0.0)).length());
-            p[0].lerp(p[3].lerp(p[1], 1.0 - shade), moon)
-        }
-        // Rain on umbrellas.
-        _ => {
-            let mut c = p[0];
-            let (u, v) =
-                (x * 22.0 + y * 5.0, y * 9.0 + noise((x * 22.0 + y * 5.0).floor(), seed) * 5.0);
-            if u.fract() < 0.16 && v.fract() < 0.55 {
-                c = c.lerp(p[3], 0.55);
-            }
-            for i in 0..3 {
-                let n = i as f32;
-                let center = vec2(0.24 + 0.27 * n, 0.80 - 0.13 * ((i * 2 + 1) % 3) as f32);
-                let d = vec2(x, y) - center;
-                let under = (d.x * 12.5).sin().abs() * 0.022;
-                if d.y < -under && d.length() < 0.2 {
-                    c = p[1 + i].lerp(Color::WHITE, 0.16 * step(0.0, -0.1, d.x));
-                } else if d.x.abs() < 0.006 && (0.0..0.16).contains(&(d.y + under)) {
-                    c = p[2];
-                }
-            }
-            c
-        }
+        0 => tiles((x, y), p, seed),
+        1 => rosette((x, y), p, seed),
+        2 => houses((x, y), p, seed),
+        3 => moons((x, y), p),
+        _ => rain((x, y), p, seed),
     })
 }

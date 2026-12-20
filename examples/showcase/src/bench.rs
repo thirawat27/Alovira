@@ -5,11 +5,10 @@ use std::fmt::Write as _;
 use std::path::Path;
 
 use alovira::context::Performance;
-use alovira::input::Event;
+use alovira::input::{Event, Key};
 use alovira::prelude::*;
 
-use crate::capture::{Result, Studio};
-use crate::shell::PAGES;
+use crate::capture::{Result, Studio, pages};
 
 const ROUNDS: usize = 40;
 
@@ -37,6 +36,13 @@ impl Samples {
         self.frames += 1;
     }
 
+    fn add_frames(&mut self, s: &mut Studio<'_>, n: usize) {
+        for _ in 0..n {
+            s.frames(1);
+            self.add(s);
+        }
+    }
+
     fn row(&mut self, name: &str) -> String {
         let n = u64::from(self.frames.max(1)) * 1000;
         format!(
@@ -59,11 +65,12 @@ fn median(values: &mut [f32]) -> f32 {
     values.get(values.len() / 2).copied().unwrap_or_default()
 }
 
-/// One frame after the other until nothing moves, at most `most`.
-fn watch(s: &mut Studio<'_>, most: usize) -> Samples {
+/// One frame after the other until nothing moves, for at most five seconds.
+fn watch(s: &mut Studio<'_>) -> Samples {
+    const MOST: u32 = 300;
     let mut out = Samples::default();
     let mut calm = 0;
-    while calm < 4 && out.frames < most as u32 {
+    while calm < 4 && out.frames < MOST {
         s.frames(1);
         out.add(s);
         calm = if s.h.repaint() == alovira::context::Repaint::Now { 0 } else { calm + 1 };
@@ -80,37 +87,44 @@ pub fn run(file: &Path, size: (u32, u32, f32)) -> Result {
         "{:22} {:>7} {:>7} {:>7} {:>7} {:>6} {:>6} {:>6} {:>6}",
         "", "ui ms", "enc ms", "gpu ms", "gpu max", "kpx", "copied", "passes", "frames"
     )?;
-    let wallpapers = [0, 1, 3, 2, 5, 0, 2, 0];
-    for (page, wallpaper) in PAGES.iter().map(|p| p.1).zip(wallpapers) {
+    measure_pages(&mut s, &mut out)?;
+    measure_finishes(&mut s, &mut out)?;
+    measure_moves(&mut s, &mut out)?;
+    std::fs::write(file, &out)?;
+    print!("{out}");
+    Ok(())
+}
+
+/// Every page, drawn completely in each frame and at rest.
+fn measure_pages(s: &mut Studio<'_>, out: &mut String) -> Result {
+    for (page, wallpaper) in pages() {
         s.open(page, wallpaper)?;
         for full in [true, false] {
             s.h.renderer.full_redraw = full;
             s.frames(4);
             s.h.ctx.performance = Performance::default();
             let mut samples = Samples::default();
-            for _ in 0..ROUNDS {
-                s.frames(1);
-                samples.add(&mut s);
-            }
+            samples.add_frames(s, ROUNDS);
             let name = format!("{page} {}", if full { "full" } else { "still" });
             writeln!(out, "{}", samples.row(&name))?;
         }
     }
+    Ok(())
+}
 
-    // The same page made of everything. They take turns, because graphics cards change their
-    // speed as they get warm.
+/// The same page made of everything. They take turns, because graphics cards change their speed
+/// as they get warm.
+fn measure_finishes(s: &mut Studio<'_>, out: &mut String) -> Result {
+    const TURNS: usize = 8;
     s.open("Settings", 2)?;
     s.h.renderer.full_redraw = true;
     let mut finishes = Finish::ALL.map(|f| (f, Samples::default()));
-    for _ in 0..8 {
+    for _ in 0..TURNS {
         for ((_, finish), samples) in &mut finishes {
             s.h.ctx.theme = s.h.ctx.theme.clone().made_of(*finish);
             // The time of a frame is known some frames later.
             s.frames(8);
-            for _ in 0..ROUNDS / 8 {
-                s.frames(1);
-                samples.add(&mut s);
-            }
+            samples.add_frames(s, ROUNDS / TURNS);
         }
     }
     for ((name, _), samples) in &mut finishes {
@@ -118,36 +132,36 @@ pub fn run(file: &Path, size: (u32, u32, f32)) -> Result {
     }
     s.h.renderer.full_redraw = false;
     s.h.ctx.theme = s.h.ctx.theme.clone().made_of(Finish::GLASS);
+    Ok(())
+}
 
+/// What happens while things move.
+fn measure_moves(s: &mut Studio<'_>, out: &mut String) -> Result {
     let mut moves: BTreeMap<&str, Samples> = BTreeMap::new();
     s.open("Music", 0)?;
     (s.app.page, s.app.wallpaper) = (2, 3);
-    moves.insert("change page", watch(&mut s, 300));
+    moves.insert("change page", watch(s));
     s.open("Messages", 1)?;
     let mut scroll = Samples::default();
     let middle = s.h.ctx.screen().center();
     s.send([Event::PointerMoved(middle)]);
     for i in 0..60 {
         s.send([Event::Scroll(vec2(0.0, if i < 30 { 40.0 } else { -40.0 }))]);
-        scroll.add(&mut s);
+        scroll.add(s);
     }
     moves.insert("scroll", scroll);
     s.open("Weather", 3)?;
-    let add = s.find("Add")?;
-    s.click(add);
-    moves.insert("open sheet", watch(&mut s, 300));
-    s.send([Event::Key(alovira::input::Key::Escape)]);
-    moves.insert("close sheet", watch(&mut s, 300));
+    s.click_on("Add")?;
+    moves.insert("open sheet", watch(s));
+    s.key(Key::Escape);
+    moves.insert("close sheet", watch(s));
     s.open("Photos", 4)?;
-    let more = s.find("More")?;
-    s.click(more);
-    moves.insert("open menu", watch(&mut s, 300));
-    s.send([Event::Key(alovira::input::Key::Escape)]);
-    watch(&mut s, 300);
+    s.click_on("More")?;
+    moves.insert("open menu", watch(s));
+    s.key(Key::Escape);
+    watch(s);
     for (name, samples) in &mut moves {
         writeln!(out, "{}", samples.row(name))?;
     }
-    std::fs::write(file, &out)?;
-    print!("{out}");
     Ok(())
 }

@@ -1,14 +1,17 @@
 //! Turns drawings in points into data for the shaders, in physical pixels.
 
+mod glass;
+
 use alovira_core::context::Look;
 use alovira_core::material::Material;
 use alovira_core::paint::{Draw, DrawList, Glass, Mask, Op, Outline, Paint};
-use alovira_core::text::{Glyph, TextEngine, TextLine};
-use alovira_core::{Color, Icon, Id, Rect, Theme, Vec2, vec2};
+use alovira_core::text::{Glyph, GlyphKey, TextEngine, TextLayout, TextLine};
+use alovira_core::{Color, Icon, Id, Rect, Vec2, vec2};
 use bytemuck::{Pod, Zeroable};
 
+use self::glass::GpuGlass;
 use crate::atlas::{Atlas, Full, Key, Slot};
-use crate::plan::{Area, Item, Reads, hash_bytes, mix};
+use crate::plan::{Area, Item, hash_bytes, mix};
 
 // The layouts of these must match the structs in the shaders.
 
@@ -48,32 +51,6 @@ pub struct GpuShape {
     kind: u32,
     masks: [u32; 2],
     spare: u32,
-}
-
-#[repr(C)]
-#[derive(Clone, Copy, Debug, Default, Pod, Zeroable)]
-pub struct GpuGlass {
-    area: [f32; 4],
-    clip: [f32; 4],
-    bend: [f32; 4],
-    pinch: [f32; 4],
-    view: [f32; 4],
-    tone: [f32; 4],
-    rim: [f32; 4],
-    light: [f32; 4],
-    shadow: [f32; 4],
-    middle: [f32; 2],
-    toward_light: [f32; 2],
-    glow: [f32; 4],
-    finish: [f32; 4],
-    sheen: [f32; 4],
-    tint_follow: f32,
-    fuse: f32,
-    outlines: [u32; 2],
-    masks: [u32; 2],
-    weave: [f32; 2],
-    contrast: f32,
-    spare: [u32; 3],
 }
 
 const FILL: u32 = 0;
@@ -162,6 +139,118 @@ fn gpu_outline(o: &Outline, k: f32) -> GpuOutline {
     }
 }
 
+/// Finds the image of a glyph, or makes it. Returns whether it has colors of its own, and `None`
+/// for glyphs without pixels, such as a space.
+fn find_letter(glyph: GlyphKey, env: &mut Surroundings<'_>) -> Result<Option<(Slot, bool)>, Full> {
+    let key = Key::Glyph(glyph);
+    match env.letters.get(&key) {
+        Some(Some(slot)) => return Ok(Some((slot, false))),
+        // A glyph that is not in the first atlas may be in the other one.
+        Some(None) => return Ok(env.colored.get(&key).flatten().map(|slot| (slot, true))),
+        None => {}
+    }
+    let Some(i) = env.text.rasterize(glyph) else {
+        env.letters.insert_empty(key);
+        return Ok(None);
+    };
+    let atlas = if i.colored { &mut *env.colored } else { &mut *env.letters };
+    let slot = atlas.insert(env.queue, key, (i.width, i.height), [i.left, -i.top], &i.data)?;
+    if i.colored {
+        env.letters.insert_empty(key);
+    }
+    Ok(slot.map(|slot| (slot, i.colored)))
+}
+
+/// Turns what is drawn at one place into shapes.
+struct Pen {
+    base: GpuShape,
+    opacity: f32,
+    /// Pixels per point.
+    k: f32,
+}
+
+impl Pen {
+    fn new(draw: &Draw, k: f32) -> Self {
+        let base = GpuShape { clip: px(draw.clip, k), ..GpuShape::default() };
+        Self { base, opacity: draw.opacity, k }
+    }
+
+    fn faded(&self, c: Color) -> [f32; 4] {
+        let c = c.to_array();
+        [c[0], c[1], c[2], c[3] * self.opacity]
+    }
+
+    fn painted(&self, outline: &Outline, paint: &Paint) -> GpuShape {
+        let k = self.k;
+        let o = gpu_outline(outline, k);
+        let mut s = GpuShape {
+            area: grown(px(outline.rect, k), 1.0),
+            place: [o.center[0], o.center[1], o.half_size[0], o.half_size[1]],
+            form: [o.radii[0], o.radii[1], o.exponent, 0.0],
+            ..self.base
+        };
+        match paint {
+            Paint::Solid(c) => s.color = self.faded(*c),
+            Paint::Linear { from, to, start, end } => {
+                let r = outline.rect;
+                let at = |p: Vec2| (r.min + vec2(p.x * r.width(), p.y * r.height())) * k;
+                let (a, b) = (at(*start), at(*end));
+                (s.color, s.color_end) = (self.faded(*from), self.faded(*to));
+                s.extra = [a.x, a.y, b.x, b.y];
+            }
+        }
+        s
+    }
+
+    fn stroke(&self, outline: &Outline, width: f32, paint: &Paint) -> GpuShape {
+        let mut s = GpuShape { kind: STROKE, ..self.painted(outline, paint) };
+        s.form[3] = (width * self.k).max(0.75);
+        s
+    }
+
+    fn shadow(&self, outline: &Outline, radius: f32, color: Color) -> GpuShape {
+        let mut s = GpuShape { kind: SHADOW, ..self.painted(outline, &color.into()) };
+        s.form[3] = radius * self.k;
+        s.area = grown(s.area, 2.5 * radius * self.k);
+        s
+    }
+
+    fn line(&self, (from, to): (Vec2, Vec2), width: f32, color: Color) -> GpuShape {
+        let k = self.k;
+        let (a, b, w) = (from * k, to * k, (width * k).max(0.7));
+        let r = px(Rect::from_min_max(from.min(to), from.max(to)), k);
+        GpuShape {
+            kind: LINE,
+            area: grown(r, 0.5 * w + 1.0),
+            place: [a.x, a.y, b.x, b.y],
+            form: [0.0, 0.0, 0.0, w],
+            color: self.faded(color),
+            ..self.base
+        }
+    }
+
+    fn arc(
+        &self,
+        (center, radius): (Vec2, f32),
+        width: f32,
+        (start, sweep): (f32, f32),
+        colors: [Color; 2],
+    ) -> GpuShape {
+        let (c, r, w) = (center * self.k, radius * self.k, width * self.k);
+        let reach = r + 0.5 * w + 1.0;
+        GpuShape {
+            kind: ARC,
+            area: [c.x - reach, c.y - reach, c.x + reach, c.y + reach],
+            place: [c.x, c.y, r, start],
+            form: [0.0, 0.0, 0.0, w],
+            color: self.faded(colors[0]),
+            color_end: self.faded(colors[1]),
+            extra: [sweep.min(std::f32::consts::TAU), 0.0, 0.0, 0.0],
+            ..self.base
+        }
+    }
+}
+
 impl Encoded {
     pub fn clear(&mut self) {
         self.shapes.clear();
@@ -196,104 +285,38 @@ impl Encoded {
     }
 
     fn draw(&mut self, draw: &Draw, env: &mut Surroundings<'_>) -> Result<(), Full> {
-        let k = env.scale;
-        let clip = px(draw.clip, k);
         let first = self.shapes.len() as u32;
-        let base = GpuShape { clip, ..GpuShape::default() };
-        let faded = |c: Color| {
-            let c = c.to_array();
-            [c[0], c[1], c[2], c[3] * draw.opacity]
-        };
-        let painted = |outline: &Outline, paint: &Paint| {
-            let o = gpu_outline(outline, k);
-            let mut s = GpuShape {
-                area: grown(px(outline.rect, k), 1.0),
-                place: [o.center[0], o.center[1], o.half_size[0], o.half_size[1]],
-                form: [o.radii[0], o.radii[1], o.exponent, 0.0],
-                ..base
-            };
-            match paint {
-                Paint::Solid(c) => s.color = faded(*c),
-                Paint::Linear { from, to, start, end } => {
-                    let r = outline.rect;
-                    let at = |p: Vec2| (r.min + vec2(p.x * r.width(), p.y * r.height())) * k;
-                    let (a, b) = (at(*start), at(*end));
-                    (s.color, s.color_end) = (faded(*from), faded(*to));
-                    s.extra = [a.x, a.y, b.x, b.y];
-                }
-            }
-            s
-        };
+        let pen = Pen::new(draw, env.scale);
         let mut image = 0;
         match &draw.op {
             Op::Fill { outline, paint } => {
-                self.shapes.push(GpuShape { kind: FILL, ..painted(outline, paint) });
+                self.shapes.push(GpuShape { kind: FILL, ..pen.painted(outline, paint) });
             }
             Op::Stroke { outline, width, paint } => {
-                let mut s = GpuShape { kind: STROKE, ..painted(outline, paint) };
-                s.form[3] = (width * k).max(0.75);
-                self.shapes.push(s);
+                self.shapes.push(pen.stroke(outline, *width, paint));
             }
             Op::Shadow { outline, radius, color } => {
-                let mut s = GpuShape { kind: SHADOW, ..painted(outline, &(*color).into()) };
-                s.form[3] = radius * k;
-                s.area = grown(s.area, 2.5 * radius * k);
-                self.shapes.push(s);
+                self.shapes.push(pen.shadow(outline, *radius, *color));
             }
             Op::Line { from, to, width, color } => {
-                let (a, b, w) = (*from * k, *to * k, (width * k).max(0.7));
-                let r = px(Rect::from_min_max(from.min(*to), from.max(*to)), k);
-                self.shapes.push(GpuShape {
-                    kind: LINE,
-                    area: grown(r, 0.5 * w + 1.0),
-                    place: [a.x, a.y, b.x, b.y],
-                    form: [0.0, 0.0, 0.0, w],
-                    color: faded(*color),
-                    ..base
-                });
+                self.shapes.push(pen.line((*from, *to), *width, *color));
             }
             Op::Arc { center, radius, width, start, sweep, colors } => {
-                let (c, r, w) = (*center * k, radius * k, width * k);
-                let reach = r + 0.5 * w + 1.0;
-                self.shapes.push(GpuShape {
-                    kind: ARC,
-                    area: [c.x - reach, c.y - reach, c.x + reach, c.y + reach],
-                    place: [c.x, c.y, r, *start],
-                    form: [0.0, 0.0, 0.0, w],
-                    color: faded(colors[0]),
-                    color_end: faded(colors[1]),
-                    extra: [sweep.min(std::f32::consts::TAU), 0.0, 0.0, 0.0],
-                    ..base
-                });
+                self.shapes.push(pen.arc((*center, *radius), *width, (*start, *sweep), *colors));
             }
             Op::Image { outline, image: id, part, tint } => {
                 image = id.value();
-                let mut s = GpuShape { kind: PICTURE, ..painted(outline, &(*tint).into()) };
-                s.extra = [part.min.x, part.min.y, part.max.x, part.max.y];
-                self.shapes.push(s);
+                let s = pen.painted(outline, &(*tint).into());
+                let extra = [part.min.x, part.min.y, part.max.x, part.max.y];
+                self.shapes.push(GpuShape { kind: PICTURE, extra, ..s });
             }
             Op::Icon { rect, icon, color } => {
-                let s = GpuShape { kind: LETTER, color: faded(*color), ..base };
+                let s = GpuShape { kind: LETTER, color: pen.faded(*color), ..pen.base };
                 self.icon(*rect, *icon, s, env)?;
             }
             Op::Text { origin, layout, color, scale } => {
-                let s = GpuShape { color: faded(*color), ..base };
-                // Every line is an item of its own, so typing only draws its line again. Lines
-                // out of sight are skipped at once, with room for letters that lean out.
-                let k = k * scale;
-                let room = layout.glyphs.first().map_or(0.0, |g| 2.0 * g.size * k);
-                let top = origin.y * env.scale;
-                let hidden = |l: &TextLine| top + (l.rect.max.y + l.rect.height()) * k + room;
-                let start = layout.lines.partition_point(|l| hidden(l) < clip[1]);
-                for l in &layout.lines[start..] {
-                    if top + (l.rect.min.y - l.rect.height()) * k - room > clip[3] {
-                        break;
-                    }
-                    let first = self.shapes.len() as u32;
-                    self.text(*origin, &layout.glyphs[l.glyphs.clone()], *scale, s, env)?;
-                    self.finish(first, draw, 0, env);
-                }
-                return Ok(());
+                let s = GpuShape { color: pen.faded(*color), ..pen.base };
+                return self.lines(*origin, layout, *scale, s, draw, env);
             }
             Op::Glass(g) => {
                 self.glass(g, draw, env);
@@ -306,8 +329,34 @@ impl Encoded {
                 return Ok(());
             }
         }
-
         self.finish(first, draw, image, env);
+        Ok(())
+    }
+
+    /// Every line is an item of its own, so typing only draws its line again. Lines out of sight
+    /// are skipped at once, with room for letters that lean out.
+    fn lines(
+        &mut self,
+        origin: Vec2,
+        layout: &TextLayout,
+        scale: f32,
+        base: GpuShape,
+        draw: &Draw,
+        env: &mut Surroundings<'_>,
+    ) -> Result<(), Full> {
+        let k = env.scale * scale;
+        let room = layout.glyphs.first().map_or(0.0, |g| 2.0 * g.size * k);
+        let top = origin.y * env.scale;
+        let end = |l: &TextLine| top + (l.rect.max.y + l.rect.height()) * k + room;
+        let start = layout.lines.partition_point(|l| end(l) < base.clip[1]);
+        for l in &layout.lines[start..] {
+            if top + (l.rect.min.y - l.rect.height()) * k - room > base.clip[3] {
+                break;
+            }
+            let first = self.shapes.len() as u32;
+            self.text(origin, &layout.glyphs[l.glyphs.clone()], scale, base, env)?;
+            self.finish(first, draw, 0, env);
+        }
         Ok(())
     }
 
@@ -418,34 +467,7 @@ impl Encoded {
             } else {
                 (glyph.key(drawn / glyph.size), [0, 0])
             };
-            let key = Key::Glyph(place.0);
-            let (slot, colored) = match env.letters.get(&key) {
-                Some(Some(s)) => (s, false),
-                // A glyph that is not in the first atlas may be in the other one.
-                Some(None) => match env.colored.get(&key) {
-                    Some(Some(s)) => (s, true),
-                    _ => continue,
-                },
-                None => match env.text.rasterize(place.0) {
-                    None => {
-                        env.letters.insert_empty(key);
-                        continue;
-                    }
-                    Some(i) => {
-                        let at = [i.left, -i.top];
-                        let size = (i.width, i.height);
-                        let atlas = if i.colored { &mut *env.colored } else { &mut *env.letters };
-                        let slot = atlas.insert(env.queue, key, size, at, &i.data)?;
-                        if i.colored {
-                            env.letters.insert_empty(key);
-                        }
-                        match slot {
-                            Some(s) => (s, i.colored),
-                            None => continue,
-                        }
-                    }
-                },
-            };
+            let Some((slot, colored)) = find_letter(place.0, env)? else { continue };
             let size = vec2(slot.width as f32, slot.height as f32);
             let offset = vec2(slot.offset[0] as f32, slot.offset[1] as f32);
             let (min, size) = if resting {
@@ -468,169 +490,5 @@ impl Encoded {
             self.letter(min, size, slot, side, GpuShape { kind, ..base });
         }
         Ok(())
-    }
-
-    /// Applies the settings of the theme to the material, and works out how much of the
-    /// backdrop the glass can see.
-    fn glass(&mut self, g: &Glass, draw: &Draw, env: &Surroundings<'_>) {
-        let k = env.scale;
-        let (m, look) = (&g.material, &env.look);
-        let presence = g.presence.clamp(0.0, 1.0) * draw.opacity;
-        if presence <= 0.001 || g.shapes.is_empty() {
-            return;
-        }
-        let dark = g.darkness.clamp(0.0, 1.0);
-        let mix_f = |a: f32, b: f32, t: f32| a + (b - a) * t;
-
-        let usual = Theme::DEFAULT_GLASS_TINT;
-        let setting = look.glass_tint.clamp(0.0, 1.0);
-        let response = m.responds_to_theme;
-        let frost = ((setting - usual) / (1.0 - usual)).max(0.0) * response;
-        let clear = ((usual - setting) / usual).max(0.0) * response;
-        let opaque = if look.reduce_transparency { response } else { 0.0 };
-
-        let outline_start = self.outlines.len() as u32;
-        let mut thinnest = f32::MAX;
-        for (outline, tint) in &g.shapes {
-            let mut o = gpu_outline(outline, k);
-            o.half_size = o.half_size.map(|h| h.max(0.25 * k));
-            thinnest = thinnest.min(o.half_size[0].min(o.half_size[1]) / k);
-            o.extra = if tint.a > 0.0 { *tint } else { m.tint }.to_array();
-            self.outlines.push(o);
-        }
-        // The curved edge never gets wider than the glass.
-        let fit = (0.98 * thinnest / m.depth.max(0.1)).min(1.0);
-
-        let mut low = mix_f(m.light_range.0, m.dark_range.0, dark);
-        let mut high = mix_f(m.light_range.1, m.dark_range.1, dark);
-        let dense = (0.9 * opaque).max(0.72 * frost);
-        let colorless = m.tint.a <= 0.0;
-        if colorless {
-            low *= 1.0 - 0.05 * clear;
-            high = mix_f(high, 1.0, 0.25 * clear);
-        }
-        if colorless || m.tint_follow > 0.5 {
-            low = mix_f(low, mix_f(0.97, 0.13, dark), dense);
-            high = mix_f(high, mix_f(1.0, 0.18, dark), dense);
-        }
-        let blur_pt = m.blur * (1.0 + 1.5 * frost) * (1.0 - 0.62 * clear) + 12.0 * opaque;
-        let blur = blur_pt * k * presence.sqrt();
-        let contrast = if look.increase_contrast && m.rim > 0.0 { 0.5 } else { 0.0 };
-        let dark_edge = (m.dark_edge + contrast).min(0.9);
-        let shadow = if env.thrift > 0 {
-            0.0
-        } else {
-            (m.shadow * (1.0 + g.shadow_boost.clamp(0.0, 1.0))).min(0.6) * presence
-        };
-
-        let f = &m.finish;
-        let cover = if look.reduce_transparency && f.cover > 0.0 { 1.0 } else { f.cover };
-        let solid = cover >= 0.999;
-        let color = f.color(dark);
-
-        // No light passes through it that could color the shadow.
-        let shadow_tint = if solid { 0.0 } else { m.shadow_tint };
-        let body = g.body();
-        let spread = 2.0 * m.shadow_radius + m.shadow_offset.abs();
-        let spread = if shadow > 0.0 { spread } else { 0.0 };
-        let clip = px(draw.clip, k);
-        let area = cut(px(body.expand(spread + 3.0 + 0.3 * g.fuse), k), clip);
-        let middle = body.center() * k;
-        let angle = look.light_angle + g.highlight_angle;
-        let spill = m.light_spill * presence;
-        let bend = [
-            m.refraction * fit.max(0.35) * presence * k,
-            m.depth * fit * k,
-            m.outer_refraction * fit * presence * k,
-            m.outer_depth * fit * k,
-        ];
-        let pinch = [m.pinch * fit * presence * k, m.pinch_width * fit * k];
-        let (glow_at, glow) = g.glow.unwrap_or((body.center(), 0.0));
-        let glow_radius = (body.width().max(body.height()) * 0.5).clamp(22.0, 70.0);
-        let mut gpu = GpuGlass {
-            area,
-            clip,
-            bend,
-            pinch: [pinch[0], pinch[1], m.sideways, m.dispersion],
-            view: [m.corner_dispersion, blur, mix_f(1.0, m.magnify, presence), presence],
-            tone: [dark, low, high, m.saturation],
-            rim: [
-                (m.rim * mix_f(1.0, 0.72, dark)).min(1.0),
-                m.rim_width * k.max(1.0),
-                m.rim_base,
-                dark_edge,
-            ],
-            light: [spill, m.inner_glow * mix_f(1.0, 0.6, dark), m.inner_shadow, g.brightness],
-            shadow: [shadow, m.shadow_radius * k, m.shadow_offset * k, shadow_tint],
-            middle: [middle.x, middle.y],
-            toward_light: [angle.sin(), -angle.cos()],
-            finish: [color.r, color.g, color.b, cover],
-            weave: [f.weave, f.weave_size.max(0.5)],
-            sheen: [f.gloss, f.bevel, f.bevel_width * k, f.rainbow],
-            contrast,
-            glow: [glow_at.x * k, glow_at.y * k, glow.clamp(0.0, 1.0) * presence, glow_radius * k],
-            tint_follow: m.tint_follow,
-            fuse: g.fuse * k,
-            ..GpuGlass::default()
-        };
-
-        let edges = px(body, k);
-        let seen = outer(cut(grown(edges, 1.0), clip));
-        let half = 0.5 * seen.width().min(seen.height()).max(0) as f32;
-        let longest = seen.width().max(seen.height()) as f32;
-        // The softest look at the backdrop decides how many blur levels are needed, and how far
-        // beyond the glass they have to be right.
-        let mut softest = blur;
-        if spill > 0.0 {
-            softest = softest.max(14.0 * k);
-        }
-        if shadow > 0.0 && m.shadow_tint > 0.0 {
-            softest = softest.max((1.6 * half).max(10.0 * k));
-        }
-        if dark_edge > 0.0 {
-            softest = softest.max((0.85 * half).max(6.0 * k));
-        }
-        let mut level = (1.0 + 0.75 * softest).log2().ceil();
-        if g.measure.is_some() {
-            level = level.max((longest / 8.0).max(1.0).log2().ceil().min(4.0));
-        }
-        let level = level.clamp(0.0, 5.0);
-        let moved = (bend[2] + bend[0] + 1.6 * pinch[0]) * (1.0 + m.dispersion.abs());
-        let reach = 4.0 * level.exp2() + 0.8 * bend[1] + moved + 6.0 * k;
-
-        let mut hash = self.mask_hash(draw.masks);
-        hash = mix(hash, g.measure.map_or(0, Id::value));
-        hash = hash_bytes(hash, bytemuck::bytes_of(&gpu));
-        hash = hash_bytes(hash, bytemuck::cast_slice(&self.outlines[outline_start as usize..]));
-        gpu.outlines = [outline_start, self.outlines.len() as u32];
-        gpu.masks = [draw.masks.0, draw.masks.1];
-
-        if solid {
-            // It looks at nothing, so for the planner it is a shape like any other.
-            self.items.push(Item { bounds: outer(area), hash, glass: None });
-            self.sources.push(Source::Solid(self.glasses.len() as u32));
-            self.glasses.push(gpu);
-            return;
-        }
-
-        let mut shade = grown(edges, 0.55 * gpu.shadow[1]);
-        shade[3] += gpu.shadow[2];
-        let reads = Reads {
-            body: seen,
-            shadow: if shadow > 0.0 { outer(cut(shade, clip)) } else { Area::default() },
-            read: outer(grown([seen.x0, seen.y0, seen.x1, seen.y1].map(|v| v as f32), reach)),
-            level: level as u32,
-            // At its edge, glass blurs least. Below this radius the shader starts to mix in the
-            // backdrop in its full size.
-            sharp: 0.45 * blur < 1.36 || (g.measure.is_some() && longest < 16.0),
-        };
-        if let Some(id) = g.measure {
-            let area = outer(px(g.shapes[0].0.rect, k));
-            self.measures.push(Measure { item: self.items.len() as u32, id, area });
-        }
-        self.items.push(Item { bounds: outer(area), hash, glass: Some(reads) });
-        let index = self.glasses.len() as u32;
-        self.sources.push(if cover > 0.0 { Source::Coated(index) } else { Source::Glass(index) });
-        self.glasses.push(gpu);
     }
 }

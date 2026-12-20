@@ -84,6 +84,9 @@ pub struct Input {
     pub pressed: bool,
     /// The primary button was let go in this frame.
     pub released: bool,
+    /// The press ended because the window lost the focus, and not by hand. Nothing is clicked or
+    /// dropped then.
+    pub canceled: bool,
     /// The press in this frame is the second of a double click.
     pub double_clicked: bool,
     /// The secondary button was clicked.
@@ -126,6 +129,7 @@ impl Input {
         self.pointer_delta = Vec2::ZERO;
         self.pressed = false;
         self.released = false;
+        self.canceled = false;
         self.double_clicked = false;
         self.secondary_clicked = false;
         self.scroll = Vec2::ZERO;
@@ -135,16 +139,41 @@ impl Input {
         self.keys.clear();
     }
 
-    /// Whether `event` has to wait for the next frame because this one already holds a
-    /// press or release that it would hide.
+    /// Whether `event` has to wait for the next frame, because this one already holds something
+    /// that it would hide or change. Widgets only see the sum of a frame, and not its order.
     pub fn must_defer(&self, event: &Event) -> bool {
         match event {
             Event::PointerDown | Event::PointerMoved(_) | Event::PointerLeft => {
-                self.pressed || self.released
+                self.pressed || self.released || self.secondary_clicked
             }
             Event::PointerUp => self.released,
+            // Widgets handle keys before text.
+            Event::Key(k) => self.acts(*k) && (!self.text.is_empty() || self.paste.is_some()),
+            Event::Text(_) | Event::Compose(..) => self.paste.is_some() || self.has_acting_key(),
+            Event::Paste(_) => self.paste.is_some() || self.has_acting_key(),
+            Event::Modifiers(m) => self.used_modifiers(*m),
+            Event::Focus(false) => self.used_modifiers(Modifiers::default()),
             _ => false,
         }
+    }
+
+    /// Whether a key does something itself, instead of only typing a letter.
+    fn acts(&self, key: Key) -> bool {
+        self.modifiers.command || !matches!(key, Key::Char(_) | Key::Space)
+    }
+
+    fn has_acting_key(&self) -> bool {
+        self.keys.iter().any(|k| self.acts(*k))
+    }
+
+    /// Whether something in this frame would mean something else with other modifier keys.
+    fn used_modifiers(&self, new: Modifiers) -> bool {
+        let shift_only = new == Modifiers { shift: new.shift, ..self.modifiers };
+        new != self.modifiers
+            && (self.pressed
+                || self.scroll != Vec2::ZERO
+                || self.has_acting_key()
+                || (!shift_only && !self.keys.is_empty()))
     }
 
     /// Adds an event that happened at `time` seconds.
@@ -193,6 +222,7 @@ impl Input {
                 if !on {
                     self.modifiers = Modifiers::default();
                     self.composition.clear();
+                    self.canceled |= self.down;
                     self.released |= self.down;
                     self.down = false;
                 }
@@ -267,7 +297,7 @@ mod tests {
         i.apply(&Event::PointerDown, 0.0);
         i.begin_frame();
         i.apply(&Event::Focus(false), 0.1);
-        assert!(i.released && !i.down);
+        assert!(i.released && i.canceled && !i.down);
     }
 
     #[test]

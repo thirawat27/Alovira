@@ -4,7 +4,7 @@ use std::error::Error;
 use std::fmt::Write as _;
 use std::path::Path;
 
-use alovira::input::Event;
+use alovira::input::{Event, Key};
 use alovira::prelude::*;
 use alovira::{AccessNode, Headless, Role};
 
@@ -13,6 +13,16 @@ use crate::shell::{PAGES, Showcase};
 pub type Result<T = ()> = std::result::Result<T, Box<dyn Error>>;
 
 pub const FRAME: f64 = 1.0 / 60.0;
+
+/// Every page, with the wallpaper that it is shown on.
+pub fn pages() -> impl Iterator<Item = (&'static str, usize)> {
+    PAGES.iter().map(|p| p.1).zip([0, 1, 3, 2, 5, 0, 2, 0])
+}
+
+/// Name of a file for a page.
+fn file_name(page: &str) -> String {
+    page.to_lowercase().replace(' ', "-")
+}
 
 /// The showcase without a window.
 pub struct Studio<'a> {
@@ -81,6 +91,17 @@ impl<'a> Studio<'a> {
         self.send([Event::PointerUp]);
     }
 
+    /// Clicks the widget with this name.
+    pub fn click_on(&mut self, name: &str) -> Result {
+        let at = self.find(name)?;
+        self.click(at);
+        Ok(())
+    }
+
+    pub fn key(&mut self, key: Key) {
+        self.send([Event::Key(key)]);
+    }
+
     fn pull(&mut self, from: Vec2, to: Vec2) {
         self.send([Event::PointerMoved(from)]);
         self.send([Event::PointerDown]);
@@ -88,6 +109,12 @@ impl<'a> Studio<'a> {
         for i in 1..=16 {
             self.send([Event::PointerMoved(from.lerp(to, i as f32 / 16.0))]);
         }
+    }
+
+    /// Goes on for some frames and saves a picture.
+    fn save_after(&mut self, frames: usize, name: &str) -> Result {
+        self.frames(frames);
+        self.save(name)
     }
 
     fn save(&self, name: &str) -> Result {
@@ -102,13 +129,26 @@ impl<'a> Studio<'a> {
 pub fn run(folder: &Path) -> Result {
     std::fs::create_dir_all(folder)?;
     let mut s = Studio::new((1770, 1200, 1.5), folder)?;
+    let report = every_page(&mut s)?;
+    music_and_messages(&mut s)?;
+    weather_and_photos(&mut s)?;
+    moving_tasks(&mut s)?;
+    popups(&mut s)?;
+    every_finish(&mut s)?;
+    small_window(&mut s)?;
+    std::fs::write(folder.join("report.txt"), &report)?;
+    print!("{report}");
+    Ok(())
+}
 
+/// Every page in light and dark. Returns what each one cost.
+fn every_page(s: &mut Studio<'_>) -> Result<String> {
     let mut report = format!("{}, 1180 x 800 points at 1.5\n", s.h.describe());
-    for (page, wallpaper) in PAGES.iter().map(|p| p.1).zip([0, 1, 3, 2, 5, 0, 2, 0]) {
+    for (page, wallpaper) in pages() {
         for (look, name) in [(1, "light"), (2, "dark")] {
             s.app.appearance = look;
             s.open(page, wallpaper)?;
-            s.save(&format!("{}-{name}", page.to_lowercase().replace(' ', "-")))?;
+            s.save(&format!("{}-{name}", file_name(page)))?;
         }
         let rests = s.h.settle(&mut s.app, 3.0);
         let p = s.h.ctx.performance;
@@ -124,99 +164,84 @@ pub fn run(folder: &Path) -> Result {
         )?;
     }
     s.app.appearance = 0;
+    Ok(report)
+}
 
+fn music_and_messages(s: &mut Studio<'_>) -> Result {
     s.open("Music", 0)?;
-    let album = s.find("Nine Evenings")?;
-    s.click(album);
-    s.frames(6);
-    s.save("still-record-on-its-way")?;
-    s.frames(60);
-    s.save("still-record")?;
+    s.click_on("Nine Evenings")?;
+    s.save_after(6, "still-record-on-its-way")?;
+    s.save_after(60, "still-record")?;
     // The time changes once a second, and nothing is drawn in between.
     s.rests("a playing song")?;
 
     s.open("Messages", 1)?;
-    let field = s.find("Message")?;
-    s.click(field);
+    s.click_on("Message")?;
     s.send([Event::Text("The map is on its way".into())]);
-    s.send([Event::Key(alovira::input::Key::Enter)]);
-    s.frames(50);
-    s.save("still-answer")?;
+    s.key(Key::Enter);
+    s.save_after(50, "still-answer")
+}
 
+fn weather_and_photos(s: &mut Studio<'_>) -> Result {
     s.open("Weather", 3)?;
-    let add = s.find("Add")?;
-    s.click(add);
-    s.frames(70);
-    s.save("still-sheet")?;
-    s.send([Event::Key(alovira::input::Key::Escape)]);
+    s.click_on("Add")?;
+    s.save_after(70, "still-sheet")?;
+    s.key(Key::Escape);
 
     s.open("Photos", 4)?;
-    let share = s.find("Share")?;
-    s.click(share);
-    s.frames(7);
-    s.save("still-split-opening")?;
-    s.frames(60);
-    s.save("still-split")?;
-    let more = s.find("More")?;
-    s.click(more);
-    s.frames(60);
-    s.save("still-menu")?;
-    let delete = s.find("Delete")?;
-    s.click(delete);
-    s.frames(60);
-    s.save("still-alert")?;
-    let delete = s.find("Delete")?;
-    s.click(delete);
-    s.frames(50);
-    s.save("still-toast")?;
+    s.click_on("Share")?;
+    s.save_after(7, "still-split-opening")?;
+    s.save_after(60, "still-split")?;
+    s.click_on("More")?;
+    s.save_after(60, "still-menu")?;
+    s.click_on("Delete")?;
+    s.save_after(60, "still-alert")?;
+    s.click_on("Delete")?;
+    s.save_after(50, "still-toast")
+}
 
+fn moving_tasks(s: &mut Studio<'_>) -> Result {
     s.open("Tasks", 0)?;
     let (from, to) = (s.find("Choose a venue")?, s.find("Compare caterers")?);
     s.pull(from, to + vec2(0.0, 60.0));
-    s.frames(20);
-    s.save("still-drag")?;
+    s.save_after(20, "still-drag")?;
     s.send([Event::PointerUp]);
     s.frames(90);
     let from = s.find("Call the printer")?;
     s.pull(from, from + vec2(6.0, 110.0));
-    s.frames(20);
-    s.save("still-reorder")?;
+    s.save_after(20, "still-reorder")
+}
 
+fn popups(s: &mut Studio<'_>) -> Result {
     s.open("Settings", 2)?;
-    let color = s.find("Accent color")?;
-    s.click(color);
-    s.frames(60);
-    s.save("still-color")?;
-    s.send([Event::Key(alovira::input::Key::Escape)]);
-
+    s.click_on("Accent color")?;
+    s.save_after(60, "still-color")?;
+    s.key(Key::Escape);
     s.h.settle(&mut s.app, 1.0);
-    let look = s.find("Look")?;
-    s.click(look);
-    s.frames(60);
-    s.save("still-look")?;
-    s.send([Event::Key(alovira::input::Key::Escape)]);
+    s.click_on("Look")?;
+    s.save_after(60, "still-look")?;
+    s.key(Key::Escape);
 
     s.open("Tasks", 0)?;
-    let day = s.find("Day of the party")?;
-    s.click(day);
+    s.click_on("Day of the party")?;
+    s.save_after(60, "still-calendar")?;
+    s.key(Key::Escape);
     s.frames(60);
-    s.save("still-calendar")?;
-    s.send([Event::Key(alovira::input::Key::Escape)]);
-    s.frames(60);
-    let timer = s.find("Focus timer, 4")?;
-    s.click(timer);
-    s.frames(60);
-    s.save("still-timer")?;
-    s.send([Event::Key(alovira::input::Key::Escape)]);
+    s.click_on("Focus timer, 4")?;
+    s.save_after(60, "still-timer")?;
+    s.key(Key::Escape);
     s.app.noting = true;
     s.frames(60);
     s.app.commands = true;
     s.frames(60);
     s.send([Event::Text("made".into())]);
-    s.frames(30);
-    s.save("still-commands")?;
-    s.send([Event::Key(alovira::input::Key::Escape)]);
+    s.save_after(30, "still-commands")?;
+    s.key(Key::Escape);
+    Ok(())
+}
 
+/// The settings made of everything but glass, which is on the other pictures.
+fn every_finish(s: &mut Studio<'_>) -> Result {
     for (name, finish) in Finish::ALL.iter().skip(1) {
         s.h.ctx.theme = s.h.ctx.theme.clone().made_of(*finish);
         for (look, dark) in [(1, "light"), (2, "dark")] {
@@ -227,17 +252,15 @@ pub fn run(folder: &Path) -> Result {
     }
     s.app.appearance = 0;
     s.h.ctx.theme = s.h.ctx.theme.clone().made_of(Finish::GLASS);
+    Ok(())
+}
 
+fn small_window(s: &mut Studio<'_>) -> Result {
     s.h.resize(1140, 900, 1.5);
-    for page in PAGES.map(|p| p.1) {
+    for (page, _) in pages() {
         s.open(page, 0)?;
-        s.save(&format!("small-{}", page.to_lowercase().replace(' ', "-")))?;
+        s.save(&format!("small-{}", file_name(page)))?;
     }
     s.app.commands = true;
-    s.frames(60);
-    s.save("small-commands")?;
-
-    std::fs::write(folder.join("report.txt"), &report)?;
-    print!("{report}");
-    Ok(())
+    s.save_after(60, "small-commands")
 }

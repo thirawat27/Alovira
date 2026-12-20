@@ -53,6 +53,14 @@ fn line_distance(a: vec2f, b: vec2f, p: vec2f) -> f32 {
     return distance(p, a + d * t);
 }
 
+// Where a pixel of a letter is in the store. Beyond the edge of its image it stays in the middle of
+// the empty gap, because the soft edge of a scaled one reaches further, up to the next image.
+fn place_in_store(s: Shape, p: vec2f, size: vec2u) -> vec2f {
+    let gap = 0.5 / vec2f(size);
+    let at = mix(s.extra.xy, s.extra.zw, (p - s.place.xy) / s.place.zw);
+    return clamp(at, s.extra.xy - gap, s.extra.zw + gap);
+}
+
 @fragment
 fn shape_fragment(in: Varying) -> @location(0) vec4f {
     let s = shapes[in.index];
@@ -64,11 +72,11 @@ fn shape_fragment(in: Varying) -> @location(0) vec4f {
     var cover = 0.0;
     switch s.kind {
         case LETTER: {
-            let at = mix(s.extra.xy, s.extra.zw, (p - s.place.xy) / s.place.zw);
+            let at = place_in_store(s, p, textureDimensions(letters));
             cover = textureSampleLevel(letters, smooth_sampler, at, 0.0).r;
         }
         case COLORED_LETTER: {
-            let at = mix(s.extra.xy, s.extra.zw, (p - s.place.xy) / s.place.zw);
+            let at = place_in_store(s, p, textureDimensions(colored_letters));
             let c = textureSampleLevel(colored_letters, smooth_sampler, at, 0.0);
             return c * s.color.a * masked(s.first_mask, s.last_mask, p);
         }

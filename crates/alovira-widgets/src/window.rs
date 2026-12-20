@@ -2,6 +2,7 @@
 
 use std::hash::Hash;
 
+use alovira_core::access::{AccessNode, Role};
 use alovira_core::spring::{Spring, SpringVec2};
 use alovira_core::{
     Corners, Cursor, Icon, Id, Insets, Material, Motion, Order, Placed, Rect, Response, Sense, Ui,
@@ -118,13 +119,13 @@ impl<'a> Window<'a> {
     }
 
     /// Shows the window. Returns what the content returned while it is visible.
-    pub fn show<R>(self, ui: &mut Ui, content: impl FnOnce(&mut Ui) -> R) -> Option<R> {
+    pub fn show<R>(mut self, ui: &mut Ui, content: impl FnOnce(&mut Ui) -> R) -> Option<R> {
         if ui.ctx.is_hidden() {
             return None;
         }
         let id = Id::new(("window", &*self.title));
-        let mut closes = self.open;
-        let kept = self.place;
+        let closes = self.open.take();
+        let kept = self.place.take();
         let open = closes.as_ref().is_none_or(|o| **o);
         let (goal, motion) =
             if open { (1.0, Motion::new(0.44, 0.70)) } else { (0.0, Motion::new(0.26, 1.0)) };
@@ -133,44 +134,14 @@ impl<'a> Window<'a> {
         if !open && k < 0.005 {
             return None;
         }
-        let mut s = ui.ctx.try_get(id).unwrap_or(State {
-            min: self.position,
-            grab: Vec2::ZERO,
-            width: self.width,
-            height: self.height.unwrap_or(Self::TITLE + 60.0),
-            fixed: self.height.is_some(),
-            folded: false,
-            pull: Vec2::ZERO,
-            slide: SpringVec2::default(),
-        });
-        match self.least {
-            None => {
-                s.width = self.width;
-                s.fixed = self.height.is_some();
-                s.height = self.height.unwrap_or(s.height);
-            }
-            Some(_) => {
-                if let Some(r) = kept.as_deref().filter(|r| !r.is_empty()) {
-                    s.fixed |= (r.height() - s.height).abs() > 0.5 && !s.folded;
-                    s.width = r.width();
-                    s.height = if s.folded { s.height } else { r.height() };
-                }
-            }
-        }
-        if let Some(r) = kept.as_deref().filter(|r| !r.is_empty()) {
-            s.min = r.min;
-        }
-        let fold = ui.ctx.animate(
-            id.with("fold"),
-            if s.folded { 1.0 } else { 0.0 },
-            Motion::new(0.40, 0.80),
-        );
+        let mut s = self.load(ui, id, kept.as_deref().filter(|r| !r.is_empty()));
+        let goal = if s.folded { 1.0 } else { 0.0 };
+        let fold = ui.ctx.animate(id.with("fold"), goal, Motion::new(0.40, 0.80));
         let (screen, ppp) = (ui.ctx.screen(), ui.ctx.pixels_per_point());
-        let mut material = self.material.unwrap_or(ui.ctx.theme.thick);
+        let material = self.material.unwrap_or(ui.ctx.theme.thick);
         let surface = ui.ctx.theme.surface_of(&material.finish);
         let result = ui.layer(Order::Window, id, screen, surface, |ui| {
-            let height = mix(s.height, Self::TITLE, fold).max(1.0);
-            let before = Rect::from_min_size(s.min, vec2(s.width, height));
+            let before = Rect::from_min_size(s.min, vec2(s.width, s.visible_height(fold)));
             ui.interact(id.with("body"), before, Sense::Hover);
             let mut pulled = false;
             if let Some(least) = self.least.filter(|_| open && !s.folded && fold < 0.01) {
@@ -181,19 +152,7 @@ impl<'a> Window<'a> {
             let bar =
                 ui.interact(id.with("bar"), Rect::from_min_size(s.min, bar_size), Sense::Drag);
             if let Some(p) = bar.pointer.filter(|_| bar.held) {
-                if bar.pressed {
-                    (s.grab, s.pull) = (p - s.min, Vec2::ZERO);
-                }
-                s.min = p - s.grab;
-                if self.snaps {
-                    let free = Rect::from_min_size(s.min, vec2(s.width, height));
-                    let pull = snap(free, &targets(ui, id, screen));
-                    // What the window jumps is taken back, and then made up for smoothly.
-                    s.slide.x.value -= pull.x - s.pull.x;
-                    s.slide.y.value -= pull.y - s.pull.y;
-                    s.pull = pull;
-                    s.min += pull;
-                }
+                self.drag(ui, id, &mut s, (p, bar.pressed), before.height());
             }
             s.folded ^= bar.double_clicked;
             s.min = keep_inside(Rect::from_min_size(s.min, bar_size), screen).snap(ppp).min;
@@ -202,55 +161,22 @@ impl<'a> Window<'a> {
                 ui.ctx.request_repaint();
             }
             let at = s.min + s.slide.value();
-            let min = Rect::from_min_size(at, bar_size).snap(ppp).min;
+            let strip = Rect::from_min_size(at, bar_size).snap(ppp);
+            let strip = Rect::from_min_size(strip.min, bar_size);
 
             // Everything is placed after the move, so nothing lags behind the window.
-            let height = mix(s.height, Self::TITLE, fold).max(1.0);
-            let full = Rect::from_min_size(min, vec2(s.width, height));
+            let full = Rect::from_min_size(strip.min, vec2(s.width, s.visible_height(fold)));
             let scale = mix(0.82, 1.0, k);
             let scale = if (k - 1.0).abs() < 0.001 { 1.0 } else { scale };
             let body = scale_about(full, full.center(), scale);
-            let held = if bar.held { 1.0 } else { 0.0 };
-            let held = ui.ctx.animate(id.with("held"), held, Motion::SMOOTH).max(0.0);
-            material.shadow *= 1.0 + 0.35 * held;
-            material.shadow_offset *= 1.0 + 0.3 * held;
-            let mut g = glass(body, Self::CORNERS, material);
-            g.presence = k.clamp(0.0, 1.0);
-            ui.surface = ui.glass(id, g, false);
-            let seen = smoothstep(0.3, 0.9, k);
+            self.draw_body(ui, id, body, k, bar.held);
 
-            let inner = ui.faded(seen, |ui| {
-                let ink = ui.surface.text();
-                let title = ui.layout_text(&self.title, &semibold(14.0), None);
-                let strip = Rect::from_min_size(min, bar_size);
-                ui.painter().text_centered(strip, &title, ink, 1.0);
-                let y = strip.center().y;
-                let icon = if s.folded { Icon::ChevronDown } else { Icon::ChevronUp };
-                let name = if s.folded { "Unfold" } else { "Fold" };
-                let fold_button =
-                    corner_button(ui, id.with("folder"), vec2(strip.max.x - 24.0, y), icon, name);
-                s.folded ^= fold_button.clicked;
-                if let Some(open) = &mut closes {
-                    let at = vec2(strip.min.x + 24.0, y);
-                    if corner_button(ui, id.with("closer"), at, Icon::Close, "Close").clicked {
-                        **open = false;
-                        ui.ctx.request_repaint();
-                    }
-                }
+            let inner = ui.faded(smoothstep(0.3, 0.9, k), |ui| {
+                self.title_bar(ui, id, &mut s, strip, closes);
                 if fold > 0.995 {
                     return None;
                 }
-                let room = if s.fixed {
-                    s.height - Self::TITLE - Self::PADDING
-                } else {
-                    screen.max.y - min.y - Self::TITLE
-                };
-                let place = rect(
-                    min.x + Self::PADDING,
-                    min.y + Self::TITLE,
-                    s.width - 2.0 * Self::PADDING,
-                    room.max(0.0),
-                );
+                let place = s.content_area(strip, screen);
                 // Content that does not fit ends at the padding, and not at the very edge.
                 let clip = if s.fixed { body.intersect(place.expand(12.0)) } else { body };
                 let placed = ui.faded(1.0 - fold, |ui| {
@@ -268,13 +194,7 @@ impl<'a> Window<'a> {
             if s.folded != (fold > 0.5) || bar.held || pulled {
                 ui.ctx.request_repaint();
             }
-            let (key, frame) = (neighbors(), ui.ctx.frame());
-            let mut all = ui.ctx.try_get::<Neighbors>(key).unwrap_or_default();
-            all.0.retain(|(i, _, seen)| *i != id && seen + 1 >= frame);
-            if open {
-                all.0.push((id, Rect::from_min_size(s.min, full.size()), frame));
-            }
-            ui.ctx.set(key, all);
+            note_place(ui, id, open.then(|| Rect::from_min_size(s.min, full.size())));
             inner
         });
         if let Some(r) = kept {
@@ -283,6 +203,115 @@ impl<'a> Window<'a> {
         ui.ctx.set(id, s);
         result.inner
     }
+
+    /// Draws the glass. A window that is held comes a little closer.
+    fn draw_body(&self, ui: &mut Ui, id: Id, body: Rect, presence: f32, held: bool) {
+        let held = ui.ctx.animate(id.with("held"), if held { 1.0 } else { 0.0 }, Motion::SMOOTH);
+        let held = held.max(0.0);
+        let mut material = self.material.unwrap_or(ui.ctx.theme.thick);
+        material.shadow *= 1.0 + 0.35 * held;
+        material.shadow_offset *= 1.0 + 0.3 * held;
+        let mut g = glass(body, Self::CORNERS, material);
+        g.presence = presence.clamp(0.0, 1.0);
+        ui.surface = ui.glass(id, g, false);
+    }
+
+    /// The state of the last frame, with what the program has changed since.
+    fn load(&self, ui: &mut Ui, id: Id, kept: Option<&Rect>) -> State {
+        let mut s = ui.ctx.try_get(id).unwrap_or(State {
+            min: self.position,
+            grab: Vec2::ZERO,
+            width: self.width,
+            height: self.height.unwrap_or(Self::TITLE + 60.0),
+            fixed: self.height.is_some(),
+            folded: false,
+            pull: Vec2::ZERO,
+            slide: SpringVec2::default(),
+        });
+        if self.least.is_none() {
+            s.width = self.width;
+            s.fixed = self.height.is_some();
+            s.height = self.height.unwrap_or(s.height);
+        } else if let Some(r) = kept {
+            s.fixed |= (r.height() - s.height).abs() > 0.5 && !s.folded;
+            s.width = r.width();
+            s.height = if s.folded { s.height } else { r.height() };
+        }
+        if let Some(r) = kept {
+            s.min = r.min;
+        }
+        s
+    }
+
+    /// Moves the window with the pointer, and lets it stick to what is near.
+    fn drag(&self, ui: &mut Ui, id: Id, s: &mut State, (p, pressed): (Vec2, bool), height: f32) {
+        if pressed {
+            (s.grab, s.pull) = (p - s.min, Vec2::ZERO);
+        }
+        s.min = p - s.grab;
+        if self.snaps {
+            let free = Rect::from_min_size(s.min, vec2(s.width, height));
+            let pull = snap(free, &targets(ui, id, ui.ctx.screen()));
+            // What the window jumps is taken back, and then made up for smoothly.
+            s.slide.x.value -= pull.x - s.pull.x;
+            s.slide.y.value -= pull.y - s.pull.y;
+            s.pull = pull;
+            s.min += pull;
+        }
+    }
+
+    /// The title and the buttons at its sides.
+    fn title_bar(
+        &self,
+        ui: &mut Ui,
+        id: Id,
+        s: &mut State,
+        strip: Rect,
+        closes: Option<&mut bool>,
+    ) {
+        let ink = ui.surface.text();
+        let title = ui.layout_text(&self.title, &semibold(14.0), None);
+        ui.painter().text_centered(strip, &title, ink, 1.0);
+        let y = strip.center().y;
+        let icon = if s.folded { Icon::ChevronDown } else { Icon::ChevronUp };
+        let name = if s.folded { "Unfold" } else { "Fold" };
+        let at = vec2(strip.max.x - 24.0, y);
+        s.folded ^= corner_button(ui, id.with("folder"), at, icon, name).clicked;
+        if let Some(open) = closes {
+            let at = vec2(strip.min.x + 24.0, y);
+            if corner_button(ui, id.with("closer"), at, Icon::Close, "Close").clicked {
+                *open = false;
+                ui.ctx.request_repaint();
+            }
+        }
+    }
+}
+
+impl State {
+    /// Height with what is folded away left out.
+    fn visible_height(&self, fold: f32) -> f32 {
+        mix(self.height, Window::TITLE, fold).max(1.0)
+    }
+
+    /// Place below the title bar, as high as it can get.
+    fn content_area(&self, strip: Rect, screen: Rect) -> Rect {
+        let room = if self.fixed {
+            self.height - Window::TITLE - Window::PADDING
+        } else {
+            screen.max.y - strip.max.y
+        };
+        let left = strip.min.x + Window::PADDING;
+        rect(left, strip.max.y, self.width - 2.0 * Window::PADDING, room.max(0.0))
+    }
+}
+
+/// Tells other windows where this one is, or that it is gone.
+fn note_place(ui: &mut Ui, id: Id, place: Option<Rect>) {
+    let (key, frame) = (neighbors(), ui.ctx.frame());
+    let mut all = ui.ctx.try_get::<Neighbors>(key).unwrap_or_default();
+    all.0.retain(|(i, _, seen)| *i != id && seen + 1 >= frame);
+    all.0.extend(place.map(|r| (id, r, frame)));
+    ui.ctx.set(key, all);
 }
 
 fn neighbors() -> Id {
@@ -392,9 +421,7 @@ pub(crate) fn corner_button(ui: &mut Ui, id: Id, center: Vec2, icon: Icon, name:
     let mut painter = ui.painter();
     painter.fill(p.rect, Corners::Capsule, s.fill().fade(1.0 + p.hover));
     painter.icon(p.rect.center(), 13.0 * p.scale, icon, s.text());
-    ui.describe(|| {
-        alovira_core::AccessNode::new(id, alovira_core::access::Role::Button, place, name)
-    });
+    ui.describe(|| AccessNode::new(id, Role::Button, place, name));
     r
 }
 

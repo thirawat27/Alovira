@@ -10,7 +10,7 @@ use alovira_core::{
     Sense, Surface, Ui, Vec2, vec2,
 };
 
-use crate::press::press;
+use crate::press::{Press, press};
 use crate::util::{Text, glass, mix, smoothstep};
 
 /// What an [`Island`] shows.
@@ -143,21 +143,7 @@ impl<'a> Island<'a> {
         let result = ui.layer(Order::Window, id, screen, ui.surface, |ui| {
             let mut r = ui.interact(id, place(s.size.value()), Sense::Click);
             ui.focusable(&r);
-            let over = r.pointer.is_some_and(|p| r.rect.contains(p));
-            if over || ui.ctx.input.down {
-                s.seen = now;
-            }
-            if r.clicked && !*open {
-                (*open, s.seen) = (true, now);
-            } else if *open {
-                let away = ui.ctx.input.pressed && !over;
-                let left = self.leave.map(|wait| wait - (now - s.seen));
-                if away || left.is_some_and(|l| l <= 0.0) || ui.ctx.input.take_key(Key::Escape) {
-                    *open = false;
-                } else if let Some(left) = left.filter(|_| !over) {
-                    ui.ctx.request_repaint_after(Duration::from_secs_f64(left));
-                }
-            }
+            self.open_or_close(ui, &r, &mut s, open);
             if r.hovered && !*open {
                 ui.ctx.set_cursor(Cursor::Hand);
             }
@@ -179,21 +165,7 @@ impl<'a> Island<'a> {
             let p = press(ui, &Response { rect: body, ..r }, 1.0 - t);
             let round = (body.height() * 0.5).min(mix(compact.y * 0.5, 34.0, t));
             let corners = Corners::Smooth(round);
-            let surface = match self.material {
-                Some(m) => {
-                    let mut g = glass(p.rect, corners, m);
-                    p.apply(&mut g);
-                    ui.glass(id.with("glass"), g, true)
-                }
-                None => {
-                    let shadow = Color::BLACK.alpha(0.16 + 0.16 * t);
-                    let mut painter = ui.painter();
-                    let below = p.rect.translate(vec2(0.0, 2.0 + 6.0 * t));
-                    painter.shadow(below, corners, 6.0 + 14.0 * t, shadow);
-                    painter.fill(p.rect, corners, self.color);
-                    Surface::glass(if self.color.luma() < 0.5 { 1.0 } else { 0.0 })
-                }
-            };
+            let surface = self.draw_body(ui, id, &p, corners, t);
 
             let stages = [
                 (Stage::Compact, compact, 1.0 - smoothstep(0.0, 0.45, t), vec2(16.0, 0.0)),
@@ -209,37 +181,23 @@ impl<'a> Island<'a> {
                 if small {
                     area.min.y += ((size.y - s.height) * 0.5).max(0.0);
                 }
-                let placed = ui.clipped(p.rect, |ui| {
-                    ui.faded(seen, |ui| {
-                        ui.at(id.with(stage), area, |ui| {
-                            ui.surface = surface;
-                            content(ui, stage);
-                        })
-                    })
+                let height = show_stage(ui, id.with(stage), (area, p.rect), seen, |ui| {
+                    ui.surface = surface;
+                    content(ui, stage);
                 });
                 if small == *open {
                     // What melts away does not react any more.
                     ui.interact(id.with((stage, "cover")), body, Sense::Hover);
                 }
-                if small && (placed.rect.height() - s.height).abs() > 0.25 {
-                    s.height = placed.rect.height();
+                if small && (height - s.height).abs() > 0.25 {
+                    s.height = height;
                     ui.ctx.request_relayout();
                 }
             }
-            let soft = 9.0 * (1.0 - (2.0 * t - 1.0).abs());
-            ui.painter().blur(p.rect.shrink(1.0), corners, soft, 1.0);
-            if self.material.is_none() && soft > 0.0 {
-                // At the edge, the blur brings in what lies around.
-                let mask = Mask {
-                    outline: Outline::new(p.rect.shrink(soft), Corners::Smooth(round - soft)),
-                    feather: Insets::all(soft),
-                    outside: true,
-                };
-                ui.painter().masked(mask).fill(p.rect, corners, self.color);
-            }
+            self.draw_melting(ui, p.rect, round, t);
             ui.focus_ring(id, p.rect, corners);
             let expanded = *open;
-            ui.describe(|| AccessNode::new(id, Role::Button, body, self.name).expanded(expanded));
+            ui.describe(|| AccessNode::new(id, Role::Button, body, &*self.name).expanded(expanded));
             (r.rect, r.changed) = (body, *open != before);
             r
         });
@@ -249,4 +207,68 @@ impl<'a> Island<'a> {
         ui.ctx.set(id, s);
         result.inner
     }
+
+    /// Opens with a click, and closes with Escape, a click elsewhere, or when the pointer was away
+    /// for long enough.
+    fn open_or_close(&self, ui: &mut Ui, r: &Response, s: &mut State, open: &mut bool) {
+        let now = ui.ctx.time();
+        let over = r.pointer.is_some_and(|p| r.rect.contains(p));
+        if over || ui.ctx.input.down {
+            s.seen = now;
+        }
+        if r.clicked && !*open {
+            (*open, s.seen) = (true, now);
+        } else if *open {
+            // A menu that was opened from here may reach out of it.
+            let away = ui.ctx.input.pressed && !over && !ui.ctx.is_covered();
+            let left = self.leave.map(|wait| wait - (now - s.seen));
+            if away || left.is_some_and(|l| l <= 0.0) || ui.ctx.input.take_key(Key::Escape) {
+                *open = false;
+            } else if let Some(left) = left.filter(|_| !over) {
+                ui.ctx.request_repaint_after(Duration::from_secs_f64(left));
+            }
+        }
+    }
+
+    /// Draws the piece itself, and returns what the content lies on.
+    fn draw_body(&self, ui: &mut Ui, id: Id, p: &Press, corners: Corners, t: f32) -> Surface {
+        if let Some(m) = self.material {
+            let mut g = glass(p.rect, corners, m);
+            p.apply(&mut g);
+            return ui.glass(id.with("glass"), g, true);
+        }
+        let shadow = Color::BLACK.alpha(0.16 + 0.16 * t);
+        let below = p.rect.translate(vec2(0.0, 2.0 + 6.0 * t));
+        let mut painter = ui.painter();
+        painter.shadow(below, corners, 6.0 + 14.0 * t, shadow);
+        painter.fill(p.rect, corners, self.color);
+        Surface::glass(if self.color.luma() < 0.5 { 1.0 } else { 0.0 })
+    }
+
+    /// Blurs the content half way between the stages, where one melts into the other.
+    fn draw_melting(&self, ui: &mut Ui, r: Rect, round: f32, t: f32) {
+        let corners = Corners::Smooth(round);
+        let soft = 9.0 * (1.0 - (2.0 * t - 1.0).abs());
+        ui.painter().blur(r.shrink(1.0), corners, soft, 1.0);
+        if self.material.is_none() && soft > 0.0 {
+            // At the edge, the blur brings in what lies around.
+            let mask = Mask {
+                outline: Outline::new(r.shrink(soft), Corners::Smooth(round - soft)),
+                feather: Insets::all(soft),
+                outside: true,
+            };
+            ui.painter().masked(mask).fill(r, corners, self.color);
+        }
+    }
+}
+
+/// Shows what is in a stage, cut off at the edge of the piece. Returns its height.
+fn show_stage(
+    ui: &mut Ui,
+    id: Id,
+    (area, clip): (Rect, Rect),
+    seen: f32,
+    content: impl FnOnce(&mut Ui),
+) -> f32 {
+    ui.clipped(clip, |ui| ui.faded(seen, |ui| ui.at(id, area, content))).rect.height()
 }
