@@ -49,10 +49,22 @@ jobs:
           persist-credentials: false
       - run: rustup toolchain install stable --profile minimal && rustup default stable
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      # A graphics card made of software. Without one, the tests that draw do nothing.
+      # A graphics card made of software, without which the tests that draw do nothing, and a
+      # screen with a window manager.
       - if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers
+        run: >
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends
+          mesa-vulkan-drivers xvfb xauth openbox xdotool
+          libx11-xcb1 libxcursor1 libxi6 libxkbcommon-x11-0
       - run: cargo test --workspace --locked
+      # Opens a real window, minimizes it, brings it back and closes it.
+      - run: cargo build -p showcase --locked
+      - if: runner.os == 'Linux'
+        run: xvfb-run -s "-screen 0 1280x800x24" sh -c "openbox & sleep 1; python3 .github/window.py target/debug/showcase"
+      - if: runner.os == 'macOS'
+        run: python3 .github/window.py target/debug/showcase
+      - if: runner.os == 'Windows'
+        run: python .github/window.py target/debug/showcase.exe
 
   oldest:
     name: Oldest supported Rust
