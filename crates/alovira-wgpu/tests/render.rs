@@ -27,6 +27,17 @@ impl Bench {
             eprintln!("skipped, there is no graphics card");
             return None;
         };
+        Some(Self::on(gpu, width, height, scale))
+    }
+
+    /// A second one on the same card. Opening it again can end at another driver, and drivers
+    /// round colors differently.
+    fn beside(&self) -> Self {
+        let size = self.target.size();
+        Self::on(self.gpu.clone(), size.width, size.height, self.view.pixels_per_point)
+    }
+
+    fn on(gpu: Gpu, width: u32, height: u32, scale: f32) -> Self {
         let target = gpu.device.create_texture(&wgpu::TextureDescriptor {
             label: None,
             size: wgpu::Extent3d { width, height, depth_or_array_layers: 1 },
@@ -43,7 +54,7 @@ impl Bench {
         let view =
             Viewport { size: vec2(width as f32, height as f32) / scale, pixels_per_point: scale };
         let ctx = Context::new(TextEngine::new());
-        Some(Self { gpu, renderer, ctx, target, view, frame: 0 })
+        Self { gpu, renderer, ctx, target, view, frame: 0 }
     }
 
     fn output(&mut self, f: impl FnMut(&mut Context)) -> FrameOutput {
@@ -140,7 +151,7 @@ fn glass_shows_a_compressed_backdrop() {
 #[test]
 fn drawing_parts_gives_the_same_picture_as_drawing_all() {
     let Some(mut parts) = Bench::new(1200, 800, 1.0) else { return };
-    let Some(mut whole) = Bench::new(1200, 800, 1.0) else { return };
+    let mut whole = parts.beside();
     whole.renderer.full_redraw = true;
     let mut drawn_less = false;
     for t in [0.0, 0.0, 3.0, 3.5, 11.0, 11.0, 40.0, 0.0] {
@@ -157,7 +168,7 @@ fn drawing_parts_gives_the_same_picture_as_drawing_all() {
 #[test]
 fn blurred_glass_needs_no_sharp_copy_and_looks_the_same_in_parts() {
     let Some(mut parts) = Bench::new(960, 640, 1.5) else { return };
-    let Some(mut whole) = Bench::new(960, 640, 1.5) else { return };
+    let mut whole = parts.beside();
     whole.renderer.full_redraw = true;
     let scene = |ctx: &mut Context, t: f32, lens: bool| {
         let mut p = painter(ctx.draw_list());
