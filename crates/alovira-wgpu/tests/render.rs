@@ -268,6 +268,83 @@ fn images_are_shown_replaced_and_removed() {
     near(b.at(&b.pixels(), 8, 30), [255; 3], 1);
 }
 
+#[test]
+fn an_image_gets_new_pixels_and_only_its_place_is_drawn_again() {
+    let Some(mut b) = Bench::new(512, 128, 1.0) else { return };
+    let red = b.ctx.add_image(4, 4, [255, 0, 0, 255].repeat(16)).expect("image");
+    let still = b.ctx.add_image(4, 4, [0, 0, 255, 255].repeat(16)).expect("image");
+    let (left, right) = (rect(0.0, 0.0, 64.0, 64.0), rect(400.0, 0.0, 64.0, 64.0));
+    let scene = |ctx: &mut Context| {
+        let mut p = painter(ctx.draw_list());
+        p.image(left, 0.0, red);
+        p.image(right, 0.0, still);
+    };
+    b.show(scene);
+    assert!(!b.ctx.update_image(red, 4, 4, vec![0; 63]), "a byte is missing");
+    assert!(!b.ctx.update_image(red, 0, 0, vec![]));
+    assert!(!b.ctx.update_image(red, u32::MAX, u32::MAX, vec![0; 4]));
+    assert_eq!(b.show(scene).redrawn, 0);
+
+    // Of two updates in one frame the last one counts.
+    assert!(b.ctx.update_image(red, 4, 4, [9, 9, 9, 255].repeat(16)));
+    assert!(b.ctx.update_image(red, 4, 4, [0, 255, 0, 255].repeat(16)));
+    let stats = b.show(scene);
+    assert!(stats.redrawn > 0 && stats.redrawn <= 128 * 128, "{}", stats.redrawn);
+    near(b.at(&b.pixels(), 30, 30), [0, 255, 0], 1);
+    near(b.at(&b.pixels(), 430, 30), [0, 0, 255], 1);
+
+    // Another size, and half transparent over the black window.
+    b.ctx.clear = Color::BLACK;
+    assert!(b.ctx.update_image(red, 1, 7, [255, 255, 255, 128].repeat(7)));
+    b.show(scene);
+    near(b.at(&b.pixels(), 30, 30), [128; 3], 2);
+}
+
+#[test]
+fn a_texture_of_the_program_around_is_bent_by_glass() {
+    let Some(mut b) = Bench::new(256, 128, 1.0) else { return };
+    let texture = b.gpu.device.create_texture(&wgpu::TextureDescriptor {
+        label: None,
+        size: wgpu::Extent3d { width: 256, height: 128, depth_or_array_layers: 1 },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: FORMAT,
+        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+        view_formats: &[],
+        texture_binding_view_dimension: None,
+    });
+    let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+    let id = b.ctx.new_image();
+    let scene = |ctx: &mut Context| {
+        let mut p = painter(ctx.draw_list());
+        p.image(rect(0.0, 0.0, 256.0, 128.0), 0.0, id);
+        let body = Outline::new(rect(28.0, 14.0, 200.0, 100.0), 20.0);
+        p.glass(Glass::new(body, Material::REGULAR));
+    };
+    b.show(scene);
+    let mut seen = Vec::new();
+    for color in [[0, 0, 0, 255], [200, 40, 40, 255]] {
+        b.gpu.queue.write_texture(
+            texture.as_image_copy(),
+            &color.repeat(256 * 128),
+            wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(256 * 4),
+                rows_per_image: None,
+            },
+            texture.size(),
+        );
+        b.renderer.set_texture(id, &view);
+        b.show(scene);
+        let p = b.pixels();
+        near(b.at(&p, 3, 3), [color[0], color[1], color[2]], 1);
+        seen.push(b.at(&p, 128, 64));
+    }
+    near(seen[0], [158; 3], 4);
+    assert!(seen[1][0] > seen[1][1] + 10, "glass takes the color of the game: {seen:?}");
+}
+
 /// Not a test: writes a picture to look at. Run it with `--ignored`.
 #[test]
 #[ignore = "writes a file"]

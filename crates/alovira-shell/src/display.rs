@@ -1,4 +1,5 @@
-//! Which graphics card a screen is connected to.
+//! What winit does not tell: which graphics card a screen is connected to, and where the pointer
+//! is while it is over other windows.
 
 use alovira_wgpu::Card;
 use winit::monitor::MonitorHandle;
@@ -17,6 +18,18 @@ pub fn card_of(screen: &MonitorHandle) -> Option<Card> {
 /// The card that shows this screen. `None` where the system does not tell.
 #[cfg(not(windows))]
 pub fn card_of(_: &MonitorHandle) -> Option<Card> {
+    None
+}
+
+/// Place of the pointer in pixels, on all screens together. `None` where the system does not tell.
+#[cfg(windows)]
+pub fn pointer() -> Option<(i32, i32)> {
+    winsafe::GetCursorPos().ok().map(|p| (p.x, p.y))
+}
+
+/// Place of the pointer in pixels, on all screens together. `None` where the system does not tell.
+#[cfg(not(windows))]
+pub fn pointer() -> Option<(i32, i32)> {
     None
 }
 

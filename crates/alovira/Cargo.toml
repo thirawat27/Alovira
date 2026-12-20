@@ -17,5 +17,8 @@ alovira-shell.workspace = true
 alovira-wgpu.workspace = true
 alovira-widgets.workspace = true
 
+[dev-dependencies]
+pollster.workspace = true
+
 [lints]
 workspace = true

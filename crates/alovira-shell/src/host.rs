@@ -8,19 +8,17 @@ use std::time::{Duration, Instant};
 
 use accesskit_winit::{Adapter, WindowEvent as AccessEvent};
 use alovira_core::context::{Command, Performance, Repaint, Viewport, Waker};
-use alovira_core::input::{Event, Key, Modifiers};
+use alovira_core::input::Event;
 use alovira_core::{Color, Context, Cursor, Id, Rect, TextEngine, Theme, Ui, vec2};
 use alovira_wgpu::{Gpu, Power, Quality, Renderer, Stats, wgpu};
 use winit::application::ApplicationHandler;
 use winit::dpi::{LogicalPosition, LogicalSize, PhysicalPosition, PhysicalSize};
-use winit::event::{
-    ElementState, Ime, KeyEvent, MouseButton, MouseScrollDelta, StartCause, TouchPhase, WindowEvent,
-};
+use winit::event::{ElementState, MouseButton, StartCause, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop, EventLoopProxy};
-use winit::keyboard::{Key as WinitKey, NamedKey};
-use winit::window::{CursorIcon, Icon, ResizeDirection, Window, WindowId, WindowLevel};
+use winit::window::{Icon, ResizeDirection, Window, WindowId, WindowLevel};
 
-use crate::{Options, Program, TitleBarColors, access, display};
+use crate::events::{Translator, at, clipboard, cursor_icon, open_url};
+use crate::{Options, Place, Program, TitleBarColors, access, display};
 
 /// Why a window could not be opened.
 #[derive(Debug)]
@@ -106,7 +104,21 @@ impl App {
     /// Place on the screen in points, from its top left corner. Negative numbers count from the
     /// right and the bottom edge. The window goes to the middle without it.
     pub fn position(mut self, x: f32, y: f32) -> Self {
-        self.0.position = Some((x, y));
+        self.0.position = Place::Corner(x, y);
+        self
+    }
+
+    /// Puts the window in the middle of the upper edge of the screen, this many points below it.
+    pub fn top_center(mut self, y: f32) -> Self {
+        self.0.position = Place::Top(y);
+        self
+    }
+
+    /// Lets clicks go to whatever lies below the window wherever no widget is. With
+    /// [`App::floating`], only what can be seen is in the way of the user. On Windows; elsewhere
+    /// the whole window takes the clicks.
+    pub fn click_through_gaps(mut self) -> Self {
+        self.0.gaps = true;
         self
     }
 
@@ -233,11 +245,13 @@ struct Open {
     renderer: Renderer,
     access: Adapter,
     window: Arc<Window>,
-    modifiers: Modifiers,
+    translator: Translator,
     cursor: Cursor,
     caret: Option<Rect>,
     dark: Option<bool>,
     occluded: bool,
+    /// The pointer is over a gap between the widgets, and the window lets it through.
+    in_gap: bool,
     /// The edge below the pointer, when the system has none to pull.
     edge: Option<ResizeDirection>,
     last_frame: Option<Instant>,
@@ -280,6 +294,33 @@ fn icons(own: Option<&(u32, u32, Vec<u8>)>) -> [Option<Icon>; 2] {
 impl<P: Program> Host<P> {
     /// How often to look for results of the graphics card while nothing else happens.
     const POLL: Duration = Duration::from_millis(8);
+
+    /// How often to look for the pointer while it is over a gap. The system does not report it
+    /// to a window that lets it through.
+    const WATCH: Duration = Duration::from_millis(16);
+
+    /// Lets the pointer through where no widget is, and takes it back over widgets. Outside of
+    /// the window nothing has to be watched, because the system tells when it enters.
+    fn watch_gaps(&mut self) {
+        let Some(open) = self.open.as_mut().filter(|_| self.options.gaps) else { return };
+        let place = display::pointer().zip(open.window.inner_position().ok());
+        let Some((pointer, corner)) = place else { return };
+        let (size, scale) = (open.window.inner_size(), open.window.scale_factor());
+        let p =
+            PhysicalPosition::new(f64::from(pointer.0 - corner.x), f64::from(pointer.1 - corner.y));
+        let inside =
+            p.x >= 0.0 && p.y >= 0.0 && p.x < f64::from(size.width) && p.y < f64::from(size.height);
+        let busy = self.ctx.input.down || !self.events.is_empty();
+        let gap = inside && !busy && !self.ctx.is_widget_at(at(p, scale));
+        if gap != open.in_gap && open.window.set_cursor_hittest(!gap).is_ok() {
+            open.in_gap = gap;
+            self.push(if gap || !inside {
+                Event::PointerLeft
+            } else {
+                Event::PointerMoved(at(p, scale))
+            });
+        }
+    }
 
     fn create(&mut self, events: &ActiveEventLoop) -> Result<(), Error> {
         let o = &self.options;
@@ -368,11 +409,12 @@ impl<P: Program> Host<P> {
             renderer,
             access,
             window: window.clone(),
-            modifiers: Modifiers::default(),
+            translator: Translator::default(),
             cursor: Cursor::Arrow,
             caret: None,
             dark: None,
             occluded: false,
+            in_gap: false,
             edge: None,
             last_frame: None,
         });
@@ -473,18 +515,7 @@ impl<P: Program> Host<P> {
         let cursor = open.edge.map_or(out.cursor, edge_cursor);
         if open.cursor != cursor {
             open.cursor = cursor;
-            open.window.set_cursor(match cursor {
-                Cursor::Arrow => CursorIcon::Default,
-                Cursor::Hand => CursorIcon::Pointer,
-                Cursor::Grab => CursorIcon::Grab,
-                Cursor::Text => CursorIcon::Text,
-                Cursor::ResizeHorizontal => CursorIcon::EwResize,
-                Cursor::ResizeVertical => CursorIcon::NsResize,
-                Cursor::ResizeDiagonal => CursorIcon::NwseResize,
-                Cursor::ResizeAntiDiagonal => CursorIcon::NeswResize,
-                Cursor::Crosshair => CursorIcon::Crosshair,
-                Cursor::Forbidden => CursorIcon::NotAllowed,
-            });
+            open.window.set_cursor(cursor_icon(cursor));
         }
         open.sync_title_bar(self.ctx.theme.dark, self.options.title_bar);
         open.last_frame = (out.repaint == Repaint::Now).then_some(begin);
@@ -544,36 +575,6 @@ impl<P: Program> Host<P> {
         let text = clipboard(&mut self.clipboard).and_then(|c| c.get_text().ok());
         if let Some(t) = text {
             self.push(Event::Paste(t));
-        }
-    }
-
-    fn key(&mut self, e: KeyEvent) {
-        if e.state != ElementState::Pressed {
-            return;
-        }
-        let modifiers = self.open.as_ref().map(|o| o.modifiers).unwrap_or_default();
-        let key = match &e.logical_key {
-            WinitKey::Named(n) => named(*n),
-            WinitKey::Character(s) => s.chars().next().map(|c| Key::Char(c.to_ascii_lowercase())),
-            _ => None,
-        };
-        // Layouts without Latin letters still have the usual shortcuts, by the place of the
-        // key: on a Thai keyboard the C key types another letter.
-        let key = match key {
-            Some(Key::Char(c)) if modifiers.command && !c.is_ascii() => latin(&e).or(key),
-            other => other,
-        };
-        if modifiers.command && key == Some(Key::Char('v')) {
-            self.paste();
-            return;
-        }
-        if let Some(k) = key {
-            self.push(Event::Key(k));
-        }
-        // AltGr is reported as Control and Alt together, and does type text.
-        let shortcut = modifiers.command && !modifiers.alt;
-        if let Some(t) = e.text.filter(|t| !shortcut && t.chars().any(|c| !c.is_control())) {
-            self.push(Event::Text(t.to_string()));
         }
     }
 
@@ -663,7 +664,6 @@ impl<P: Program> ApplicationHandler<Message> for Host<P> {
         let Some(open) = &mut self.open else { return };
         open.access.process_event(&open.window, &e);
         let scale = open.window.scale_factor();
-        let at = |p: PhysicalPosition<f64>| vec2((p.x / scale) as f32, (p.y / scale) as f32);
         match e {
             WindowEvent::RedrawRequested => self.draw(events),
             WindowEvent::CloseRequested => {
@@ -685,68 +685,33 @@ impl<P: Program> ApplicationHandler<Message> for Host<P> {
                 if free && !open.window.is_maximized() {
                     open.edge = edge_at(position, open.window.inner_size(), 6.0 * scale);
                 }
-                self.push(Event::PointerMoved(at(position)));
+                self.push(Event::PointerMoved(at(position, scale)));
             }
-            WindowEvent::CursorLeft { .. } => self.push(Event::PointerLeft),
-            WindowEvent::MouseInput { state, button, .. } => match (button, state) {
-                (MouseButton::Left, ElementState::Pressed) => match open.edge {
+            WindowEvent::MouseInput {
+                state: ElementState::Pressed,
+                button: MouseButton::Left,
+                ..
+            } if open.edge.is_some() => {
+                if let Some(edge) = open.edge {
                     // It fails where windows cannot be resized like this. The press is lost then.
-                    Some(edge) => _ = open.window.drag_resize_window(edge),
-                    None => self.push(Event::PointerDown),
-                },
-                (MouseButton::Left, ElementState::Released) => self.push(Event::PointerUp),
-                (MouseButton::Right, ElementState::Pressed) => self.push(Event::SecondaryClick),
-                _ => {}
-            },
-            WindowEvent::Touch(t) => {
-                self.push(Event::PointerMoved(at(t.location)));
-                match t.phase {
-                    TouchPhase::Started => self.push(Event::PointerDown),
-                    TouchPhase::Moved => {}
-                    TouchPhase::Ended | TouchPhase::Cancelled => {
-                        self.push(Event::PointerUp);
-                        self.push(Event::PointerLeft);
-                    }
+                    _ = open.window.drag_resize_window(edge);
                 }
             }
-            WindowEvent::MouseWheel { delta, .. } => {
-                let d = match delta {
-                    MouseScrollDelta::LineDelta(x, y) => vec2(x, y) * 56.0,
-                    MouseScrollDelta::PixelDelta(p) => at(p),
-                };
-                self.push(Event::Scroll(d));
+            e => {
+                open.expose |= matches!(e, WindowEvent::Focused(_));
+                let (mut new, now) = (Vec::new(), Instant::now());
+                let pasted = open.translator.translate(&e, scale, |e| new.push((e, now)));
+                self.dirty |= !new.is_empty();
+                self.events.append(&mut new);
+                if pasted {
+                    self.paste();
+                }
             }
-            WindowEvent::ModifiersChanged(m) => {
-                let s = m.state();
-                let command =
-                    if cfg!(target_os = "macos") { s.super_key() } else { s.control_key() };
-                let m = Modifiers {
-                    shift: s.shift_key(),
-                    ctrl: s.control_key(),
-                    alt: s.alt_key(),
-                    command,
-                };
-                open.modifiers = m;
-                self.push(Event::Modifiers(m));
-            }
-            WindowEvent::KeyboardInput { event, .. } => self.key(event),
-            WindowEvent::Ime(Ime::Preedit(text, caret)) => {
-                self.push(Event::Compose(text, caret.map(|c| c.1)));
-            }
-            WindowEvent::Ime(Ime::Commit(text)) => {
-                self.push(Event::Compose(String::new(), None));
-                self.push(Event::Text(text));
-            }
-            WindowEvent::Focused(on) => {
-                open.expose = true;
-                self.push(Event::Focus(on));
-            }
-            WindowEvent::DroppedFile(path) => self.push(Event::FileDropped(path)),
-            _ => {}
         }
     }
 
     fn about_to_wait(&mut self, events: &ActiveEventLoop) {
+        self.watch_gaps();
         let Some(open) = &mut self.open else { return };
         if !self.dirty && open.renderer.is_measuring() {
             open.renderer.take_measurements(|id, m| self.dirty |= self.ctx.set_measurement(id, m));
@@ -757,10 +722,13 @@ impl<P: Program> ApplicationHandler<Message> for Host<P> {
         }
         let poll =
             (!self.dirty && open.renderer.is_measuring()).then(|| Instant::now() + Self::POLL);
-        events.set_control_flow(match [poll, self.wake_at, rest].into_iter().flatten().min() {
-            Some(t) => ControlFlow::WaitUntil(t),
-            None => ControlFlow::Wait,
-        });
+        let gap = open.in_gap.then(|| Instant::now() + Self::WATCH);
+        events.set_control_flow(
+            match [poll, self.wake_at, rest, gap].into_iter().flatten().min() {
+                Some(t) => ControlFlow::WaitUntil(t),
+                None => ControlFlow::Wait,
+            },
+        );
     }
 }
 
@@ -805,7 +773,7 @@ fn edge_cursor(edge: ResizeDirection) -> Cursor {
 
 /// Shrinks the window to the screen if needed and puts it in the given place, or in the middle,
 /// a little above the center.
-fn fit(window: &Window, place: Option<(f32, f32)>) {
+fn fit(window: &Window, place: Place) {
     let Some(m) = window.current_monitor().or_else(|| window.primary_monitor()) else { return };
     let (screen, corner) = (m.size(), m.position());
     // Room for the title bar and the task bar.
@@ -817,11 +785,15 @@ fn fit(window: &Window, place: Option<(f32, f32)>) {
         _ = window.request_inner_size(PhysicalSize::new(w, h));
     }
     let (x, y) = match place {
-        None => (
+        Place::Top(y) => (
+            (screen.width.saturating_sub(window.outer_size().width) / 2) as i32,
+            (f64::from(y) * m.scale_factor()).round() as i32,
+        ),
+        Place::Center => (
             (screen.width.saturating_sub(w) / 2) as i32,
             (screen.height.saturating_sub(h + reserve / 2) / 3) as i32,
         ),
-        Some((x, y)) => {
+        Place::Corner(x, y) => {
             let outer = window.outer_size();
             let from = |v: f32, screen: u32, size: u32| {
                 let v = (f64::from(v) * m.scale_factor()).round() as i32;
@@ -883,73 +855,6 @@ fn name_of(e: &Event) -> &'static str {
         Event::Key(_) => "key",
         _ => "input",
     }
-}
-
-fn clipboard(slot: &mut Option<arboard::Clipboard>) -> Option<&mut arboard::Clipboard> {
-    if slot.is_none() {
-        *slot = arboard::Clipboard::new().ok();
-    }
-    slot.as_mut()
-}
-
-/// Opens web addresses only: the text may come from outside of the program.
-fn open_url(url: &str) {
-    if !url.starts_with("https://") && !url.starts_with("http://") {
-        return;
-    }
-    let opener = if cfg!(windows) {
-        "explorer"
-    } else if cfg!(target_os = "macos") {
-        "open"
-    } else {
-        "xdg-open"
-    };
-    // The address is one argument and never seen by a shell.
-    if let Ok(mut child) = std::process::Command::new(opener).arg(url).spawn() {
-        std::thread::spawn(move || child.wait());
-    }
-}
-
-fn named(k: NamedKey) -> Option<Key> {
-    Some(match k {
-        NamedKey::Enter => Key::Enter,
-        NamedKey::Escape => Key::Escape,
-        NamedKey::Tab => Key::Tab,
-        NamedKey::Space => Key::Space,
-        NamedKey::Backspace => Key::Backspace,
-        NamedKey::Delete => Key::Delete,
-        NamedKey::ArrowLeft => Key::Left,
-        NamedKey::ArrowRight => Key::Right,
-        NamedKey::ArrowUp => Key::Up,
-        NamedKey::ArrowDown => Key::Down,
-        NamedKey::Home => Key::Home,
-        NamedKey::End => Key::End,
-        NamedKey::PageUp => Key::PageUp,
-        NamedKey::PageDown => Key::PageDown,
-        _ => return None,
-    })
-}
-
-fn latin(e: &KeyEvent) -> Option<Key> {
-    use winit::keyboard::{KeyCode, PhysicalKey};
-    let PhysicalKey::Code(code) = e.physical_key else { return None };
-    let letters = [
-        (KeyCode::KeyA, 'a'),
-        (KeyCode::KeyC, 'c'),
-        (KeyCode::KeyF, 'f'),
-        (KeyCode::KeyN, 'n'),
-        (KeyCode::KeyO, 'o'),
-        (KeyCode::KeyP, 'p'),
-        (KeyCode::KeyQ, 'q'),
-        (KeyCode::KeyS, 's'),
-        (KeyCode::KeyT, 't'),
-        (KeyCode::KeyV, 'v'),
-        (KeyCode::KeyW, 'w'),
-        (KeyCode::KeyX, 'x'),
-        (KeyCode::KeyY, 'y'),
-        (KeyCode::KeyZ, 'z'),
-    ];
-    letters.iter().find(|l| l.0 == code).map(|l| Key::Char(l.1))
 }
 
 #[cfg(test)]

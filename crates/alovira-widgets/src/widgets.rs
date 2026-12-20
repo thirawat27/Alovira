@@ -133,6 +133,9 @@ pub trait Widgets {
     /// A line of a menu. Returns whether it was chosen, which also closes the menu.
     fn item<'t>(&mut self, label: impl Into<Text<'t>>) -> bool;
 
+    /// Closes the popover, menu or bubble whose content this is part of.
+    fn close_popover(&mut self);
+
     // ---- Navigation ----
 
     /// Rows for a side bar. Returns whether another one was chosen.
@@ -406,6 +409,10 @@ impl Widgets for Ui<'_> {
         self.add(MenuItem::new(label)).clicked
     }
 
+    fn close_popover(&mut self) {
+        popup::close_shown(self);
+    }
+
     fn nav_list<S: AsRef<str>>(&mut self, selected: &mut usize, rows: &[(Icon, S)]) -> bool {
         show::nav_list(self, selected, rows)
     }
@@ -577,6 +584,10 @@ pub trait ResponseExt {
 
     /// Opens a menu when the widget is clicked with the secondary button.
     fn context_menu<R>(&self, ui: &mut Ui, items: impl FnOnce(&mut Ui) -> R) -> Option<R>;
+
+    /// Opens a bubble next to the widget when that is clicked, with anything in it. A click
+    /// elsewhere or on the widget, Escape and `ui.close_popover()` close it.
+    fn popover<R>(&self, ui: &mut Ui, width: f32, content: impl FnOnce(&mut Ui) -> R) -> Option<R>;
 }
 
 impl ResponseExt for Response {
@@ -596,5 +607,9 @@ impl ResponseExt for Response {
 
     fn context_menu<R>(&self, ui: &mut Ui, items: impl FnOnce(&mut Ui) -> R) -> Option<R> {
         popup::context_menu(ui, self, 200.0, items)
+    }
+
+    fn popover<R>(&self, ui: &mut Ui, width: f32, content: impl FnOnce(&mut Ui) -> R) -> Option<R> {
+        popup::popover(ui, self, width, content)
     }
 }

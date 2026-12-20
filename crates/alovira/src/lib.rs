@@ -26,8 +26,7 @@
 //! The window sleeps while nothing moves. [`App`] sets its size and theme, and [`Headless`]
 //! runs the same program without a window, for tests and pictures.
 //!
-//! To draw Alovira inside of another program, use [`Context`] from this crate together with the
-//! renderer in [`wgpu`].
+//! [`Embedded`] draws Alovira inside of another program, such as a game.
 
 pub use alovira_core::*;
 pub use alovira_shell::*;
@@ -42,9 +41,10 @@ pub mod prelude {
     };
     pub use alovira_shell::{App, Error, Program};
     pub use alovira_widgets::{
-        Bubble, Button, CalendarNames, CommandPalette, Date, DatePicker, DragValue, Gauge,
-        MenuButton, MenuItem, PaletteItem, Panel, Progress, ResponseExt, Scroll, Segmented,
-        Setting, Slider, TabBar, TextField, TitleBar, Toggle, Widgets, Window,
+        Bubble, Button, CalendarNames, Chart, CommandPalette, Date, DatePicker, DragValue, Gauge,
+        Island, MenuButton, MenuItem, PaletteItem, Pane, Panel, Progress, ResponseExt, Scroll,
+        Segmented, Setting, Slider, Split, Stage, Swipe, TabBar, TextField, Time, TimePicker,
+        TitleBar, Toggle, Wheel, Widgets, Window,
     };
 }
 

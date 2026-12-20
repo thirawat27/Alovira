@@ -52,13 +52,48 @@ pub fn popup<R>(
     width: f32,
     content: impl FnOnce(&mut Ui) -> R,
 ) -> Option<R> {
+    popup_at(ui, id, anchor, width, false, content)
+}
+
+/// Opens a bubble next to a widget when that is clicked, and closes it with the next click.
+pub(crate) fn popover<R>(
+    ui: &mut Ui,
+    target: &Response,
+    width: f32,
+    content: impl FnOnce(&mut Ui) -> R,
+) -> Option<R> {
+    let id = target.id.with("popover");
+    if target.clicked {
+        let open = ui.ctx.is_open(id);
+        ui.ctx.set_open(id, !open);
+    }
+    popup_at(ui, id, target.rect, width, true, |ui| {
+        ui.padded(8.0, |ui| {
+            ui.spacing = ui.ctx.theme.spacing;
+            content(ui)
+        })
+        .inner
+    })
+}
+
+/// Like [`popup`]. With `beside`, the bubble stays clear of the anchor, below or above it.
+fn popup_at<R>(
+    ui: &mut Ui,
+    id: Id,
+    anchor: Rect,
+    width: f32,
+    beside: bool,
+    content: impl FnOnce(&mut Ui) -> R,
+) -> Option<R> {
     const GAP: f32 = 8.0;
+    // What it grows out of. Beside a control it starts behind it.
+    let source = if beside { anchor.scale(0.8) } else { anchor };
     let open = ui.ctx.is_open(id);
     let frame = ui.ctx.frame();
     let state = match ui.ctx.try_get::<State>(id) {
         Some(s) => s,
         None if open => State {
-            shape: SpringRect::new(anchor),
+            shape: SpringRect::new(source),
             t: Spring::new(0.0),
             height: 60.0,
             anchor,
@@ -84,13 +119,22 @@ pub fn popup<R>(
     let y = if fits_below || !fits_above { anchor.min.y } else { anchor.max.y - size.y };
     let left = anchor.center().x < screen.center().x;
     let x = if left { anchor.min.x } else { anchor.max.x - size.x };
-    let full = keep_inside(Rect::from_min_size(vec2(x, y), size), screen.shrink(GAP));
+    let place = if beside {
+        let below = screen.max.y - GAP - (anchor.max.y + GAP);
+        let above = anchor.min.y - GAP - (screen.min.y + GAP);
+        let under = size.y <= below || below >= above;
+        let y = if under { anchor.max.y + GAP } else { anchor.min.y - GAP - size.y };
+        vec2(anchor.center().x - 0.5 * size.x, y)
+    } else {
+        vec2(x, y)
+    };
+    let full = keep_inside(Rect::from_min_size(place, size), screen.shrink(GAP));
 
     let (dt, m) = (ui.ctx.dt(), |r, d| Motion::new(r, d));
     let (target, center, grow, goal, fade_in) = if open {
         (full, m(0.36, 0.80), m(0.40, 0.72), 1.0, m(0.30, 1.0))
     } else {
-        (anchor, m(0.30, 0.95), m(0.30, 0.95), 0.0, m(0.24, 1.0))
+        (source, m(0.30, 0.95), m(0.30, 0.95), 0.0, m(0.24, 1.0))
     };
     let (center, grow, fade_in) =
         (ui.ctx.motion(center), ui.ctx.motion(grow), ui.ctx.motion(fade_in));

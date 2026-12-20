@@ -27,6 +27,8 @@ dragging and screen readers.
   widget, in light and dark.
 - **It floats.** Windows inside of the window that resize and snap, and small pieces that float
   on the desktop.
+- **Fits into your game.** Draw it inside of a program that has its own wgpu, and its glass
+  bends the picture of that program.
 - **Springs everywhere.** Every motion can be interrupted and keeps its speed.
 - **Asleep when nothing moves.** A window that rests draws no frames.
 - **Text in every script.** Shaping, emoji, input methods, and shortcuts that work on keyboards
@@ -66,6 +68,7 @@ Cards that move between lists, and a timer that opens from a bubble:
 [Lists and dragging](#lists-and-dragging) ·
 [Look and theme](#look-and-theme) ·
 [Images](#images) ·
+[Inside of a game](#inside-of-a-game) ·
 [Keyboard](#keyboard) ·
 [Background work](#background-work) ·
 [Own widgets](#own-widgets) ·
@@ -265,6 +268,10 @@ Every widget has a short method. Where you need more options, build it and pass 
 | `setting` | `Setting::new("Wi-Fi").icon(Icon::Wifi, Color::BLUE).show(ui, …)` |
 | `collapsing` `collapsing_open` `table` | |
 | | `DatePicker::new("Due", &mut date).range(today..=last).show(ui)` |
+| | `TimePicker::new("Alarm", &mut time).step(5).show(ui)`, `Wheel::new("Size", &mut index, &sizes)` |
+| | `Chart::new("Week").line("High", &high).labels(&days).unit("°")`, also `.area(…)` and `.bars(…)` |
+| | `Split::new("main", &mut width).open(&mut shown).show(ui, …)`, two panes with a line to drag |
+| | `Swipe::new(key).action(Icon::Trash, "Delete", Color::RED).show(ui, …)`, a row to pull aside |
 | `scroll` | `Scroll::vertical().height(300.0).fade(16.0, 16.0).show(ui, …)` |
 
 ```rust
@@ -295,6 +302,40 @@ fn options(ui: &mut Ui, o: &mut Options) {
     });
 }
 ```
+
+![A list with a row pulled aside, beside two charts](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/pictures/greenhouse.png)
+
+This is `cargo run --release -p alovira --example greenhouse`. Its main parts are a split view, rows
+with actions, and charts:
+
+```rust
+use alovira::prelude::*;
+
+fn plants(ui: &mut Ui, side: &mut f32, names: &mut Vec<String>, moisture: &[f32]) {
+    Split::new("main", side).range(200.0..=360.0).show(ui, |ui, pane| match pane {
+        Pane::First => {
+            let mut gone = None;
+            for (i, name) in names.iter().enumerate() {
+                let row = Swipe::new(name).action(Icon::Trash, "Remove", Color::RED);
+                // Pulled all the way, clicked, or chosen from the menu of the row.
+                if row.show(ui, |ui| _ = ui.label(name)).is_some() {
+                    gone = Some(i);
+                }
+            }
+            if let Some(i) = gone {
+                names.remove(i);
+            }
+        }
+        Pane::Second => {
+            let days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+            ui.add(Chart::new("Moisture").area("Moisture", moisture).labels(&days).unit("%"));
+        }
+    });
+}
+```
+
+A chart moves to new values by itself. For numbers that come in all the time, add `.live()`. With
+`.plain()` it is a small line for a row. Values that are `NaN` leave a gap.
 
 `submitted` is true when the user pressed Enter in the field. `ui.enabled(false, …)` dims
 widgets and takes away their input.
@@ -336,6 +377,7 @@ fn toolbar(ui: &mut Ui, ask: &mut bool, tools: &mut bool, grid: &mut bool) {
 | `ui.sheet(name, &mut open, size, …)` | A panel that rises from the bottom |
 | `ui.menu(label, …)` with `ui.item(label)` | A simple menu |
 | `response.context_menu(ui, …)` | A menu for the secondary mouse button |
+| `response.popover(ui, width, …)` | A bubble next to a widget, with anything in it. `ui.close_popover()` closes it |
 | `response.tooltip(ui, text)` | A hint while the pointer rests on a widget |
 | `ui.toast(text)` | A short message at the top |
 | `Window::new(title)` | A window inside of the window, see [Floating](#floating) |
@@ -418,6 +460,30 @@ While a program runs, `ui.ctx.command(…)` takes `Command::KeepOnTop`, `ClickTh
 `ToggleMaximized` and `DragWindow`. Glass cannot bend the desktop, because no program may see
 what lies behind its window. There it is a tinted sheet. On Windows, transparent windows use
 DirectX 12.
+
+### An island at the upper edge
+
+`Island` is a small piece that grows when it is clicked. In a window that floats, it sits on the
+desktop. With `click_through_gaps`, clicks beside it go to the programs below. That works on
+Windows. Elsewhere the whole window takes the clicks:
+
+```rust,no_run
+use alovira::prelude::*;
+
+fn main() -> Result<(), Error> {
+    let (mut open, mut plays) = (false, true);
+    let app = App::new("Player").size(440.0, 240.0).top_center(0.0).floating();
+    app.fixed_size().click_through_gaps().run(move |ui| {
+        let island = Island::new("Player").compact(190.0, 38.0).expanded(380.0, 120.0);
+        island.close_after(1.5).show(ui, &mut open, |ui, stage| match stage {
+            Stage::Compact => _ = ui.strong("Aloe"),
+            Stage::Expanded => _ = ui.toggle("Playing", &mut plays),
+        });
+    })
+}
+```
+
+`cargo run --release -p alovira --example island` is a timer for tea made this way.
 
 ## Lists and dragging
 
@@ -566,8 +632,52 @@ impl Program for Gallery {
 ```
 
 Glass needs something behind it to look like glass, so a wallpaper or a photo makes a big
-difference. `ctx.remove_image` frees an image. Files that were dropped on the window are in
-`ui.ctx.input.files`.
+difference. `ctx.remove_image` frees an image.
+
+`ui.ctx.update_image(picture, width, height, pixels)` gives an image new pixels, for a film, a
+camera or a drawing. Only the places that show it are drawn again. The example `live_image` fills
+a whole window like this.
+
+Files that were dropped on the window are in `ui.ctx.input.files`.
+
+## Inside of a game
+
+A program that already draws with wgpu can put Alovira on top. `Embedded` takes the events, the
+picture of the program and a place to draw, and leaves the window to you:
+
+![A menu of glass that bends the hills behind it](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/pictures/embed.png)
+
+```rust,no_run
+use alovira::Embedded;
+use alovira::prelude::*;
+use alovira::wgpu::wgpu;
+use alovira::winit::event::WindowEvent;
+
+/// Once, at the start: `Embedded::new(&device, &queue, format)`.
+fn on_event(ui: &mut Embedded, e: &WindowEvent, scale: f64) {
+    if ui.window_event(e, scale) {
+        return; // It was meant for the menu.
+    }
+    // Your game reacts here.
+}
+
+fn draw(ui: &mut Embedded, game: &wgpu::TextureView, screen: &wgpu::TextureView) {
+    ui.set_backdrop(Some(game));
+    let painted = ui.draw(screen, (1280, 720), 1.0, &mut |ui: &mut Ui| {
+        ui.padded(20.0, |ui| ui.button("Resume"));
+    });
+    // `painted` has the shape of the pointer, and when the next frame is needed.
+    _ = painted.cursor;
+}
+```
+
+- It needs the same version of wgpu as Alovira, which is 31. `alovira::wgpu::wgpu` is that one.
+- Draw the game into a texture with `TEXTURE_BINDING`, in a format that is not sRGB.
+- Other windows than those of winit hand in `Event`s with `ui.event(…)`.
+- `ui.renderer.set_texture(image, &view)` shows any other texture of yours in a widget. The name
+  comes from `ui.ctx.new_image()`.
+
+`cargo run --release -p alovira --example embed` is a whole program with its own window.
 
 ## Keyboard
 
@@ -785,7 +895,7 @@ cargo run --release -p showcase -- --bench bench.txt
 | `alovira-core` | Layout, input, text, motion and the list of things to draw |
 | `alovira-widgets` | The widgets |
 | `alovira-wgpu` | Draws the list on the graphics card |
-| `alovira-shell` | Opens the window, or runs without one |
+| `alovira-shell` | Opens the window, draws into the one of another program, or runs without one |
 
 `alovira-core` knows nothing about windows or graphics cards, so Alovira can be put into other
 programs and frameworks. `cargo doc --open -p alovira` shows the documentation of every type.

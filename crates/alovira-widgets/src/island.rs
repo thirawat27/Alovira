@@ -1,0 +1,252 @@
+//! A small piece at the upper edge that shows what is going on, and grows to show more.
+
+use std::time::Duration;
+
+use alovira_core::access::{AccessNode, Role};
+use alovira_core::input::Key;
+use alovira_core::spring::{Spring, SpringVec2};
+use alovira_core::{
+    Color, Corners, Cursor, Id, Insets, Mask, Material, Motion, Order, Outline, Rect, Response,
+    Sense, Surface, Ui, Vec2, vec2,
+};
+
+use crate::press::press;
+use crate::util::{Text, glass, mix, smoothstep};
+
+/// What an [`Island`] shows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Stage {
+    /// The small piece.
+    Compact,
+    /// Everything.
+    Expanded,
+}
+
+/// A black piece at the upper edge of the window that grows when it is clicked. Its content
+/// melts from one stage into the other.
+///
+/// For one on the desktop, put it into a window with `App::floating`, `App::top_center` and
+/// `App::click_through_gaps`.
+///
+/// ```
+/// use alovira_core::Ui;
+/// use alovira_widgets::{Island, Stage, Widgets};
+///
+/// fn player(ui: &mut Ui, open: &mut bool, playing: &mut bool) {
+///     Island::new("Player").expanded(320.0, 120.0).show(ui, open, |ui, stage| match stage {
+///         Stage::Compact => _ = ui.label("Aloe, 2:10"),
+///         Stage::Expanded => _ = ui.toggle("Playing", playing),
+///     });
+/// }
+/// ```
+#[derive(Clone, Debug)]
+#[must_use = "an island only appears with `show`"]
+pub struct Island<'a> {
+    name: Text<'a>,
+    top: f32,
+    compact: Vec2,
+    expanded: Vec2,
+    color: Color,
+    material: Option<Material>,
+    leave: Option<f64>,
+}
+
+#[derive(Clone, Copy)]
+struct State {
+    size: SpringVec2,
+    t: Spring,
+    /// Height of the small content, to put it into the middle.
+    height: f32,
+    /// When the pointer was last on it.
+    seen: f64,
+}
+
+impl<'a> Island<'a> {
+    /// An island with a name that no other one has.
+    pub fn new(name: impl Into<Text<'a>>) -> Self {
+        Self {
+            name: name.into(),
+            top: 10.0,
+            compact: vec2(210.0, 38.0),
+            expanded: vec2(360.0, 160.0),
+            color: Color::BLACK,
+            material: None,
+            leave: None,
+        }
+    }
+
+    /// Distance from the upper edge.
+    pub fn top(mut self, top: f32) -> Self {
+        self.top = top;
+        self
+    }
+
+    /// Size of the small piece.
+    pub fn compact(mut self, width: f32, height: f32) -> Self {
+        self.compact = vec2(width, height).max(Vec2::splat(8.0));
+        self
+    }
+
+    /// Size once it has grown.
+    pub fn expanded(mut self, width: f32, height: f32) -> Self {
+        self.expanded = vec2(width, height).max(Vec2::splat(8.0));
+        self
+    }
+
+    /// Color of the piece. Its text turns light or dark to fit.
+    pub fn color(mut self, color: Color) -> Self {
+        self.color = color;
+        self
+    }
+
+    /// Makes it of glass, or of something else.
+    pub fn material(mut self, material: Material) -> Self {
+        self.material = Some(material);
+        self
+    }
+
+    /// Closes it when the pointer was away for this many seconds. On the desktop, clicks on other
+    /// windows cannot be seen, so this is the way to close it there.
+    pub fn close_after(mut self, seconds: f32) -> Self {
+        self.leave = Some(f64::from(seconds.max(0.0)));
+        self
+    }
+
+    /// Shows it. `content` runs for the stage that can be seen, and for both while one melts into
+    /// the other. `open` turns true with a click and false with Escape or a click elsewhere.
+    /// The response has the place of the piece.
+    pub fn show(
+        self,
+        ui: &mut Ui,
+        open: &mut bool,
+        mut content: impl FnMut(&mut Ui, Stage),
+    ) -> Response {
+        let id = Id::new(("island", &*self.name));
+        let screen = ui.ctx.screen();
+        let now = ui.ctx.time();
+        let room = vec2((screen.width() - 16.0).max(8.0), (screen.height() - self.top).max(8.0));
+        let (compact, expanded) = (self.compact.min(room), self.expanded.min(room));
+        if ui.ctx.is_hidden() {
+            return Response::idle(id, Rect::ZERO);
+        }
+        let mut s = ui.ctx.try_get(id).unwrap_or_else(|| State {
+            size: SpringVec2::new(if *open { expanded } else { compact }),
+            t: Spring::new(if *open { 1.0 } else { 0.0 }),
+            height: 0.0,
+            seen: now,
+        });
+        let before = *open;
+        let place = |size: Vec2| {
+            let min = vec2(screen.center().x - size.x * 0.5, self.top);
+            Rect::from_min_size(min, size)
+        };
+        let result = ui.layer(Order::Window, id, screen, ui.surface, |ui| {
+            let mut r = ui.interact(id, place(s.size.value()), Sense::Click);
+            ui.focusable(&r);
+            let over = r.pointer.is_some_and(|p| r.rect.contains(p));
+            if over || ui.ctx.input.down {
+                s.seen = now;
+            }
+            if r.clicked && !*open {
+                (*open, s.seen) = (true, now);
+            } else if *open {
+                let away = ui.ctx.input.pressed && !over;
+                let left = self.leave.map(|wait| wait - (now - s.seen));
+                if away || left.is_some_and(|l| l <= 0.0) || ui.ctx.input.take_key(Key::Escape) {
+                    *open = false;
+                } else if let Some(left) = left.filter(|_| !over) {
+                    ui.ctx.request_repaint_after(Duration::from_secs_f64(left));
+                }
+            }
+            if r.hovered && !*open {
+                ui.ctx.set_cursor(Cursor::Hand);
+            }
+
+            let dt = ui.ctx.dt();
+            let (goal, size, motion) = match *open {
+                true => (1.0, expanded, Motion::new(0.44, 0.72)),
+                false => (0.0, compact, Motion::new(0.38, 0.82)),
+            };
+            let (motion, melt) = (ui.ctx.motion(motion), ui.ctx.motion(Motion::new(0.34, 1.0)));
+            let grows = s.size.step_within(size, motion, dt, 0.05);
+            if s.t.step(goal, melt, dt) | grows {
+                ui.ctx.request_repaint();
+            }
+            let t = s.t.value.clamp(0.0, 1.0);
+            let body = place(s.size.value().max(Vec2::splat(8.0)));
+            let body = if grows { body } else { body.snap(ui.ctx.pixels_per_point()) };
+            // The large one is a surface to work on, and stays where it is under the pointer.
+            let p = press(ui, &Response { rect: body, ..r }, 1.0 - t);
+            let round = (body.height() * 0.5).min(mix(compact.y * 0.5, 34.0, t));
+            let corners = Corners::Smooth(round);
+            let surface = match self.material {
+                Some(m) => {
+                    let mut g = glass(p.rect, corners, m);
+                    p.apply(&mut g);
+                    ui.glass(id.with("glass"), g, true)
+                }
+                None => {
+                    let shadow = Color::BLACK.alpha(0.16 + 0.16 * t);
+                    let mut painter = ui.painter();
+                    let below = p.rect.translate(vec2(0.0, 2.0 + 6.0 * t));
+                    painter.shadow(below, corners, 6.0 + 14.0 * t, shadow);
+                    painter.fill(p.rect, corners, self.color);
+                    Surface::glass(if self.color.luma() < 0.5 { 1.0 } else { 0.0 })
+                }
+            };
+
+            let stages = [
+                (Stage::Compact, compact, 1.0 - smoothstep(0.0, 0.45, t), vec2(16.0, 0.0)),
+                (Stage::Expanded, expanded, smoothstep(0.40, 0.95, t), Vec2::splat(20.0)),
+            ];
+            for (stage, size, seen, inset) in stages {
+                if seen <= 0.01 {
+                    continue;
+                }
+                let full = Rect::from_center_size(p.rect.center(), size);
+                let mut area = full.inset(Insets::symmetric(inset.x, inset.y));
+                let small = stage == Stage::Compact;
+                if small {
+                    area.min.y += ((size.y - s.height) * 0.5).max(0.0);
+                }
+                let placed = ui.clipped(p.rect, |ui| {
+                    ui.faded(seen, |ui| {
+                        ui.at(id.with(stage), area, |ui| {
+                            ui.surface = surface;
+                            content(ui, stage);
+                        })
+                    })
+                });
+                if small == *open {
+                    // What melts away does not react any more.
+                    ui.interact(id.with((stage, "cover")), body, Sense::Hover);
+                }
+                if small && (placed.rect.height() - s.height).abs() > 0.25 {
+                    s.height = placed.rect.height();
+                    ui.ctx.request_relayout();
+                }
+            }
+            let soft = 9.0 * (1.0 - (2.0 * t - 1.0).abs());
+            ui.painter().blur(p.rect.shrink(1.0), corners, soft, 1.0);
+            if self.material.is_none() && soft > 0.0 {
+                // At the edge, the blur brings in what lies around.
+                let mask = Mask {
+                    outline: Outline::new(p.rect.shrink(soft), Corners::Smooth(round - soft)),
+                    feather: Insets::all(soft),
+                    outside: true,
+                };
+                ui.painter().masked(mask).fill(p.rect, corners, self.color);
+            }
+            ui.focus_ring(id, p.rect, corners);
+            let expanded = *open;
+            ui.describe(|| AccessNode::new(id, Role::Button, body, self.name).expanded(expanded));
+            (r.rect, r.changed) = (body, *open != before);
+            r
+        });
+        if *open != before {
+            ui.ctx.request_repaint();
+        }
+        ui.ctx.set(id, s);
+        result.inner
+    }
+}

@@ -1,5 +1,6 @@
 //! Draws frames.
 
+use std::borrow::Cow;
 use std::collections::HashMap;
 
 use alovira_core::backdrop::Measurement;
@@ -60,6 +61,10 @@ pub struct Stats {
 
 struct Picture {
     binding: wgpu::BindGroup,
+    /// The pixels, unless they belong to the program around.
+    texture: Option<wgpu::Texture>,
+    /// Never the same for two contents.
+    version: u64,
 }
 
 struct Backdrop {
@@ -354,9 +359,8 @@ impl Renderer {
             Command::UploadImage { id, width, height, rgba } => {
                 self.upload_image(*id, *width, *height, rgba);
             }
-            Command::RemoveImage(id) => {
+            Command::RemoveImage(id) if id.value() != 0 => {
                 self.pictures.remove(&id.value());
-                self.image_version += 1;
             }
             _ => {}
         }
@@ -370,19 +374,49 @@ impl Renderer {
         }
         // Images are multiplied with their alpha, so transparent pixels do not leave a dark or
         // colored edge when the image is scaled.
-        let (mut size, mut pixels) = ((width, height), rgba.to_vec());
-        for p in pixels.as_chunks_mut::<4>().0 {
-            let a = u32::from(p[3]);
-            for c in &mut p[..3] {
-                *c = ((u32::from(*c) * a + 127) / 255) as u8;
+        let (mut size, mut pixels) = ((width, height), Cow::Borrowed(rgba));
+        if rgba.as_chunks::<4>().0.iter().any(|p| p[3] != 255) {
+            for p in pixels.to_mut().as_chunks_mut::<4>().0 {
+                let a = u32::from(p[3]);
+                for c in &mut p[..3] {
+                    *c = ((u32::from(*c) * a + 127) / 255) as u8;
+                }
             }
         }
         while size.0.max(size.1) > most {
-            (size, pixels) = halved(size, &pixels);
+            let (smaller, data) = halved(size, &pixels);
+            (size, pixels) = (smaller, data.into());
         }
-        let picture = make_picture(&self.device, &self.queue, &self.picture_layout, size, &pixels);
-        self.pictures.insert(id.value(), picture);
         self.image_version += 1;
+        // Films bring a picture of the same size again and again.
+        if let Some(p) = self.pictures.get_mut(&id.value())
+            && let Some(t) = p.texture.as_ref().filter(|t| (t.width(), t.height()) == size)
+        {
+            fill_picture(&self.queue, t, size, &pixels);
+            p.version = self.image_version;
+            return;
+        }
+        let mut picture =
+            make_picture(&self.device, &self.queue, &self.picture_layout, size, &pixels);
+        picture.version = self.image_version;
+        self.pictures.insert(id.value(), picture);
+    }
+
+    /// Shows a texture of the program around as an image, such as the picture of a game or of a
+    /// camera. Get the name from [`Context::new_image`](alovira_core::Context::new_image).
+    ///
+    /// The view has to be of the device of this renderer, with a format whose values are floats
+    /// that can be filtered, and its texture needs the usage `TEXTURE_BINDING`. As everywhere
+    /// here, colors are taken as they are, so use a view that is not sRGB. They have to be
+    /// multiplied with their opacity. Call it again whenever the texture has a new content.
+    pub fn set_texture(&mut self, id: ImageId, view: &wgpu::TextureView) {
+        if id.value() == 0 {
+            return;
+        }
+        self.image_version += 1;
+        let binding = bind_picture(&self.device, &self.picture_layout, view);
+        let picture = Picture { binding, texture: None, version: self.image_version };
+        self.pictures.insert(id.value(), picture);
     }
 
     /// Hands out what was measured behind glass in an earlier frame. Give it to
@@ -475,7 +509,7 @@ impl Renderer {
                 look: output.look,
                 scale,
                 thrift,
-                image_version: self.image_version,
+                image_version: &|id| self.pictures.get(&id).map_or(0, |p| p.version),
             };
             let full = self.encoded.encode(&output.draws, &mut env).is_err();
             if !full || attempt == 5 {
@@ -1231,7 +1265,14 @@ fn make_picture(
     let usage = wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST;
     let format = wgpu::TextureFormat::Rgba8Unorm;
     let texture = make_texture(device, "alovira image", size, levels, format, usage);
-    let (mut size, mut data) = (size, std::borrow::Cow::Borrowed(pixels));
+    fill_picture(queue, &texture, size, pixels);
+    let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+    Picture { binding: bind_picture(device, layout, &view), texture: Some(texture), version: 0 }
+}
+
+/// Writes an image and all smaller versions of it into a texture.
+fn fill_picture(queue: &wgpu::Queue, texture: &wgpu::Texture, mut size: (u32, u32), pixels: &[u8]) {
+    let (mut data, levels) = (Cow::Borrowed(pixels), texture.mip_level_count());
     for level in 0..levels {
         queue.write_texture(
             wgpu::TexelCopyTextureInfo { mip_level: level, ..texture.as_image_copy() },
@@ -1248,28 +1289,25 @@ fn make_picture(
             (size, data) = (smaller, pixels.into());
         }
     }
-    let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
-    Picture { binding: bind_picture(device, layout, &view) }
 }
 
 /// An image at half its size, each pixel the mean of up to four.
 fn halved((w, h): (u32, u32), pixels: &[u8]) -> ((u32, u32), Vec<u8>) {
     let (nw, nh) = ((w / 2).max(1), (h / 2).max(1));
     let mut out = Vec::with_capacity((nw * nh * 4) as usize);
+    let row = |y: u32| pixels[(y * w * 4) as usize..][..(w * 4) as usize].as_chunks::<4>().0;
+    let mean = |a: [u8; 4], b: [u8; 4], c: [u8; 4], d: [u8; 4]| {
+        let sum = |i: usize| u32::from(a[i]) + u32::from(b[i]) + u32::from(c[i]) + u32::from(d[i]);
+        std::array::from_fn::<u8, 4, _>(|i| ((sum(i) + 2) / 4) as u8)
+    };
     for y in 0..nh {
-        let rows = [y * 2, (y * 2 + 1).min(h - 1)];
-        for x in 0..nw {
-            let cols = [x * 2, (x * 2 + 1).min(w - 1)];
-            for c in 0..4 {
-                let mut sum = 2;
-                for r in rows {
-                    for col in cols {
-                        sum += u32::from(pixels[((r * w + col) * 4 + c) as usize]);
-                    }
-                }
-                out.push((sum / 4) as u8);
-            }
+        let (top, bottom) = (row(y * 2), row((y * 2 + 1).min(h - 1)));
+        if w == 1 {
+            out.extend(mean(top[0], top[0], bottom[0], bottom[0]));
+            continue;
         }
+        let pairs = top.as_chunks::<2>().0.iter().zip(bottom.as_chunks::<2>().0);
+        out.extend(pairs.flat_map(|([a, b], [c, d])| mean(*a, *b, *c, *d)));
     }
     ((nw, nh), out)
 }

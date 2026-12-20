@@ -2,11 +2,15 @@
 
 mod access;
 mod display;
+mod embedded;
+mod events;
 mod headless;
 mod host;
 
 use alovira_core::{Color, Context, Theme, Ui};
 pub use alovira_wgpu::{Power, Quality};
+pub use embedded::{Embedded, Painted};
+pub use events::cursor_icon;
 pub use headless::{Headless, Picture};
 pub use host::{App, Error};
 pub use winit;
@@ -40,6 +44,17 @@ impl<F: FnMut(&mut Ui)> Program for F {
 /// Colors of the title bar for light and dark windows, where the system can change them.
 pub type TitleBarColors = [Color; 2];
 
+/// Where a window opens.
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum Place {
+    /// In the middle, a little above the center.
+    Center,
+    /// Distance in points from the top left, or from the other side when negative.
+    Corner(f32, f32),
+    /// In the middle of the upper edge, with a distance in points.
+    Top(f32),
+}
+
 /// Options of a window.
 #[derive(Clone, Debug)]
 pub(crate) struct Options {
@@ -51,7 +66,8 @@ pub(crate) struct Options {
     pub power: Power,
     pub quality: Quality,
     pub visible: bool,
-    pub position: Option<(f32, f32)>,
+    pub position: Place,
+    pub gaps: bool,
     pub resizable: bool,
     pub frameless: bool,
     pub see_through: bool,
@@ -73,7 +89,8 @@ impl Default for Options {
             power: Power::default(),
             quality: Quality::Auto,
             visible: true,
-            position: None,
+            position: Place::Center,
+            gaps: false,
             resizable: true,
             frameless: false,
             see_through: false,

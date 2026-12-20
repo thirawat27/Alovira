@@ -128,8 +128,8 @@ pub struct Surroundings<'a> {
     pub scale: f32,
     /// 0 is full quality, 1 leaves out shadows of glass, 2 also costly reads.
     pub thrift: u32,
-    /// Changes when an image is replaced.
-    pub image_version: u64,
+    /// The state of an image, which changes when it gets new pixels.
+    pub image_version: &'a dyn Fn(u64) -> u64,
 }
 
 fn px(r: Rect, k: f32) -> [f32; 4] {
@@ -296,7 +296,7 @@ impl Encoded {
         // frame while they stay the same.
         let mut hash = mix(self.mask_hash(draw.masks), image);
         if image != 0 {
-            hash = mix(hash, env.image_version);
+            hash = mix(hash, (env.image_version)(image));
         }
         let mut bounds = Area::default();
         for s in &mut self.shapes[first as usize..] {
