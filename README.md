@@ -5,7 +5,7 @@
 <h1 align="center">Alovira</h1>
 
 <p align="center">
-  <strong>Build beautiful desktop apps in Rust with real glass, fluid motion and very little code.</strong>
+  <strong>A Rust UI framework for desktop apps, with glass that really bends light, spring motion, text in any script, and a whole app in one plain function.</strong>
 </p>
 
 <p align="center">
@@ -16,9 +16,10 @@
 
 ![A music player made with Alovira](assets/pictures/music.png)
 
-Alovira draws every control on the graphics card as glass that bends and blurs what lies behind
-it. You write one plain function, and Alovira takes care of layout, motion, text and
-accessibility.
+Alovira is a library you add to a Rust project. It draws everything on the graphics card. Its
+glass refracts, blurs and tints what lies behind it, live, at the frame rate of your screen. You
+describe the window in one function, and Alovira takes care of layout, motion, text, dialogs,
+dragging and screen readers.
 
 - **Real glass.** Refraction, color fringes, blur, light on the rim, and a shadow that follows
   the backdrop. Small glass turns light or dark with what is behind it.

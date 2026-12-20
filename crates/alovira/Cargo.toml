@@ -1,6 +1,6 @@
 [package]
 name = "alovira"
-description = "Build beautiful desktop apps in Rust with real glass, fluid motion and very little code. GPU-rendered with wgpu"
+description = "A Rust UI framework for desktop apps, with glass that really bends light, spring motion, text in any script, and a whole app in one plain function. GPU-rendered with wgpu."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
