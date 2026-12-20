@@ -51,3 +51,8 @@ pub mod prelude {
 pub fn run(title: &str, ui: impl FnMut(&mut Ui)) -> Result<(), Error> {
     App::new(title).run(ui)
 }
+
+/// The examples of the README, compiled by the tests.
+#[cfg(doctest)]
+#[doc = include_str!("../../../README.md")]
+struct Readme;

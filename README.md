@@ -1,15 +1,87 @@
 <p align="center">
-  <img src="assets/logo/alovira-mark.svg" width="128" alt="Alovira">
+  <img src="assets/logo/alovira-mark.svg" width="300" alt="Alovira logo">
 </p>
 
-# Alovira
+<h1 align="center">Alovira</h1>
 
-Alovira is a user interface framework for Rust. Its controls are made of glass that bends,
-blurs and reflects what lies behind it, and they move like real things do.
+<p align="center">
+  <strong>Build beautiful desktop apps in Rust with real glass, fluid motion and very little code.</strong>
+</p>
+
+<p align="center">
+  <a href="https://github.com/thirawat27/Alovira/actions/workflows/ci.yml"><img src="https://github.com/thirawat27/Alovira/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-0f9a6c" alt="License: Apache-2.0"></a>
+  <img src="https://img.shields.io/badge/rust-1.90%2B-0f9a6c" alt="Rust 1.90 or newer">
+</p>
 
 ![A music player made with Alovira](assets/pictures/music.png)
 
-```rust
+Alovira draws every control on the graphics card as glass that bends and blurs what lies behind
+it. You write one plain function, and Alovira takes care of layout, motion, text and
+accessibility.
+
+- **Real glass.** Refraction, color fringes, blur, light on the rim, and a shadow that follows
+  the backdrop. Small glass turns light or dark with what is behind it.
+- **Springs everywhere.** Every motion can be interrupted and keeps its speed.
+- **Asleep when nothing moves.** A window that rests draws no frames.
+- **Text in every script.** Shaping, emoji, input methods, and shortcuts that work on keyboards
+  without Latin letters.
+- **Accessible.** Screen readers see the widgets, and the Tab key reaches them.
+- **Testable.** Run a program without a window, send it input and take pictures.
+- **Safe.** No `unsafe` code in any of its crates.
+
+## Contents
+
+[Install](#install) ·
+[First program](#first-program) ·
+[How it works](#how-it-works) ·
+[Layout](#layout) ·
+[Widgets](#widgets) ·
+[Dialogs and menus](#dialogs-and-menus) ·
+[Lists and dragging](#lists-and-dragging) ·
+[Look and theme](#look-and-theme) ·
+[Images](#images) ·
+[Keyboard](#keyboard) ·
+[Background work](#background-work) ·
+[Own widgets](#own-widgets) ·
+[Window and icon](#window-and-icon) ·
+[Testing](#testing) ·
+[Showcase](#showcase) ·
+[Troubleshooting](#troubleshooting) ·
+[Contributing](#contributing)
+
+## Install
+
+```sh
+cargo add alovira
+```
+
+If crates.io does not have it yet, or to follow the development, put this into your
+`Cargo.toml` instead:
+
+```toml
+[dependencies]
+alovira = { git = "https://github.com/thirawat27/Alovira" }
+```
+
+| | |
+|---|---|
+| Rust | 1.90 or newer |
+| Windows | Windows 11, where Alovira is developed and used |
+| macOS and Linux | Alovira compiles for both, but nobody has used it there yet |
+| Graphics | A card with Vulkan, Metal or DirectX 12 |
+
+Debug builds of the graphics and text libraries are slow. These lines in your `Cargo.toml` make
+only your own code compile without optimization:
+
+```toml
+[profile.dev.package."*"]
+opt-level = 3
+```
+
+## First program
+
+```rust,no_run
 use alovira::prelude::*;
 
 fn main() -> Result<(), Error> {
@@ -20,7 +92,7 @@ fn main() -> Result<(), Error> {
             ui.heading("Hello");
             ui.text_field("Your name", &mut name);
             ui.slider("Volume", &mut volume, 0.0..=1.0);
-            if ui.button("Greet").clicked() {
+            if ui.prominent_button("Greet").clicked() {
                 ui.toast(format!("Nice to meet you, {name}"));
             }
         });
@@ -28,40 +100,518 @@ fn main() -> Result<(), Error> {
 }
 ```
 
-A program is a function that describes its window. There are no messages, no callbacks and no
-widget objects to keep: a widget changes your data and returns what happened to it.
+Start it with `cargo run`. The function runs again for every frame, so what you see always
+matches your data.
 
-- **Real glass.** Refraction, dispersion, blur, light on the rim and a shadow that takes the
-  color of the backdrop. Glass turns light or dark with what is behind it, and labels follow.
-- **Springs everywhere.** Every motion can be interrupted and keeps its speed. The setting of
-  the system for reduced motion can be passed on with `theme.reduce_motion`.
-- **Asleep when nothing moves.** A window that rests draws no frames.
-- **Text in every script.** Shaping, emoji, input methods, and shortcuts that work on keyboards
-  without Latin letters.
-- **Accessible.** Screen readers see all widgets, and the Tab key reaches them.
-- **Testable.** `Headless` runs a program without a window, sends it input and takes pictures.
-- **No unsafe code** in any of its crates.
+## How it works
 
-## Start
+There are three ideas to know.
 
-```sh
-cargo add alovira
+**1. Your data is the state.** A widget gets a `&mut` to a value and changes it. There are no
+messages, no callbacks and no widget objects to keep.
+
+**2. A widget returns a `Response`.** It tells what happened in this frame:
+
+| | |
+|---|---|
+| `clicked()` | It was clicked, also with the keyboard or by a screen reader |
+| `changed()` | Its value changed |
+| `hovered()` | The pointer is over it |
+| `.double_clicked` `.secondary_clicked` | Other clicks |
+| `.held` `.delta` | It is being dragged, and how far in this frame |
+| `.rect` | Where it is |
+
+**3. Widgets are known by their label and place.** That is how an animation finds its widget
+again in the next frame. Give the items of a list a key, so they keep their state when the list
+changes:
+
+```rust
+use alovira::prelude::*;
+
+fn files(ui: &mut Ui, files: &mut Vec<String>) {
+    let mut gone = None;
+    for (i, file) in files.iter().enumerate() {
+        ui.keyed(file, |ui| {
+            ui.row(|ui| {
+                ui.label(file);
+                if ui.button("Remove").clicked() {
+                    gone = Some(i);
+                }
+            });
+        });
+    }
+    if let Some(i) = gone {
+        files.remove(i);
+    }
+}
 ```
 
-To follow the development instead, use
-`alovira = { git = "https://github.com/thirawat27/Alovira" }`.
+Larger programs keep their state in a struct and implement `Program`. Split the window into as
+many methods as you like:
 
-It needs Rust 1.90 or newer. Development and testing happen on Windows 11; the parts below it,
-wgpu and winit, also support macOS and Linux, where Alovira has not been tested.
+```rust,no_run
+use alovira::prelude::*;
+
+#[derive(Default)]
+struct Notes {
+    text: String,
+    saved: bool,
+}
+
+impl Program for Notes {
+    fn ui(&mut self, ui: &mut Ui) {
+        ui.padded(20.0, |ui| {
+            if ui.add(TextField::new("Write something", &mut self.text).rows(8)).changed() {
+                self.saved = false;
+            }
+            self.status(ui);
+        });
+    }
+}
+
+impl Notes {
+    fn status(&mut self, ui: &mut Ui) {
+        ui.row(|ui| {
+            self.saved |= ui.button("Save").clicked();
+            ui.secondary(if self.saved { "Saved" } else { "Not saved" });
+        });
+    }
+}
+
+fn main() -> Result<(), Error> {
+    App::new("Notes").size(640.0, 420.0).run_program(Notes::default())
+}
+```
+
+## Layout
+
+Widgets go below each other until you say otherwise. All lengths are points, which the scale of
+the screen turns into pixels.
+
+| | |
+|---|---|
+| `ui.row(…)` | Side by side. `row_centered` and `row_right` choose the place |
+| `ui.column(width, …)` | Below each other in a fixed width, for example inside of a row |
+| `ui.grid(columns, gap, …)` | Equal columns. The code runs once per column |
+| `ui.padded(space, …)` | Space around: `16.0`, `(left_right, top_bottom)` or `Insets` |
+| `ui.centered(max_width, …)` | A column in the middle that does not get too wide |
+| `ui.at(id, rect, …)` | Any rectangle of the window |
+| `ui.scroll(…)` | What does not fit scrolls |
+| `ui.space(8.0)` | More space before the next widget |
+| `ui.spacing = 14.0` | The gap between widgets, until the region ends |
+| `ui.available_width()` | What is left, to build layouts that follow the window |
+
+```rust
+use alovira::prelude::*;
+
+fn page(ui: &mut Ui) {
+    ui.padded(24.0, |ui| {
+        ui.row(|ui| {
+            ui.heading("Reports");
+            ui.row_right(|ui| ui.button("Export"));
+        });
+        let columns = if ui.available_width() > 700.0 { 3 } else { 1 };
+        ui.grid(columns, 16.0, |ui, column| {
+            ui.section(format!("Part {}", column + 1), |ui| ui.label("Text wraps by itself."));
+        });
+    });
+}
+```
+
+## Widgets
+
+Every widget has a short method. Where you need more options, build it and pass it to `ui.add`.
+
+| Short | With options |
+|---|---|
+| `label` `strong` `secondary` `caption` `heading` `subheading` | `ui.text(text, &style, color)` |
+| `link` `hyperlink(text, url)` | |
+| `button` `prominent_button` `icon_button` | `Button::new("Save").icon(Icon::Check).tinted(Color::TEAL).small()` |
+| `button_group` `split_button` | |
+| `slider` | `Slider::new("Size", &mut v, 0.0..=10.0).step(0.5).width(200.0)` |
+| `stepper` | `DragValue::new("Width", &mut v).range(0.0..=100.0).decimals(1).suffix(" mm")` |
+| `toggle` `checkbox` `radio` | `Toggle::new("Wi-Fi", &mut on).tint(Color::BLUE).hide_label()` |
+| `segmented` | `Segmented::new(&mut index, &["Day", "Week"]).fit()` |
+| `combo` `combo_sized` `color_picker` | |
+| `text_field` `search_field` | `TextField::new("Password", &mut text).password()`, `.rows(4)`, `.icon(…)` |
+| `nav_list` `tab_bar` | `TabBar::new(&mut index, &tabs).center(point).show(ui)` |
+| `progress` `gauge` `spinner` | `Progress::new("Copying", 0.4).height(6.0)`, `Gauge::new("54%", 0.54).diameter(90.0)` |
+| `card` `section` `glass_card` `separator` | |
+| `setting` | `Setting::new("Wi-Fi").icon(Icon::Wifi, Color::BLUE).show(ui, …)` |
+| `collapsing` `collapsing_open` `table` | |
+| `scroll` | `Scroll::vertical().height(300.0).fade(16.0, 16.0).show(ui, …)` |
+
+```rust
+use alovira::prelude::*;
+
+struct Options {
+    wifi: bool,
+    size: u32,
+    view: usize,
+    password: String,
+}
+
+fn options(ui: &mut Ui, o: &mut Options) {
+    ui.section("Options", |ui| {
+        Setting::new("Wi-Fi").icon(Icon::Wifi, Color::BLUE).show(ui, |ui| {
+            ui.add(Toggle::new("Wi-Fi", &mut o.wifi).hide_label());
+        });
+        ui.setting("Text size", |ui| ui.stepper("Text size", &mut o.size, 8..=32));
+        ui.segmented(&mut o.view, &["List", "Grid", "Columns"]);
+
+        let field = TextField::new("Password", &mut o.password).password().icon(Icon::Lock);
+        if ui.add(field).submitted(ui) {
+            ui.toast_with(Icon::Check, "Signed in");
+        }
+        ui.enabled(o.wifi, |ui| {
+            ui.button("Connect").tooltip(ui, "Needs Wi-Fi");
+        });
+    });
+}
+```
+
+`submitted` is true when the user pressed Enter in the field. `ui.enabled(false, …)` dims
+widgets and takes away their input.
+
+## Dialogs and menus
+
+Whether something is open is a `bool` of yours. The dialog sets it to `false` when it closes.
+
+```rust
+use alovira::prelude::*;
+
+fn toolbar(ui: &mut Ui, ask: &mut bool, tools: &mut bool, grid: &mut bool) {
+    MenuButton::new("View").chevron().show(ui, |ui| {
+        if ui.add(MenuItem::new("Grid").checked(*grid).keep_open()).clicked() {
+            *grid = !*grid;
+        }
+        ui.separator();
+        if ui.add(MenuItem::new("Delete").icon(Icon::Trash).destructive()).clicked() {
+            *ask = true;
+        }
+    });
+
+    // The last button is the suggested one.
+    let answer = ui.alert(ask, "Delete the file?", "This cannot be undone.", &["Cancel", "Delete"]);
+    if answer == Some(1) {
+        ui.toast("Deleted");
+    }
+
+    Window::new("Tools").position((40.0, 80.0)).width(240.0).open(tools).show(ui, |ui| {
+        ui.label("A window that can be moved and folded");
+    });
+}
+```
+
+| | |
+|---|---|
+| `ui.alert(…)` | A question with buttons. Returns the index of the clicked one |
+| `ui.modal(name, &mut open, width, …)` | A panel in the middle with anything in it |
+| `ui.sheet(name, &mut open, size, …)` | A panel that rises from the bottom |
+| `ui.menu(label, …)` with `ui.item(label)` | A simple menu |
+| `response.context_menu(ui, …)` | A menu for the secondary mouse button |
+| `response.tooltip(ui, text)` | A hint while the pointer rests on a widget |
+| `ui.toast(text)` | A short message at the top |
+| `Window::new(title)` | A window inside of the window |
+| `Panel::new(name, rect)` | Glass at a fixed place, for tool bars and side bars |
+
+## Lists and dragging
+
+`show_rows` only runs the code of rows that can be seen, so a list may have any length:
+
+```rust
+use alovira::prelude::*;
+
+fn log(ui: &mut Ui, lines: &[String]) {
+    Scroll::vertical().show_rows(ui, 24.0, lines.len(), |ui, visible| {
+        for i in visible {
+            ui.keyed(i, |ui| ui.label(&lines[i]));
+        }
+    });
+}
+```
+
+`reorder` sorts a list by dragging. With `drag_source` and `drop_zone` you move values of any
+type between places:
+
+```rust
+use alovira::prelude::*;
+
+fn board(ui: &mut Ui, order: &mut Vec<String>, todo: &mut Vec<String>, done: &mut Vec<String>) {
+    ui.reorder("order", order, |ui, name| {
+        ui.label(name);
+    });
+
+    ui.grid(2, 16.0, |ui, column| {
+        if column == 0 {
+            for (i, task) in todo.iter().enumerate() {
+                ui.drag_source(task, i, |ui| {
+                    ui.label(task);
+                });
+            }
+            return;
+        }
+        let (_, dropped) = ui.drop_zone::<usize, _>("done", (0.0, 200.0), |ui| {
+            for task in done.iter() {
+                ui.label(task);
+            }
+        });
+        if let Some(i) = dropped {
+            done.push(todo.remove(i));
+        }
+    });
+}
+```
+
+## Look and theme
+
+`Theme` holds the colors, sizes and glass of the whole window. Set it at the start with
+`App::theme`, or change `ui.ctx.theme` at any time:
+
+```rust,no_run
+use alovira::prelude::*;
+
+fn main() -> Result<(), Error> {
+    let theme = Theme { accent: Color::hex(0x0F9A6C), body_size: 15.0, ..Theme::dark() };
+    App::new("Green").theme(theme).run(|ui| {
+        let mut dark = ui.ctx.theme.dark;
+        if ui.toggle("Dark", &mut dark).changed() {
+            ui.ctx.theme.dark = dark;
+            ui.surface = ui.ctx.theme.content();
+        }
+    })
+}
+```
+
+| Field | |
+|---|---|
+| `dark` `accent` | Light or dark, and the color of main buttons, links and the focus |
+| `glass_tint` | From 0, the clearest, to 1, fully tinted |
+| `adaptive` | Small glass turns light or dark with its backdrop |
+| `control_height` `spacing` `body_size` `caption_size` `title_size` | Sizes |
+| `regular` `clear` `thick` `lens` | The materials of controls, of controls over photos, of panels, and of lifted thumbs |
+| `reduce_motion` `reduce_transparency` `increase_contrast` | For people who need a calmer or clearer picture |
+
+A `Material` describes glass. Start from a preset and change what you need. The studio in the
+[showcase](#showcase) has a slider for nearly every field:
+
+```rust
+use alovira::prelude::*;
+
+const ICE: Material = Material { blur: 1.5, refraction: 30.0, ..Material::CLEAR };
+
+fn card(ui: &mut Ui) {
+    ui.glass_card(ICE, |ui| ui.strong("Cold"));
+}
+```
+
+## Images
+
+Upload the pixels once, 8 bit RGBA and row by row, and keep the `ImageId`. Any library can
+decode the file. `Program::setup` runs before the first frame and is the right place:
+
+```rust
+use alovira::Context;
+use alovira::prelude::*;
+
+#[derive(Default)]
+struct Gallery {
+    picture: Option<ImageId>,
+}
+
+impl Program for Gallery {
+    fn setup(&mut self, ctx: &mut Context) {
+        let pixels = [15, 154, 108, 255].repeat(64 * 64);
+        self.picture = ctx.add_image(64, 64, pixels);
+    }
+
+    fn ui(&mut self, ui: &mut Ui) {
+        if let Some(picture) = self.picture {
+            ui.wallpaper(picture, (64.0, 64.0));
+            ui.image(picture, (200.0, 200.0), 16.0);
+        }
+    }
+}
+```
+
+Glass needs something behind it to look like glass, so a wallpaper or a photo makes a big
+difference. `ctx.remove_image` frees an image. Files that were dropped on the window are in
+`ui.ctx.input.files`.
+
+## Keyboard
+
+Tab moves between widgets, and fields know the usual shortcuts. React to your own like this.
+Control is the Command key on macOS:
+
+```rust
+use alovira::input::Key;
+use alovira::prelude::*;
+
+fn shortcuts(ui: &mut Ui, saved: &mut bool) {
+    if ui.ctx.input.take_shortcut('s') {
+        *saved = true;
+    }
+    if ui.ctx.input.take_key(Key::PageDown) {
+        ui.toast("Next page");
+    }
+}
+```
+
+## Background work
+
+The function that draws should return quickly. Do slow work in a thread, and wake the window
+when there is something new. Otherwise it keeps sleeping:
+
+```rust
+use std::sync::mpsc::{Receiver, channel};
+
+use alovira::prelude::*;
+
+#[derive(Default)]
+struct Loader {
+    result: Option<Receiver<String>>,
+    text: String,
+}
+
+impl Program for Loader {
+    fn ui(&mut self, ui: &mut Ui) {
+        if ui.button("Load").clicked() {
+            let (sender, receiver) = channel();
+            let waker = ui.ctx.waker.clone();
+            self.result = Some(receiver);
+            std::thread::spawn(move || {
+                _ = sender.send("Something that took long".into());
+                if let Some(waker) = waker {
+                    waker.wake();
+                }
+            });
+        }
+        if let Some(text) = self.result.as_ref().and_then(|r| r.try_recv().ok()) {
+            (self.text, self.result) = (text, None);
+        }
+        if self.result.is_some() {
+            ui.spinner();
+        }
+        ui.label(&self.text);
+    }
+}
+```
+
+For a clock or a timer, ask for the next frame with `ui.ctx.request_repaint_after(duration)`.
+
+## Own widgets
+
+A widget takes space, asks what happened there, and paints:
+
+```rust
+use alovira::prelude::*;
+
+/// A dot that grows while the pointer is over it.
+struct Dot(Color);
+
+impl Widget for Dot {
+    fn show(self, ui: &mut Ui) -> Response {
+        let id = ui.name("dot");
+        let r = ui.allocate_response(id, vec2(32.0, 32.0), Sense::Click);
+        let size = if r.hovered() { 28.0 } else { 18.0 };
+        let size = ui.ctx.animate(id.with("size"), size, Motion::BOUNCY);
+        let place = Rect::from_center_size(r.rect.center(), Vec2::splat(size));
+        ui.painter().fill(place, Corners::Capsule, self.0);
+        r
+    }
+}
+
+fn dots(ui: &mut Ui) {
+    ui.row(|ui| {
+        for color in [Color::RED, Color::ORANGE, Color::GREEN] {
+            ui.add(Dot(color));
+        }
+    });
+}
+```
+
+- `ui.painter()` draws shapes, lines, arcs, icons, text, images, shadows and glass.
+- `ui.ctx.animate` and `animate_vec2` follow a target with a spring. The window sleeps again by
+  itself once they arrive.
+- `ui.ctx.set(id, value)` and `ui.ctx.get(id)` keep state between frames.
+- `ui.focusable(&r)` and `ui.describe(…)` open the widget to the keyboard and to screen readers.
+
+## Window and icon
+
+```rust,no_run
+use alovira::prelude::*;
+use alovira::{Power, Quality};
+
+fn main() -> Result<(), Error> {
+    let icon = [15, 154, 108, 255].repeat(32 * 32);
+    App::new("My program")
+        .size(900.0, 600.0)
+        .min_size(480.0, 360.0)
+        .icon(32, 32, icon)
+        .power(Power::High)
+        .quality(Quality::Auto)
+        .run(|ui| {
+            ui.label("Hello");
+        })
+}
+```
+
+- Windows show the Alovira icon until you set your own.
+- The icon of the `.exe` file itself is a resource of Windows.
+  [The showcase](examples/showcase/build.rs) shows how to link one.
+- `Program::close_requested` may return `false` to keep the window open, for example to ask
+  about unsaved work.
+- On laptops with two graphics cards, `Power::Low` is used unless you change it.
+
+## Testing
+
+`Headless` runs a program with a simulated clock and real pictures, but without a window:
+
+```rust,no_run
+use alovira::Headless;
+use alovira::input::Event;
+use alovira::prelude::*;
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let mut clicks = 0;
+    let mut program = |ui: &mut Ui| {
+        if ui.button("Count").clicked() {
+            clicks += 1;
+        }
+    };
+
+    let mut window = Headless::new(400, 300, 1.0)?;
+    assert!(window.settle(&mut program, 2.0), "it should come to rest");
+    let button = vec2(20.0, 15.0);
+    window.step(&mut program, 0.02, [Event::PointerMoved(button)]);
+    window.step(&mut program, 0.02, [Event::PointerDown, Event::PointerUp]);
+    window.settle(&mut program, 2.0);
+
+    let picture = window.picture();
+    assert_eq!((picture.width, picture.height), (400, 300));
+    assert_eq!(clicks, 1);
+    Ok(())
+}
+```
+
+`settle` returns `false` when a program never stops drawing, which is worth a test of its own.
 
 ## Showcase
 
 Eight small apps in one window: music, messages, weather, photos, tasks, files, settings and a
-studio to play with the glass itself.
+studio to play with the glass. [Their code](examples/showcase/src/apps) is a good place to copy
+from.
 
 ```sh
+git clone https://github.com/thirawat27/Alovira
+cd Alovira
 cargo run --release -p showcase
 ```
+
+| | |
+|---|---|
+| ![Weather](assets/pictures/weather.png) | ![Glass studio](assets/pictures/glass.png) |
+| ![Photos](assets/pictures/photos.png) | ![Settings](assets/pictures/settings.png) |
 
 Drop a picture on the window to use it as the wallpaper. This saves pictures of every page
 without opening a window:
@@ -70,31 +620,16 @@ without opening a window:
 cargo run --release -p showcase -- --capture captures
 ```
 
-| | |
-|---|---|
-| ![Weather](assets/pictures/weather.png) | ![Glass studio](assets/pictures/glass.png) |
-| ![Photos](assets/pictures/photos.png) | ![Settings](assets/pictures/settings.png) |
-
-## Widgets
+## Troubleshooting
 
 | | |
 |---|---|
-| Text | `label` `strong` `secondary` `caption` `heading` `subheading` `link` `hyperlink` |
-| Buttons | `button` `prominent_button` `icon_button` `button_group` `split_button` `menu` |
-| Values | `slider` `stepper` `toggle` `checkbox` `radio` `segmented` `combo` `color_picker` |
-| Writing | `text_field` `search_field`, and `TextField` for passwords and several lines |
-| Layout | `row` `column` `grid` `padded` `centered` `scroll` `card` `section` `glass_card` |
-| Navigation | `nav_list` `tab_bar` `collapsing` `table` `setting` |
-| On top | `modal` `alert` `sheet` `toast` `tooltip` `context_menu` `Window` `Panel` |
-| Feedback | `progress` `gauge` `spinner` |
-| Dragging | `drag_source` `drop_zone` `reorder` |
-
-Each method has a builder with more options, for example
-`ui.add(Button::new("Save").icon(Icon::Check).prominent())`.
-
-A program that needs a setup, or a say in closing the window, implements `Program` and starts
-with `App::new("Title").size(900.0, 600.0).run_program(program)`. Windows show the Alovira icon
-until the program sets its own with `App::icon`.
+| The window does not open | `run` returns an error that says why. Most often the driver of the graphics card is too old |
+| It is slow while I develop | Optimize the dependencies, see [Install](#install), or use `--release` |
+| A widget loses its state, or two share it | Put it into `ui.keyed(key, …)`, or give a button with a changing label an `.id(…)` |
+| Glass looks flat | It needs something behind it, see [Images](#images) |
+| New data only shows when the mouse moves | Wake the window, see [Background work](#background-work) |
+| The processor is busy while nothing moves | Something asks for frames all the time. Set the environment variable `ALOVIRA_TRACE` to a file name to get one line per frame with its cost, and the input that led to it if there was any |
 
 ## Crates
 
@@ -107,7 +642,7 @@ until the program sets its own with `App::icon`.
 | `alovira-shell` | Opens the window, or runs without one |
 
 `alovira-core` knows nothing about windows or graphics cards, so Alovira can be put into other
-programs and frameworks.
+programs and frameworks. `cargo doc --open -p alovira` shows the documentation of every type.
 
 ## Contributing
 
@@ -119,7 +654,8 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 ```
 
-Tests that draw need a graphics card and are skipped without one.
+Tests that draw need a graphics card and are skipped without one. The examples of this page are
+compiled by the tests as well.
 
 ### Releasing
 
