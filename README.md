@@ -37,7 +37,7 @@ dragging and screen readers.
 
 ## In motion
 
-A tour of the showcase, 41 seconds long:
+A tour of the showcase, 41 seconds at 60 frames per second:
 
 ![A tour through music, messages, photos, tasks, settings and glass](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/motion/tour.webp)
 

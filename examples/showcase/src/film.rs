@@ -16,6 +16,9 @@ struct Scene {
     name: &'static str,
     view: Rect,
     scale: f32,
+    /// Width of the moving picture in pixels. Browsers decode these without help from the
+    /// graphics card, so they are no larger than they are shown.
+    width: u32,
     play: fn(&mut Camera) -> Result,
 }
 
@@ -24,23 +27,23 @@ const SIZE: Vec2 = vec2(1180.0, 800.0);
 const fn scene(
     name: &'static str,
     (x, y, w, h): (f32, f32, f32, f32),
-    scale: f32,
+    (scale, width): (f32, u32),
     play: fn(&mut Camera) -> Result,
 ) -> Scene {
     let view = Rect { min: vec2(x, y), max: vec2(x + w, y + h) };
-    Scene { name, view, scale, play }
+    Scene { name, view, scale, width, play }
 }
 
 const SCENES: [Scene; 9] = [
-    scene("tour", (0.0, 0.0, SIZE.x, SIZE.y), 1.5, tour),
-    scene("records", (0.0, 0.0, SIZE.x, SIZE.y), 1.5, records),
-    scene("dock", (240.0, 690.0, 700.0, 110.0), 2.0, dock),
-    scene("controls", (560.0, 138.0, 590.0, 262.0), 2.0, controls),
-    scene("share", (30.0, 72.0, 410.0, 122.0), 2.0, share),
-    scene("drops", (16.0, 64.0, 840.0, 630.0), 1.5, drops),
-    scene("board", (16.0, 440.0, 1148.0, 260.0), 1.5, board),
-    scene("windows", (0.0, 0.0, SIZE.x, SIZE.y), 1.5, windows),
-    scene("materials", (0.0, 0.0, SIZE.x, SIZE.y), 1.5, materials),
+    scene("tour", (0.0, 0.0, SIZE.x, SIZE.y), (1.5, 960), tour),
+    scene("records", (0.0, 0.0, SIZE.x, SIZE.y), (1.5, 960), records),
+    scene("dock", (240.0, 690.0, 700.0, 110.0), (2.0, 800), dock),
+    scene("controls", (560.0, 138.0, 590.0, 262.0), (2.0, 800), controls),
+    scene("share", (30.0, 72.0, 410.0, 122.0), (2.0, 800), share),
+    scene("drops", (16.0, 64.0, 840.0, 630.0), (1.5, 800), drops),
+    scene("board", (16.0, 440.0, 1148.0, 260.0), (1.5, 960), board),
+    scene("windows", (0.0, 0.0, SIZE.x, SIZE.y), (1.5, 800), windows),
+    scene("materials", (0.0, 0.0, SIZE.x, SIZE.y), (1.5, 800), materials),
 ];
 
 /// Films all scenes, or only the one with this name.
@@ -83,8 +86,8 @@ impl Film {
         ffmpeg.args(["-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgba", "-r", "60"]);
         ffmpeg.args(["-s", &format!("{}x{}", view[2], view[3]), "-i", "-"]);
         // Moving pictures play inside of a README, where films do not.
-        ffmpeg.args(["-vf", "fps=30,scale='min(1180,iw)':-2:flags=lanczos"]);
-        ffmpeg.args(["-c:v", "libwebp_anim", "-quality", "86", "-compression_level", "5"]);
+        ffmpeg.args(["-vf", &format!("scale={}:-2:flags=lanczos", scene.width)]);
+        ffmpeg.args(["-c:v", "libwebp_anim", "-quality", "80", "-compression_level", "4"]);
         ffmpeg.args(["-loop", "0"]).arg(folder.join(format!("{}.webp", scene.name)));
         let ffmpeg = ffmpeg
             .stdin(Stdio::piped())
