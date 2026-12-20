@@ -14,7 +14,7 @@
   <img src="https://img.shields.io/badge/rust-1.90%2B-0f9a6c" alt="Rust 1.90 or newer">
 </p>
 
-![A music player made with Alovira](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/pictures/music.png)
+![Records fly from the shelf to the player in an app made with Alovira](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/motion/records.webp)
 
 Alovira is a library you add to a Rust project. It draws everything on the graphics card. Its
 glass refracts, blurs and tints what lies behind it, live, at the frame rate of your screen. You
@@ -35,8 +35,24 @@ dragging and screen readers.
 - **Testable.** Run a program without a window, send it input and take pictures.
 - **Safe.** No `unsafe` code in any of its crates.
 
+## In motion
+
+| | |
+|---|---|
+| ![Pulling the glass mark along the dock](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/motion/dock.webp) | ![A button splits into three drops and back](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/motion/share.webp) |
+| ![A slider and a switch change a picture](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/motion/controls.webp) | ![Glass drops bend what lies behind them](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/motion/drops.webp) |
+| ![A note is moved, resized, written and folded](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/motion/windows.webp) | ![The whole window changes its material](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/motion/materials.webp) |
+
+Cards that move between lists, and a timer that opens from a bubble:
+
+![Dragging cards on a board](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/motion/board.webp)
+
+[Watch the whole tour](https://github.com/thirawat27/Alovira/blob/main/assets/motion/tour.mp4),
+41 seconds at 60 frames per second.
+
 ## Contents
 
+[In motion](#in-motion) ·
 [Install](#install) ·
 [First program](#first-program) ·
 [How it works](#how-it-works) ·
@@ -732,6 +748,12 @@ without opening a window:
 
 ```sh
 cargo run --release -p showcase -- --capture captures
+```
+
+The films above were made by the showcase as well. This needs `ffmpeg`:
+
+```sh
+cargo run --release -p showcase -- --film films
 ```
 
 These show a timer that floats on the desktop, and measure what every page costs:

@@ -3,12 +3,14 @@
 //! `cargo run --release -p showcase` opens the window.
 //! `cargo run --release -p showcase -- --float` shows a small piece that floats on the desktop.
 //! `cargo run --release -p showcase -- --capture DIR` saves pictures of every page instead.
+//! `cargo run --release -p showcase -- --film DIR [SCENE]` films them in use, with `ffmpeg`.
 //! `cargo run --release -p showcase -- --bench FILE [4k]` measures what they cost.
 
 mod apps;
 mod art;
 mod bench;
 mod capture;
+mod film;
 mod shell;
 
 use alovira::App;
@@ -25,6 +27,10 @@ fn main() {
         Some("--capture") => {
             capture::run(args.next().unwrap_or_else(|| "captures".into()).as_ref())
         }
+        Some("--film") => {
+            let folder = args.next().unwrap_or_else(|| "films".into());
+            film::run(folder.as_ref(), args.next().as_deref())
+        }
         Some("--bench") => {
             let file = args.next().unwrap_or_else(|| "bench.txt".into());
             let large = args.next().as_deref() == Some("4k");
@@ -32,8 +38,8 @@ fn main() {
             bench::run(file.as_ref(), size)
         }
         Some(other) => {
-            Err(format!("unknown option {other}; use --float, --capture DIR or --bench FILE")
-                .into())
+            let known = "--float, --capture DIR, --film DIR or --bench FILE";
+            Err(format!("unknown option {other}; use {known}").into())
         }
     };
     if let Err(e) = result {

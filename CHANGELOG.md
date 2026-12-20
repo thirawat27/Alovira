@@ -9,7 +9,7 @@ Added:
 - `Bubble`, `TitleBar`, `CommandPalette`, `DatePicker` with `Date`, and `Widgets::window_handle`.
 - `App`: `frameless`, `transparent`, `frosted`, `always_on_top`, `skip_task_bar`, `floating`,
   `position` and `fixed_size`, and commands for the window.
-- `Headless::transparent`, and `--float` and `--bench` for the showcase.
+- `Headless::transparent`, and `--float`, `--film` and `--bench` for the showcase.
 
 Changed:
 

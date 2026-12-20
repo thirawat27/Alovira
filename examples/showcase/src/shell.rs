@@ -101,6 +101,11 @@ impl Program for Showcase {
 }
 
 impl Showcase {
+    /// Hides the small windows over the photos.
+    pub fn close_tools(&mut self) {
+        self.photos.close_tools();
+    }
+
     fn current_wallpaper(&mut self, ctx: &mut Context) -> Option<Wallpaper> {
         let Some(slot) = self.wallpapers.get_mut(self.wallpaper) else { return self.dropped };
         // Computed when it is needed, so that the window opens at once.

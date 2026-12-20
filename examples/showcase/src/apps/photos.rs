@@ -41,6 +41,11 @@ impl Default for Photos {
 }
 
 impl Photos {
+    /// Hides the small windows.
+    pub fn close_tools(&mut self) {
+        (self.adjust, self.filters) = (false, false);
+    }
+
     /// Shows the app.
     pub fn ui(&mut self, ui: &mut Ui, covers: &[ImageId]) {
         let area = ui.area();

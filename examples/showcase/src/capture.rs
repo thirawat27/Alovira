@@ -12,13 +12,13 @@ use crate::shell::{PAGES, Showcase};
 
 pub type Result<T = ()> = std::result::Result<T, Box<dyn Error>>;
 
-const FRAME: f64 = 1.0 / 60.0;
+pub const FRAME: f64 = 1.0 / 60.0;
 
 /// The showcase without a window.
 pub struct Studio<'a> {
     pub h: Headless,
     pub app: Showcase,
-    folder: &'a Path,
+    pub folder: &'a Path,
 }
 
 impl<'a> Studio<'a> {
@@ -51,6 +51,11 @@ impl<'a> Studio<'a> {
 
     /// Middle of the widget that screen readers know under a name.
     pub fn find(&self, name: &str) -> Result<Vec2> {
+        Ok(self.place(name)?.center())
+    }
+
+    /// Place of the widget that screen readers know under a name.
+    pub fn place(&self, name: &str) -> Result<Rect> {
         let screen = self.h.ctx.screen();
         let nodes = self.h.output.as_ref().and_then(|o| o.access.as_ref());
         let seen = |n: &&AccessNode| n.name == name && screen.contains(n.rect.center());
@@ -59,7 +64,7 @@ impl<'a> Studio<'a> {
             let button = n.iter().rev().filter(seen).find(|n| n.role == Role::Button);
             button.or_else(|| n.iter().rev().find(seen))
         });
-        Ok(node.ok_or_else(|| format!("no widget is called {name}"))?.rect.center())
+        Ok(node.ok_or_else(|| format!("no widget is called {name}"))?.rect)
     }
 
     fn rests(&mut self, what: &str) -> Result {
