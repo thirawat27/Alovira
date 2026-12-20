@@ -11,13 +11,11 @@ use alovira::prelude::*;
 
 use crate::capture::{FRAME, Result, Studio};
 
-/// What is filmed: a name, the place in points, pixels per point, and whether it becomes an
-/// endless picture for the README too, or only a film.
+/// What is filmed: a name, the place in points, and pixels per point.
 struct Scene {
     name: &'static str,
     view: Rect,
     scale: f32,
-    loops: bool,
     play: fn(&mut Camera) -> Result,
 }
 
@@ -30,11 +28,11 @@ const fn scene(
     play: fn(&mut Camera) -> Result,
 ) -> Scene {
     let view = Rect { min: vec2(x, y), max: vec2(x + w, y + h) };
-    Scene { name, view, scale, loops: true, play }
+    Scene { name, view, scale, play }
 }
 
 const SCENES: [Scene; 9] = [
-    Scene { loops: false, ..scene("tour", (0.0, 0.0, SIZE.x, SIZE.y), 1.5, tour) },
+    scene("tour", (0.0, 0.0, SIZE.x, SIZE.y), 1.5, tour),
     scene("records", (0.0, 0.0, SIZE.x, SIZE.y), 1.5, records),
     scene("dock", (240.0, 690.0, 700.0, 110.0), 2.0, dock),
     scene("controls", (560.0, 138.0, 590.0, 262.0), 2.0, controls),
@@ -84,17 +82,10 @@ impl Film {
         let mut ffmpeg = Command::new("ffmpeg");
         ffmpeg.args(["-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgba", "-r", "60"]);
         ffmpeg.args(["-s", &format!("{}x{}", view[2], view[3]), "-i", "-"]);
-        if scene.loops {
-            ffmpeg.args(["-vf", "fps=30,scale='min(1180,iw)':-2:flags=lanczos"]);
-            ffmpeg.args(["-c:v", "libwebp_anim", "-quality", "86", "-compression_level", "5"]);
-            ffmpeg.args(["-loop", "0"]).arg(folder.join(format!("{}.webp", scene.name)));
-        } else {
-            ffmpeg.args(["-vf", "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p"]);
-            ffmpeg.args(["-c:v", "libx264", "-crf", "20", "-preset", "slow"]);
-            ffmpeg.args(["-colorspace", "bt709", "-color_primaries", "bt709"]);
-            ffmpeg.args(["-color_trc", "bt709", "-movflags", "+faststart"]);
-            ffmpeg.arg(folder.join(format!("{}.mp4", scene.name)));
-        }
+        // Moving pictures play inside of a README, where films do not.
+        ffmpeg.args(["-vf", "fps=30,scale='min(1180,iw)':-2:flags=lanczos"]);
+        ffmpeg.args(["-c:v", "libwebp_anim", "-quality", "86", "-compression_level", "5"]);
+        ffmpeg.args(["-loop", "0"]).arg(folder.join(format!("{}.webp", scene.name)));
         let ffmpeg = ffmpeg
             .stdin(Stdio::piped())
             .spawn()

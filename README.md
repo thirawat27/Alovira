@@ -37,6 +37,12 @@ dragging and screen readers.
 
 ## In motion
 
+A tour of the showcase, 41 seconds long:
+
+![A tour through music, messages, photos, tasks, settings and glass](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/motion/tour.webp)
+
+And its parts from close by:
+
 | | |
 |---|---|
 | ![Pulling the glass mark along the dock](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/motion/dock.webp) | ![A button splits into three drops and back](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/motion/share.webp) |
@@ -46,9 +52,6 @@ dragging and screen readers.
 Cards that move between lists, and a timer that opens from a bubble:
 
 ![Dragging cards on a board](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/motion/board.webp)
-
-[Watch the whole tour](https://github.com/thirawat27/Alovira/blob/main/assets/motion/tour.mp4),
-41 seconds at 60 frames per second.
 
 ## Contents
 
