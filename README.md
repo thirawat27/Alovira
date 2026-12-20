@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/logo/alovira-mark.svg" width="300" alt="Alovira logo">
+  <img src="https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/logo/alovira-mark.svg" width="300" alt="Alovira logo">
 </p>
 
 <h1 align="center">Alovira</h1>
@@ -10,11 +10,11 @@
 
 <p align="center">
   <a href="https://github.com/thirawat27/Alovira/actions/workflows/ci.yml"><img src="https://github.com/thirawat27/Alovira/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-0f9a6c" alt="License: Apache-2.0"></a>
+  <a href="https://github.com/thirawat27/Alovira/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-0f9a6c" alt="License: Apache-2.0"></a>
   <img src="https://img.shields.io/badge/rust-1.90%2B-0f9a6c" alt="Rust 1.90 or newer">
 </p>
 
-![A music player made with Alovira](assets/pictures/music.png)
+![A music player made with Alovira](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/pictures/music.png)
 
 Alovira is a library you add to a Rust project. It draws everything on the graphics card. Its
 glass refracts, blurs and tints what lies behind it, live, at the frame rate of your screen. You
@@ -559,7 +559,7 @@ fn main() -> Result<(), Error> {
 
 - Windows show the Alovira icon until you set your own.
 - The icon of the `.exe` file itself is a resource of Windows.
-  [The showcase](examples/showcase/build.rs) shows how to link one.
+  [The showcase](https://github.com/thirawat27/Alovira/blob/main/examples/showcase/build.rs) shows how to link one.
 - `Program::close_requested` may return `false` to keep the window open, for example to ask
   about unsaved work.
 - On laptops with two graphics cards, `Power::Low` is used unless you change it.
@@ -600,7 +600,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 ## Showcase
 
 Eight small apps in one window: music, messages, weather, photos, tasks, files, settings and a
-studio to play with the glass. [Their code](examples/showcase/src/apps) is a good place to copy
+studio to play with the glass. [Their code](https://github.com/thirawat27/Alovira/tree/main/examples/showcase/src/apps) is a good place to copy
 from.
 
 ```sh
@@ -611,8 +611,8 @@ cargo run --release -p showcase
 
 | | |
 |---|---|
-| ![Weather](assets/pictures/weather.png) | ![Glass studio](assets/pictures/glass.png) |
-| ![Photos](assets/pictures/photos.png) | ![Settings](assets/pictures/settings.png) |
+| ![Weather](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/pictures/weather.png) | ![Glass studio](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/pictures/glass.png) |
+| ![Photos](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/pictures/photos.png) | ![Settings](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/pictures/settings.png) |
 
 Drop a picture on the window to use it as the wallpaper. This saves pictures of every page
 without opening a window:
@@ -670,4 +670,4 @@ that are missing. A published version cannot be replaced, only withdrawn with `c
 
 ## License
 
-[Apache-2.0](LICENSE)
+[Apache-2.0](https://github.com/thirawat27/Alovira/blob/main/LICENSE)
