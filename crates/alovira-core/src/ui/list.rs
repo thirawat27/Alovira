@@ -130,7 +130,8 @@ impl Ui<'_> {
     /// }
     /// ```
     ///
-    /// Every item is laid out in every frame, so use a table or a tree for thousands of them.
+    /// Every item is laid out in every frame, so use `Scroll::show_items`, a table or a tree for
+    /// thousands of them.
     pub fn list<T, K: Hash>(
         &mut self,
         name: impl Hash,

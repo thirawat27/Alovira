@@ -208,6 +208,22 @@ fn icons(s: &mut Studio<'_>) -> Result {
     s.send([Event::Text(" nowhere".into())]);
     s.save_after(60, "still-icons-none")?;
     s.app.files = Default::default();
+    s.app.files.view = 3;
+    for (look, name) in [(1, "light"), (2, "dark")] {
+        s.app.appearance = look;
+        s.open("Files", 5)?;
+        s.save(&format!("still-log-{name}"))?;
+    }
+    s.click_on("Battery at 20 %")?;
+    s.save_after(30, "still-log-open")?;
+    s.click_on("Live")?;
+    s.save_after(50, "still-log-live")?;
+    let middle = vec2(590.0, 400.0);
+    s.send([Event::PointerMoved(middle), Event::Scroll(vec2(0.0, 5000.0))]);
+    s.save_after(100, "still-log-up")?;
+    s.click_on("Live")?;
+    s.rests("a log")?;
+    s.app.files = Default::default();
     s.app.appearance = 0;
     Ok(())
 }
@@ -368,6 +384,9 @@ fn small_window(s: &mut Studio<'_>) -> Result {
     s.app.files.view = 2;
     s.open("Files", 0)?;
     s.save("small-icons")?;
+    s.app.files.view = 3;
+    s.open("Files", 0)?;
+    s.save("small-log")?;
     s.app.commands = true;
     s.save_after(60, "small-commands")
 }

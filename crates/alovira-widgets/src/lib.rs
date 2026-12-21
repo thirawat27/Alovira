@@ -30,6 +30,7 @@ mod editor;
 mod field;
 mod float;
 mod grid;
+mod heights;
 mod inspect;
 mod island;
 mod markdown;

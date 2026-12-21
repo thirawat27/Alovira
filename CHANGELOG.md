@@ -14,6 +14,9 @@ Added:
   `BarChart`.
 - `Ui::list` shows items that make room when they are new, fade when they are gone and glide when they
   change places. `Ui::reveal` does it for a part of a page.
+- `Scroll::show_items` shows hundreds of thousands of items of any height, and keeps in place what the
+  user looks at while others come and go. `Scroll::scroll_to_item` goes to one of them.
+- `Scroll::stick_to_end` starts at the end and follows what is added there, such as in a chat.
 - `Context::play` plays a `Track`: values with a time and an `Easing` for each part, which can wait,
   repeat and turn around. `Context::replay` starts it again.
 - `Context::animate_color` and `Context::animate_rect`.
@@ -28,6 +31,11 @@ Changed:
   `Bolt`, `Moon` and `Play`. The cart has wheels that can be seen when it is small.
 - `Icon` is `non_exhaustive`. Code that lists every icon in a `match` needs a `_` arm, and an icon
   cannot be turned into a number with `as` any more.
+
+Fixed:
+
+- Far down in a list of about a hundred thousand rows or more, a window kept drawing after scrolling
+  and never slept.
 
 ## 0.4.0
 

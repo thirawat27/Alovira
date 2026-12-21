@@ -701,7 +701,33 @@ fn main() -> Result<(), Error> {
 
 ## Lists and dragging
 
-`show_rows` only runs the code of rows that can be seen, so a list may have any length:
+A long list only runs the code of what can be seen. `show_items` is for items of any height, such as
+in a chat or a feed:
+
+```rust
+use alovira::prelude::*;
+
+struct Message {
+    id: u64,
+    text: String,
+}
+
+fn chat(ui: &mut Ui, messages: &[Message]) {
+    let area = Scroll::vertical().stick_to_end();
+    // An item counts as 40 points high until it is seen.
+    area.show_items(ui, 40.0, messages.len(), |i| messages[i].id, |ui, i| {
+        ui.label(messages[i].text.as_str());
+    });
+}
+```
+
+- What the user reads stays where it is while items come and go above it, so older messages can be
+  loaded at any time. Give each item a key that moves with it, not its index.
+- `stick_to_end` starts at the end and follows what is added there, until the user scrolls up. It
+  works for every `Scroll`.
+- `scroll_to_item` goes to one of them.
+
+`show_rows` is for rows of the same height:
 
 ```rust
 use alovira::prelude::*;
@@ -783,7 +809,8 @@ fn songs(ui: &mut Ui, songs: &mut Vec<Song>) {
 - The key of an item has to stay the same while the item moves, so take its number and not its index.
 - `ui.reveal` does the same for a single part of a page.
 - Inside of `ui.row` the items go side by side.
-- Every item is laid out in every frame. For thousands of them take a table or a tree.
+- Every item is laid out in every frame. For thousands of them take
+  [`show_items`](#lists-and-dragging), a table or a tree.
 
 ### Values that follow or play
 

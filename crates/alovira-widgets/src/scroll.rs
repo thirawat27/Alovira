@@ -9,6 +9,7 @@ use alovira_core::{
     Color, Corners, Id, Insets, Mask, Motion, Outline, Rect, Sense, Ui, Vec2, rect, vec2,
 };
 
+use crate::heights::Heights;
 use crate::press::rubber;
 use crate::util::{fade, mix};
 
@@ -30,15 +31,23 @@ pub struct Scroll {
     bar_inset: f32,
     fade: Insets,
     insets: Insets,
+    stick: bool,
 }
 
 #[derive(Clone, Copy, Default)]
 struct State {
     target: Vec2,
     shown: SpringVec2,
+    /// What `shown` cannot hold. Far down in a long list its steps are half a point, and without
+    /// this the last ones would never be made.
+    rest: Vec2,
     content: Vec2,
     moved: Option<f64>,
     to_end: bool,
+    /// The farthest it could be scrolled down in the last frame, once it was shown.
+    end: Option<f32>,
+    /// No items were added, so a change of the end only is a better measure of it.
+    steady: bool,
     /// Where on each thumb it was grabbed.
     grab: Vec2,
 }
@@ -68,6 +77,7 @@ impl Scroll {
             bar_inset: 4.0,
             fade: Insets::default(),
             insets: Insets::default(),
+            stick: false,
         }
     }
 
@@ -129,6 +139,13 @@ impl Scroll {
         self
     }
 
+    /// Starts at the end, and stays there when more is added below, such as in a chat or a log.
+    /// Once the user scrolls up it stays where it is, until they return to the end.
+    pub fn stick_to_end(mut self) -> Self {
+        self.stick = true;
+        self
+    }
+
     /// How far the area in this region is scrolled.
     pub fn offset(&self, ui: &mut Ui) -> Vec2 {
         ui.ctx.get::<State>(ui.id().with(self.id)).target
@@ -178,25 +195,121 @@ impl Scroll {
         let mut s: State = ui.ctx.get(id);
         s.content.y = total + inset + self.insets.bottom;
         ui.ctx.set(id, s);
-        self.show_view(ui, |ui, view| {
-            let first = ((view.min.y - inset).max(0.0) / stride).floor() as usize;
+        self.show_view(ui, |ui, view, offset| {
+            let first = ((offset.y - inset).max(0.0) / stride).floor() as usize;
             let first = first.min(count);
             let last = (first + (view.height() / stride).ceil() as usize + 2).min(count);
             let start = ui.cursor();
             ui.advance_to(start + vec2(0.0, first as f32 * stride), start);
             let result = rows(ui, first..last);
             ui.reserve(vec2(0.0, start.y - ui.area().min.y + total));
-            result
+            (result, 0.0)
         })
+    }
+
+    /// Shows items of any height, one below the other. Only the visible ones are asked for, so
+    /// there can be hundreds of thousands.
+    ///
+    /// `guess` is about how high an item is, and counts until it is shown for the first time. The
+    /// key of an item stays the same when its index changes. What the user looks at then stays
+    /// where it is while items are added or removed above it, except at the very start.
+    ///
+    /// ```
+    /// use alovira_core::Ui;
+    /// use alovira_widgets::{Scroll, Widgets};
+    ///
+    /// struct Message { id: u64, text: String }
+    ///
+    /// fn chat(ui: &mut Ui, messages: &[Message]) {
+    ///     let area = Scroll::vertical().stick_to_end();
+    ///     area.show_items(ui, 40.0, messages.len(), |i| messages[i].id, |ui, i| {
+    ///         ui.label(messages[i].text.as_str());
+    ///     });
+    /// }
+    /// ```
+    pub fn show_items<K: Hash>(
+        self,
+        ui: &mut Ui,
+        guess: f32,
+        count: usize,
+        key: impl Fn(usize) -> K,
+        mut item: impl FnMut(&mut Ui, usize),
+    ) {
+        let id = ui.id().with(self.id);
+        let key = |i: usize| id.with(("item", Id::new(key(i))));
+        let mut h: Heights = ui.ctx.take(id).unwrap_or_default();
+        let mut s: State = ui.ctx.get(id);
+        s.steady = h.len() == count;
+        let moved = h.update(count, (guess, ui.spacing), key) as f32;
+        // At the very start new items come into view instead of pushing it away.
+        if s.shown.y.value > 1.0 {
+            s.shift(moved);
+        } else {
+            h.anchor = 0;
+        }
+        let inset = f64::from(self.insets.top);
+        s.content.y = h.total() as f32 + self.insets.top + self.insets.bottom;
+        if let Some(i) = ui.ctx.take::<ToItem>(id) {
+            let height = self.size.1.unwrap_or(ui.available_height());
+            let most = (s.content.y - height).max(0.0);
+            s.target.y = (h.top(i.0) as f32).min(most);
+            s.shown.y = Spring::new(s.target.y);
+            // It is what has to stay in its place while the ones around it are measured.
+            (h.anchor, h.visible) = (i.0.min(count.saturating_sub(1)), 1);
+        }
+        ui.ctx.set(id, s);
+        self.show_view(ui, |ui, view, offset| {
+            // In numbers that are precise enough at the end of a long list.
+            let from = f64::from(offset.y) - inset;
+            let to = from + f64::from(view.height());
+            let first = h.at(from);
+            // One more at each end, so that the focus can go there.
+            let start = first.saturating_sub(1);
+            let (mut i, mut top, mut shift, mut seen) = (start, h.top(start), 0.0, 0);
+            let (x, width) = (ui.cursor().x, ui.available_width());
+            let mut after = 0;
+            while i < count && after < 2 {
+                let y = view.min.y + (top - from) as f32;
+                let key = key(i);
+                let area = rect(x, y, width, view.height());
+                let size = ui.at(key, area, |ui| item(ui, i)).rect.size();
+                let change = h.measured(i, key, size.y);
+                if i < h.anchor {
+                    shift += change;
+                }
+                top += f64::from(size.y + ui.spacing);
+                if top > to {
+                    after += 1;
+                } else {
+                    seen += 1;
+                }
+                i += 1;
+            }
+            // What is above the visible ones was higher or lower than guessed.
+            if !h.is_anchor_in(&(start..i)) || shift == 0.0 {
+                (h.anchor, h.visible, shift) = (first, seen.max(1), 0.0);
+            }
+            ui.reserve(vec2(0.0, h.total() as f32));
+            ui.ctx.set(id, h);
+            ((), shift as f32)
+        });
+    }
+
+    /// Goes to an item of [`Scroll::show_items`] at once. Call it before the area is shown.
+    pub fn scroll_to_item(&self, ui: &mut Ui, index: usize) {
+        let id = ui.id().with(self.id);
+        ui.ctx.set(id, ToItem(index));
+        ui.ctx.request_repaint();
     }
 
     /// Shows the area.
     pub fn show<R>(self, ui: &mut Ui, content: impl FnOnce(&mut Ui) -> R) -> R {
-        self.show_view(ui, |ui, _| content(ui))
+        self.show_view(ui, |ui, _, _| (content(ui), 0.0))
     }
 
-    /// Like [`Scroll::show`], and tells which part of the content is visible.
-    fn show_view<R>(self, ui: &mut Ui, content: impl FnOnce(&mut Ui, Rect) -> R) -> R {
+    /// Like [`Scroll::show`], and tells the place of the area and how far it is scrolled. The
+    /// content also returns by how much it got longer above what is visible.
+    fn show_view<R>(self, ui: &mut Ui, content: impl FnOnce(&mut Ui, Rect, Vec2) -> (R, f32)) -> R {
         let id = ui.id().with(self.id);
         let size = vec2(
             self.size.0.unwrap_or(ui.available_width()),
@@ -205,13 +318,14 @@ impl Scroll {
         let view = ui.allocate(size);
         let scrolls = [self.axes != Axes::Vertical, self.axes != Axes::Horizontal];
         let mut s: State = ui.ctx.get(id);
-        let before = (s.target, s.shown.value());
+        let mut before = (s.target, s.shown.value());
 
         // Content behind the area gets the wheel where this one cannot use it.
         let seen = view.intersect(ui.clip());
         if ui.is_enabled() {
             s.target -= ui.ctx.wheel(id, seen, scrolls[0], scrolls[1]);
         }
+        let at_end = self.stick && s.end.is_none_or(|end| s.target.y >= end - 1.0);
         let most = s.most(view);
         s.glide(ui, id, scrolls, most);
 
@@ -224,14 +338,13 @@ impl Scroll {
         let clip = view.expand2(room);
         let mask = self.mask(clip, offset, most);
 
-        let visible = Rect::from_min_size(offset, view.size());
         let revealed = ui.ctx.reveal();
         let inside = |ui: &mut Ui| {
             ui.at(id, area, |ui| {
                 if self.axes == Axes::Horizontal {
-                    ui.row(|ui| content(ui, visible)).inner
+                    ui.row(|ui| content(ui, view, offset)).inner
                 } else {
-                    content(ui, visible)
+                    content(ui, view, offset)
                 }
             })
         };
@@ -250,6 +363,22 @@ impl Scroll {
             ui.ctx.request_repaint();
         }
         let most = s.most(view);
+        let shift = placed.inner.1;
+        if shift != 0.0 {
+            s.shift(shift);
+            before = (before.0 + vec2(0.0, shift), before.1 + vec2(0.0, shift));
+            ui.ctx.request_relayout();
+        }
+        if at_end && s.end != Some(most.y) {
+            let rests = s.end.is_none_or(|end| s.steady && (s.shown.y.value - end).abs() < 0.5);
+            s.target.y = most.y;
+            if rests {
+                s.shown.y = Spring::new(most.y);
+                ui.ctx.request_relayout();
+            }
+            ui.ctx.request_repaint();
+        }
+        s.end = Some(most.y);
 
         if std::mem::take(&mut s.to_end) {
             s.target =
@@ -260,7 +389,7 @@ impl Scroll {
         if revealed.is_none()
             && let Some(r) = ui.ctx.reveal()
         {
-            self.reveal(ui, &mut s, r, view, offset);
+            self.reveal(ui, &mut s, r, view, offset + vec2(0.0, shift));
         }
 
         if (s.target, s.shown.value()) != before {
@@ -274,7 +403,7 @@ impl Scroll {
             }
         }
         ui.ctx.set(id, s);
-        placed.inner
+        placed.inner.0
     }
 
     /// Where the content is laid out while it is scrolled by `offset`.
@@ -415,7 +544,18 @@ struct Track {
     to: f32,
 }
 
+/// The item to go to in the next frame.
+#[derive(Clone, Copy)]
+struct ToItem(usize);
+
 impl State {
+    /// Follows content that got longer above what is visible.
+    fn shift(&mut self, by: f32) {
+        self.target.y += by;
+        self.shown.y.value += by;
+        self.end = self.end.map(|end| end + by);
+    }
+
     /// The farthest it can be scrolled.
     fn most(&self, view: Rect) -> Vec2 {
         (self.content - view.size()).max(Vec2::ZERO)
@@ -458,8 +598,16 @@ impl State {
             }
             return;
         }
-        if self.shown.step(self.target, Motion::new(0.17, 1.0), dt) {
+        // The way that is left is a small number, and precise.
+        let mut way = self.shown;
+        way.x.value = (way.x.value - self.target.x) + self.rest.x;
+        way.y.value = (way.y.value - self.target.y) + self.rest.y;
+        if way.step(Vec2::ZERO, Motion::new(0.17, 1.0), dt) {
             ui.ctx.request_repaint();
         }
+        let left = way.value();
+        (way.x.value, way.y.value) = (self.target.x + left.x, self.target.y + left.y);
+        self.rest = left - (way.value() - self.target);
+        self.shown = way;
     }
 }

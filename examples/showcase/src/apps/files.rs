@@ -1,4 +1,6 @@
-//! A file browser with a hundred thousand files, a spreadsheet, and all icons.
+//! A file browser with a hundred thousand files, a spreadsheet, all icons, and a long log.
+
+use std::time::Duration;
 
 use alovira::prelude::*;
 use alovira::{AccessNode, Role, icons};
@@ -15,9 +17,10 @@ const KINDS: [(&str, Icon); 4] = [
 
 /// The app.
 pub struct Files {
-    /// 0 is the list, 1 the sheet and 2 the icons.
+    /// 0 is the list, 1 the sheet, 2 the icons and 3 the log.
     pub view: usize,
     icons: Icons,
+    log: Log,
     sort: usize,
     selected: usize,
     history: Vec<usize>,
@@ -29,6 +32,7 @@ impl Default for Files {
         Self {
             view: 0,
             icons: Icons::default(),
+            log: Log::default(),
             sort: 0,
             selected: 3,
             history: Vec::new(),
@@ -52,8 +56,12 @@ impl Files {
             ui.spacing = 14.0;
             ui.row(|ui| {
                 ui.heading("Files");
-                ui.segmented(&mut self.view, &["List", "Sheet", "Icons"]);
+                ui.segmented(&mut self.view, &["List", "Sheet", "Icons", "Log"]);
                 ui.row_right(|ui| {
+                    if self.view == 3 {
+                        ui.toggle("Live", &mut self.log.live);
+                        return;
+                    }
                     if self.view == 2 {
                         let field = TextField::new("Search icons", &mut self.icons.search);
                         ui.add(field.icon(Icon::Search).width(ui.available_width().min(240.0)));
@@ -76,6 +84,10 @@ impl Files {
             }
             if self.view == 2 {
                 self.icons.ui(ui);
+                return;
+            }
+            if self.view == 3 {
+                self.log.ui(ui);
                 return;
             }
             let area = ui.available();
@@ -213,6 +225,97 @@ fn sheet(ui: &mut Ui) {
             }
         }
     });
+}
+
+/// What a computer has done, a hundred thousand lines of any height.
+struct Log {
+    count: usize,
+    live: bool,
+    /// When the next line comes.
+    next: f64,
+    open: Option<usize>,
+}
+
+impl Default for Log {
+    fn default() -> Self {
+        Self { count: COUNT, live: false, next: 0.0, open: None }
+    }
+}
+
+impl Log {
+    fn ui(&mut self, ui: &mut Ui) {
+        if self.live {
+            let now = ui.ctx.time();
+            if now >= self.next {
+                self.count += 1;
+                self.next = now + 0.7;
+            }
+            ui.ctx.request_repaint_after(Duration::from_secs_f64((self.next - now).max(0.01)));
+        }
+        let area = Scroll::vertical().id("log").insets(0.0, DOCK).fade(16.0, 30.0).stick_to_end();
+        ui.spacing = 4.0;
+        let mut clicked = None;
+        area.show_items(
+            ui,
+            36.0,
+            self.count,
+            |i| i,
+            |ui, i| {
+                if line(ui, i, self.open == Some(i)).clicked {
+                    clicked = Some(i);
+                }
+            },
+        );
+        if clicked.is_some() {
+            self.open = clicked.filter(|_| clicked != self.open);
+            ui.ctx.request_repaint();
+        }
+    }
+}
+
+const EVENTS: [(&str, Color); 6] = [
+    ("Saved the letter", Color::GREEN),
+    (
+        "Copied 214 pictures to the memory card. It has room for about 1,900 more of this size, \
+         which is enough for the whole journey and for the way back through the mountains",
+        Color::BLUE,
+    ),
+    ("The printer does not answer", Color::RED),
+    ("สำรองข้อมูลเรียบร้อยแล้ว ไฟล์ทั้งหมดอยู่ในโฟลเดอร์ที่ตั้งชื่อตามวันที่ของวันนี้", Color::GREEN),
+    ("Battery at 20 %", Color::ORANGE),
+    ("Looked for updates and found none", Color::BLUE),
+];
+
+/// A line of the log, with more about it once it is open.
+fn line(ui: &mut Ui, i: usize, open: bool) -> Response {
+    let (text, color) = EVENTS[(i * 7 + i / 5) % EVENTS.len()];
+    let seconds = i * 41;
+    let time = format!("{:02}:{:02}:{:02}", seconds / 3600 % 24, seconds / 60 % 60, seconds % 60);
+    let (width, body) = (ui.available_width(), ui.ctx.theme.body());
+    let room = Some((width - 130.0).max(40.0));
+    let time = ui.layout_text(&time, &body.monospace(), None);
+    let layout = ui.layout_text(text, &body, room);
+    let more = format!("Line {} of the log. Click it again to close it.", i + 1);
+    let more = open.then(|| ui.layout_text(&more, &ui.ctx.theme.caption(), room));
+    let below = more.as_ref().map_or(0.0, |m| m.size.y + 4.0);
+    let id = ui.name("line");
+    let r = ui.allocate_response(id, vec2(width, layout.size.y + below + 16.0), Sense::Click);
+    ui.focusable(&r);
+    ui.describe(|| AccessNode::new(id, Role::ListItem, r.rect, text).selected(open));
+    let s = ui.surface;
+    let fill = if r.hovered || open { s.strong_fill() } else { s.fill().fade(0.6) };
+    let at = r.rect.min;
+    let dot = Rect::from_center_size(at + vec2(16.0, 8.0 + time.size.y * 0.5), vec2(8.0, 8.0));
+    let mut painter = ui.painter();
+    painter.fill(r.rect, 10.0, fill);
+    painter.fill(dot, Corners::Capsule, color);
+    painter.text(at + vec2(30.0, 8.0), &time, s.secondary());
+    painter.text(at + vec2(116.0, 8.0), &layout, s.text());
+    if let Some(more) = more {
+        painter.text(at + vec2(116.0, 12.0 + layout.size.y), &more, s.secondary());
+    }
+    ui.focus_ring(id, r.rect, 10.0);
+    r
 }
 
 /// Every icon there is, found by its name.
