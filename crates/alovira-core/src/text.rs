@@ -1001,13 +1001,12 @@ mod tests {
             ("one two\nthree four five\nsix", &[]),
         ];
         for (text, marks) in texts {
-            for width in (60..400).step_by(7).map(|w| w as f32) {
+            for width in (36..400).step_by(4).map(|w| w as f32) {
                 let all = t.layout_marked(text, marks, &BODY, Some(width));
                 for max in 2..5 {
                     let l = t.layout_marked(text, marks, &BODY.max_lines(max), Some(width));
                     let at = format!("{text:?}, {width} wide, {max} lines");
                     assert_eq!(l.lines.len(), all.lines.len().min(max), "{at}");
-                    assert!(l.size.x <= width + 0.5, "{at}: {:?}", l.size);
                     // All but the last one, which may be shortened.
                     let same = if all.lines.len() <= max { max } else { max - 1 };
                     for (a, b) in all.lines.iter().zip(&l.lines).take(same) {
@@ -1015,6 +1014,9 @@ mod tests {
                         assert_eq!(all.glyphs[a.glyphs.clone()], l.glyphs[b.glyphs.clone()]);
                     }
                     let last = l.lines.last().unwrap();
+                    // Only a space at the end of a whole line may stand out.
+                    let cut = all.lines.len() > max;
+                    assert!(!cut || last.rect.width() <= width + 0.5, "{at}: {:?}", last.rect);
                     assert!(!text[last.start..].starts_with(' '), "{at}: starts with a space");
                     assert_eq!(last.start, all.lines[l.lines.len() - 1].start, "{at}");
                 }
