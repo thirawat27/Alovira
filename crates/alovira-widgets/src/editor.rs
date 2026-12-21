@@ -22,9 +22,50 @@ enum Edit {
     Other,
 }
 
+/// A text of the history. Only the newest one is whole, because long texts would fill the memory
+/// otherwise.
+#[derive(Clone, Debug)]
+enum Kept {
+    Whole(String),
+    /// What differs from the text that came next: bytes that are the same at the start and at the
+    /// end, and what was between them.
+    Part {
+        head: usize,
+        tail: usize,
+        middle: Box<str>,
+    },
+}
+
+impl Kept {
+    /// The part of `text` that is not in `next`.
+    fn part(text: &str, next: &str) -> Self {
+        let common = |a: &mut dyn Iterator<Item = (u8, u8)>| a.take_while(|(a, b)| a == b).count();
+        let mut head = common(&mut text.bytes().zip(next.bytes()));
+        while !text.is_char_boundary(head) || !next.is_char_boundary(head) {
+            head -= 1;
+        }
+        let (a, b) = (&text[head..], &next[head..]);
+        let mut tail = common(&mut a.bytes().rev().zip(b.bytes().rev()));
+        while !a.is_char_boundary(a.len() - tail) || !b.is_char_boundary(b.len() - tail) {
+            tail -= 1;
+        }
+        Self::Part { head, tail, middle: a[..a.len() - tail].into() }
+    }
+
+    /// The whole text, where `next` is the one that came next.
+    fn whole(self, next: &str) -> String {
+        match self {
+            Self::Whole(text) => text,
+            Self::Part { head, tail, middle } => {
+                [&next[..head], &*middle, &next[next.len() - tail..]].concat()
+            }
+        }
+    }
+}
+
 #[derive(Clone, Debug)]
 struct Snapshot {
-    text: String,
+    text: Kept,
     marks: Vec<Span>,
     caret: usize,
     anchor: usize,
@@ -187,7 +228,8 @@ impl Editor {
         if self.undo.len() == Self::MOST_STEPS {
             self.undo.remove(0);
         }
-        self.undo.push(self.snapshot(text));
+        let now = self.snapshot(text);
+        Self::push(&mut self.undo, now, text);
         self.redo.clear();
     }
 
@@ -245,11 +287,22 @@ impl Editor {
 
     fn snapshot(&self, text: &str) -> Snapshot {
         Snapshot {
-            text: text.into(),
+            text: Kept::Whole(text.into()),
             marks: self.marks.clone(),
             caret: self.caret,
             anchor: self.anchor,
         }
+    }
+
+    /// Adds a state to a history. `text` is the text of it. The last state is either whole, or
+    /// differs from this text, since every edit adds the state before it.
+    fn push(history: &mut Vec<Snapshot>, now: Snapshot, text: &str) {
+        if let Some(Snapshot { text: last, .. }) = history.last_mut()
+            && let Kept::Whole(whole) = last
+        {
+            *last = Kept::part(whole, text);
+        }
+        history.push(now);
     }
 
     /// Takes back an edit, or repeats one that was taken back. Returns whether there was one.
@@ -261,11 +314,11 @@ impl Editor {
             (&mut self.undo, &mut self.redo)
         };
         let Some(s) = from.pop() else { return false };
-        to.push(now);
+        Self::push(to, now, text);
         (self.caret, self.anchor) = (s.caret, s.anchor);
         (self.marks, self.typing) = (s.marks, None);
-        self.known.clone_from(&s.text);
-        *text = s.text;
+        *text = s.text.whole(text);
+        self.known.clone_from(text);
         self.last = None;
         true
     }
@@ -323,6 +376,51 @@ mod tests {
         assert!(!e.travel(&mut text, false));
         assert!(e.travel(&mut text, true) && e.travel(&mut text, true));
         assert_eq!(text, "abc");
+    }
+
+    /// Compares with a history of whole texts.
+    #[test]
+    fn the_history_gives_back_every_text() {
+        let parts = ["a", " ", "\n", "ก", "กำ", "ที่", "é", "👨‍👩‍👧", "", "aa", "กก"];
+        let mut seed = 7_u32;
+        let mut random = move |below: usize| {
+            seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            (seed >> 8) as usize % below
+        };
+        for _ in 0..40 {
+            let (mut text, mut e) = (String::from("aก กaa"), at(0));
+            e.sync(&text, &[]);
+            let (mut before, mut after) = (Vec::new(), Vec::<String>::new());
+            for step in 0..120 {
+                let forward = random(6) == 0;
+                if forward || random(4) == 0 {
+                    let old = text.clone();
+                    let (from, to) =
+                        if forward { (&mut after, &mut before) } else { (&mut before, &mut after) };
+                    let expected = from.pop();
+                    assert_eq!(e.travel(&mut text, forward), expected.is_some());
+                    if let Some(expected) = expected {
+                        assert_eq!(text, expected);
+                        to.push(old);
+                    }
+                } else {
+                    let mut ends = [random(text.len() + 1), random(text.len() + 1)];
+                    ends.sort_unstable();
+                    let floor = |i| (0..=i).rev().find(|i| text.is_char_boundary(*i)).unwrap_or(0);
+                    let ends = ends.map(floor);
+                    let with = parts[random(parts.len())];
+                    if ends[0] == ends[1] && with.is_empty() {
+                        continue;
+                    }
+                    before.push(text.clone());
+                    after.clear();
+                    // So much time passes that no two edits become one.
+                    e.replace(&mut text, ends[0]..ends[1], with, f64::from(step) * 10.0);
+                }
+                e.sync(&text, &[]);
+            }
+            assert!(e.undo.iter().filter(|s| matches!(s.text, Kept::Whole(_))).count() <= 1);
+        }
     }
 
     #[test]
