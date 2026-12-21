@@ -49,8 +49,9 @@ The other examples are `form`, `dock`, `greenhouse`, `island`, `live_image` and 
 ```sh
 cargo fmt --all --check
 cargo clippy --workspace --all-targets --locked -- -D warnings
-cargo test --workspace --locked
-cargo doc --workspace --no-deps --locked
+cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+cargo test --workspace --all-features --locked
+cargo doc --workspace --no-deps --all-features --locked
 ```
 
 These run for every pull request on Windows, Linux and macOS. Tests that draw need a graphics card

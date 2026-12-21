@@ -74,6 +74,7 @@ Cards that move between lists, and a timer that opens from a bubble:
 [Background work](#background-work) ·
 [Own widgets](#own-widgets) ·
 [Window and icon](#window-and-icon) ·
+[More of the desktop](#more-of-the-desktop) ·
 [Testing](#testing) ·
 [Showcase](#showcase) ·
 [Troubleshooting](#troubleshooting) ·
@@ -388,6 +389,22 @@ fn help(ui: &mut Ui, notes: &str, page: &mut usize) {
 
 For own widgets, `ui.layout_marked(text, &spans, &style, width)` takes a `Mark` for any range of
 bytes, for example to color code.
+
+The user marks words in a `TextField::styled`, with the buttons above the text or with `Ctrl`+`B`,
+`I` and `U`. A `StyledText` holds the text and its marks:
+
+```rust
+use alovira::prelude::*;
+
+fn note(ui: &mut Ui, note: &mut StyledText) {
+    ui.add(TextField::styled("Note", note).rows(6));
+    // The same without a field.
+    ui.add(RichText::from(&*note));
+}
+```
+
+`text()` and `spans()` are what to save, and `StyledText::with_spans` makes it from both again. It
+has bold, italic, underlined and crossed out words and code, but no headings, lists or pictures.
 
 ### Large data
 
@@ -966,6 +983,51 @@ fn main() -> Result<(), Error> {
   would have to travel between the cards otherwise, which costs time in every frame.
   `Power::Low` and `Power::High` choose one by its speed.
 
+## More of the desktop
+
+### Several windows
+
+A program describes all of its windows with the same function. `ui.ctx.window()` tells which one it
+is, and the first one has no name:
+
+```rust,no_run
+use alovira::prelude::*;
+
+fn main() -> Result<(), Error> {
+    let mut sound = true;
+    alovira::run("Player", move |ui| match ui.ctx.window() {
+        "settings" => {
+            ui.toggle("Sound", &mut sound);
+        }
+        _ => {
+            if ui.button("Settings").clicked() {
+                ui.ctx.open_window(NewWindow::new("settings").size(360.0, 240.0));
+            }
+        }
+    })
+}
+```
+
+They share the theme, the fonts and the images, and close with the first one. `Embedded` and
+`Headless` have one window, and hand `Command::OpenWindow` to the program around them.
+
+### Files, tray and messages
+
+These need more libraries, so each is a feature that is off until you ask for it:
+
+```sh
+cargo add alovira --features dialogs,tray,notifications
+```
+
+| Feature | |
+|---|---|
+| `dialogs` | `ui.ctx.choose_files(FileDialog::open("photo"))` opens the window of the system in which files are picked. `ui.ctx.chosen_files("photo")` has the answer in a later frame, and an empty one when the user changed their mind |
+| `tray` | `App::tray(Tray::new("Player").item("pause", "Pause"))` puts an icon with a menu next to the clock, or into the menu bar on macOS. `ui.ctx.tray_item_clicked("pause")` tells when it was chosen. With `Tray::keep_running` the program goes on when its window closes |
+| `notifications` | `ui.ctx.notify("Done", "All pictures are saved")` shows a message of the system. On Windows, set `App::id` for the name and the icon of your program |
+
+`cargo run -p alovira --example desktop --all-features` has all of them. On Linux they talk to the
+desktop, which needs a portal for files, and something that shows a tray.
+
 ## Testing
 
 `Headless` runs a program with a simulated clock and real pictures, but without a window:
@@ -1071,8 +1133,8 @@ add a widget. Please run these before you open a pull request:
 
 ```sh
 cargo fmt --all --check
-cargo clippy --workspace --all-targets -- -D warnings
-cargo test --workspace
+cargo clippy --workspace --all-targets --all-features -- -D warnings
+cargo test --workspace --all-features
 ```
 
 Tests that draw need a graphics card and are skipped without one. The examples of this page are

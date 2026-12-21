@@ -24,12 +24,23 @@ Added:
   widths of columns, and `Dock::to_text` and `Dock::from_text` keep an arrangement.
 - `Context::set_inspecting` shows what the pointer is on, how large it is, and what the last frame
   cost.
+- `Context::open_window` opens more windows, which `Context::window` tells apart. They share the
+  theme, the fonts and the images, and close with the first one.
+- `TextField::styled` lets the user write bold, italic, underlined and crossed out words and code.
+  `StyledText` holds them, and `Span::separate` helps to do the same elsewhere.
+- Three features that are off by default: `dialogs` opens the windows of the system in which files
+  are picked, `tray` puts an icon with a menu next to the clock, and `notifications` shows messages
+  of the system.
+- `Renderer::copy_images` and `TextEngine::same_fonts` help programs that draw several windows on
+  their own.
 - The showcase has a new page, Nursery, with all of these.
-- The examples `table`, `form` and `dock`, and `CONTRIBUTING.md`.
+- The examples `table`, `form`, `dock` and `desktop`, and `CONTRIBUTING.md`.
 
 Changed:
 
 - Code that lists every `Event` in a `match` needs an arm for `Event::Touch`.
+- Code that lists every `Command` in a `match` needs arms for `Command::OpenWindow` and
+  `Command::CloseWindow`. Code that writes out a whole `Gpu` needs its new field `instance`.
 - `Theme::increase_contrast` also makes text, lines, fills and the focus stronger. Before, only the
   edge of glass changed. Code that writes out a whole `Surface` needs its new field `contrast`, or
   `..Surface::glass(0.0)`.
@@ -38,6 +49,8 @@ Changed:
 
 Fixed:
 
+- `row_right` and `row_centered` squeezed what fills the rest of its row, such as a `Segmented`,
+  because the space on the left was taken off twice.
 - `Scroll::scroll_to` had no effect on `show_rows` in the frame in which the rows appear.
 
 ## 0.2.2
