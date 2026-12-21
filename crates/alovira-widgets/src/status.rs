@@ -5,7 +5,8 @@ use std::f32::consts::TAU;
 use alovira_core::access::{AccessNode, AccessRequest, Role};
 use alovira_core::input::Key;
 use alovira_core::{
-    Color, Corners, Cursor, Icon, ImageId, Rect, Response, Sense, Ui, Vec2, Widget, rect, vec2,
+    Color, Corners, Cursor, Icon, ImageId, Rect, Response, Sense, Theme, Ui, Vec2, Widget, rect,
+    vec2,
 };
 
 use crate::button::Button;
@@ -170,7 +171,7 @@ impl Widget for Chip<'_> {
             let c = ui.interact(id.with("remove"), at, Sense::Click);
             let seen = fade(ui.ctx, c.id, c.hovered);
             ui.painter().icon(at.center(), 11.0, Icon::Close, ink.fade(0.6 + 0.4 * seen));
-            let name = format!("Remove {}", self.label);
+            let name = format!("{} {}", ui.ctx.theme.words.remove, self.label);
             ui.describe(|| AccessNode::new(c.id, Role::Button, at, name));
             let input = &mut ui.ctx.input;
             let key = r.focused && (input.take_key(Key::Delete) || input.take_key(Key::Backspace));
@@ -290,35 +291,61 @@ pub struct Banner<'a> {
     title: Text<'a>,
     text: Text<'a>,
     icon: Icon,
-    tint: Color,
+    tint: Tone,
     action: Option<Text<'a>>,
     shown: Option<&'a mut bool>,
+}
+
+/// The color of a banner. Those of the theme are only known once it is shown.
+#[derive(Clone, Copy, Debug)]
+enum Tone {
+    Own(Color),
+    Info,
+    Success,
+    Warning,
+    Danger,
+}
+
+impl Tone {
+    fn color(self, theme: &Theme) -> Color {
+        match self {
+            Self::Own(c) => c,
+            Self::Info => theme.info,
+            Self::Success => theme.success,
+            Self::Warning => theme.warning,
+            Self::Danger => theme.danger,
+        }
+    }
 }
 
 impl<'a> Banner<'a> {
     /// A message with an icon and a color.
     pub fn new(title: impl Into<Text<'a>>, icon: Icon, tint: Color) -> Self {
+        Self::toned(title, icon, Tone::Own(tint))
+    }
+
+    fn toned(title: impl Into<Text<'a>>, icon: Icon, tint: Tone) -> Self {
         Self { title: title.into(), text: "".into(), icon, tint, action: None, shown: None }
     }
 
     /// Something good to know.
     pub fn info(title: impl Into<Text<'a>>) -> Self {
-        Self::new(title, Icon::Info, Color::BLUE)
+        Self::toned(title, Icon::Info, Tone::Info)
     }
 
     /// Something that worked.
     pub fn success(title: impl Into<Text<'a>>) -> Self {
-        Self::new(title, Icon::Check, Color::GREEN)
+        Self::toned(title, Icon::Check, Tone::Success)
     }
 
     /// Something to take care of.
     pub fn warning(title: impl Into<Text<'a>>) -> Self {
-        Self::new(title, Icon::Warning, Color::ORANGE)
+        Self::toned(title, Icon::Warning, Tone::Warning)
     }
 
     /// Something that failed.
     pub fn error(title: impl Into<Text<'a>>) -> Self {
-        Self::new(title, Icon::Warning, Color::RED)
+        Self::toned(title, Icon::Warning, Tone::Danger)
     }
 
     /// More about it, below the title.
@@ -364,11 +391,13 @@ impl<'a> Banner<'a> {
         let height = (words + 24.0).max(48.0) + if below { line } else { 0.0 };
 
         let r = ui.allocate(vec2(width, height));
-        let (s, ink) = (ui.surface, readable(ui, self.tint));
+        let tint = self.tint.color(&ui.ctx.theme);
+        let (s, ink) = (ui.surface, readable(ui, tint));
+        let corners = ui.ctx.theme.corners(14.0, r.size());
         let top = r.min.y + if below { 12.0 } else { (height - words) * 0.5 };
         let mut painter = ui.painter();
-        painter.fill(r, 14.0, self.tint.alpha(0.14));
-        painter.stroke(r, 14.0, 1.0, self.tint.alpha(0.35));
+        painter.fill(r, corners, tint.alpha(0.14));
+        painter.stroke(r, corners, 1.0, tint.alpha(0.35));
         painter.icon(vec2(r.min.x + 23.0, top + title.size.y * 0.5), 19.0, self.icon, ink);
         painter.text(vec2(r.min.x + 44.0, top), &title, s.text());
         if let Some(t) = &text {
@@ -392,8 +421,9 @@ impl<'a> Banner<'a> {
         }
         if let Some(shown) = self.shown {
             let y = if below { top + title.size.y * 0.5 } else { r.center().y };
+            let name = ui.ctx.theme.words.close;
             let close =
-                corner_button(ui, id.with("close"), vec2(r.max.x - 24.0, y), Icon::Close, "Close");
+                corner_button(ui, id.with("close"), vec2(r.max.x - 24.0, y), Icon::Close, name);
             ui.focusable(&close);
             ui.focus_ring(close.id, close.rect, Corners::Capsule);
             if close.clicked {

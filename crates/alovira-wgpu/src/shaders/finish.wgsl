@@ -25,8 +25,9 @@ fn finished(g: Glass, p: vec2f, body: Body) -> vec3f {
     let depth = max(-body.distance, 0.0);
     let facing = dot(body.normal, g.toward_light);
     // Place on the surface in points, and as a part of its size from -1 to 1.
-    let at = (p - g.middle) / scale;
-    let part = (p - g.middle) / max(outlines[g.first_outline].half_size, vec2f(1.0));
+    let way = turned_back(p - g.middle, outlines[g.first_outline].turn);
+    let at = way / scale;
+    let part = way / max(outlines[g.first_outline].half_size, vec2f(1.0));
 
     var c = g.finish.rgb;
     if body.tint.a > 0.0 {
@@ -59,7 +60,8 @@ fn finished(g: Glass, p: vec2f, body: Body) -> vec3f {
     let far = max(-facing, 0.0);
     let gloss = g.sheen.x;
     if gloss > 0.0 {
-        let height = dot(part, g.toward_light) - 0.16 * part.x * part.x;
+        let light = turned_back(g.toward_light, outlines[g.first_outline].turn);
+        let height = dot(part, light) - 0.16 * part.x * part.x;
         let window = smoothstep(0.06, 0.14, height) * mix(0.35, 1.0, smoothstep(0.1, 1.0, height));
         let glint = bell((depth - 2.2 * scale) / (0.9 * scale)) * near * near;
         c = mix(c, WHITE, gloss * (mix(0.34, 0.13, dark) * window + 0.6 * glint));

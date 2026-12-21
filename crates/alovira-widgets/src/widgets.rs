@@ -478,7 +478,8 @@ impl Widgets for Ui<'_> {
     }
 
     fn progress(&mut self, value: f32) -> Response {
-        self.add(Progress::new("Progress", value))
+        let name = self.ctx.theme.words.progress;
+        self.add(Progress::new(name, value))
     }
 
     fn gauge<'t>(&mut self, label: impl Into<Text<'t>>, value: f32) -> Response {

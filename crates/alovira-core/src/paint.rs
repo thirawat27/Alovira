@@ -10,6 +10,7 @@ use crate::icon::Icon;
 use crate::id::Id;
 use crate::material::Material;
 use crate::text::TextLayout;
+use crate::transform::{Placement, turned};
 
 /// An image that was uploaded to the renderer.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -81,12 +82,14 @@ pub struct Outline {
     /// When set, the corners are made for this size and then stretched to the rectangle, so
     /// a squeezed capsule deforms as a whole. The number is the exponent of its curve.
     pub stretched: Option<(Vec2, f32)>,
+    /// Turns the shape clockwise around its center, in radians.
+    pub angle: f32,
 }
 
 impl Outline {
     /// A shape with corners.
     pub fn new(rect: Rect, corners: impl Into<Corners>) -> Self {
-        Self { rect, corners: corners.into(), stretched: None }
+        Self { rect, corners: corners.into(), stretched: None, angle: 0.0 }
     }
 
     /// Radii and exponent of the corner curve, see [`Corners::curve`].
@@ -104,9 +107,28 @@ impl Outline {
         Self { rect: self.rect.translate(by), ..self }
     }
 
+    /// The upright rectangle around the shape.
+    pub fn bounds(&self) -> Rect {
+        turned(self.rect, self.angle)
+    }
+
+    fn place(self, to: &Placement) -> Self {
+        let k = to.scale;
+        Self {
+            rect: Rect::from_center_size(to.apply(self.rect.center()), self.rect.size() * k),
+            corners: match self.corners {
+                Corners::Round(r) => Corners::Round(r * k),
+                Corners::Smooth(r) => Corners::Smooth(r * k),
+                other => other,
+            },
+            stretched: self.stretched.map(|(base, exponent)| (base * k, exponent)),
+            angle: self.angle + to.angle,
+        }
+    }
+
     /// A capsule made for `base` and stretched to `rect`.
     pub const fn stretched_capsule(rect: Rect, base: Vec2, exponent: f32) -> Self {
-        Self { rect, corners: Corners::Capsule, stretched: Some((base, exponent)) }
+        Self { rect, corners: Corners::Capsule, stretched: Some((base, exponent)), angle: 0.0 }
     }
 }
 
@@ -119,6 +141,16 @@ pub struct Mask {
     pub feather: Insets,
     /// Keep the outside instead of the inside.
     pub outside: bool,
+}
+
+impl Mask {
+    fn place(self, to: &Placement) -> Self {
+        let f = self.feather;
+        let k = to.scale;
+        let feather =
+            Insets { left: f.left * k, top: f.top * k, right: f.right * k, bottom: f.bottom * k };
+        Self { outline: self.outline.place(to), feather, ..self }
+    }
 }
 
 /// Glass made of one or more shapes that flow into each other.
@@ -170,7 +202,7 @@ impl Glass {
 
     /// Area of the body, without the shadow.
     pub fn body(&self) -> Rect {
-        self.shapes.iter().fold(Rect::ZERO, |r, (s, _)| r.union(s.rect))
+        self.shapes.iter().fold(Rect::ZERO, |r, (s, _)| r.union(s.bounds()))
     }
 
     /// Area the element can change, including its shadow.
@@ -255,6 +287,8 @@ pub enum Op {
         icon: Icon,
         /// Its color.
         color: Color,
+        /// Turns it clockwise around its center, in radians.
+        angle: f32,
     },
     /// Text.
     Text {
@@ -266,6 +300,8 @@ pub enum Op {
         color: Color,
         /// Size relative to the layout.
         scale: f32,
+        /// Turns it clockwise around its origin, in radians.
+        angle: f32,
     },
     /// Glass over everything drawn before.
     Glass(Box<Glass>),
@@ -284,22 +320,26 @@ impl Op {
     /// Area the drawing can change.
     pub fn reach(&self) -> Rect {
         match self {
-            Self::Fill { outline, .. } | Self::Image { outline, .. } => outline.rect.expand(1.0),
-            Self::Stroke { outline, .. } => outline.rect.expand(1.0),
-            Self::Shadow { outline, radius, .. } => outline.rect.expand(radius * 2.5 + 1.0),
+            Self::Fill { outline, .. } | Self::Image { outline, .. } => {
+                outline.bounds().expand(1.0)
+            }
+            Self::Stroke { outline, .. } => outline.bounds().expand(1.0),
+            Self::Shadow { outline, radius, .. } => outline.bounds().expand(radius * 2.5 + 1.0),
             Self::Line { from, to, width, .. } => {
                 Rect::from_min_max(from.min(*to), from.max(*to)).expand(width * 0.5 + 1.0)
             }
             Self::Arc { center, radius, width, .. } => {
                 Rect::from_center_size(*center, Vec2::splat(2.0 * radius + width + 2.0))
             }
-            Self::Icon { rect, .. } => rect.expand(1.0),
+            Self::Icon { rect, angle, .. } => turned(*rect, *angle).expand(1.0),
             // Letters may lean out of their line.
-            Self::Text { origin, layout, scale, .. } => {
-                Rect::from_min_size(*origin, layout.size * *scale).expand(4.0 * scale.max(1.0))
+            Self::Text { origin, layout, scale, angle, .. } => {
+                let whole = Rect::from_min_size(Vec2::ZERO, layout.size);
+                let to = Placement::new(*angle, *scale, *origin);
+                to.area(whole).expand(4.0 * scale.max(1.0))
             }
             Self::Glass(g) => g.reach(),
-            Self::Blur { outline, .. } => outline.rect.expand(1.0),
+            Self::Blur { outline, .. } => outline.bounds().expand(1.0),
         }
     }
 
@@ -319,6 +359,53 @@ impl Op {
                 g.shapes.iter_mut().for_each(|(s, _)| *s = s.translate(by));
                 if let Some((at, _)) = &mut g.glow {
                     *at += by;
+                }
+            }
+        }
+        self
+    }
+
+    /// The same drawing, turned, scaled and moved.
+    fn place(mut self, to: &Placement) -> Self {
+        let k = to.scale;
+        match &mut self {
+            Self::Fill { outline, .. } | Self::Image { outline, .. } => {
+                *outline = outline.place(to)
+            }
+            Self::Stroke { outline, width, .. } => {
+                *outline = outline.place(to);
+                *width *= k;
+            }
+            Self::Shadow { outline, radius, .. } | Self::Blur { outline, radius, .. } => {
+                *outline = outline.place(to);
+                *radius *= k;
+            }
+            Self::Line { from, to: end, width, .. } => {
+                (*from, *end) = (to.apply(*from), to.apply(*end));
+                *width *= k;
+            }
+            Self::Arc { center, radius, width, start, .. } => {
+                *center = to.apply(*center);
+                *radius *= k;
+                *width *= k;
+                *start += to.angle;
+            }
+            Self::Icon { rect, angle, .. } => {
+                *rect = Rect::from_center_size(to.apply(rect.center()), rect.size() * k);
+                *angle += to.angle;
+            }
+            Self::Text { origin, scale, angle, .. } => {
+                *origin = to.apply(*origin);
+                *scale *= k;
+                *angle += to.angle;
+            }
+            Self::Glass(g) => {
+                g.shapes.iter_mut().for_each(|(s, _)| *s = s.place(to));
+                g.material = g.material.scaled(k);
+                g.material.blur *= k;
+                g.fuse *= k;
+                if let Some((at, _)) = &mut g.glow {
+                    *at = to.apply(*at);
                 }
             }
         }
@@ -376,6 +463,51 @@ impl DrawList {
             d.masks.1 += base;
             d
         }));
+    }
+}
+
+impl DrawList {
+    /// Turns, scales and moves all drawings from `from` on, whose own limit was the rectangle
+    /// `within`, and then limits them.
+    pub(crate) fn place(&mut self, from: usize, to: &Placement, within: Rect, limits: &Limits) {
+        let Self { draws, masks } = self;
+        // Neighbors mostly have the same limits.
+        let mut last = None;
+        for d in draws.iter_mut().skip(from) {
+            let clip = Some(d.clip).filter(|c| *c != within && !c.contains_rect(d.op.reach()));
+            // A rectangle that is turned does not cut like a clip.
+            let cut = clip.filter(|_| to.angle != 0.0);
+            let range = match last {
+                Some((was, c, range)) if was == d.masks && c == cut => range,
+                _ => {
+                    let start = masks.len() as u32;
+                    masks.extend_from_slice(&limits.masks);
+                    for i in d.masks.0..d.masks.1 {
+                        masks.push(masks[i as usize].place(to));
+                    }
+                    let edge = |r| Mask {
+                        outline: Outline::new(r, Corners::Sharp).place(to),
+                        feather: Insets::default(),
+                        outside: false,
+                    };
+                    masks.extend(cut.map(edge));
+                    (start, masks.len() as u32)
+                }
+            };
+            last = Some((d.masks, cut, range));
+            d.op = std::mem::replace(
+                &mut d.op,
+                Op::Line {
+                    from: Vec2::ZERO,
+                    to: Vec2::ZERO,
+                    width: 0.0,
+                    color: Color::TRANSPARENT,
+                },
+            )
+            .place(to);
+            d.masks = range;
+            d.clip = clip.map_or(limits.clip, |c| limits.clip.intersect(to.area(c)));
+        }
     }
 }
 
@@ -538,7 +670,7 @@ impl<'a> Painter<'a> {
     pub fn icon(&mut self, center: Vec2, size: f32, icon: Icon, color: Color) {
         if size > 0.0 && color.a > 0.0 {
             let rect = Rect::from_center_size(center, Vec2::splat(size));
-            self.add(Op::Icon { rect, icon, color });
+            self.add(Op::Icon { rect, icon, color, angle: 0.0 });
         }
     }
 
@@ -557,7 +689,7 @@ impl<'a> Painter<'a> {
     ) {
         if color.a > 0.0 && scale > 0.0 && !layout.glyphs.is_empty() {
             self.decorate(origin, layout, color, scale, true);
-            self.add(Op::Text { origin, layout: layout.clone(), color, scale });
+            self.add(Op::Text { origin, layout: layout.clone(), color, scale, angle: 0.0 });
             self.decorate(origin, layout, color, scale, false);
         }
     }

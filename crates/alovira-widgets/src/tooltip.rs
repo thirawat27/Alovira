@@ -55,7 +55,7 @@ pub(crate) fn tooltip(ui: &mut Ui, r: &Response, text: &str) {
     let bubble = Rect::from_center_size(place.center(), size * scale);
     let material = Material { shadow_radius: 14.0, shadow_offset: 5.0, ..ui.ctx.theme.thick };
     ui.layer(Order::Tooltip, id, place, Surface::glass(0.0), |ui| {
-        let mut g = glass(bubble, Corners::Capsule, material);
+        let mut g = glass(bubble, ui.ctx.theme.corners(Corners::Capsule, bubble.size()), material);
         g.presence = t;
         let ink = ui.glass(id, g, false).text();
         ui.painter().text_centered(bubble, &layout, ink.fade(t), scale);

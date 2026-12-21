@@ -211,7 +211,7 @@ impl<'a> Window<'a> {
         let mut material = self.material.unwrap_or(ui.ctx.theme.thick);
         material.shadow *= 1.0 + 0.35 * held;
         material.shadow_offset *= 1.0 + 0.3 * held;
-        let mut g = glass(body, Self::CORNERS, material);
+        let mut g = glass(body, ui.ctx.theme.corners(Self::CORNERS, body.size()), material);
         g.presence = presence.clamp(0.0, 1.0);
         ui.surface = ui.glass(id, g, false);
     }
@@ -274,12 +274,13 @@ impl<'a> Window<'a> {
         ui.painter().text_centered(strip, &title, ink, 1.0);
         let y = strip.center().y;
         let icon = if s.folded { Icon::ChevronDown } else { Icon::ChevronUp };
-        let name = if s.folded { "Unfold" } else { "Fold" };
+        let words = ui.ctx.theme.words;
+        let name = if s.folded { words.unfold } else { words.fold };
         let at = vec2(strip.max.x - 24.0, y);
         s.folded ^= corner_button(ui, id.with("folder"), at, icon, name).clicked;
         if let Some(open) = closes {
             let at = vec2(strip.min.x + 24.0, y);
-            if corner_button(ui, id.with("closer"), at, Icon::Close, "Close").clicked {
+            if corner_button(ui, id.with("closer"), at, Icon::Close, words.close).clicked {
                 *open = false;
                 ui.ctx.request_repaint();
             }

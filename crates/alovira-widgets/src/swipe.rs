@@ -224,7 +224,11 @@ impl<'a> Swipe<'a> {
         let mut picked = None;
         for (i, (icon, name, color)) in self.actions.iter().enumerate() {
             let item = MenuItem::new(&**name).icon(*icon);
-            let item = if *color == Color::RED { item.destructive() } else { item };
+            let item = if [Color::RED, ui.ctx.theme.danger].contains(color) {
+                item.destructive()
+            } else {
+                item
+            };
             if ui.add(item).clicked {
                 picked = Some(i);
             }
@@ -251,9 +255,10 @@ impl<'a> Swipe<'a> {
             let named = r.height() >= 46.0 && text.size.x < Self::WIDTH - Self::GAP - 4.0;
             let up = if named { 8.0 } else { 0.0 };
             let ink = if color.luma() > 0.8 { Color::BLACK } else { Color::WHITE };
-            let mut painter = ui.painter().faded(seen).clipped(r);
             let radius = 12.0f32.min(0.5 * r.width());
-            painter.fill(r, Corners::Smooth(radius), color.lerp(Color::WHITE, 0.14 * light));
+            let corners = ui.ctx.theme.corners(Corners::Smooth(radius), r.size());
+            let mut painter = ui.painter().faded(seen).clipped(r);
+            painter.fill(r, corners, color.lerp(Color::WHITE, 0.14 * light));
             painter.icon(r.center() - vec2(0.0, up), 19.0, *icon, ink);
             if named {
                 let at = Rect::from_center_size(r.center() + vec2(0.0, 13.0), Vec2::ZERO);

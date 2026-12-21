@@ -259,10 +259,11 @@ impl<'a> TitleBar<'a> {
         let label = ui.layout_text(&self.title, &semibold(13.0), None);
         let ink = ui.surface.text();
         ui.painter().text_centered(bar, &label, ink, 1.0);
+        let words = ui.ctx.theme.words;
         let all = [
-            (Icon::Close, "Close", Command::Close),
-            (Icon::Maximize, "Maximize", Command::ToggleMaximized),
-            (Icon::Minus, "Minimize", Command::Minimize),
+            (Icon::Close, words.close, Command::Close),
+            (Icon::Maximize, words.maximize, Command::ToggleMaximized),
+            (Icon::Minus, words.minimize, Command::Minimize),
         ];
         let mut x = bar.max.x - 0.5 * self.height;
         for (icon, name, command) in all {
@@ -270,7 +271,7 @@ impl<'a> TitleBar<'a> {
                 continue;
             }
             let at = vec2(x, bar.center().y);
-            if corner_button(ui, id.with(name), at, icon, name).clicked {
+            if corner_button(ui, id.with(icon.label()), at, icon, name).clicked {
                 ui.ctx.command(command);
             }
             x -= 32.0;

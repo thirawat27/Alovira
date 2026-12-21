@@ -126,6 +126,7 @@ fn popup_at<R>(
     let presence = smoothstep(0.0, 0.4, t);
     let seen = smoothstep(0.30, 0.85, t);
     let corners = mix(anchor.height() * 0.5, 22.0, t).min(shape.height() * 0.5);
+    let corners = ui.ctx.theme.corners(corners, shape.size());
     let (regular, thick) = (ui.ctx.theme.regular, ui.ctx.theme.thick);
     let dark = if ui.ctx.theme.dark { 1.0 } else { 0.0 };
     let mut covered = false;
@@ -316,14 +317,15 @@ impl Widget for MenuItem<'_> {
 
         let hover = fade(ui.ctx, id.with("hover"), r.hovered);
         let s = ui.surface;
-        let ink = if self.destructive { Color::RED } else { s.text() };
+        let ink = if self.destructive { ui.ctx.theme.danger } else { s.text() };
         let style = medium(ui.ctx.theme.body_size);
         let label = ui.layout_text(&self.label, &style, None);
         let small = ui.ctx.theme.caption();
         let keys = ui.layout_text(&self.shortcut, &small, None);
         let (y, mut x) = (r.rect.center().y, r.rect.min.x + 12.0);
+        let corners = ui.ctx.theme.corners(14.0, r.rect.size());
         let mut painter = ui.painter();
-        painter.fill(r.rect, 14.0, s.fill().fade(hover));
+        painter.fill(r.rect, corners, s.fill().fade(hover));
         if let Some(icon) = self.icon {
             painter.icon(vec2(x + 9.0, y), 18.0, icon, ink);
             x += 30.0;
@@ -335,7 +337,8 @@ impl Widget for MenuItem<'_> {
             end -= 24.0;
         }
         painter.text(vec2(end - keys.size.x, y - keys.size.y * 0.5), &keys, s.secondary());
-        ui.focus_ring(id, r.rect.shrink(3.5), 10.5);
+        let corners = ui.ctx.theme.corners(10.5, r.rect.size());
+        ui.focus_ring(id, r.rect.shrink(3.5), corners);
         ui.describe(|| {
             let node = AccessNode::new(id, Role::MenuItem, r.rect, self.label);
             if self.checked { node.selected(true) } else { node }
@@ -435,12 +438,13 @@ impl<'a> MenuButton<'a> {
         }
         // The bubble takes the place of the button.
         let fade = 1.0 - before;
+        let corners = ui.ctx.theme.corners(Corners::Capsule, p.rect.size());
         let surface = if ui.surface.glass {
             let fill = ui.surface.fill().fade(fade * (1.0 + 0.5 * p.hover));
-            ui.painter().fill(p.rect, Corners::Capsule, fill);
+            ui.painter().fill(p.rect, corners, fill);
             ui.surface
         } else {
-            let mut g = glass(p.rect, Corners::Capsule, ui.ctx.theme.regular);
+            let mut g = glass(p.rect, corners, ui.ctx.theme.regular);
             p.apply(&mut g);
             g.presence = fade;
             ui.glass(id, g, true)
@@ -464,14 +468,14 @@ impl<'a> MenuButton<'a> {
             let at = vec2(p.rect.max.x - 18.0 * k, center.y);
             painter.icon(at, 15.0 * k, Icon::ChevronUpDown, surface.secondary());
         }
-        ui.focus_ring(id, p.rect, Corners::Capsule);
-        let open = ui.ctx.is_open(popup_id);
+        ui.focus_ring(id, p.rect, corners);
+        let (open, menu_word) = (ui.ctx.is_open(popup_id), ui.ctx.theme.words.menu);
         ui.describe(|| {
             let role = if self.chevron { Role::ComboBox } else { Role::Button };
             let name = match (&self.name, self.icon) {
                 (Some(n), _) => n.to_string(),
                 (None, Some(i)) if self.label.is_empty() => i.label().into(),
-                (None, None) if self.label.is_empty() => "Menu".into(),
+                (None, None) if self.label.is_empty() => menu_word.into(),
                 _ => self.label.to_string(),
             };
             let node = AccessNode::new(id, role, r.rect, name).expanded(open);
@@ -546,10 +550,11 @@ pub(crate) fn color_picker(ui: &mut Ui, name: &str, color: &mut Color) -> Respon
     let p = press(ui, &r, 1.0);
     let mut m = ui.ctx.theme.regular;
     (m.tint, m.tint_follow) = (color.alpha(0.95), 0.4);
-    let mut g = glass(p.rect, Corners::Capsule, m);
+    let corners = ui.ctx.theme.corners(Corners::Capsule, p.rect.size());
+    let mut g = glass(p.rect, corners, m);
     (g.brightness, g.glow) = (0.02 * p.amount.max(0.0), p.glow);
     ui.glass(id, g, true);
-    ui.focus_ring(id, p.rect, Corners::Capsule);
+    ui.focus_ring(id, p.rect, corners);
 
     popup(ui, popup_id, p.rect, 244.0, |ui| picker(ui, id, color));
     r.changed = *color != before;
@@ -594,13 +599,14 @@ fn picker(ui: &mut Ui, id: Id, color: &mut Color) {
     };
     let (pad_lift, bar_lift) = (lift(ui, &pad), lift(ui, &bar));
     let lens = ui.ctx.theme.lens;
+    let corners = ui.ctx.theme.corners(14.0, area.size());
     let mut painter = ui.painter();
-    painter.fill(area, 14.0, Color::from_hsv(hue, 1.0, 1.0));
+    painter.fill(area, corners, Color::from_hsv(hue, 1.0, 1.0));
     let clear = |c: Color| c.alpha(0.0);
     let across = alovira_core::Paint::horizontal(Color::WHITE, clear(Color::WHITE));
     let down = alovira_core::Paint::vertical(clear(Color::BLACK), Color::BLACK);
-    painter.fill(area, 14.0, across);
-    painter.fill(area, 14.0, down);
+    painter.fill(area, corners, across);
+    painter.fill(area, corners, down);
 
     let track = bar.rect.inset(Insets::symmetric(0.0, 6.0));
     let mut colors = painter.inside(alovira_core::Outline::new(track, Corners::Capsule));

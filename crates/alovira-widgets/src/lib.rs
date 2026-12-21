@@ -56,11 +56,12 @@ mod wheel;
 mod widgets;
 mod window;
 
+pub use alovira_core::CalendarNames;
 pub use button::{Button, tinted_glass};
 pub use chart::Chart;
 pub use choice::{Segmented, Toggle};
 pub use combo::{Autocomplete, ComboBox};
-pub use date::{CalendarNames, Date, DatePicker, DateRangePicker};
+pub use date::{Date, DatePicker, DateRangePicker};
 pub use dock::{Dock, DockArea};
 pub use field::TextField;
 pub use float::{Bubble, TitleBar};

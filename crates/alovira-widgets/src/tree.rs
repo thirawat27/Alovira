@@ -244,11 +244,12 @@ fn show_row<K>(ui: &mut Ui, row: &Row<K>, chosen: bool) -> Option<bool> {
     let turned = fade(ui.ctx, id.with("open"), row.open == Some(true));
     let light = r.rect.expand2(vec2(0.0, -1.0));
     let fill = if chosen { accent.alpha(0.2) } else { s.fill().fade(0.8 * hover) };
+    let corners = ui.ctx.theme.corners(Corners::Round(8.0), light.size());
     let y = r.rect.center().y;
     let mut x = r.rect.min.x + 4.0 + row.depth as f32 * Tree::STEP;
     let arrow = rect(x, r.rect.min.y, Tree::ARROW, Tree::ROW);
     let mut painter = ui.painter();
-    painter.fill(light, Corners::Round(8.0), fill);
+    painter.fill(light, corners, fill);
     if row.open.is_some() {
         turning_arrow(&mut painter, arrow.center(), turned, s.secondary());
     }

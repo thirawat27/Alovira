@@ -147,8 +147,9 @@ impl<'a> Split<'a> {
         if t > 0.0 {
             let place = frame.strip(edge - REACH, edge + REACH);
             draw_line(ui, line_id, &frame, edge, (strong, t));
+            let name = ui.ctx.theme.words.divider;
             ui.describe(|| {
-                let node = AccessNode::new(line_id, Role::Slider, place, "Divider");
+                let node = AccessNode::new(line_id, Role::Slider, place, name);
                 node.number(shown.into(), low.into(), high.into(), KEY_STEP.into())
             });
         }

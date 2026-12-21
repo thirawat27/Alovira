@@ -194,9 +194,11 @@ pub(crate) fn drop_zone<T: 'static, R>(
     let t = fade(ui.ctx, id, over);
     if t > 0.005 {
         let accent = ui.ctx.theme.accent;
+        let place = zone.expand(4.0);
+        let corners = ui.ctx.theme.corners(14.0, place.size());
         let mut painter = ui.painter();
-        painter.fill(zone.expand(4.0), 14.0, accent.alpha(0.10 * t));
-        painter.stroke(zone.expand(4.0), 14.0, 2.0, accent.alpha(0.65 * t));
+        painter.fill(place, corners, accent.alpha(0.10 * t));
+        painter.stroke(place, corners, 2.0, accent.alpha(0.65 * t));
     }
     let dropped = if ui.is_enabled() { ui.ctx.take_drop::<T>(seen) } else { None };
     (placed.inner, dropped)

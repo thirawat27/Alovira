@@ -173,7 +173,8 @@ fn show_code(ui: &mut Ui, text: &str) {
     let layout = ui.layout_text(text, &style, None);
     let place = ui.allocate(vec2(ui.available_width(), layout.size.y + 2.0 * PAD));
     let fill = ui.surface.fill();
-    ui.painter().fill(place, 10.0, fill);
+    let corners = ui.ctx.theme.corners(10.0, place.size());
+    ui.painter().fill(place, corners, fill);
     let id = ui.name("code");
     ui.at(id, place.expand2(vec2(-PAD, 0.0)), |ui| {
         Scroll::horizontal().height(place.height()).show(ui, |ui| {

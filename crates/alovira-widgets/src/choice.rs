@@ -65,7 +65,7 @@ pub(crate) fn choose(
 pub struct Toggle<'a> {
     label: Text<'a>,
     on: &'a mut bool,
-    tint: Color,
+    tint: Option<Color>,
     scale: f32,
     shows_label: bool,
 }
@@ -73,12 +73,12 @@ pub struct Toggle<'a> {
 impl<'a> Toggle<'a> {
     /// A switch with a label.
     pub fn new(label: impl Into<Text<'a>>, on: &'a mut bool) -> Self {
-        Self { label: label.into(), on, tint: Color::GREEN, scale: 1.0, shows_label: true }
+        Self { label: label.into(), on, tint: None, scale: 1.0, shows_label: true }
     }
 
-    /// Color while it is on.
+    /// Color while it is on, instead of [`Theme::success`](alovira_core::Theme::success).
     pub fn tint(mut self, color: Color) -> Self {
-        self.tint = color;
+        self.tint = Some(color);
         self
     }
 
@@ -154,13 +154,13 @@ impl Widget for Toggle<'_> {
 
         let part = ((t.position() - ends.0) / (ends.1 - ends.0)).clamp(0.0, 1.0);
         let thumb = t.rect(left, y, ui.ctx.pixels_per_point());
-        let s = ui.surface;
+        let (s, tint) = (ui.surface, self.tint.unwrap_or(ui.ctx.theme.success));
         let mut painter = ui.painter();
         if let Some(l) = &label {
             painter.text(vec2(r.rect.min.x, y - l.size.y * 0.5), l, s.text());
         }
         painter.fill(track, Corners::Capsule, s.strong_fill());
-        painter.fill(track, Corners::Capsule, self.tint.fade(part));
+        painter.fill(track, Corners::Capsule, tint.fade(part));
         let g = thumb_glass(ui, &t, thumb, k, s.thumb());
         ui.painter().glass(g);
         ui.focus_ring(id, track, Corners::Capsule);
@@ -192,7 +192,11 @@ fn marked(ui: &mut Ui, role: Role, label: &str, on: bool) -> (Response, Rect, f3
     let y = r.rect.center().y;
     let center = vec2(r.rect.min.x + SIDE * 0.5, y);
     let well = Rect::from_center_size(center, Vec2::splat(SIDE * (1.0 + 0.12 * p.amount)));
-    let corners = if radio { Corners::Capsule } else { Corners::Smooth(7.0) };
+    let corners = if radio {
+        Corners::Capsule
+    } else {
+        ui.ctx.theme.corners(Corners::Smooth(7.0), well.size())
+    };
     let (accent, seen) = (ui.ctx.theme.accent, t.clamp(0.0, 1.0));
     if ui.surface.glass {
         let fill = ui.surface.strong_fill().lerp(accent, seen);
@@ -364,12 +368,13 @@ impl<S: AsRef<str>> Segmented<'_, S> {
         [plain, bold]: [&[Arc<TextLayout>]; 2],
         (thumb, lift): (Rect, f32),
     ) {
-        let shape = Outline::new(thumb, Corners::Capsule);
+        let shape = Outline::new(thumb, ui.ctx.theme.corners(Corners::Capsule, thumb.size()));
+        let corners = ui.ctx.theme.corners(Corners::Capsule, bar.size());
         let s = ui.surface;
         let track = self.track.unwrap_or(s.fill());
         let face = if s.darkness > 0.5 { Color::gray(0.42) } else { Color::WHITE };
         let face = self.thumb.unwrap_or(face);
-        ui.painter().fill(bar, Corners::Capsule, track);
+        ui.painter().fill(bar, corners, track);
         let mut around = ui.painter().outside(shape);
         for (i, l) in plain.iter().enumerate() {
             around.text_centered(cells.rect(bar, i), l, s.secondary().fade(0.78), 1.0);
@@ -459,9 +464,14 @@ impl<S: AsRef<str>> Widget for Segmented<'_, S> {
 
         self.draw_labels(ui, r.rect, &cells, [&plain, &bold], (thumb, lift));
         let mut g = thumb_glass(ui, &t, thumb, k, Color::TRANSPARENT);
+        if ui.ctx.theme.roundness < 1.0 {
+            g.shapes[0].0 =
+                Outline::new(thumb, ui.ctx.theme.corners(Corners::Capsule, thumb.size()));
+        }
         g.material = calmed(g.material, lift);
         ui.painter().glass(g);
-        ui.focus_ring(id, r.rect, Corners::Capsule);
+        let corners = ui.ctx.theme.corners(Corners::Capsule, r.rect.size());
+        ui.focus_ring(id, r.rect, corners);
         t.save(ui.ctx, id);
         for (i, name) in names.iter().enumerate() {
             let place = cells.rect(r.rect, i);

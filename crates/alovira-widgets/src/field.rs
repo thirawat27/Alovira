@@ -9,7 +9,7 @@ use alovira_core::access::{AccessNode, AccessRequest, Role};
 use alovira_core::input::{Event, Key};
 use alovira_core::{
     Color, Corners, Cursor, Icon, Id, Mark, Motion, Rect, Response, Sense, Span, Surface,
-    TextLayout, TextStyle, Ui, Vec2, Widget, rect, vec2,
+    TextLayout, TextStyle, Ui, Vec2, Widget, Words, rect, vec2,
 };
 
 use crate::editor::{Editor, Step};
@@ -25,17 +25,17 @@ const BLINK: (f64, f64) = (0.56, 1.06);
 
 /// A button above a text with styles.
 struct Tool {
-    name: &'static str,
+    name: fn(&Words) -> &'static str,
     sign: &'static str,
     mark: Mark,
 }
 
 const ALL_TOOLS: [Tool; 5] = [
-    Tool { name: "Bold", sign: "B", mark: Mark::BOLD },
-    Tool { name: "Italic", sign: "I", mark: Mark::ITALIC },
-    Tool { name: "Underline", sign: "U", mark: Mark::UNDERLINE },
-    Tool { name: "Strikethrough", sign: "S", mark: Mark::STRIKE },
-    Tool { name: "Code", sign: "</>", mark: Mark::MONOSPACE },
+    Tool { name: |w| w.bold, sign: "B", mark: Mark::BOLD },
+    Tool { name: |w| w.italic, sign: "I", mark: Mark::ITALIC },
+    Tool { name: |w| w.underline, sign: "U", mark: Mark::UNDERLINE },
+    Tool { name: |w| w.strikethrough, sign: "S", mark: Mark::STRIKE },
+    Tool { name: |w| w.code, sign: "</>", mark: Mark::MONOSPACE },
 ];
 
 /// Lays out text with marks.
@@ -274,7 +274,8 @@ impl<'a> TextField<'a> {
         if r.hovered {
             ui.ctx.set_cursor(Cursor::Arrow);
         }
-        ui.describe(|| AccessNode::new(id, Role::Button, place, "Clear text"));
+        let name = ui.ctx.theme.words.clear_text;
+        ui.describe(|| AccessNode::new(id, Role::Button, place, name));
         if r.clicked {
             self.replace_all(s, "", ui.ctx.time());
             s.active = ui.ctx.time();
@@ -427,15 +428,16 @@ impl<'a> TextField<'a> {
     fn use_tools(&self, ui: &mut Ui, s: &mut State, field: &mut Response) -> Option<&'static str> {
         let mut hovered = None;
         for (place, tool) in Self::tools(field.rect) {
-            let id = field.id.with(tool.name);
+            let id = field.id.with(tool.sign);
             let r = ui.interact(id, place, Sense::Click);
             ui.focusable(&r);
             if r.hovered {
-                hovered = Some(tool.name);
+                hovered = Some(tool.sign);
                 ui.ctx.set_cursor(Cursor::Arrow);
             }
             let on = s.editor.has_mark(self.text, tool.mark);
-            ui.describe(|| AccessNode::new(id, Role::Button, place, tool.name).selected(on));
+            let name = (tool.name)(ui.ctx.theme.words);
+            ui.describe(|| AccessNode::new(id, Role::Button, place, name).selected(on));
             if r.clicked {
                 s.editor.toggle_mark(self.text, tool.mark);
                 s.active = ui.ctx.time();
@@ -460,16 +462,18 @@ impl<'a> TextField<'a> {
         let (id, area) = (field.id, field.rect);
         for (place, tool) in Self::tools(area) {
             let on = e.has_mark(self.text, tool.mark);
-            if on || hovered == Some(tool.name) {
+            if on || hovered == Some(tool.sign) {
                 let fill = if on { surface.strong_fill() } else { surface.fill() };
-                ui.painter().fill(place, Corners::Round(8.0), fill);
+                let corners = ui.ctx.theme.corners(Corners::Round(8.0), place.size());
+                ui.painter().fill(place, corners, fill);
             }
             let style = ui.ctx.theme.body();
             let all = [Span::new(0..tool.sign.len(), tool.mark)];
             let sign = ui.layout_marked(tool.sign, &all, &style, None);
             let ink = if on { surface.text() } else { surface.secondary() };
             ui.painter().text_centered(place, &sign, ink, 1.0);
-            ui.focus_ring(id.with(tool.name), place, Corners::Round(8.0));
+            let corners = ui.ctx.theme.corners(Corners::Round(8.0), place.size());
+            ui.focus_ring(id.with(tool.sign), place, corners);
         }
         let line = rect(area.min.x + 1.0, area.min.y + TOOLS, area.width() - 2.0, 1.0);
         ui.painter().fill(line, Corners::Sharp, surface.separator());
@@ -585,7 +589,10 @@ impl Widget for TextField<'_> {
         );
         let form = Form {
             style,
-            corners: if many { Corners::Smooth(16.0) } else { Corners::Capsule },
+            corners: ui
+                .ctx
+                .theme
+                .corners(if many { Corners::Smooth(16.0) } else { Corners::Capsule }, area.size()),
             inner,
             wrap: many.then(|| inner.width().max(10.0)),
             icon_y: if many { inner.min.y + row * 0.5 } else { area.center().y },

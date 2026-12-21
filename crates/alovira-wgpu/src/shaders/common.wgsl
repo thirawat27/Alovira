@@ -23,6 +23,9 @@ struct Outline {
     outside: f32,
     // Color of the glass, or the soft sides of a mask: left, top, right, bottom.
     extra: vec4f,
+    // Cosine and sine of how far it is turned around its center.
+    turn: vec2f,
+    spare: vec2f,
 }
 
 @group(0) @binding(0) var<uniform> frame: Frame;
@@ -36,10 +39,21 @@ struct Edge {
 
 const HALF_EDGE = 0.72;
 
+// Turns a way back by an angle, of which the cosine and the sine are given.
+fn turned_back(v: vec2f, turn: vec2f) -> vec2f {
+    return vec2f(v.x * turn.x + v.y * turn.y, v.y * turn.x - v.x * turn.y);
+}
+
+// Where a pixel is on a shape before that is turned.
+fn upright(o: Outline, p: vec2f) -> vec2f {
+    return o.center + turned_back(p - o.center, o.turn);
+}
+
 fn coverage(distance: f32) -> f32 {
     return 1.0 - smoothstep(-HALF_EDGE, HALF_EDGE, distance);
 }
 
+// The point has to be upright.
 fn edge_of(o: Outline, p: vec2f) -> Edge {
     let v = p - o.center;
     let side = select(vec2f(-1.0), vec2f(1.0), v >= vec2f(0.0));
@@ -62,10 +76,11 @@ fn edge_of(o: Outline, p: vec2f) -> Edge {
     return Edge(d.y, vec2f(0.0, side.y));
 }
 
-fn masked(first: u32, last: u32, p: vec2f) -> f32 {
+fn masked(first: u32, last: u32, at: vec2f) -> f32 {
     var left = 1.0;
     for (var i = first; i < last; i++) {
         let m = masks[i];
+        let p = upright(m, at);
         var inside = coverage(edge_of(m, p).distance);
         let near = vec4f(p - (m.center - m.half_size), (m.center + m.half_size) - p);
         let soft = smoothstep(vec4f(0.0), max(m.extra, vec4f(0.001)), near.xyzw);

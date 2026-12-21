@@ -13,6 +13,8 @@ struct Photo {
     tint: Color,
     round: f32,
     frame: bool,
+    tilt: f32,
+    zoom: f32,
 }
 
 /// The app.
@@ -34,6 +36,8 @@ impl Default for Photos {
             tint: Color::ORANGE,
             round: 18.0,
             frame: false,
+            tilt: 0.0,
+            zoom: 1.0,
         };
         let photos = (0..12).map(photo).collect();
         Self { photos, open: 1, adjust: true, filters: true, deleting: false }
@@ -54,10 +58,16 @@ impl Photos {
             ui.spacing = 14.0;
             self.tools(ui);
             let room = vec2(ui.available_width(), ui.available_height() - 112.0);
-            let place = ui.allocate(room.max(vec2(80.0, 80.0)));
+            let room = room.max(vec2(80.0, 80.0));
             match self.photos.get(self.open) {
-                Some(p) => draw(ui, p, place, covers),
+                Some(p) => {
+                    ui.transformed(Transform::turn(p.tilt).scaled(p.zoom), |ui| {
+                        let place = ui.allocate(room);
+                        draw(ui, p, place, covers);
+                    });
+                }
                 None => {
+                    ui.allocate(room);
                     ui.secondary("No pictures are left.");
                 }
             }
@@ -94,6 +104,7 @@ impl Photos {
                     let reset = MenuItem::new("Undo All Changes").icon(Icon::Refresh);
                     if ui.add(reset).clicked() {
                         (photo.light, photo.strength, photo.frame) = (0.0, 0.0, false);
+                        (photo.tilt, photo.zoom) = (0.0, 1.0);
                     }
                     ui.separator();
                     let show = MenuItem::new("Show Adjust").checked(self.adjust).keep_open();
@@ -148,6 +159,10 @@ impl Photos {
             ui.slider("Light", &mut photo.light, -1.0..=1.0);
             ui.caption("Corners");
             ui.add(Slider::new("Corners", &mut photo.round, 0.0..=120.0).tint(Color::PURPLE));
+            ui.caption("Tilt");
+            ui.slider("Tilt", &mut photo.tilt, -0.4..=0.4);
+            ui.caption("Size");
+            ui.slider("Size", &mut photo.zoom, 0.3..=1.3);
             ui.toggle("Frame", &mut photo.frame);
         });
         let at = vec2(area.min.x + 30.0, area.min.y + 120.0);

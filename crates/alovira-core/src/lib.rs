@@ -18,7 +18,9 @@ pub mod spring;
 pub mod text;
 pub mod theme;
 pub mod track;
+pub mod transform;
 pub mod ui;
+pub mod words;
 
 pub use access::{AccessNode, Role};
 pub use color::Color;
@@ -35,7 +37,9 @@ pub use spring::{Motion, Spring, SpringRect, SpringVec2};
 pub use text::{Mark, Span, TextEngine, TextLayout, TextStyle, Weight};
 pub use theme::{Surface, Theme};
 pub use track::{Blend, Easing, Track};
-pub use ui::{Align, Placed, Ui, Widget};
+pub use transform::Transform;
+pub use ui::{Align, Length, Placed, Ui, Widget};
+pub use words::{CalendarNames, Words};
 
 /// The examples of the README, compiled by the tests.
 #[cfg(doctest)]

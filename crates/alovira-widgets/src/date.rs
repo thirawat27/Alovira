@@ -4,7 +4,9 @@ use std::ops::RangeInclusive;
 
 use alovira_core::access::{AccessNode, Role};
 use alovira_core::input::Key;
-use alovira_core::{Color, Corners, Cursor, Icon, Id, Rect, Response, Sense, Ui, Vec2, vec2};
+use alovira_core::{
+    CalendarNames, Color, Corners, Cursor, Icon, Id, Rect, Response, Sense, Ui, Vec2, vec2,
+};
 
 use crate::popup::{MenuButton, close_shown};
 use crate::util::{Text, fade, medium, semibold};
@@ -126,84 +128,8 @@ fn days_in(year: i32, month: u8) -> u8 {
     }
 }
 
-/// Words of a calendar, and how it counts years.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct CalendarNames {
-    /// Months, from January.
-    pub months: [&'static str; 12],
-    /// Short months.
-    pub short_months: [&'static str; 12],
-    /// Days of the week, from Monday.
-    pub weekdays: [&'static str; 7],
-    /// What is added to the year: 543 for the Buddhist Era.
-    pub year_offset: i32,
-    /// Names of the buttons for the month before and after.
-    pub turn: [&'static str; 2],
-}
-
-impl CalendarNames {
-    /// English, with years of the Common Era.
-    pub const ENGLISH: Self = Self {
-        months: [
-            "January",
-            "February",
-            "March",
-            "April",
-            "May",
-            "June",
-            "July",
-            "August",
-            "September",
-            "October",
-            "November",
-            "December",
-        ],
-        short_months: [
-            "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
-        ],
-        weekdays: ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"],
-        year_offset: 0,
-        turn: ["Previous month", "Next month"],
-    };
-
-    /// Thai, with years of the Buddhist Era.
-    pub const THAI: Self = Self {
-        months: [
-            "มกราคม",
-            "กุมภาพันธ์",
-            "มีนาคม",
-            "เมษายน",
-            "พฤษภาคม",
-            "มิถุนายน",
-            "กรกฎาคม",
-            "สิงหาคม",
-            "กันยายน",
-            "ตุลาคม",
-            "พฤศจิกายน",
-            "ธันวาคม",
-        ],
-        short_months: [
-            "ม.ค.",
-            "ก.พ.",
-            "มี.ค.",
-            "เม.ย.",
-            "พ.ค.",
-            "มิ.ย.",
-            "ก.ค.",
-            "ส.ค.",
-            "ก.ย.",
-            "ต.ค.",
-            "พ.ย.",
-            "ธ.ค.",
-        ],
-        weekdays: ["จ.", "อ.", "พ.", "พฤ.", "ศ.", "ส.", "อา."],
-        year_offset: 543,
-        turn: ["เดือนก่อน", "เดือนถัดไป"],
-    };
-
-    fn say(&self, d: Date, months: &[&str; 12]) -> String {
-        format!("{} {} {}", d.day, months[usize::from(d.month) - 1], d.year + self.year_offset)
-    }
+fn say(names: &CalendarNames, d: Date, months: &[&str; 12]) -> String {
+    format!("{} {} {}", d.day, months[usize::from(d.month) - 1], d.year + names.year_offset)
 }
 
 /// A button with a date that opens a calendar. The week starts on Monday.
@@ -236,7 +162,7 @@ pub struct DatePicker<'a> {
 struct Calendar {
     range: RangeInclusive<Date>,
     today: Option<Date>,
-    names: CalendarNames,
+    names: Option<CalendarNames>,
     from_sunday: bool,
 }
 
@@ -296,7 +222,7 @@ impl<'a> DatePicker<'a> {
 
     /// Shows it in another language.
     pub fn names(mut self, names: CalendarNames) -> Self {
-        self.calendar.names = names;
+        self.calendar.names = Some(names);
         self
     }
 
@@ -309,8 +235,8 @@ impl<'a> DatePicker<'a> {
     /// Shows the button. Returns whether another day was picked.
     pub fn show(self, ui: &mut Ui) -> bool {
         let before = *self.date;
-        let names = &self.calendar.names;
-        let label = names.say(before, &names.short_months);
+        let names = self.calendar.names(ui);
+        let label = say(&names, before, &names.short_months);
         let button =
             MenuButton::new(label).name(&*self.name).icon(Icon::Calendar).menu_width(292.0);
         let id = ui.name(("date", &*self.name));
@@ -338,13 +264,12 @@ impl<'a> DatePicker<'a> {
 }
 
 impl Calendar {
+    fn names(&self, ui: &Ui) -> CalendarNames {
+        self.names.unwrap_or(ui.ctx.theme.words.calendar)
+    }
+
     fn new() -> Self {
-        Self {
-            range: Date::MIN..=Date::MAX,
-            today: None,
-            names: CalendarNames::ENGLISH,
-            from_sunday: false,
-        }
+        Self { range: Date::MIN..=Date::MAX, today: None, names: None, from_sunday: false }
     }
 
     /// Shows a month, at first the one of `date`, and again when that was moved by the keys.
@@ -383,15 +308,16 @@ impl Calendar {
     /// The name of the month between two buttons that turn the page.
     fn draw_head(&self, ui: &mut Ui, id: Id, month: &mut Date) {
         let head = ui.allocate(vec2(ui.available_width(), 38.0));
-        let year = month.year + self.names.year_offset;
-        let title = format!("{} {year}", self.names.months[usize::from(month.month) - 1]);
+        let names = self.names(ui);
+        let year = month.year + names.year_offset;
+        let title = format!("{} {year}", names.months[usize::from(month.month) - 1]);
         let title = ui.layout_text(&title, &semibold(15.0), None);
         let ink = ui.surface.text();
         ui.painter().text_centered(head, &title, ink, 1.0);
         let y = head.center().y;
         let sides = [
-            (head.min.x + 20.0, Icon::ChevronLeft, -1, self.names.turn[0]),
-            (head.max.x - 20.0, Icon::ChevronRight, 1, self.names.turn[1]),
+            (head.min.x + 20.0, Icon::ChevronLeft, -1, names.turn[0]),
+            (head.max.x - 20.0, Icon::ChevronRight, 1, names.turn[1]),
         ];
         for (x, icon, step, name) in sides {
             if corner_button(ui, id.with(step), vec2(x, y), icon, name).clicked {
@@ -403,10 +329,11 @@ impl Calendar {
 
     fn draw_weekdays(&self, ui: &mut Ui, left: f32) {
         let row = ui.allocate(vec2(ui.available_width(), 24.0));
+        let names = self.names(ui);
         let (small, soft) = (ui.ctx.theme.caption(), ui.surface.secondary());
         let shift = usize::from(self.from_sunday) * 6;
         for i in 0..7 {
-            let name = ui.layout_text(self.names.weekdays[(i + shift) % 7], &small, None);
+            let name = ui.layout_text(names.weekdays[(i + shift) % 7], &small, None);
             let min = vec2(left + i as f32 * CELL.x, row.min.y);
             let place = Rect::from_min_size(min, vec2(CELL.x, row.height()));
             ui.painter().text_centered(place, &name, soft, 1.0);
@@ -448,8 +375,9 @@ impl Calendar {
             painter.stroke(disc.shrink(1.0), Corners::Capsule, 1.5, accent);
         }
         painter.text_centered(disc, &number, color, 1.0);
+        let names = self.names(ui);
         ui.describe(|| {
-            let name = self.names.say(d, &self.names.months);
+            let name = say(&names, d, &names.months);
             let within = joined != [false; 2];
             AccessNode::new(id, Role::Button, cell, name).selected(chosen || within)
         });
@@ -515,7 +443,7 @@ impl<'a> DateRangePicker<'a> {
 
     /// Shows it in another language.
     pub fn names(mut self, names: CalendarNames) -> Self {
-        self.calendar.names = names;
+        self.calendar.names = Some(names);
         self
     }
 
@@ -528,8 +456,8 @@ impl<'a> DateRangePicker<'a> {
     /// Shows the button. Returns whether another range was picked.
     pub fn show(self, ui: &mut Ui) -> bool {
         let before = *self.dates;
-        let names = &self.calendar.names;
-        let say = |d| names.say(d, &names.short_months);
+        let names = self.calendar.names(ui);
+        let say = |d| say(&names, d, &names.short_months);
         let label = format!("{} – {}", say(before.0), say(before.1));
         let button =
             MenuButton::new(label).name(&*self.name).icon(Icon::Calendar).menu_width(292.0);
@@ -643,6 +571,6 @@ mod tests {
     #[test]
     fn thai_years_count_from_the_buddha() {
         let thai = CalendarNames::THAI;
-        assert_eq!(thai.say(date(2026, 12, 20), &thai.months), "20 ธันวาคม 2569");
+        assert_eq!(say(&thai, date(2026, 12, 20), &thai.months), "20 ธันวาคม 2569");
     }
 }

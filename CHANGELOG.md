@@ -23,10 +23,19 @@ Added:
 - `Theme::motion_speed` and `Theme::motion_bounce` change the motion of all widgets.
   `Context::motion` applies them to motion of your own.
 - `Op::translate` and `Outline::translate`.
+- `Ui::columns` and `Ui::rows` divide the room: a `Length` is `Fixed`, as large as the contents with
+  `Fit`, or a share of the rest with `Fill`.
+- `Ui::transformed` turns, scales and moves widgets with a `Transform`. They are used as before, with the
+  pointer, fingers and screen readers.
+- `Theme::info`, `success`, `warning` and `danger` are the colors of messages, switches and what deletes
+  something. `Theme::roundness` changes all corners, and `Theme::font` and `Theme::mono_font` the fonts.
+- `Theme::words` holds everything that widgets say by themselves. There are `Words::ENGLISH` and
+  `Words::THAI`.
 
 Changed:
 
-- Code that names every field of a `Theme` needs the two new ones, or `..Theme::default()`.
+- Code that names every field of a `Theme` needs the new ones, or `..Theme::default()`.
+- `Outline`, `Op::Icon` and `Op::Text` have an `angle`, which is 0 for what is upright.
 - The icons are softer: tips and corners that were sharp are round now, such as those of `Star`,
   `Bolt`, `Moon` and `Play`. The cart has wheels that can be seen when it is small.
 - `Icon` is `non_exhaustive`. Code that lists every icon in a `match` needs a `_` arm, and an icon
@@ -36,6 +45,9 @@ Fixed:
 
 - Far down in a list of about a hundred thousand rows or more, a window kept drawing after scrolling
   and never slept.
+- With a font that lacks a weight, such as Georgia without semibold, titles and buttons took another
+  font. Now they take the closest weight of the same one.
+- Something in a `Setting` that adapts to its space, such as segments, stayed too narrow.
 
 ## 0.4.0
 

@@ -15,7 +15,8 @@ struct Shape {
     kind: u32,
     first_mask: u32,
     last_mask: u32,
-    spare: u32,
+    // Angle by which it is turned around its center.
+    turn: f32,
 }
 
 @group(0) @binding(3) var<storage, read> shapes: array<Shape>;
@@ -64,9 +65,15 @@ fn place_in_store(s: Shape, p: vec2f, size: vec2u) -> vec2f {
 @fragment
 fn shape_fragment(in: Varying) -> @location(0) vec4f {
     let s = shapes[in.index];
-    let p = in.position.xy;
-    if clipped(s.clip, p) {
+    let at_pixel = in.position.xy;
+    if clipped(s.clip, at_pixel) {
         return vec4f(0.0);
+    }
+    var p = at_pixel;
+    if s.turn != 0.0 {
+        let is_letter = s.kind == LETTER || s.kind == COLORED_LETTER;
+        let center = s.place.xy + select(vec2f(0.0), 0.5 * s.place.zw, is_letter);
+        p = center + turned_back(p - center, vec2f(cos(s.turn), sin(s.turn)));
     }
     var color = s.color;
     var cover = 0.0;
@@ -78,7 +85,7 @@ fn shape_fragment(in: Varying) -> @location(0) vec4f {
         case COLORED_LETTER: {
             let at = place_in_store(s, p, textureDimensions(colored_letters));
             let c = textureSampleLevel(colored_letters, smooth_sampler, at, 0.0);
-            return c * s.color.a * masked(s.first_mask, s.last_mask, p);
+            return c * s.color.a * masked(s.first_mask, s.last_mask, at_pixel);
         }
         case LINE: {
             cover = coverage(line_distance(s.place.xy, s.place.zw, p) - 0.5 * s.form.w);
@@ -103,7 +110,8 @@ fn shape_fragment(in: Varying) -> @location(0) vec4f {
             cover = coverage(d - 0.5 * s.form.w);
         }
         default: {
-            let o = Outline(s.place.xy, s.place.zw, s.form.xy, s.form.z, 0.0, vec4f(0.0));
+            let o = Outline(s.place.xy, s.place.zw, s.form.xy, s.form.z, 0.0, vec4f(0.0),
+                vec2f(1.0, 0.0), vec2f(0.0));
             let d = edge_of(o, p).distance;
             if s.kind == SHADOW {
                 cover = 1.0 / (1.0 + exp(d / max(0.42 * s.form.w, 0.1)));
@@ -120,7 +128,7 @@ fn shape_fragment(in: Varying) -> @location(0) vec4f {
                 let level = log2(max(max(shrink.x, shrink.y), 1.0));
                 let c = textureSampleLevel(picture, smooth_sampler, at, level);
                 let tint = vec4f(s.color.rgb * s.color.a, s.color.a);
-                return c * tint * cover * masked(s.first_mask, s.last_mask, p);
+                return c * tint * cover * masked(s.first_mask, s.last_mask, at_pixel);
             }
             let way = s.extra.zw - s.extra.xy;
             let long = dot(way, way);
@@ -130,5 +138,5 @@ fn shape_fragment(in: Varying) -> @location(0) vec4f {
             }
         }
     }
-    return premultiplied(color) * cover * masked(s.first_mask, s.last_mask, p);
+    return premultiplied(color) * cover * masked(s.first_mask, s.last_mask, at_pixel);
 }

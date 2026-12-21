@@ -50,7 +50,7 @@ pub struct Button<'a> {
     icon: Option<Icon>,
     kind: Kind,
     size: Size,
-    corners: Corners,
+    corners: Option<Corners>,
     min_width: f32,
     width: Option<f32>,
     selected: bool,
@@ -65,7 +65,7 @@ impl<'a> Button<'a> {
             icon: None,
             kind: Kind::Glass,
             size: Size::Regular,
-            corners: Corners::Capsule,
+            corners: None,
             min_width: 0.0,
             width: None,
             selected: false,
@@ -122,7 +122,7 @@ impl<'a> Button<'a> {
 
     /// Changes the corners.
     pub fn corners(mut self, corners: impl Into<Corners>) -> Self {
-        self.corners = corners.into();
+        self.corners = Some(corners.into());
         self
     }
 
@@ -179,6 +179,7 @@ impl Widget for Button<'_> {
         }
         let p = press(ui, &r, if ui.is_enabled() { 1.0 } else { 0.0 });
 
+        let corners = self.corners.unwrap_or(ui.ctx.theme.corners(Corners::Capsule, p.rect.size()));
         let accent = ui.ctx.theme.accent;
         let color = match self.kind {
             Kind::Prominent => Some(accent),
@@ -188,20 +189,20 @@ impl Widget for Button<'_> {
         };
         let ink = if self.kind == Kind::Plain && !self.selected {
             let fill = ui.surface.fill().fade(0.8 * p.hover + 0.8 * p.amount);
-            ui.painter().fill(p.rect, self.corners, fill);
+            ui.painter().fill(p.rect, corners, fill);
             accent
         } else if ui.surface.glass {
             let fill = color.unwrap_or(ui.surface.fill());
             let light = 0.05 * p.hover + 0.08 * p.amount.max(0.0);
             let mut painter = ui.painter();
-            painter.fill(p.rect, self.corners, fill);
-            painter.fill(p.rect, self.corners, Color::WHITE.alpha(light));
+            painter.fill(p.rect, corners, fill);
+            painter.fill(p.rect, corners, Color::WHITE.alpha(light));
             color.map_or(ui.surface.text(), |_| Color::WHITE)
         } else {
             let theme = &ui.ctx.theme;
             let m = if self.kind == Kind::Clear { theme.clear } else { theme.regular };
             let m = color.map_or(m, |c| tinted_glass(m, c));
-            let mut g = glass(p.rect, self.corners, m);
+            let mut g = glass(p.rect, corners, m);
             p.apply(&mut g);
             let surface = ui.glass(id, g, true);
             color.map_or(surface.text(), |_| Color::WHITE)
@@ -219,7 +220,7 @@ impl Widget for Button<'_> {
             let y = center.y - l.size.y * p.scale * 0.5;
             painter.text_scaled(vec2(x, y), l, ink, p.scale);
         }
-        ui.focus_ring(id, p.rect, self.corners);
+        ui.focus_ring(id, p.rect, corners);
         ui.describe(|| {
             let name = match self.icon {
                 Some(i) if self.label.is_empty() => i.label().into(),
@@ -263,16 +264,18 @@ pub(crate) fn button_group(ui: &mut Ui, items: &[(Icon, &str)]) -> Option<usize>
         ui.describe(|| AccessNode::new(r.id, Role::Button, place, *name));
         cells.push((r.id, p));
     }
-    let mut g = glass(body, Corners::Capsule, ui.ctx.theme.regular);
+    let mut g =
+        glass(body, ui.ctx.theme.corners(Corners::Capsule, body.size()), ui.ctx.theme.regular);
     g.brightness = 0.02 * most;
     g.glow = glow;
     let surface = ui.glass(id, g, true);
     for ((icon, _), (cell_id, p)) in items.iter().zip(&cells) {
-        let mut painter = ui.painter();
         let light = p.rect.shrink(4.0);
-        painter.fill(light, Corners::Capsule, surface.fill().fade(0.8 * p.hover));
+        let corners = ui.ctx.theme.corners(Corners::Capsule, light.size());
+        let mut painter = ui.painter();
+        painter.fill(light, corners, surface.fill().fade(0.8 * p.hover));
         painter.icon(p.rect.center(), 18.0 * p.scale, *icon, surface.text());
-        ui.focus_ring(*cell_id, light, Corners::Capsule);
+        ui.focus_ring(*cell_id, light, corners);
     }
     clicked
 }
@@ -429,6 +432,7 @@ pub(crate) fn control_surface(
     material: Material,
     light: (f32, Option<(Vec2, f32)>),
 ) -> Surface {
+    let corners = ui.ctx.theme.corners(corners, r.size());
     if ui.surface.glass {
         let fill = ui.surface.fill();
         ui.painter().fill(r, corners, fill);

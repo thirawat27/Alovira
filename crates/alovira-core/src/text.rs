@@ -475,6 +475,17 @@ impl Cached {
     }
 }
 
+/// The weight that is closest to the wanted one. Of two, text gets the lighter one, and what stands
+/// out gets the bolder one.
+fn near_weight(there: &Option<Vec<(f32, f32)>>, wanted: Weight) -> fontdb::Weight {
+    let w = f32::from(wanted.number());
+    let closest = there.iter().flatten().map(|(low, high)| w.clamp(*low, *high)).min_by(|a, b| {
+        let bolder = if w > 500.0 { b.total_cmp(a) } else { a.total_cmp(b) };
+        (a - w).abs().total_cmp(&(b - w).abs()).then(bolder)
+    });
+    fontdb::Weight(closest.unwrap_or(w) as u16)
+}
+
 /// Finds fonts, shapes text and remembers the result.
 pub struct TextEngine {
     /// Only the fonts an interface usually needs. The shaper opens every one of them for each
@@ -499,6 +510,11 @@ pub struct TextEngine {
     pixels: f32,
     family: Option<String>,
     mono_family: Option<String>,
+    /// The fonts of the theme, for text and for code, and what they replaced.
+    asked: [Option<String>; 2],
+    usual: [Option<String>; 2],
+    /// The weights that the two families have, once they are known.
+    weights: [Option<Vec<(f32, f32)>>; 2],
     frame: u64,
     now: f64,
     retention: (u64, f64),
@@ -610,6 +626,7 @@ impl TextEngine {
         new.others = self.others.clone();
         new.hopeless.clone_from(&self.hopeless);
         (new.family, new.mono_family) = (self.family.clone(), self.mono_family.clone());
+        (new.asked, new.usual) = (self.asked.clone(), self.usual.clone());
         new.retention = self.retention;
         new
     }
@@ -683,6 +700,9 @@ impl TextEngine {
             long: Vec::new(),
             family: None,
             mono_family: None,
+            asked: [None, None],
+            usual: [None, None],
+            weights: [None, None],
             pixels: 1.0,
             frame: 0,
             now: 0.0,
@@ -725,6 +745,30 @@ impl TextEngine {
         self.bring_in(|f| f.families.iter().any(|(n, _)| *n == name));
         self.family = Some(name);
         self.forget_layouts();
+    }
+
+    /// Uses the fonts of the theme, for text and for code, or the usual ones again.
+    pub(crate) fn follow(&mut self, wanted: [Option<&str>; 2]) {
+        for (i, name) in wanted.into_iter().enumerate() {
+            if self.asked[i].as_deref() == name {
+                continue;
+            }
+            if let Some(name) = name {
+                let is = |f: &fontdb::FaceInfo| f.families.iter().any(|(n, _)| n == name);
+                self.bring_in(is);
+                // Its file may still come.
+                if !self.fonts.db().faces().any(is) {
+                    continue;
+                }
+            }
+            let family = if i == 0 { &mut self.family } else { &mut self.mono_family };
+            if self.asked[i].is_none() {
+                self.usual[i].clone_from(family);
+            }
+            *family = name.map_or_else(|| self.usual[i].take(), |n| Some(n.to_owned()));
+            self.asked[i] = name.map(str::to_owned);
+            self.forget_layouts();
+        }
     }
 
     /// Keeps unused layouts for this many frames and seconds, whichever is longer. When they need
@@ -777,6 +821,7 @@ impl TextEngine {
     }
 
     fn forget_layouts(&mut self) {
+        self.weights = [None, None];
         self.cache.clear();
         self.long.clear();
         (self.kept, self.room) = (0, Self::ROOM);
@@ -978,6 +1023,29 @@ impl TextEngine {
         Metrics::new(size, row)
     }
 
+    /// Finds out which weights the fonts have, so that a weight they do not have is not taken from
+    /// another font.
+    fn find_weights(&mut self) {
+        use skrifa::MetadataProvider;
+        let db = self.fonts.db();
+        for (weights, family) in self.weights.iter_mut().zip([&self.family, &self.mono_family]) {
+            if weights.is_some() {
+                continue;
+            }
+            let is =
+                |f: &&fontdb::FaceInfo| f.families.iter().any(|(n, _)| Some(n) == family.as_ref());
+            let range = |f: &fontdb::FaceInfo| {
+                let variable = db.with_face_data(f.id, |data, index| {
+                    let font = skrifa::FontRef::from_index(data, index).ok()?;
+                    let axis = font.axes().get_by_tag(skrifa::Tag::new(b"wght"))?;
+                    Some((axis.min_value(), axis.max_value()))
+                });
+                variable.flatten().unwrap_or((f32::from(f.weight.0), f32::from(f.weight.0)))
+            };
+            *weights = Some(db.faces().filter(is).map(range).collect());
+        }
+    }
+
     /// Finds the glyphs of a text and breaks it into lines.
     fn shape_buffer(
         &mut self,
@@ -987,18 +1055,22 @@ impl TextEngine {
         width: Option<f32>,
         metrics: Metrics,
     ) -> Buffer {
+        self.find_weights();
         let family = |monospace: bool| match (monospace, &self.family, &self.mono_family) {
             (true, _, Some(name)) | (false, Some(name), _) => Family::Name(name),
             (true, ..) => Family::Monospace,
             (false, ..) => Family::SansSerif,
         };
-        let weight = |w: Weight| fontdb::Weight(w.number());
-        let attrs = Attrs::new().family(family(style.monospace)).weight(weight(style.weight));
+        let weight =
+            |w: Weight, monospace: bool| near_weight(&self.weights[usize::from(monospace)], w);
+        let usual = weight(style.weight, style.monospace);
+        let attrs = Attrs::new().family(family(style.monospace)).weight(usual);
         let marked = parts.iter().enumerate().map(|(i, p)| {
             let m = &p.mark;
+            let monospace = style.monospace || m.monospace;
             let mut a = Attrs::new()
-                .family(family(style.monospace || m.monospace))
-                .weight(weight(m.weight.unwrap_or(style.weight)))
+                .family(family(monospace))
+                .weight(weight(m.weight.unwrap_or(style.weight), monospace))
                 .metadata(i);
             if m.italic {
                 a = a.style(Style::Italic);
@@ -1303,6 +1375,57 @@ mod tests {
         assert!(image.data.iter().any(|v| *v > 200));
         let (space, _) = l.glyphs[1].place(Vec2::ZERO, 2.0);
         assert!(t.rasterize(space).is_none());
+    }
+
+    #[test]
+    fn a_weight_that_a_font_lacks_is_not_taken_from_another_font() {
+        let near = |there: &[(f32, f32)], w| near_weight(&Some(there.to_vec()), w).0;
+        let two = [(700.0, 700.0), (400.0, 400.0)];
+        let found = [Weight::Light, Weight::Medium, Weight::Semibold, Weight::Bold];
+        assert_eq!(found.map(|w| near(&two, w)), [400, 400, 700, 700]);
+        assert_eq!(near(&[(400.0, 400.0), (800.0, 800.0)], Weight::Semibold), 800);
+        assert_eq!(near(&[(300.0, 900.0)], Weight::Semibold), 600);
+        assert_eq!(near(&[], Weight::Semibold), 600);
+
+        // Fonts of the system with only one or two weights.
+        let mut e = TextEngine::new();
+        let mut tried = 0;
+        for name in ["Georgia", "Verdana", "DejaVu Serif", "Liberation Serif", "Courier New"] {
+            e.follow([Some(name), None]);
+            if e.family.as_deref() != Some(name) {
+                continue;
+            }
+            tried += 1;
+            for weight in [Weight::Regular, Weight::Medium, Weight::Semibold, Weight::Bold] {
+                let layout = e.layout("Words", &TextStyle::new(20.0).weight(weight), None);
+                let face = e.fonts.db().face(layout.glyphs[0].font).expect("a face");
+                assert!(face.families.iter().any(|(n, _)| n == name), "{name} {weight:?}");
+            }
+        }
+        eprintln!("{tried} fonts tried");
+    }
+
+    #[test]
+    fn the_theme_can_change_the_font_and_change_it_back() {
+        let mut e = TextEngine::new();
+        let usual = (e.family.clone(), e.mono_family.clone());
+        e.follow([Some("There is no such font"), None]);
+        assert_eq!((e.family.clone(), e.mono_family.clone()), usual, "nothing happens without it");
+        // Any other font of this system.
+        let names = e.others.faces().chain(e.fonts.db().faces());
+        let mut names = names.filter_map(|f| f.families.first().map(|(n, _)| n.clone()));
+        let other = names.find(|n| Some(n) != usual.0.as_ref());
+        drop(names);
+        let Some(name) = other else { return };
+        e.follow([Some(&name), Some(&name)]);
+        assert_eq!((e.family.as_ref(), e.mono_family.as_ref()), (Some(&name), Some(&name)));
+        let mut beside = e.same_fonts();
+        for e in [&mut e, &mut beside] {
+            e.follow([Some(&name), None]);
+            assert_eq!((e.family.as_ref(), &e.mono_family), (Some(&name), &usual.1));
+            e.follow([None, None]);
+            assert_eq!((e.family.clone(), e.mono_family.clone()), usual);
+        }
     }
 
     #[test]

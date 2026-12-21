@@ -80,7 +80,8 @@ impl<'a, S: AsRef<str>> Wheel<'a, S> {
         let (center, ink) = (r.center(), ui.surface);
         let n = self.labels.len() as i64;
         let band = Rect::from_center_size(center, vec2(self.width, PITCH));
-        ui.painter().fill(band, Corners::Smooth(10.0), ink.fill());
+        let corners = ui.ctx.theme.corners(Corners::Smooth(10.0), band.size());
+        ui.painter().fill(band, corners, ink.fill());
         let mask = Mask {
             outline: Outline::new(r, Corners::Sharp),
             feather: Insets::symmetric(0.0, if self.rows > 1 { 0.5 * PITCH } else { 0.0 }),
@@ -240,7 +241,8 @@ impl<S: AsRef<str>> Widget for Wheel<'_, S> {
 
         self.draw(ui, r.rect, s.pos.value);
         let band = Rect::from_center_size(r.rect.center(), vec2(self.width, PITCH));
-        ui.focus_ring(id, band.shrink(3.5), 6.5);
+        let corners = ui.ctx.theme.corners(6.5, band.size());
+        ui.focus_ring(id, band.shrink(3.5), corners);
         let value = self.labels[chosen].as_ref();
         ui.describe(|| {
             let node = AccessNode::new(id, Role::SpinButton, r.rect, self.name).value(value);
@@ -298,13 +300,13 @@ pub struct TimePicker<'a> {
     time: &'a mut Time,
     step: u8,
     halves: Option<[&'a str; 2]>,
-    names: [&'a str; 2],
+    names: Option<[&'a str; 2]>,
 }
 
 impl<'a> TimePicker<'a> {
     /// A picker for a time. The name is for screen readers.
     pub fn new(name: impl Into<Text<'a>>, time: &'a mut Time) -> Self {
-        Self { name: name.into(), time, step: 1, halves: None, names: ["Hour", "Minute"] }
+        Self { name: name.into(), time, step: 1, halves: None, names: None }
     }
 
     /// Offers only every fifth minute, or any other step up to 30. A time between two steps stays
@@ -322,7 +324,7 @@ impl<'a> TimePicker<'a> {
 
     /// What screen readers call the wheels, in another language.
     pub fn names(mut self, hour: &'a str, minute: &'a str) -> Self {
-        self.names = [hour, minute];
+        self.names = Some([hour, minute]);
         self
     }
 
@@ -350,6 +352,8 @@ impl<'a> TimePicker<'a> {
     }
 
     fn wheels(&self, ui: &mut Ui, mut t: Time) -> Time {
+        let words = ui.ctx.theme.words;
+        let names = self.names.unwrap_or([words.hour, words.minute]);
         let hours: Vec<String> = match self.halves {
             None => (0..24).map(|h| format!("{h:02}")).collect(),
             Some(_) => (0..12).map(|h| ((h + 11) % 12 + 1).to_string()).collect(),
@@ -360,12 +364,12 @@ impl<'a> TimePicker<'a> {
         ui.row_centered(|ui| {
             let length = hours.len() as u8;
             let mut hour = usize::from(t.hour % length);
-            let wheel = Wheel::new(self.names[0], &mut hour, &hours).width(72.0).wrap();
+            let wheel = Wheel::new(names[0], &mut hour, &hours).width(72.0).wrap();
             if ui.add(wheel).changed {
                 t.hour = t.hour / length * length + hour as u8;
             }
             let mut minute = usize::from(t.minute / self.step);
-            let wheel = Wheel::new(self.names[1], &mut minute, &minutes).width(72.0).wrap();
+            let wheel = Wheel::new(names[1], &mut minute, &minutes).width(72.0).wrap();
             if ui.add(wheel).changed {
                 t.minute = minute as u8 * self.step;
             }

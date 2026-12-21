@@ -51,7 +51,8 @@ pub struct Showcase {
     music: music::Music,
     messages: messages::Messages,
     weather: weather::Weather,
-    photos: photos::Photos,
+    /// The photo editor.
+    pub photos: photos::Photos,
     tasks: tasks::Tasks,
     /// The file browser.
     pub files: files::Files,

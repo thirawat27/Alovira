@@ -77,7 +77,7 @@ impl Context {
         }
         let Some((id, axis)) = self.finger.way else { return };
         let by = if self.input.down || self.input.released {
-            let by = along(self.input.pointer_delta, axis);
+            let by = along(self.upright(id, self.input.pointer_delta), axis);
             if by != 0.0 && self.dt > 0.0 {
                 let speed = (by / self.dt).clamp(-Finger::FASTEST, Finger::FASTEST);
                 self.finger.speed += (speed - self.finger.speed) * (1.0 - (-self.dt / 0.03).exp());
@@ -110,10 +110,15 @@ impl Context {
 
     /// Finds out whether a finger scrolls, drags or rests.
     fn decide(&mut self) {
-        let d = self.input.pointer.unwrap_or(self.input.press_origin) - self.input.press_origin;
+        let from = self.input.press_origin;
+        let mut d = self.input.pointer.unwrap_or(from) - from;
         let left = Finger::REST - (self.time - self.finger.since);
         if d.x.abs().max(d.y.abs()) > Finger::SLOP {
             self.finger.decided = true;
+            // What lies there may be turned, and then scrolls another way.
+            if let Some(id) = self.wheel_at(from, 1).or_else(|| self.wheel_at(from, 0)) {
+                d = self.upright(id, d);
+            }
             let axis = usize::from(d.y.abs() >= d.x.abs());
             self.finger.way = self.scrolled_by_finger(axis).map(|id| (id, axis));
             if self.finger.way.is_some() {
@@ -141,6 +146,13 @@ impl Context {
         (!itself && !dragged).then_some(id)
     }
 
+    /// A way of the finger, as an area sees it that may be turned.
+    fn upright(&self, id: Id, way: Vec2) -> Vec2 {
+        let mut wheels = self.layers.values().flat_map(|l| &l.wheels);
+        let turned = wheels.find(|w| w.id == id).and_then(|w| w.turned);
+        turned.map_or(way, |t| t.to.back_along(way) * t.to.scale)
+    }
+
     fn has_wheel(&self, id: Id) -> bool {
         self.layers.values().any(|l| l.wheels.iter().any(|w| w.id == id))
     }
@@ -149,11 +161,11 @@ impl Context {
     pub(super) fn wheel_at(&self, p: Vec2, axis: usize) -> Option<Id> {
         for key in self.layer_order.iter().rev() {
             let Some(layer) = self.layers.get(key) else { continue };
-            let fits = |w: &&super::Wheel| w.rect.contains(p) && if axis == 0 { w.x } else { w.y };
+            let fits = |w: &&super::Wheel| w.is_at(p) && if axis == 0 { w.x } else { w.y };
             if let Some(w) = layer.wheels.iter().rev().find(fits) {
                 return Some(w.id);
             }
-            if layer.hits.iter().any(|h| h.rect.contains(p)) {
+            if layer.hits.iter().any(|h| h.is_at(p)) {
                 break;
             }
         }

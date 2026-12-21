@@ -154,9 +154,10 @@ struct Body {
 }
 
 fn body_of(o: Outline, p: vec2f) -> Body {
-    let e = edge_of(o, p);
+    let e = edge_of(o, upright(o, p));
+    let normal = turned_back(e.normal, vec2f(o.turn.x, -o.turn.y));
     let tint = vec4f(o.extra.rgb * o.extra.a, o.extra.a);
-    return Body(e.distance, e.normal, min(o.half_size.x, o.half_size.y), tint);
+    return Body(e.distance, normal, min(o.half_size.x, o.half_size.y), tint);
 }
 
 // Shapes that come close flow into each other.

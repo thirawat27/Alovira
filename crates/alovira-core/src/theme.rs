@@ -2,9 +2,11 @@
 
 use crate::color::Color;
 use crate::finish::Finish;
+use crate::geometry::{Corners, Vec2};
 use crate::material::Material;
 use crate::spring::Motion;
 use crate::text::{TextStyle, Weight};
+use crate::words::Words;
 
 /// The look of the whole window.
 #[derive(Clone, Debug, PartialEq)]
@@ -13,6 +15,25 @@ pub struct Theme {
     pub dark: bool,
     /// Color of the main button, links and the keyboard focus.
     pub accent: Color,
+    /// Color of what is good to know.
+    pub info: Color,
+    /// Color of what worked, and of switches that are on.
+    pub success: Color,
+    /// Color of what needs care.
+    pub warning: Color,
+    /// Color of what failed, and of what cannot be undone.
+    pub danger: Color,
+    /// How round buttons, fields, cards and menus are. 1 is the usual, 0 has square corners. What is
+    /// a circle by its nature, such as a radio button or a thumb, stays one.
+    pub roundness: f32,
+    /// Font family of all text. `None` is the one of the system. A font that is not installed comes
+    /// from its file, see [`TextEngine::add_font`](crate::TextEngine::add_font), and does nothing
+    /// before.
+    pub font: Option<String>,
+    /// Font family of code.
+    pub mono_font: Option<String>,
+    /// What widgets say by themselves.
+    pub words: &'static Words,
     /// 0 is the clearest glass, 1 is fully tinted.
     pub glass_tint: f32,
     /// Small glass switches between light and dark with its backdrop.
@@ -57,6 +78,14 @@ impl Default for Theme {
         Self {
             dark: false,
             accent: Color::BLUE,
+            info: Color::BLUE,
+            success: Color::GREEN,
+            warning: Color::ORANGE,
+            danger: Color::RED,
+            roundness: 1.0,
+            font: None,
+            mono_font: None,
+            words: &Words::ENGLISH,
             glass_tint: Self::DEFAULT_GLASS_TINT,
             adaptive: true,
             reduce_transparency: false,
@@ -110,6 +139,22 @@ impl Theme {
     /// Style of headings.
     pub fn title(&self) -> TextStyle {
         TextStyle::new(self.title_size).weight(Weight::Bold)
+    }
+
+    /// The corners to use instead of these for a shape of `size`, as round as the theme wants.
+    pub fn corners(&self, corners: impl Into<Corners>, size: Vec2) -> Corners {
+        let (corners, k) = (corners.into(), self.roundness);
+        if k == 1.0 || !k.is_finite() {
+            return corners;
+        }
+        let k = k.max(0.0);
+        match corners {
+            Corners::Sharp => Corners::Sharp,
+            Corners::Round(r) => Corners::Round(r * k),
+            Corners::Smooth(r) => Corners::Smooth(r * k),
+            Corners::Capsule if k > 1.0 => Corners::Capsule,
+            Corners::Capsule => Corners::Smooth(corners.radius(size) * k),
+        }
     }
 
     /// The motion to use instead of this one, with the speed and the bounce of the theme, and calm
@@ -243,6 +288,22 @@ mod tests {
         assert!(theme(1.0, 1.5).motion(Motion::BOUNCY).damping < Motion::BOUNCY.damping);
         let loose = Motion::new(0.3, 0.05);
         assert_eq!(theme(1.0, 9.0).motion(loose).damping, 0.05, "not stiffer than it was");
+    }
+
+    #[test]
+    fn corners_follow_the_roundness() {
+        let of = |roundness, c| {
+            Theme { roundness, ..Theme::default() }.corners(c, Vec2::new(100.0, 40.0))
+        };
+        for c in [Corners::Sharp, Corners::Round(8.0), Corners::Smooth(8.0), Corners::Capsule] {
+            assert_eq!(of(1.0, c), c);
+            assert_eq!(of(f32::NAN, c), c);
+            assert_eq!(of(0.0, c).radius(Vec2::new(100.0, 40.0)), 0.0);
+            assert_eq!(of(-1.0, c).radius(Vec2::new(100.0, 40.0)), 0.0);
+        }
+        assert_eq!(of(0.5, Corners::Capsule), Corners::Smooth(10.0));
+        assert_eq!(of(2.0, Corners::Capsule), Corners::Capsule);
+        assert_eq!(of(2.0, Corners::Round(8.0)), Corners::Round(16.0));
     }
 
     #[test]

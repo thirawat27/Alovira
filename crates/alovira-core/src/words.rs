@@ -1,0 +1,202 @@
+//! What widgets say by themselves, in the language of the program.
+
+/// What widgets say by themselves. Everything else comes from the program.
+///
+/// ```
+/// use alovira_core::{Theme, Words};
+///
+/// let theme = Theme { words: &Words::THAI, ..Theme::default() };
+///
+/// // Another language. What is missing here stays English.
+/// static GERMAN: Words = Words { search: "Suchen", close: "Schließen", ..Words::ENGLISH };
+/// let theme = Theme { words: &GERMAN, ..theme };
+/// ```
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Words {
+    /// Months and days, and how years are counted.
+    pub calendar: CalendarNames,
+    /// Hint of a field that searches.
+    pub search: &'static str,
+    /// A search without a result.
+    pub nothing_found: &'static str,
+    /// A table without rows.
+    pub nothing_here: &'static str,
+    /// Closes a window or a message. The name of a tab may follow.
+    pub close: &'static str,
+    /// Makes a window as large as the screen.
+    pub maximize: &'static str,
+    /// Hides a window in the bar of the system.
+    pub minimize: &'static str,
+    /// Leaves only the title of a window.
+    pub fold: &'static str,
+    /// Shows a folded window again.
+    pub unfold: &'static str,
+    /// Takes something away. Its name follows.
+    pub remove: &'static str,
+    /// Empties a field.
+    pub clear_text: &'static str,
+    /// The line between two panes.
+    pub divider: &'static str,
+    /// A button that opens a menu and has no name.
+    pub menu: &'static str,
+    /// One page back.
+    pub previous_page: &'static str,
+    /// One page on.
+    pub next_page: &'static str,
+    /// Makes a number smaller.
+    pub decrease: &'static str,
+    /// Makes a number larger.
+    pub increase: &'static str,
+    /// A style of text.
+    pub bold: &'static str,
+    /// A style of text.
+    pub italic: &'static str,
+    /// A style of text.
+    pub underline: &'static str,
+    /// A style of text.
+    pub strikethrough: &'static str,
+    /// A style of text.
+    pub code: &'static str,
+    /// A wheel of a clock.
+    pub hour: &'static str,
+    /// A wheel of a clock.
+    pub minute: &'static str,
+    /// A bar that shows how far something is.
+    pub progress: &'static str,
+}
+
+impl Words {
+    /// English.
+    pub const ENGLISH: Self = Self {
+        calendar: CalendarNames::ENGLISH,
+        search: "Search",
+        nothing_found: "Nothing found",
+        nothing_here: "Nothing here",
+        close: "Close",
+        maximize: "Maximize",
+        minimize: "Minimize",
+        fold: "Fold",
+        unfold: "Unfold",
+        remove: "Remove",
+        clear_text: "Clear text",
+        divider: "Divider",
+        menu: "Menu",
+        previous_page: "Previous page",
+        next_page: "Next page",
+        decrease: "Decrease",
+        increase: "Increase",
+        bold: "Bold",
+        italic: "Italic",
+        underline: "Underline",
+        strikethrough: "Strikethrough",
+        code: "Code",
+        hour: "Hour",
+        minute: "Minute",
+        progress: "Progress",
+    };
+
+    /// Thai, with years of the Buddhist Era.
+    pub const THAI: Self = Self {
+        calendar: CalendarNames::THAI,
+        search: "ค้นหา",
+        nothing_found: "ไม่พบสิ่งที่ค้นหา",
+        nothing_here: "ยังไม่มีข้อมูล",
+        close: "ปิด",
+        maximize: "ขยายเต็มจอ",
+        minimize: "ย่อหน้าต่าง",
+        fold: "พับ",
+        unfold: "กางออก",
+        remove: "ลบ",
+        clear_text: "ล้างข้อความ",
+        divider: "เส้นแบ่ง",
+        menu: "เมนู",
+        previous_page: "หน้าก่อน",
+        next_page: "หน้าถัดไป",
+        decrease: "ลด",
+        increase: "เพิ่ม",
+        bold: "ตัวหนา",
+        italic: "ตัวเอียง",
+        underline: "ขีดเส้นใต้",
+        strikethrough: "ขีดฆ่า",
+        code: "โค้ด",
+        hour: "ชั่วโมง",
+        minute: "นาที",
+        progress: "ความคืบหน้า",
+    };
+}
+
+/// Words of a calendar, and how it counts years.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CalendarNames {
+    /// Months, from January.
+    pub months: [&'static str; 12],
+    /// Short months.
+    pub short_months: [&'static str; 12],
+    /// Days of the week, from Monday.
+    pub weekdays: [&'static str; 7],
+    /// What is added to the year: 543 for the Buddhist Era.
+    pub year_offset: i32,
+    /// Names of the buttons for the month before and after.
+    pub turn: [&'static str; 2],
+}
+
+impl CalendarNames {
+    /// English, with years of the Common Era.
+    pub const ENGLISH: Self = Self {
+        months: [
+            "January",
+            "February",
+            "March",
+            "April",
+            "May",
+            "June",
+            "July",
+            "August",
+            "September",
+            "October",
+            "November",
+            "December",
+        ],
+        short_months: [
+            "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+        ],
+        weekdays: ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"],
+        year_offset: 0,
+        turn: ["Previous month", "Next month"],
+    };
+
+    /// Thai, with years of the Buddhist Era.
+    pub const THAI: Self = Self {
+        months: [
+            "มกราคม",
+            "กุมภาพันธ์",
+            "มีนาคม",
+            "เมษายน",
+            "พฤษภาคม",
+            "มิถุนายน",
+            "กรกฎาคม",
+            "สิงหาคม",
+            "กันยายน",
+            "ตุลาคม",
+            "พฤศจิกายน",
+            "ธันวาคม",
+        ],
+        short_months: [
+            "ม.ค.",
+            "ก.พ.",
+            "มี.ค.",
+            "เม.ย.",
+            "พ.ค.",
+            "มิ.ย.",
+            "ก.ค.",
+            "ส.ค.",
+            "ก.ย.",
+            "ต.ค.",
+            "พ.ย.",
+            "ธ.ค.",
+        ],
+        weekdays: ["จ.", "อ.", "พ.", "พฤ.", "ศ.", "ส.", "อา."],
+        year_offset: 543,
+        turn: ["เดือนก่อน", "เดือนถัดไป"],
+    };
+}

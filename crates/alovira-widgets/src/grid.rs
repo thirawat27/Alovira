@@ -172,7 +172,7 @@ pub struct DataGrid<'a> {
     by_cell: bool,
     row_height: f32,
     height: Option<f32>,
-    empty: Text<'a>,
+    empty: Option<Text<'a>>,
     draw: Option<Draw<'a>>,
     nested: Option<Box<dyn Fn(usize) -> Nesting + 'a>>,
 }
@@ -260,7 +260,7 @@ impl<'a> DataGrid<'a> {
             by_cell: false,
             row_height: 34.0,
             height: None,
-            empty: "Nothing here".into(),
+            empty: None,
             draw: None,
             nested: None,
         }
@@ -306,7 +306,7 @@ impl<'a> DataGrid<'a> {
 
     /// What it says without rows.
     pub fn empty(mut self, text: impl Into<Text<'a>>) -> Self {
-        self.empty = text.into();
+        self.empty = Some(text.into());
         self
     }
 
@@ -449,7 +449,8 @@ impl<'a> DataGrid<'a> {
             self.show_editor(ui, id, &mut s, origin, &table)
         });
         if rows == 0 {
-            let layout = ui.layout_text(&self.empty, &ui.ctx.theme.body(), Some(body.width()));
+            let empty = self.empty.as_deref().unwrap_or(ui.ctx.theme.words.nothing_here);
+            let layout = ui.layout_text(empty, &ui.ctx.theme.body(), Some(body.width()));
             let ink = ui.surface.secondary();
             ui.painter().text_centered(body, &layout, ink, 1.0);
         }

@@ -255,7 +255,7 @@ impl Encoded {
         // Solid glass looks at nothing, so for the planner it is a shape like any other.
         let reads = (!pane.is_solid()).then(|| pane.reads(&gpu));
         if let Some(id) = g.measure.filter(|_| reads.is_some()) {
-            let area = outer(px(g.shapes[0].0.rect, k));
+            let area = outer(px(g.shapes[0].0.bounds(), k));
             self.measures.push(Measure { item: self.items.len() as u32, id, area });
         }
         self.sources.push(match reads {

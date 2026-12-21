@@ -377,7 +377,7 @@ impl DockArea {
         walk: &mut Walk,
     ) {
         *active = (*active).min(tabs.len().saturating_sub(1));
-        let (s, corners) = (ui.surface, Corners::Smooth(14.0));
+        let (s, corners) = (ui.surface, ui.ctx.theme.corners(Corners::Smooth(14.0), place.size()));
         let mut painter = ui.painter();
         painter.fill(place, corners, s.fill().fade(0.5));
         painter.stroke(place, corners, 1.0, s.separator());
@@ -414,11 +414,13 @@ impl DockArea {
             let fill = if on { s.strong_fill() } else { s.fill().fade(hover) };
             let room = (pill.width() - 22.0 - cross).max(6.0);
             let text = ui.layout_text(&name, &style, Some(room));
+            let corners = ui.ctx.theme.corners(10.0, pill.size());
             let mut painter = ui.painter();
-            painter.fill(pill, 10.0, fill);
+            painter.fill(pill, corners, fill);
             let at = vec2(pill.min.x + 11.0, pill.center().y - text.size.y * 0.5);
             painter.text(at, &text, ink);
-            ui.focus_ring(tab_id, pill.shrink(3.5), 6.5);
+            let corners = ui.ctx.theme.corners(6.5, pill.size());
+            ui.focus_ring(tab_id, pill.shrink(3.5), corners);
             ui.describe(|| AccessNode::new(tab_id, Role::Tab, pill, &*name).selected(on));
             if self.closable {
                 let center = vec2(pill.max.x - 14.0, pill.center().y);
@@ -430,8 +432,9 @@ impl DockArea {
                 let mut painter = ui.painter();
                 painter.fill(r.rect, Corners::Capsule, s.fill().fade(hover));
                 painter.icon(center, 11.0, Icon::Close, s.secondary());
+                let close = ui.ctx.theme.words.close;
                 ui.describe(|| {
-                    AccessNode::new(r.id, Role::Button, r.rect, format!("Close {name}"))
+                    AccessNode::new(r.id, Role::Button, r.rect, format!("{close} {name}"))
                 });
                 if r.clicked {
                     walk.closed = Some((path, i));
@@ -483,9 +486,10 @@ impl DockArea {
             }
             ui.ctx.set(mark, r);
             let (accent, r) = (ui.ctx.theme.accent, r.value().shrink(3.0));
+            let corners = ui.ctx.theme.corners(12.0, r.size());
             let mut painter = ui.painter();
-            painter.fill(r, 12.0, accent.alpha(0.18));
-            painter.stroke(r, 12.0, 2.0, accent.alpha(0.7));
+            painter.fill(r, corners, accent.alpha(0.18));
+            painter.stroke(r, corners, 2.0, accent.alpha(0.7));
         } else {
             ui.ctx.take::<SpringRect>(mark);
         }
@@ -494,7 +498,11 @@ impl DockArea {
         let pill = Rect::from_min_size(pointer + vec2(10.0, 8.0), text.size + vec2(24.0, 14.0));
         let dark = if ui.ctx.theme.dark { 1.0 } else { 0.0 };
         ui.layer(Order::Tooltip, id.with("carried"), pill, Surface::glass(dark), |ui| {
-            let g = glass(pill, Corners::Capsule, ui.ctx.theme.regular);
+            let g = glass(
+                pill,
+                ui.ctx.theme.corners(Corners::Capsule, pill.size()),
+                ui.ctx.theme.regular,
+            );
             let s = ui.glass(id.with("plate"), g, true);
             ui.painter().text_centered(pill, &text, s.text(), 1.0);
         });
@@ -591,8 +599,9 @@ fn divide(ui: &mut Ui, id: Id, area: Rect, stacked: bool, part: &mut f32) -> [Re
     let size = if stacked { vec2(across.x.min(48.0), 3.0) } else { vec2(3.0, across.y.min(48.0)) };
     let grip = Rect::from_center_size(line.center(), size);
     ui.painter().fill(grip, Corners::Capsule, accent.fade(seen));
+    let name = ui.ctx.theme.words.divider;
     ui.describe(|| {
-        let node = AccessNode::new(id, Role::Slider, line, "Divider");
+        let node = AccessNode::new(id, Role::Slider, line, name);
         node.number(now.into(), least.into(), (1.0 - least).into(), (16.0 / total).into())
     });
     halves(area, stacked, now, DockArea::GAP)

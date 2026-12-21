@@ -16,11 +16,12 @@ use crate::color::Color;
 use crate::geometry::{Rect, Vec2, rect, vec2};
 use crate::id::{Id, IdMap};
 use crate::input::{Event, Input, Key};
-use crate::paint::{DrawList, ImageId};
+use crate::paint::{DrawList, ImageId, Limits};
 use crate::spring::{Motion, Spring, SpringRect, SpringVec2};
 use crate::text::TextEngine;
 use crate::theme::Theme;
 use crate::track::{Blend, Track};
+use crate::transform::Placement;
 
 #[cfg(feature = "dialogs")]
 pub use self::files::{FileChoice, FileDialog};
@@ -314,16 +315,57 @@ pub struct FrameOutput {
     pub focus: Option<Id>,
 }
 
+/// The part of the window that is described is turned or scaled.
+#[derive(Clone, Copy)]
+struct Turned {
+    /// From what is described to the window.
+    to: Placement,
+    /// The part of the window that shows it.
+    clip: Rect,
+}
+
+impl Turned {
+    fn shows(turned: Option<Self>, rect: Rect, p: Vec2) -> bool {
+        match turned {
+            None => rect.contains(p),
+            Some(t) => t.clip.contains(p) && rect.contains(t.to.undo(p)),
+        }
+    }
+}
+
+/// What [`Context::turn`] changed.
+pub(crate) struct Before {
+    turned: Option<Turned>,
+    pointer: Option<Vec2>,
+    delta: Vec2,
+    press_origin: Vec2,
+    reveal: Option<Rect>,
+}
+
 struct Hit {
     id: Id,
     rect: Rect,
+    turned: Option<Turned>,
+}
+
+impl Hit {
+    fn is_at(&self, p: Vec2) -> bool {
+        Turned::shows(self.turned, self.rect, p)
+    }
 }
 
 struct Wheel {
     id: Id,
     rect: Rect,
+    turned: Option<Turned>,
     x: bool,
     y: bool,
+}
+
+impl Wheel {
+    fn is_at(&self, p: Vec2) -> bool {
+        Turned::shows(self.turned, self.rect, p)
+    }
 }
 
 #[derive(Default)]
@@ -392,6 +434,7 @@ pub struct Context {
     raised: HashMap<(Order, Id), (u64, u64)>,
     raise_counter: u64,
     current: (Order, Id),
+    turned: Option<Turned>,
 
     hot: Option<Id>,
     /// Layer of the widget under the pointer.
@@ -497,6 +540,7 @@ impl Context {
             raised: HashMap::new(),
             raise_counter: 0,
             current: root,
+            turned: None,
             hot: None,
             hot_in: None,
             active: None,
@@ -561,6 +605,7 @@ impl Context {
         self.dt = if dt > 0.1 { 1.0 / 60.0 } else { dt as f32 };
         self.time = time;
         self.viewport = viewport;
+        self.text.follow([self.theme.font.as_deref(), self.theme.mono_font.as_deref()]);
         self.text.begin_frame(time, viewport.pixels_per_point);
 
         self.pending.extend(events);
@@ -722,7 +767,7 @@ impl Context {
         (self.wheel_x, self.wheel_y) = (self.wheel_at(p, 0), self.wheel_at(p, 1));
         for key in self.layer_order.iter().rev() {
             let Some(layer) = self.layers.get(key) else { continue };
-            if let Some(hit) = layer.hits.iter().rev().find(|h| h.rect.contains(p)) {
+            if let Some(hit) = layer.hits.iter().rev().find(|h| h.is_at(p)) {
                 (self.hot, self.hot_in) = (Some(hit.id), Some(*key));
                 // The page itself stays below everything that floats over it.
                 let clicked = self.input.pressed || self.input.secondary_clicked;
@@ -782,7 +827,9 @@ impl Context {
 
     /// The whole window, in points.
     pub fn screen(&self) -> Rect {
-        rect(0.0, 0.0, self.viewport.size.x, self.viewport.size.y)
+        let whole = rect(0.0, 0.0, self.viewport.size.x, self.viewport.size.y);
+        // What is turned reaches it from another side.
+        self.turned.map_or(whole, |t| t.to.undo_area(whole))
     }
 
     /// Physical pixels per point.
@@ -817,7 +864,7 @@ impl Context {
 
     /// Reports where the caret of the focused text field is.
     pub fn set_text_caret(&mut self, caret: Rect) {
-        self.text_caret = Some(caret);
+        self.text_caret = Some(self.in_window(caret));
     }
 
     /// Puts text on the clipboard.
@@ -1138,9 +1185,51 @@ impl Context {
         }
         self.layers.entry(key).or_default();
         let before = std::mem::replace(&mut self.current, key);
+        // A menu turns with the button it opens from. What limits the button does not limit it.
+        let turned = self.turned;
+        self.turned = turned.map(|t| Turned { clip: Rect::EVERYTHING, ..t });
+        let from = self.layer().list.draws.len();
         let result = f(self);
+        if let Some(t) = turned.filter(|_| key != before) {
+            self.layer().list.place(from, &t.to, Rect::EVERYTHING, &Limits::default());
+        }
+        self.turned = turned;
         self.current = before;
         result
+    }
+
+    /// Everything until [`Context::turn_back`] is described before it is turned and scaled: the
+    /// pointer is where it would be then. `clip` is the part that shows it.
+    pub(crate) fn turn(&mut self, to: &Placement, clip: Rect) -> Before {
+        let i = &mut self.input;
+        let before = Before {
+            turned: self.turned,
+            pointer: i.pointer,
+            delta: i.pointer_delta,
+            press_origin: i.press_origin,
+            reveal: self.reveal_rect.take(),
+        };
+        i.pointer = i.pointer.map(|p| to.undo(p));
+        i.pointer_delta = to.back_along(i.pointer_delta);
+        i.press_origin = to.undo(i.press_origin);
+        self.turned = Some(match before.turned {
+            None => Turned { to: *to, clip },
+            Some(t) => Turned { to: to.then(&t.to), clip: t.clip.intersect(t.to.area(clip)) },
+        });
+        before
+    }
+
+    pub(crate) fn turn_back(&mut self, to: &Placement, before: Before) {
+        self.turned = before.turned;
+        let i = &mut self.input;
+        (i.pointer, i.pointer_delta) = (before.pointer, before.delta);
+        i.press_origin = before.press_origin;
+        self.reveal_rect = self.reveal_rect.map(|r| to.area(r)).or(before.reveal);
+    }
+
+    /// Where something that is described now is in the window.
+    fn in_window(&self, r: Rect) -> Rect {
+        self.turned.map_or(r, |t| t.to.area(r))
     }
 
     /// Order of the current layer.
@@ -1176,8 +1265,8 @@ impl Context {
         if self.hidden > 0 {
             return r;
         }
-        let visible = rect.intersect(clip);
-        self.layer().hits.push(Hit { id, rect: visible });
+        let (visible, turned) = (rect.intersect(clip), self.turned);
+        self.layer().hits.push(Hit { id, rect: visible, turned });
         r.pointer = self.input.pointer;
         if !enabled {
             return r;
@@ -1231,8 +1320,10 @@ impl Context {
         if self.hidden > 0 {
             return Vec2::ZERO;
         }
-        self.layer().wheels.push(Wheel { id, rect, x, y });
-        let d = self.input.scroll;
+        let turned = self.turned;
+        self.layer().wheels.push(Wheel { id, rect, turned, x, y });
+        // What is larger moves as far in the window as anything else.
+        let d = self.input.scroll / turned.map_or(1.0, |t| t.to.scale);
         vec2(
             if x && self.wheel_x == Some(id) { d.x } else { 0.0 },
             if y && self.wheel_y == Some(id) { d.y } else { 0.0 },
@@ -1291,7 +1382,7 @@ impl Context {
     /// Whether the last frame placed a widget at this point.
     pub fn is_widget_at(&self, p: Vec2) -> bool {
         let layers = self.layer_order.iter().filter_map(|k| self.layers.get(k));
-        layers.flat_map(|l| &l.hits).any(|h| h.rect.contains(p))
+        layers.flat_map(|l| &l.hits).any(|h| h.is_at(p))
     }
 
     /// Whether the pointer is over a widget of a layer above the current one, such as a menu that
@@ -1400,6 +1491,7 @@ impl Context {
         if (self.access_on || self.inspecting) && self.hidden == 0 {
             let mut n = node();
             n.layer = self.current;
+            n.rect = self.in_window(n.rect);
             self.access_nodes.push(n);
         }
     }

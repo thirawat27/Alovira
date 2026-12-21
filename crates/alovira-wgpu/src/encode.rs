@@ -36,6 +36,8 @@ pub struct GpuOutline {
     exponent: f32,
     outside: f32,
     extra: [f32; 4],
+    turn: [f32; 2],
+    spare: [f32; 2],
 }
 
 #[repr(C)]
@@ -50,7 +52,7 @@ pub struct GpuShape {
     extra: [f32; 4],
     kind: u32,
     masks: [u32; 2],
-    spare: u32,
+    turn: f32,
 }
 
 const FILL: u32 = 0;
@@ -135,6 +137,7 @@ fn gpu_outline(o: &Outline, k: f32) -> GpuOutline {
         half_size: [h.x.max(0.0), h.y.max(0.0)],
         radii: [radii.x * k, radii.y * k],
         exponent,
+        turn: [o.angle.cos(), o.angle.sin()],
         ..GpuOutline::default()
     }
 }
@@ -184,9 +187,10 @@ impl Pen {
         let k = self.k;
         let o = gpu_outline(outline, k);
         let mut s = GpuShape {
-            area: grown(px(outline.rect, k), 1.0),
+            area: grown(px(outline.bounds(), k), 1.0),
             place: [o.center[0], o.center[1], o.half_size[0], o.half_size[1]],
             form: [o.radii[0], o.radii[1], o.exponent, 0.0],
+            turn: outline.angle,
             ..self.base
         };
         match paint {
@@ -310,12 +314,13 @@ impl Encoded {
                 let extra = [part.min.x, part.min.y, part.max.x, part.max.y];
                 self.shapes.push(GpuShape { kind: PICTURE, extra, ..s });
             }
-            Op::Icon { rect, icon, color } => {
-                let s = GpuShape { kind: LETTER, color: pen.faded(*color), ..pen.base };
+            Op::Icon { rect, icon, color, angle } => {
+                let color = pen.faded(*color);
+                let s = GpuShape { kind: LETTER, color, turn: *angle, ..pen.base };
                 self.icon(*rect, *icon, s, env)?;
             }
-            Op::Text { origin, layout, color, scale } => {
-                let s = GpuShape { color: pen.faded(*color), ..pen.base };
+            Op::Text { origin, layout, color, scale, angle } => {
+                let s = GpuShape { color: pen.faded(*color), turn: *angle, ..pen.base };
                 let ink = |c: Color| pen.faded(c.fade(color.a));
                 return self.lines(*origin, layout, *scale, (s, &ink), draw, env);
             }
@@ -349,9 +354,10 @@ impl Encoded {
         let room = layout.glyphs.first().map_or(0.0, |g| 2.0 * g.size * k);
         let top = origin.y * env.scale;
         let end = |l: &TextLine| top + (l.rect.max.y + l.rect.height()) * k + room;
-        let start = layout.lines.partition_point(|l| end(l) < base.clip[1]);
+        let upright = base.turn == 0.0;
+        let start = layout.lines.partition_point(|l| upright && end(l) < base.clip[1]);
         for l in &layout.lines[start..] {
-            if top + (l.rect.min.y - l.rect.height()) * k - room > base.clip[3] {
+            if upright && top + (l.rect.min.y - l.rect.height()) * k - room > base.clip[3] {
                 break;
             }
             let first = self.shapes.len() as u32;
@@ -391,11 +397,13 @@ impl Encoded {
 
     fn letter(&mut self, min: Vec2, size: Vec2, slot: Slot, atlas: u32, base: GpuShape) {
         let k = 1.0 / atlas as f32;
-        let area = [min.x, min.y, min.x + size.x, min.y + size.y];
-        // Scaled images need room for their soft edge.
-        let soft = if size == vec2(slot.width as f32, slot.height as f32) { 0.0 } else { 1.0 };
+        // Scaled and turned images need room for their soft edge.
+        let exact = size == vec2(slot.width as f32, slot.height as f32) && base.turn == 0.0;
+        let soft = if exact { 0.0 } else { 1.0 };
+        let area =
+            Outline { angle: base.turn, ..Outline::new(Rect::from_min_size(min, size), 0.0) };
         self.shapes.push(GpuShape {
-            area: grown(area, soft),
+            area: grown(px(area.bounds(), 1.0), soft),
             place: [min.x, min.y, size.x, size.y],
             extra: [
                 slot.x as f32 * k,
@@ -428,7 +436,7 @@ impl Encoded {
         };
         if let Some(slot) = slot {
             let mut min = r.min * env.scale;
-            if (size - side as f32).abs() < 0.02 {
+            if (size - side as f32).abs() < 0.02 && base.turn == 0.0 {
                 min = vec2(min.x.round(), min.y.round());
             }
             self.letter(min, Vec2::splat(size), slot, env.letters.size, base);
@@ -445,12 +453,19 @@ impl Encoded {
         env: &mut Surroundings<'_>,
     ) -> Result<(), Full> {
         let origin = origin * env.scale;
-        let resting = (scale - 1.0).abs() < 1e-3;
+        let turned = base.turn != 0.0;
+        let resting = (scale - 1.0).abs() < 1e-3 && !turned;
+        let (sin, cos) = base.turn.sin_cos();
+        // Where something is after the text was turned around its origin.
+        let turn = |p: Vec2| {
+            let v = p - origin;
+            origin + vec2(v.x * cos - v.y * sin, v.x * sin + v.y * cos)
+        };
         let clip = base.clip;
         for glyph in glyphs {
             // Cheap test before anything is drawn: long texts are mostly out of sight.
             let size = glyph.size * env.scale * scale;
-            let p = origin + glyph.position * (env.scale * scale);
+            let p = turn(origin + glyph.position * (env.scale * scale));
             let far = 2.0 * size;
             if p.y + far < clip[1]
                 || p.y - far > clip[3]
@@ -475,17 +490,21 @@ impl Encoded {
                 (vec2(place.1[0] as f32, place.1[1] as f32) + offset, size)
             } else {
                 let stretch = glyph.size * env.scale * scale / drawn;
-                let baseline = (origin.y + glyph.position.y * env.scale).round() - origin.y;
-                let at = origin + vec2(glyph.position.x * env.scale, baseline) * scale;
-                (at + offset * stretch, size * stretch)
+                let exact = glyph.position.y * env.scale;
+                let line = if turned { exact } else { (origin.y + exact).round() - origin.y };
+                let at = origin + vec2(glyph.position.x * env.scale, line) * scale;
+                let (min, size) = (at + offset * stretch, size * stretch);
+                (turn(min + size * 0.5) - size * 0.5, size)
             };
             let (kind, side) = if colored {
                 (COLORED_LETTER, env.colored.size)
             } else {
                 (LETTER, env.letters.size)
             };
+            // Its corners reach further once it is turned.
+            let room = if turned { size.length() } else { 0.0 };
             let quad = [min.x, min.y, min.x + size.x, min.y + size.y];
-            if outer(cut(quad, clip)).is_empty() {
+            if outer(cut(grown(quad, room), clip)).is_empty() {
                 continue;
             }
             let color = glyph.color.map_or(base.color, ink);

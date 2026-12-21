@@ -46,7 +46,11 @@ pub(crate) fn card<R>(ui: &mut Ui, content: impl FnOnce(&mut Ui) -> R) -> Placed
     } else {
         Color::WHITE.alpha(0.86)
     };
-    backed(ui, "card", |ui, _, r| ui.painter().fill(r, 20.0, color), content)
+    let back = |ui: &mut Ui, _, r: Rect| {
+        let corners = ui.ctx.theme.corners(20.0, r.size());
+        ui.painter().fill(r, corners, color);
+    };
+    backed(ui, "card", back, content)
 }
 
 /// A card that starts with a title.
@@ -72,7 +76,8 @@ pub(crate) fn glass_card<R>(
     let before = ui.surface;
     ui.surface = ui.ctx.theme.surface_of(&material.finish);
     let back = |ui: &mut Ui, id, r: Rect| {
-        ui.surface = ui.glass(id, glass(r, 24.0, material), false);
+        let corners = ui.ctx.theme.corners(24.0, r.size());
+        ui.surface = ui.glass(id, glass(r, corners, material), false);
     };
     let placed = backed(ui, "glass card", back, |ui| {
         let surface = ui.surface;

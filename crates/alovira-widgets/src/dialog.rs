@@ -50,13 +50,15 @@ pub(crate) fn modal<R>(
         let panel = scale_about(place, screen.center(), mix(1.16, 1.0, t));
         let mut m = ui.ctx.theme.thick;
         m.blur *= 1.4;
-        let mut g = glass(panel, CORNERS, m);
+        let corners = ui.ctx.theme.corners(CORNERS, panel.size());
+        let mut g = glass(panel, corners, m);
+        let corners = corners.concentric(2.0);
         g.presence = k;
         ui.surface = ui.glass(id, g, false);
         let placed = ui.faded(seen, |ui| {
             ui.enabled(usable, |ui| ui.at(id.with("content"), place.shrink(PADDING), content))
         });
-        ui.painter().blur(panel.shrink(2.0), CORNERS - 2.0, 10.0 * (1.0 - seen), k);
+        ui.painter().blur(panel.shrink(2.0), corners, 10.0 * (1.0 - seen), k);
         let new = placed.rect.height() + 2.0 * PADDING;
         if (new - height).abs() > 0.5 {
             ui.ctx.set(height_id, new);
@@ -190,7 +192,9 @@ pub(crate) fn sheet<R>(
         if dim.clicked {
             *open = false;
         }
-        let mut g = glass(body, CORNERS, ui.ctx.theme.thick);
+        let corners = ui.ctx.theme.corners(CORNERS, body.size());
+        let mut g = glass(body, corners, ui.ctx.theme.thick);
+        let corners = corners.concentric(2.0);
         g.presence = k.max(0.4);
         ui.surface = ui.glass(id, g, false);
         let mark =
@@ -203,7 +207,7 @@ pub(crate) fn sheet<R>(
         });
         if !held {
             let soft = 10.0 * (1.0 - smoothstep(0.5, 1.0, k));
-            ui.painter().blur(body.shrink(2.0), CORNERS - 2.0, soft, k);
+            ui.painter().blur(body.shrink(2.0), corners, soft, k);
         }
         inner
     });

@@ -270,3 +270,14 @@ fn a_skeleton_moves_unless_motion_is_unwelcome() {
     s.state.still = true;
     s.rests();
 }
+
+#[test]
+fn a_setting_gives_its_control_the_room_beside_the_title() {
+    let page = |ui: &mut Ui, w: &mut f32| {
+        ui.setting("Language", |ui| *w = ui.segmented(&mut 0, &["English", "ไทย"]).rect.width());
+        let free = ui.segmented(&mut 0, &["English", "ไทย "]).rect.width();
+        *w /= free;
+    };
+    let s = Sim::start(alovira_core::Context::default(), 1, 0.0, page);
+    assert!(s.state > 0.95, "{}", s.state);
+}

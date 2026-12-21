@@ -252,12 +252,14 @@ the screen turns into pixels.
 | `ui.row(…)` | Side by side. `row_centered` and `row_right` choose the place |
 | `ui.column(width, …)` | Below each other in a fixed width, for example inside of a row |
 | `ui.grid(columns, gap, …)` | Equal columns. The code runs once per column |
+| `ui.columns(&[…], …)` | Columns that are `Length::Fixed`, as wide as their contents with `Length::Fit`, or share the rest with `Length::Fill`. `ui.rows` does it for heights |
 | `ui.padded(space, …)` | Space around: `16.0`, `(left_right, top_bottom)` or `Insets` |
 | `ui.centered(max_width, …)` | A column in the middle that does not get too wide |
 | `ui.at(id, rect, …)` | Any rectangle of the window |
 | `ui.scroll(…)` | What does not fit scrolls |
 | `ui.flow(count, …)` | Side by side, and on in the next line where there is no more room. The code runs once per item |
 | `ui.list(…)` `ui.reveal(…)` | What comes and goes makes room with motion, see [Motion](#motion) |
+| `ui.transformed(…)` | Turned, scaled or moved, see [Motion](#motion) |
 | `ui.space(8.0)` | More space before the next widget |
 | `ui.spacing = 14.0` | The gap between widgets, until the region ends |
 | `ui.available_width()` | What is left, to build layouts that follow the window |
@@ -274,6 +276,10 @@ fn page(ui: &mut Ui) {
         let columns = if ui.available_width() > 700.0 { 3 } else { 1 };
         ui.grid(columns, 16.0, |ui, column| {
             ui.section(format!("Part {}", column + 1), |ui| ui.label("Text wraps by itself."));
+        });
+        // The side stays 220 points wide, and the page gets the rest.
+        ui.columns(&[Length::Fixed(220.0), Length::Fill(1.0)], |ui, column| {
+            ui.label(if column == 0 { "Side" } else { "Page" });
         });
     });
 }
@@ -589,9 +595,9 @@ fn commands(ui: &mut Ui, open: &mut bool, page: &mut usize) {
 }
 ```
 
-A date picker starts its weeks on Monday, unless you add `.from_sunday()`. It speaks English, and
-Thai with years of the Buddhist Era with `.names(CalendarNames::THAI)`. Other languages are a
-`CalendarNames` of your own. Alovira does not know the time zone, so `Date::today` takes the
+A date picker starts its weeks on Monday, unless you add `.from_sunday()`. It speaks the
+[language of the theme](#words), or that of `.names(CalendarNames::THAI)`, which has the years of the
+Buddhist Era. Alovira does not know the time zone, so `Date::today` takes the
 distance from Greenwich in minutes.
 
 ## Floating
@@ -849,6 +855,31 @@ fn dots(ui: &mut Ui) {
   takes numbers, `Vec2`, `Rect`, `Color` and whatever implements `Blend`.
 - The window sleeps while nothing moves, also during a `wait`.
 
+### Turned and scaled
+
+`ui.transformed` turns, scales and moves whatever is in it. Buttons, fields, lists and glass work there
+as usual, and menus open turned as well. The layout takes the space it would have without it, so
+nothing around moves:
+
+```rust
+use alovira::prelude::*;
+
+/// A card that lifts and tilts while the pointer is on it.
+fn card(ui: &mut Ui) {
+    let id = ui.id().with("lift");
+    let on = ui.ctx.get::<bool>(id);
+    let t = ui.ctx.animate(id.with("t"), if on { 1.0 } else { 0.0 }, Motion::BOUNCY);
+    let tilt = Transform::turn(-0.04 * t).scaled(1.0 + 0.06 * t);
+    let placed = ui.transformed(tilt, |ui| ui.card(|ui| ui.button("Open")));
+    let over = ui.ctx.input.pointer.is_some_and(|p| placed.rect.contains(p));
+    ui.ctx.set(id, over);
+}
+```
+
+- Angles are in radians and clockwise. The middle stays where it is, or the point from `.around(…)`.
+- Dialogs belong outside of it, as they would be turned and scaled too.
+- Text is not sharper than usual while it is turned, so use small angles for what has to be read.
+
 ### The rhythm of the window
 
 `motion_speed` and `motion_bounce` of the theme change all of it at once, with the widgets. With
@@ -887,6 +918,10 @@ your own.
 | Field | |
 |---|---|
 | `dark` `accent` | Light or dark, and the color of main buttons, links and the focus |
+| `info` `success` `warning` `danger` | The colors of messages, of switches that are on and of what deletes something |
+| `roundness` | 1 is the usual, 0 has square corners. Switches and sliders stay round |
+| `font` `mono_font` | Names of installed fonts, or of those from `ui.ctx.text.add_font`, for text and for code |
+| `words` | What widgets say by themselves, see [Words](#words) |
 | `glass_tint` | From 0, the clearest, to 1, fully tinted |
 | `adaptive` | Small glass turns light or dark with its backdrop |
 | `control_height` `spacing` `body_size` `caption_size` `title_size` | Sizes |
@@ -894,6 +929,40 @@ your own.
 | `motion_speed` `motion_bounce` | How fast everything moves and how much it overshoots. 1 is the usual, see [Motion](#motion) |
 | `reduce_motion` `reduce_transparency` | For people who need a calmer or clearer picture |
 | `increase_contrast` | Stronger text, lines and edges. Own widgets follow when they take their colors from `ui.surface` |
+
+```rust
+use alovira::prelude::*;
+
+fn own_look() -> Theme {
+    Theme {
+        accent: Color::hex(0xB4552D),
+        success: Color::hex(0x5E7F3A),
+        roundness: 0.25,
+        font: Some("Georgia".into()),
+        ..Theme::default()
+    }
+}
+```
+
+A font that is not installed changes nothing. Characters it does not have come from other fonts.
+
+### Words
+
+Some widgets have texts of their own, such as "Search" in a menu with many options, "Nothing here" in an
+empty table, the months of a calendar, and the names of buttons with only an icon, which screen readers
+say. They are English, or Thai with `Words::THAI`. For another language change those you need:
+
+```rust
+use alovira::prelude::*;
+
+static GERMAN: Words = Words { search: "Suchen", close: "Schließen", ..Words::ENGLISH };
+
+fn speak_german(ui: &mut Ui) {
+    ui.ctx.theme.words = &GERMAN;
+}
+```
+
+### Materials
 
 A `Material` describes glass. Start from a preset and change what you need. The studio in the
 [showcase](#showcase) has a slider for nearly every field:

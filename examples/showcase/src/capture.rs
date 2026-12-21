@@ -9,6 +9,7 @@ use alovira::prelude::*;
 use alovira::{AccessNode, Headless, Role};
 
 use crate::apps::nursery::Nursery;
+use crate::apps::photos::Photos;
 use crate::shell::{PAGES, Showcase};
 
 pub type Result<T = ()> = std::result::Result<T, Box<dyn Error>>;
@@ -138,6 +139,7 @@ pub fn run(folder: &Path) -> Result {
     nursery(&mut s)?;
     more_contrast(&mut s)?;
     every_finish(&mut s)?;
+    own_theme(&mut s)?;
     small_window(&mut s)?;
     std::fs::write(folder.join("report.txt"), &report)?;
     print!("{report}");
@@ -367,6 +369,33 @@ fn every_finish(s: &mut Studio<'_>) -> Result {
     }
     s.app.appearance = 0;
     s.h.ctx.theme = s.h.ctx.theme.clone().made_of(Finish::GLASS);
+    Ok(())
+}
+
+/// Square corners and other colors, with the texts of the widgets in Thai, and a tilted picture.
+fn own_theme(s: &mut Studio<'_>) -> Result {
+    s.open("Photos", 0)?;
+    for (slider, by) in [("Tilt", 60.0), ("Size", -40.0)] {
+        let at = s.find(slider)?;
+        s.pull(at, at + vec2(by, 0.0));
+        s.send([Event::PointerUp]);
+    }
+    s.save_after(60, "photos-tilted")?;
+    s.app.photos = Photos::default();
+    let before = s.h.ctx.theme.clone();
+    let t = &mut s.h.ctx.theme;
+    (t.roundness, t.words, t.accent) = (0.25, &Words::THAI, Color::hex(0xB4552D));
+    t.font = Some("Georgia".into());
+    [t.success, t.danger] = [Color::hex(0x5E7F3A), Color::hex(0x9C2F2F)];
+    for (look, name) in [(1, "light"), (2, "dark")] {
+        s.app.appearance = look;
+        for (page, wallpaper) in [("Nursery", 4), ("Settings", 2)] {
+            s.open(page, wallpaper)?;
+            s.save(&format!("own-{}-{name}", file_name(page)))?;
+        }
+    }
+    s.app.appearance = 0;
+    s.h.ctx.theme = before;
     Ok(())
 }
 

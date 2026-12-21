@@ -96,7 +96,7 @@ pub struct Gauge<'a> {
     label: Text<'a>,
     value: f32,
     diameter: f32,
-    tint: Color,
+    tint: Option<Color>,
     thickness: Option<f32>,
     font: Option<f32>,
     padding: Option<f32>,
@@ -109,7 +109,7 @@ impl<'a> Gauge<'a> {
             label: label.into(),
             value: if value.is_finite() { value.clamp(0.0, 1.0) } else { 0.0 },
             diameter: 64.0,
-            tint: Color::GREEN,
+            tint: None,
             thickness: None,
             font: None,
             padding: None,
@@ -122,9 +122,9 @@ impl<'a> Gauge<'a> {
         self
     }
 
-    /// Color of the ring.
+    /// Color of the ring, instead of [`Theme::success`](alovira_core::Theme::success).
     pub fn tint(mut self, color: Color) -> Self {
-        self.tint = color;
+        self.tint = Some(color);
         self
     }
 
@@ -166,13 +166,14 @@ impl Widget for Gauge<'_> {
             label = ui.layout_text(&self.label, &semibold(smaller.max(7.0)), None);
         }
 
+        let tint = self.tint.unwrap_or(ui.ctx.theme.success);
         let mut painter = ui.painter();
         let center = r.rect.center();
         painter.arc(center, middle, w, 0.0, TAU, [s.fill(); 2]);
         if v > 0.001 {
             // The round ends never meet, so a full ring still shows where it starts.
             let sweep = (TAU * v).min(TAU - 0.35 * w / middle);
-            let colors = [self.tint.lerp(Color::WHITE, 0.2), self.tint];
+            let colors = [tint.lerp(Color::WHITE, 0.2), tint];
             painter.arc(center, middle, w, 0.0, sweep, colors);
         }
         painter.text_centered(r.rect, &label, s.text(), 1.0);
@@ -284,7 +285,8 @@ pub(crate) fn table<H: AsRef<str>, C: AsRef<str>, W: AsRef<[C]>>(
             let hovered = ui.interact(id.with(row), r, Sense::Hover).hovered;
             let hover = fade(ui.ctx, id.with(("hover", row)), hovered);
             let light = r.expand2(vec2(8.0, 0.0));
-            ui.painter().fill(light, 8.0, s.fill().fade(0.8 * hover));
+            let corners = ui.ctx.theme.corners(8.0, light.size());
+            ui.painter().fill(light, corners, s.fill().fade(0.8 * hover));
         }
         let (style, ink) =
             if bold { (semibold(12.0), s.secondary()) } else { (ui.ctx.theme.body(), s.text()) };
@@ -337,10 +339,11 @@ impl<'a> Setting<'a> {
         let title = ui.layout_text(&self.title, &style, None);
         let (s, y) = (ui.surface, r.center().y);
         let mut x = r.min.x;
+        let corners = ui.ctx.theme.corners(Corners::Smooth(8.0), Vec2::splat(28.0));
         let mut painter = ui.painter();
         if let Some((icon, color)) = self.icon {
             let badge = rect(x, y - 14.0, 28.0, 28.0);
-            painter.fill(badge, 8.0, Paint::vertical(color.lerp(Color::WHITE, 0.14), color));
+            painter.fill(badge, corners, Paint::vertical(color.lerp(Color::WHITE, 0.14), color));
             painter.icon(badge.center(), 17.0, icon, Color::WHITE);
             x += 40.0;
         }
@@ -352,9 +355,12 @@ impl<'a> Setting<'a> {
             ui.ctx.request_relayout();
             Vec2::ZERO
         });
-        let left = (r.max.x - used.x).max(x + title.size.x + 16.0);
+        let free = x + title.size.x + 16.0;
+        let left = (r.max.x - used.x).max(free);
         let top = y - used.y * 0.5;
-        let area = Rect::from_min_max(vec2(left, top), vec2(r.max.x.max(left), r.max.y));
+        // All of the room, wherever they start, or what adapts to it stays as small as at first.
+        let area =
+            Rect::from_min_max(vec2(left, top), vec2(left + (r.max.x - free).max(0.0), r.max.y));
         let placed = ui.at(id.with("controls"), area, |ui| ui.row(controls));
         let size = placed.inner.rect.size();
         if (size - used).length() > 0.25 {

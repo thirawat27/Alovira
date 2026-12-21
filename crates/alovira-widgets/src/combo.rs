@@ -111,7 +111,8 @@ impl List {
                 if i == self.active {
                     let size = vec2(ui.available_width(), ROW);
                     let (place, mark) = (Rect::from_min_size(ui.cursor(), size), ui.surface.fill());
-                    ui.painter().fill(place, 14.0, mark);
+                    let corners = ui.ctx.theme.corners(14.0, place.size());
+                    ui.painter().fill(place, corners, mark);
                 }
                 let item = MenuItem::new(options[option].as_ref()).checked(checked == Some(option));
                 let r = ui.keyed(option, |ui| ui.add(item)).inner;
@@ -155,8 +156,8 @@ pub struct ComboBox<'a, S> {
     name: Text<'a>,
     selected: &'a mut usize,
     options: &'a [S],
-    hint: Text<'a>,
-    empty: Text<'a>,
+    hint: Option<Text<'a>>,
+    empty: Option<Text<'a>>,
     width: f32,
 }
 
@@ -170,25 +171,18 @@ struct Search {
 impl<'a, S: AsRef<str>> ComboBox<'a, S> {
     /// A choice between options. The name is for screen readers.
     pub fn new(name: impl Into<Text<'a>>, selected: &'a mut usize, options: &'a [S]) -> Self {
-        Self {
-            name: name.into(),
-            selected,
-            options,
-            hint: "Search".into(),
-            empty: "Nothing found".into(),
-            width: 220.0,
-        }
+        Self { name: name.into(), selected, options, hint: None, empty: None, width: 220.0 }
     }
 
     /// Hint of the field to search with.
     pub fn hint(mut self, hint: impl Into<Text<'a>>) -> Self {
-        self.hint = hint.into();
+        self.hint = Some(hint.into());
         self
     }
 
     /// What it says when nothing fits.
     pub fn empty(mut self, text: impl Into<Text<'a>>) -> Self {
-        self.empty = text.into();
+        self.empty = Some(text.into());
         self
     }
 
@@ -225,7 +219,8 @@ impl<'a, S: AsRef<str>> ComboBox<'a, S> {
         s.seen = frame;
         let keys = if ui.is_enabled() { Keys::take(ui) } else { Keys::default() };
         let width = ui.available_width();
-        let field = ui.add(TextField::new(&*self.hint, &mut s.query).search().width(width));
+        let hint = self.hint.as_deref().unwrap_or(ui.ctx.theme.words.search);
+        let field = ui.add(TextField::new(hint, &mut s.query).search().width(width));
         ui.space(4.0);
         let found = find(self.options, &s.query);
         if fresh {
@@ -240,7 +235,8 @@ impl<'a, S: AsRef<str>> ComboBox<'a, S> {
         s.list.step(ui, keys.steps, found.len());
         let entered = found.get(s.list.active).copied().filter(|_| keys.enter);
         let chosen = if found.is_empty() {
-            say_empty(ui, &self.empty);
+            let empty = self.empty.as_deref().unwrap_or(ui.ctx.theme.words.nothing_found);
+            say_empty(ui, empty);
             None
         } else {
             s.list.show(ui, self.options, &found, now)

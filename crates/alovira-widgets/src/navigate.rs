@@ -161,8 +161,10 @@ pub(crate) fn pagination(ui: &mut Ui, page: &mut usize, count: usize) -> bool {
     };
     let back = now.checked_sub(1);
     let next = Some(now + 1).filter(|n| *n < count);
-    let ends = [(0, back, "Previous page", Icon::ChevronLeft)];
-    let ends = ends.into_iter().chain([(shown.len() + 1, next, "Next page", Icon::ChevronRight)]);
+    let words = ui.ctx.theme.words;
+    let ends = [(0, back, words.previous_page, Icon::ChevronLeft)];
+    let ends =
+        ends.into_iter().chain([(shown.len() + 1, next, words.next_page, Icon::ChevronRight)]);
     for (at, target, name, icon) in ends {
         let center = button(ui, at, target, name, false);
         let ink = if target.is_some() { ui.surface.text() } else { ui.surface.tertiary() };

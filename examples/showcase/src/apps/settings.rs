@@ -42,14 +42,17 @@ impl Settings {
     pub fn ui(&mut self, ui: &mut Ui) {
         over_wallpaper(ui, |ui| {
             ui.section("Account", |ui| {
-                let width = ((ui.available_width() - ui.spacing) * 0.5).min(260.0);
-                ui.row(|ui| {
-                    let name = TextField::new("Name", &mut self.name).icon(Icon::User);
-                    ui.add(name.width(width));
-                    let secret = TextField::new("Password", &mut self.password).password();
-                    ui.add(secret.icon(Icon::Lock).width(width));
+                ui.columns(&[Length::Fill(1.0), Length::Fill(1.0)], |ui, i| {
+                    if i == 0 {
+                        let name = TextField::new("Name", &mut self.name).icon(Icon::User);
+                        ui.add(name.width(ui.available_width()));
+                    } else {
+                        let secret = TextField::new("Password", &mut self.password).password();
+                        ui.add(secret.icon(Icon::Lock).width(ui.available_width()));
+                    }
                 });
-                ui.add(TextField::new("About you", &mut self.about).rows(3));
+                let about = TextField::new("About you", &mut self.about).rows(3);
+                ui.add(about.width(ui.available_width()));
             });
             ui.section("Connections", |ui| self.connections(ui));
             ui.section("Appearance", appearance);
@@ -105,6 +108,21 @@ fn appearance(ui: &mut Ui) {
     ui.setting("Everything is made of", |ui| {
         if ui.combo("Everything is made of", &mut made_of, &names) {
             ui.ctx.theme = ui.ctx.theme.clone().made_of(Finish::ALL[made_of].1);
+        }
+    });
+    ui.separator();
+    let mut roundness = ui.ctx.theme.roundness;
+    ui.setting("Roundness of corners", |ui| {
+        ui.add(Slider::new("Roundness of corners", &mut roundness, 0.0..=1.6).width(180.0))
+    });
+    ui.ctx.theme.roundness = roundness;
+    ui.separator();
+    let languages = [&Words::ENGLISH, &Words::THAI];
+    let now = ui.ctx.theme.words.close;
+    let mut language = languages.iter().position(|w| w.close == now).unwrap_or(0);
+    ui.setting("Language of the widgets", |ui| {
+        if ui.segmented(&mut language, &["English", "ไทย"]).changed {
+            ui.ctx.theme.words = languages[language];
         }
     });
     ui.separator();

@@ -86,10 +86,9 @@ pub(crate) fn show(ui: &mut Ui) {
     }
     let material = Material { shadow_radius: 22.0, blur: 6.0, ..ui.ctx.theme.thick };
     ui.layer(Order::Toast, key(), screen, Surface::glass(0.0), |ui| {
-        let shapes = pieces
-            .iter()
-            .map(|(r, ..)| (Outline::new(*r, Corners::Capsule), Color::TRANSPARENT))
-            .collect();
+        let theme = ui.ctx.theme.clone();
+        let outline = |r: Rect| Outline::new(r, theme.corners(Corners::Capsule, r.size()));
+        let shapes = pieces.iter().map(|(r, ..)| (outline(*r), Color::TRANSPARENT)).collect();
         let mut g = Glass::group(shapes, material);
         g.fuse = 5.0;
         let ink = ui.glass(key(), g, false).text();
@@ -97,7 +96,7 @@ pub(crate) fn show(ui: &mut Ui) {
             let ink = ink.fade(smoothstep(0.45, 0.95, *p));
             let left = r.center().x - (layout.size.x + space) * 0.5;
             let y = r.center().y;
-            let mut painter = ui.painter().inside(Outline::new(*r, Corners::Capsule));
+            let mut painter = ui.painter().inside(outline(*r));
             if let Some(i) = icon {
                 painter.icon(vec2(left + 9.0, y), 19.0, *i, ink);
             }

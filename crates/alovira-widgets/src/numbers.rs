@@ -435,11 +435,12 @@ pub(crate) fn stepper<T: Number>(
     let mut now = before.to_f64();
     ui.describe(|| AccessNode::new(id, Role::SpinButton, r.rect, name).number(now, lo, hi, 1.0));
 
-    let halves = [(-1.0, "Decrease", Icon::Minus), (1.0, "Increase", Icon::Plus)];
+    let words = ui.ctx.theme.words;
+    let halves = [(-1.0, words.decrease, Icon::Minus), (1.0, words.increase, Icon::Plus)];
     let pressed = halves.map(|(d, label, _)| {
         let x = if d < 0.0 { r.rect.min.x } else { r.rect.center().x };
         let half = rect(x, r.rect.min.y, 46.0, 32.0);
-        let part = ui.interact(id.with(label), half, Sense::Click);
+        let part = ui.interact(id.with(d > 0.0), half, Sense::Click);
         ui.focusable(&part);
         if part.hovered {
             ui.ctx.set_cursor(Cursor::Hand);
@@ -482,7 +483,8 @@ pub(crate) fn stepper<T: Number>(
         painter.icon(p.rect.center(), 16.0 * p.scale, icon, ink);
     }
     for (part, p) in pressed {
-        ui.focus_ring(part, p.rect.shrink(3.0), Corners::Capsule);
+        let corners = ui.ctx.theme.corners(Corners::Capsule, p.rect.size());
+        ui.focus_ring(part, p.rect.shrink(3.0), corners);
     }
     r
 }
@@ -582,10 +584,11 @@ impl<T: Number> Widget for DragValue<'_, T> {
         let shown = show(*self.value);
         let layout = ui.layout_text(&shown, &style, None);
         let (fill, ink) = (ui.surface.fill().fade(1.0 + 0.6 * p.hover), ui.surface.text());
+        let corners = ui.ctx.theme.corners(9.0, p.rect.size());
         let mut painter = ui.painter();
-        painter.fill(p.rect, 9.0, fill);
+        painter.fill(p.rect, corners, fill);
         painter.text_centered(p.rect, &layout, ink, p.scale);
-        ui.focus_ring(id, p.rect, 9.0);
+        ui.focus_ring(id, p.rect, corners);
         let v = self.value.to_f64();
         ui.describe(|| {
             AccessNode::new(id, Role::SpinButton, r.rect, self.name)

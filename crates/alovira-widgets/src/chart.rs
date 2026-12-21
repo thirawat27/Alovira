@@ -377,8 +377,8 @@ impl<'a> Chart<'a> {
         let place = keep_inside(place, screen.shrink(4.0));
         ui.layer(Order::Tooltip, id.with("tip"), screen, Surface::glass(dark), |ui| {
             let thick = ui.ctx.theme.thick;
-            let s =
-                ui.glass(id.with("tip glass"), glass(place, Corners::Smooth(13.0), thick), false);
+            let corners = ui.ctx.theme.corners(Corners::Smooth(13.0), place.size());
+            let s = ui.glass(id.with("tip glass"), glass(place, corners, thick), false);
             let mut at = place.min + vec2(12.0, 8.0);
             let mut painter = ui.painter();
             if let Some(t) = &title {

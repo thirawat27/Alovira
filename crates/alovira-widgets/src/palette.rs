@@ -104,7 +104,7 @@ fn find(items: &[PaletteItem], query: &str) -> Vec<usize> {
 #[must_use = "a command palette only appears with `show`"]
 pub struct CommandPalette<'a> {
     hint: Text<'a>,
-    empty: Text<'a>,
+    empty: Option<Text<'a>>,
     width: f32,
 }
 
@@ -123,12 +123,12 @@ impl<'a> CommandPalette<'a> {
 
     /// A palette whose field shows a hint. The hint is also its identity.
     pub fn new(hint: impl Into<Text<'a>>) -> Self {
-        Self { hint: hint.into(), empty: "Nothing found".into(), width: 540.0 }
+        Self { hint: hint.into(), empty: None, width: 540.0 }
     }
 
     /// What it says when nothing fits.
     pub fn empty(mut self, text: impl Into<Text<'a>>) -> Self {
-        self.empty = text.into();
+        self.empty = Some(text.into());
         self
     }
 
@@ -140,7 +140,8 @@ impl<'a> CommandPalette<'a> {
 
     fn say_empty(&self, ui: &mut Ui, size: Vec2) {
         let place = ui.allocate(size);
-        let text = ui.layout_text(&self.empty, &medium(ui.ctx.theme.body_size), None);
+        let empty = self.empty.as_deref().unwrap_or(ui.ctx.theme.words.nothing_found);
+        let text = ui.layout_text(empty, &medium(ui.ctx.theme.body_size), None);
         let ink = ui.surface.secondary();
         ui.painter().text_centered(place, &text, ink, 1.0);
     }
@@ -282,7 +283,8 @@ fn row(ui: &mut Ui, id: Id, item: &PaletteItem, selected: bool) -> alovira_core:
     let (y, mut x) = (r.rect.center().y, r.rect.min.x + 14.0);
     let end = r.rect.max.x - 14.0 - keys.size.x;
     if selected {
-        ui.painter().fill(r.rect, 14.0, s.fill().fade(1.4));
+        let corners = ui.ctx.theme.corners(14.0, r.rect.size());
+        ui.painter().fill(r.rect, corners, s.fill().fade(1.4));
         let mark =
             alovira_core::Rect::from_center_size(vec2(r.rect.min.x + 3.0, y), vec2(3.0, 18.0));
         ui.painter().fill(mark, alovira_core::Corners::Capsule, accent);
