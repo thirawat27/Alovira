@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/*", "examples/*"]
 
 [workspace.package]
-version = "0.2.1"
+version = "0.2.2"
 edition = "2024"
 rust-version = "1.90"
 license = "Apache-2.0"
@@ -11,9 +11,9 @@ authors = ["Thirawat27"]
 repository = "https://github.com/thirawat27/Alovira"
 
 [workspace.dependencies]
-alovira = { path = "crates/alovira", version = "0.2.1" }
+alovira = { path = "crates/alovira", version = "0.2.2" }
 image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
-alovira-core = { path = "crates/alovira-core", version = "0.2.1" }
+alovira-core = { path = "crates/alovira-core", version = "0.2.2" }
 bytemuck = { version = "1.25", features = ["derive"] }
 cosmic-text = "0.19"
 unicode-segmentation = "1"
@@ -26,9 +26,9 @@ winsafe = { version = "0.0.29", features = ["gdi"] }
 accesskit = "0.25"
 accesskit_winit = "0.34.3"
 arboard = { version = "3.7", default-features = false, features = ["wayland-data-control"] }
-alovira-wgpu = { path = "crates/alovira-wgpu", version = "0.2.1" }
-alovira-shell = { path = "crates/alovira-shell", version = "0.2.1" }
-alovira-widgets = { path = "crates/alovira-widgets", version = "0.2.1" }
+alovira-wgpu = { path = "crates/alovira-wgpu", version = "0.2.2" }
+alovira-shell = { path = "crates/alovira-shell", version = "0.2.2" }
+alovira-widgets = { path = "crates/alovira-widgets", version = "0.2.2" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

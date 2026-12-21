@@ -154,7 +154,7 @@ checksum = "57b212daf2e827b1ccdd778b7eb48ba433e58cb0e4f27b43cd6b7a608425a014"
 
 [[package]]
 name = "alovira"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "alovira-core",
  "alovira-shell",
@@ -165,7 +165,7 @@ dependencies = [
 
 [[package]]
 name = "alovira-core"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "cosmic-text",
  "unicode-segmentation",
@@ -174,7 +174,7 @@ dependencies = [
 
 [[package]]
 name = "alovira-shell"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "accesskit",
  "accesskit_winit",
@@ -189,7 +189,7 @@ dependencies = [
 
 [[package]]
 name = "alovira-wgpu"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "alovira-core",
  "bytemuck",
@@ -199,7 +199,7 @@ dependencies = [
 
 [[package]]
 name = "alovira-widgets"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "alovira-core",
  "unicode-segmentation",
@@ -2309,7 +2309,7 @@ checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
 
 [[package]]
 name = "showcase"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "alovira",
  "image",
