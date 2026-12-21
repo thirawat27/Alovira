@@ -2,7 +2,8 @@
 
 mod mark;
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
+use std::hash::Hasher;
 use std::ops::Range;
 use std::sync::{Arc, Weak};
 
@@ -14,6 +15,7 @@ use cosmic_text::{
 pub use self::mark::{Mark, Span};
 use crate::color::Color;
 use crate::geometry::{Rect, Vec2, rect, vec2};
+use crate::id::{IdHasher, IdMap};
 
 /// Thickness of letters.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -130,10 +132,12 @@ pub struct GlyphImage {
     pub data: Vec<u8>,
 }
 
+/// Characters that share a glyph. The bytes count from the start of the line, so lines that move
+/// keep their clusters.
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Cluster {
-    start: usize,
-    end: usize,
+    start: u32,
+    end: u32,
     x: f32,
     width: f32,
     rtl: bool,
@@ -150,12 +154,13 @@ pub struct TextLine {
     pub rect: Rect,
     /// Which of the glyphs of the layout are on this line.
     pub glyphs: Range<usize>,
-    clusters: Vec<Cluster>,
+    clusters: Arc<[Cluster]>,
 }
 
 impl TextLine {
     fn x_of(&self, index: usize) -> f32 {
-        for c in &self.clusters {
+        let index = index.saturating_sub(self.start) as u32;
+        for c in &*self.clusters {
             if index >= c.start && index < c.end {
                 // Characters that share a glyph divide its width.
                 let t = (index - c.start) as f32 / (c.end - c.start) as f32;
@@ -255,6 +260,7 @@ impl TextLayout {
     fn add_run(&mut self, run: &LayoutRun<'_>, base: usize, parts: &[Span]) {
         let mut clusters: Vec<Cluster> = Vec::with_capacity(run.glyphs.len());
         let first = self.glyphs.len();
+        self.glyphs.reserve(run.glyphs.len());
         for g in run.glyphs {
             self.glyphs.push(Glyph {
                 position: vec2(
@@ -268,7 +274,7 @@ impl TextLayout {
                 weight: g.font_weight,
                 flags: g.cache_key_flags,
             });
-            let (start, end) = (base + g.start, base + g.end);
+            let (start, end) = (g.start as u32, g.end as u32);
             match clusters.last_mut() {
                 // Marks above and below a letter belong to the same cluster.
                 Some(c) if c.start == start && c.end == end => {
@@ -282,15 +288,22 @@ impl TextLayout {
                 _ => {}
             }
         }
-        let start = clusters.iter().map(|c| c.start).min().unwrap_or(base);
-        let end = clusters.iter().map(|c| c.end).max().unwrap_or(base);
+        let start = clusters.iter().map(|c| c.start).min().unwrap_or(0);
+        let end = clusters.iter().map(|c| c.end).max().unwrap_or(0);
+        for c in &mut clusters {
+            (c.start, c.end) = (c.start - start, c.end - start);
+        }
         self.size = self.size.max(vec2(run.line_w, run.line_top + run.line_height));
+        if self.lines.is_empty() {
+            // Most texts have one line, and a list makes room for four on its own.
+            self.lines.reserve_exact(1);
+        }
         self.lines.push(TextLine {
-            start,
-            end,
+            start: base + start as usize,
+            end: base + end as usize,
             rect: rect(0.0, run.line_top, run.line_w, run.line_height),
             glyphs: first..self.glyphs.len(),
-            clusters,
+            clusters: clusters.into(),
         });
     }
 
@@ -301,13 +314,10 @@ impl TextLayout {
             let top = self.lines.last().map_or(0.0, |l| l.rect.max.y);
             let down = top - l.rect.min.y;
             let first = self.glyphs.len();
-            let glyphs = from.glyphs[l.glyphs.clone()].iter();
-            self.glyphs
-                .extend(glyphs.map(|g| Glyph { position: g.position + vec2(0.0, down), ..*g }));
-            let clusters = l.clusters.iter();
-            let clusters = clusters
-                .map(|c| Cluster { start: moved(c.start), end: moved(c.end), ..*c })
-                .collect();
+            self.glyphs.extend_from_slice(&from.glyphs[l.glyphs.clone()]);
+            if down != 0.0 {
+                self.glyphs[first..].iter_mut().for_each(|g| g.position.y += down);
+            }
             let area = rect(0.0, top, l.rect.width(), l.rect.height());
             self.size = self.size.max(area.max);
             self.lines.push(TextLine {
@@ -315,9 +325,16 @@ impl TextLayout {
                 end: moved(l.end),
                 rect: area,
                 glyphs: first..self.glyphs.len(),
-                clusters,
+                clusters: l.clusters.clone(),
             });
         }
+    }
+
+    /// About how many bytes it takes in memory.
+    fn bytes(&self) -> usize {
+        // Most glyphs have a cluster of their own.
+        let glyph = size_of::<Glyph>() + size_of::<Cluster>();
+        self.text.len() + self.glyphs.len() * glyph + self.lines.len() * size_of::<TextLine>() + 256
     }
 
     /// The text that was laid out.
@@ -365,13 +382,14 @@ impl TextLayout {
         let mut areas: Vec<Rect> = Vec::new();
         for line in &self.lines {
             let first = areas.len();
-            for c in &line.clusters {
-                let (s, e) = (c.start.max(from), c.end.min(to));
+            for c in &*line.clusters {
+                let (start, end) = (line.start + c.start as usize, line.start + c.end as usize);
+                let (s, e) = (start.max(from), end.min(to));
                 if s >= e {
                     continue;
                 }
-                let len = (c.end - c.start) as f32;
-                let (a, b) = ((s - c.start) as f32 / len, (e - c.start) as f32 / len);
+                let len = (end - start) as f32;
+                let (a, b) = ((s - start) as f32 / len, (e - start) as f32 / len);
                 let (a, b) = if c.rtl { (1.0 - b, 1.0 - a) } else { (a, b) };
                 let r =
                     rect(c.x + c.width * a, line.rect.min.y, c.width * (b - a), line.rect.height());
@@ -398,37 +416,63 @@ struct Long {
     width: Option<f32>,
 }
 
-#[derive(PartialEq, Eq, Hash)]
-struct LayoutKey {
-    text: String,
+/// What a layout was made with, besides its text and marks.
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct LayoutLook {
     size: u32,
     weight: Weight,
     monospace: bool,
     line_height: u32,
     max_lines: usize,
     width: Option<u32>,
-    marks: Vec<(usize, [u32; 11])>,
 }
 
-impl LayoutKey {
-    fn new(text: &str, parts: &[Span], style: &TextStyle, width: Option<f32>) -> Self {
+impl LayoutLook {
+    fn new(style: &TextStyle, width: Option<f32>) -> Self {
         Self {
-            text: text.to_owned(),
             size: style.size.to_bits(),
             weight: style.weight,
             monospace: style.monospace,
             line_height: style.line_height.to_bits(),
             max_lines: style.max_lines,
             width: width.map(f32::to_bits),
-            marks: parts.iter().map(|p| (p.range.end, p.mark.bits())).collect(),
         }
+    }
+
+    /// Where such a layout is in the cache.
+    fn key(&self, text: &str, parts: &[Span]) -> u64 {
+        let pair = |a: u32, b: u32| u64::from(a) << 32 | u64::from(b);
+        let mut h = IdHasher::default();
+        h.write_u64(pair(self.size, self.line_height));
+        h.write_u64(pair(self.weight.number().into(), self.monospace.into()));
+        h.write_u64(self.max_lines as u64);
+        h.write_u64(self.width.map_or(u64::MAX, u64::from));
+        h.write_u64(text.len() as u64);
+        h.write(text.as_bytes());
+        for p in parts {
+            h.write_u64(p.range.end as u64);
+            p.mark.bits().iter().for_each(|b| h.write_u64((*b).into()));
+        }
+        h.finish()
     }
 }
 
 struct Cached {
     layout: Arc<TextLayout>,
+    look: LayoutLook,
+    marks: Vec<(usize, [u32; 11])>,
     used: u64,
     time: f64,
+}
+
+impl Cached {
+    /// Whether it was made of this. Another text may have the same hash.
+    fn is_of(&self, text: &str, parts: &[Span], look: LayoutLook) -> bool {
+        self.look == look
+            && self.layout.text == text
+            && self.marks.len() == parts.len()
+            && self.marks.iter().zip(parts).all(|(m, p)| *m == (p.range.end, p.mark.bits()))
+    }
 }
 
 /// Finds fonts, shapes text and remembers the result.
@@ -441,7 +485,14 @@ pub struct TextEngine {
     /// Characters that no font has.
     hopeless: HashSet<char>,
     raster: SwashCache,
-    cache: HashMap<LayoutKey, Cached>,
+    /// Memory of the shaper, from one text to the next.
+    buffer: Option<Buffer>,
+    /// By the hash of what they were made of.
+    cache: IdMap<u64, Cached>,
+    /// Bytes of all layouts in the cache.
+    kept: usize,
+    /// Bytes at which layouts that nobody shows are dropped.
+    room: usize,
     /// The last one is the newest.
     long: Vec<Long>,
     /// Physical pixels per point.
@@ -468,6 +519,9 @@ impl TextEngine {
     } else {
         &["Inter", "Cantarell", "Ubuntu", "Roboto", "Noto Sans", "DejaVu Sans"]
     };
+    /// Bytes for layouts that nobody shows. This is some thousand short texts, which are enough to
+    /// go back and forth. Without a limit, a long table that scrolls fills the memory.
+    const ROOM: usize = 8 << 20;
     /// Most long texts that are watched for edits.
     const MOST_LONG: usize = 8;
     const MONO_FAMILIES: &[&str] = &[
@@ -622,7 +676,10 @@ impl TextEngine {
             others: fontdb::Database::new(),
             hopeless: HashSet::new(),
             raster: SwashCache::new(),
-            cache: HashMap::new(),
+            buffer: None,
+            cache: IdMap::default(),
+            kept: 0,
+            room: Self::ROOM,
             long: Vec::new(),
             family: None,
             mono_family: None,
@@ -670,7 +727,8 @@ impl TextEngine {
         self.forget_layouts();
     }
 
-    /// Keeps unused layouts for this many frames and seconds, whichever is longer.
+    /// Keeps unused layouts for this many frames and seconds, whichever is longer. When they need
+    /// much memory, the oldest go earlier.
     pub fn set_retention(&mut self, frames: u64, seconds: f64) {
         self.retention = (frames, seconds);
     }
@@ -686,13 +744,42 @@ impl TextEngine {
         self.now = now;
         if self.frame.is_multiple_of(64) {
             let (frame, (frames, seconds)) = (self.frame, self.retention);
-            self.cache.retain(|_, c| frame - c.used <= frames || now - c.time <= seconds);
+            self.keep(|c| frame - c.used <= frames || now - c.time <= seconds);
         }
+        if self.kept > self.room {
+            self.drop_oldest();
+        }
+    }
+
+    fn keep(&mut self, wanted: impl Fn(&Cached) -> bool) {
+        self.cache.retain(|_, c| wanted(c));
+        self.kept = self.cache.values().map(|c| c.layout.bytes()).sum();
+    }
+
+    /// Drops layouts until those that nobody shows need half of their room.
+    fn drop_oldest(&mut self) {
+        // What the last frame has shown stays, however much it is.
+        let last = self.frame - 1;
+        let unused = self.cache.values().filter(|c| c.used < last);
+        let mut unused: Vec<_> = unused.map(|c| (c.used, c.layout.bytes())).collect();
+        unused.sort_unstable_by(|a, b| b.cmp(a));
+        let mut left = Self::ROOM / 2;
+        let too_much = unused.iter().find(|(_, bytes)| {
+            let fits = *bytes <= left;
+            left = left.saturating_sub(*bytes);
+            !fits
+        });
+        if let Some(&(oldest, _)) = too_much {
+            self.keep(|c| c.used > oldest);
+        }
+        let shown = self.cache.values().filter(|c| c.used >= last);
+        self.room = shown.map(|c| c.layout.bytes()).sum::<usize>() + Self::ROOM;
     }
 
     fn forget_layouts(&mut self) {
         self.cache.clear();
         self.long.clear();
+        (self.kept, self.room) = (0, Self::ROOM);
     }
 
     /// Number of remembered layouts.
@@ -716,8 +803,9 @@ impl TextEngine {
     ) -> Arc<TextLayout> {
         let width = width.filter(|w| w.is_finite()).map(|w| w.max(1.0));
         let parts = mark::parts(text, spans);
-        let key = LayoutKey::new(text, &parts, style, width);
-        if let Some(c) = self.cache.get_mut(&key) {
+        let look = LayoutLook::new(style, width);
+        let key = look.key(text, &parts);
+        if let Some(c) = self.cache.get_mut(&key).filter(|c| c.is_of(text, &parts, look)) {
             (c.used, c.time) = (self.frame, self.now);
             return c.layout.clone();
         }
@@ -735,8 +823,13 @@ impl TextEngine {
             }
             self.long.push(Long { layout: Arc::downgrade(&layout), style: *style, width });
         }
-        let cached = Cached { layout: layout.clone(), used: self.frame, time: self.now };
-        self.cache.insert(key, cached);
+        self.kept += layout.bytes();
+        let marks = parts.iter().map(|p| (p.range.end, p.mark.bits())).collect();
+        let (used, time) = (self.frame, self.now);
+        let cached = Cached { layout: layout.clone(), look, marks, used, time };
+        if let Some(old) = self.cache.insert(key, cached) {
+            self.kept = self.kept.saturating_sub(old.layout.bytes());
+        }
         layout
     }
 
@@ -781,9 +874,11 @@ impl TextEngine {
             out.add_lines(&old, last..old.lines.len(), |i| i - old_end + end);
         }
 
-        let key = LayoutKey::new(&old.text, &[], style, width);
-        if self.cache.get(&key).is_some_and(|c| c.used != self.frame) {
+        let key = LayoutLook::new(style, width).key(&old.text, &[]);
+        let unused = |c: &Cached| Arc::ptr_eq(&c.layout, &old) && c.used != self.frame;
+        if self.cache.get(&key).is_some_and(unused) {
             self.cache.remove(&key);
+            self.kept = self.kept.saturating_sub(old.bytes());
             self.long.remove(at);
         }
         Some(out)
@@ -854,6 +949,8 @@ impl TextEngine {
         for run in buffer.layout_runs() {
             out.add_run(&run, starts[run.line_i], parts);
         }
+        // Long texts are rare, and would keep much memory.
+        self.buffer = (text.len() < 1024).then_some(buffer);
         // Text that is empty or ends in a line break still has a line for the caret.
         let ends_open =
             text.ends_with('\n') && out.lines.last().is_none_or(|l| l.start < text.len());
@@ -862,7 +959,13 @@ impl TextEngine {
             let end = text.len();
             let area = rect(0.0, y, 0.0, row);
             let glyphs = out.glyphs.len()..out.glyphs.len();
-            out.lines.push(TextLine { start: end, end, rect: area, glyphs, clusters: Vec::new() });
+            out.lines.push(TextLine {
+                start: end,
+                end,
+                rect: area,
+                glyphs,
+                clusters: Arc::default(),
+            });
             out.size.y = y + row;
         }
         out.decorate(parts, size);
@@ -907,12 +1010,13 @@ impl TextEngine {
             (&text[p.range.clone()], a)
         });
         let marked: Vec<_> = marked.collect();
-        let mut buffer = Buffer::new(&mut self.fonts, metrics);
+        let mut buffer = self.buffer.take().unwrap_or_else(|| Buffer::new_empty(metrics));
+        buffer.set_metrics(metrics);
         buffer.set_wrap(if width.is_some() { Wrap::WordOrGlyph } else { Wrap::None });
-        if style.max_lines > 0 {
-            let limit = EllipsizeHeightLimit::Lines(style.max_lines);
-            buffer.set_ellipsize(Ellipsize::End(limit));
-        }
+        buffer.set_ellipsize(match style.max_lines {
+            0 => Ellipsize::None,
+            n => Ellipsize::End(EllipsizeHeightLimit::Lines(n)),
+        });
         buffer.set_size(width, None);
         if marked.is_empty() {
             buffer.set_text(text, &attrs, Shaping::Advanced, None);
@@ -1123,6 +1227,59 @@ mod tests {
         let other = text.replacen('x', "y", 1);
         let both = [t.layout(&text, &BODY, Some(200.0)), t.layout(&other, &BODY, Some(200.0))];
         assert!(Arc::ptr_eq(&both[0], &t.layout(&text, &BODY, Some(200.0))));
+    }
+
+    /// What a long table leaves behind when it scrolls has a limit, and what is shown has none.
+    #[test]
+    fn unused_layouts_do_not_fill_the_memory() {
+        let mut t = TextEngine::new();
+        let shown: Vec<String> = (0..50).map(|i| format!("{i} is shown all the time")).collect();
+        let mut before = Vec::new();
+        for frame in 0..400 {
+            // Little time passes, so nothing is too old.
+            t.begin_frame(f64::from(frame) * 0.001, 1.0);
+            let all: Vec<_> = shown.iter().map(|s| t.layout(s, &BODY, None)).collect();
+            if frame > 0 {
+                assert!(all.iter().zip(&before).all(|(a, b)| Arc::ptr_eq(a, b)), "frame {frame}");
+            }
+            before = all;
+            for i in 0..100 {
+                t.layout(&format!("Row {} of a very long table", frame * 100 + i), &BODY, None);
+            }
+            let bytes: usize = t.cache.values().map(|c| c.layout.bytes()).sum();
+            assert_eq!(bytes, t.kept);
+            assert!(bytes < 2 * TextEngine::ROOM, "{bytes} bytes in frame {frame}");
+        }
+        // The newest are still there.
+        let count = t.cached_layouts();
+        assert!((1000..39_000).contains(&count), "{count}");
+        t.layout(&format!("Row {} of a very long table", 399 * 100), &BODY, None);
+        assert_eq!(t.cached_layouts(), count);
+        // More than the room for unused ones, all shown together, stays.
+        let many: Vec<String> =
+            (0..60).map(|i| format!("{i} {}", "long text ".repeat(300))).collect();
+        for frame in 400..404 {
+            t.begin_frame(f64::from(frame) * 0.001, 1.0);
+            let all: Vec<_> = many.iter().map(|s| t.layout(s, &BODY, None)).collect();
+            if frame > 400 {
+                assert!(all.iter().zip(&before).all(|(a, b)| Arc::ptr_eq(a, b)));
+            }
+            before = all;
+        }
+        assert!(t.kept > TextEngine::ROOM);
+    }
+
+    /// Two texts at the same place in the cache are not taken for each other.
+    #[test]
+    fn a_layout_is_not_taken_for_another() {
+        let mut t = TextEngine::new();
+        t.layout("one", &BODY, None);
+        let one = t.cache.drain().next().unwrap().1;
+        let key = LayoutLook::new(&BODY, None).key("another", &[]);
+        t.cache.insert(key, one);
+        assert_eq!(t.layout("another", &BODY, None).text(), "another");
+        let bytes = t.layout("another", &BODY, None).bytes();
+        assert_eq!(t.kept, bytes);
     }
 
     #[test]

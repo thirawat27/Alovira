@@ -19,6 +19,10 @@ Changed:
 - Code that lists every `GridEvent` in a `match` needs an arm for `GridEvent::Turned`.
 - On Windows a program gives back the memory that only its start needed, once it rests a few seconds
   after its first picture, and again whenever none of its windows can be seen.
+- Large programs need less memory. Texts that nobody shows any more have a limit, so a long table
+  no longer fills the memory while it scrolls, and the history of a text field only keeps what an
+  edit has changed, not the whole text.
+- Typing into a long text, new texts and texts that stay the same take less time.
 
 Fixed:
 

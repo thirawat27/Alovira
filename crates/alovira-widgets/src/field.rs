@@ -185,8 +185,12 @@ impl<'a> TextField<'a> {
         }
     }
 
-    fn shown(&self) -> String {
-        if self.password { self.text.chars().map(|_| BULLET).collect() } else { self.text.clone() }
+    fn shown(&self) -> Cow<'_, str> {
+        if self.password {
+            self.text.chars().map(|_| BULLET).collect()
+        } else {
+            self.text.as_str().into()
+        }
     }
 
     /// Keys that edit or leave the field. Returns whether one was pressed.
@@ -351,7 +355,7 @@ impl<'a> TextField<'a> {
         let caret = if composition.is_empty() {
             self.to_shown(s.editor.caret)
         } else {
-            shown.replace_range(chosen.clone(), composition);
+            shown.to_mut().replace_range(chosen.clone(), composition);
             composed = chosen.start..chosen.start + composition.len();
             if !marks.is_empty() {
                 marks = Cow::Owned(s.editor.marks_with(&shown, &chosen, composition.len()));
