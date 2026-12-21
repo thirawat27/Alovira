@@ -6,7 +6,7 @@ use std::io::Write;
 use std::path::Path;
 use std::process::{Child, Command, Stdio};
 
-use alovira::input::{Event, Key, Modifiers};
+use alovira::input::{Event, Key, Modifiers, Touch};
 use alovira::prelude::*;
 
 use crate::capture::{FRAME, Result, Studio};
@@ -34,7 +34,7 @@ const fn scene(
     Scene { name, view, scale, width, play }
 }
 
-const SCENES: [Scene; 9] = [
+const SCENES: [Scene; 24] = [
     scene("tour", (0.0, 0.0, SIZE.x, SIZE.y), (1.5, 960), tour),
     scene("records", (0.0, 0.0, SIZE.x, SIZE.y), (1.5, 960), records),
     scene("dock", (240.0, 690.0, 700.0, 110.0), (2.0, 800), dock),
@@ -44,6 +44,21 @@ const SCENES: [Scene; 9] = [
     scene("board", (16.0, 440.0, 1148.0, 260.0), (1.5, 960), board),
     scene("windows", (0.0, 0.0, SIZE.x, SIZE.y), (1.5, 800), windows),
     scene("materials", (0.0, 0.0, SIZE.x, SIZE.y), (1.5, 800), materials),
+    scene("weather", (0.0, 0.0, SIZE.x, SIZE.y), (1.5, 800), weather),
+    scene("glass", (0.0, 0.0, SIZE.x, SIZE.y), (1.5, 800), glass),
+    scene("photos", (0.0, 0.0, SIZE.x, SIZE.y), (1.5, 800), photos),
+    scene("settings", (0.0, 0.0, SIZE.x, SIZE.y), (1.5, 800), settings),
+    scene("nursery", (0.0, 0.0, SIZE.x, SIZE.y), (1.5, 800), nursery),
+    scene("messages", (0.0, 0.0, SIZE.x, SIZE.y), (1.5, 800), messages),
+    scene("table", (240.0, 120.0, 924.0, 380.0), (1.5, 800), table),
+    scene("form", (16.0, 120.0, 1148.0, 420.0), (1.5, 800), form),
+    scene("status", (16.0, 120.0, 1148.0, 490.0), (1.5, 800), status),
+    scene("writing", (36.0, 470.0, 640.0, 236.0), (2.0, 800), writing),
+    scene("panes", (16.0, 120.0, 1148.0, 590.0), (1.5, 800), panes),
+    scene("inspector", (0.0, 120.0, SIZE.x, 680.0), (1.5, 960), inspector),
+    scene("dates", (16.0, 190.0, 620.0, 480.0), (1.5, 800), dates),
+    scene("guide", (240.0, 130.0, 700.0, 570.0), (1.5, 800), guide),
+    scene("touch", (0.0, 0.0, SIZE.x, SIZE.y), (1.5, 800), touch),
 ];
 
 /// Films all scenes, or only the one with this name.
@@ -57,7 +72,8 @@ pub fn run(folder: &Path, only: Option<&str>) -> Result {
     for scene in SCENES.iter().filter(chosen) {
         let size = SIZE * scene.scale;
         let studio = Studio::new((size.x as u32, size.y as u32, scene.scale), folder)?;
-        let mut camera = Camera { studio, at: SIZE * 0.5, down: false, film: None, frames: 0 };
+        let mut camera =
+            Camera { studio, at: SIZE * 0.5, down: false, finger: false, film: None, frames: 0 };
         (scene.play)(&mut camera).map_err(|e| format!("{}: {e}", scene.name))?;
         let Camera { film, frames, .. } = camera;
         if let Some(film) = film {
@@ -96,9 +112,14 @@ impl Film {
         Ok(Self { ffmpeg, view, scale: scene.scale })
     }
 
-    fn add(&mut self, mut p: alovira::Picture, pointer: Vec2, down: bool) -> Result {
+    fn add(&mut self, mut p: alovira::Picture, c: (Vec2, bool, bool)) -> Result {
         let width = p.width as usize;
-        draw_pointer(&mut p.rgba, width, pointer * self.scale, self.scale, down);
+        let (at, down, finger) = (c.0 * self.scale, c.1, c.2);
+        if !finger {
+            draw_pointer(&mut p.rgba, width, at, self.scale, down);
+        } else if down {
+            draw_finger(&mut p.rgba, width, at, self.scale);
+        }
         let [x, y, w, h] = self.view;
         let pixels = self.ffmpeg.stdin.as_mut().ok_or("ffmpeg takes no pictures")?;
         for row in p.rgba.chunks_exact(width * 4).skip(y).take(h) {
@@ -157,11 +178,31 @@ fn draw_pointer(rgba: &mut [u8], width: usize, tip: Vec2, scale: f32, down: bool
     }
 }
 
+/// Draws a round spot where a finger touches the screen.
+fn draw_finger(rgba: &mut [u8], width: usize, at: Vec2, scale: f32) {
+    let radius = 17.0 * scale;
+    for (i, pixel) in rgba.as_chunks_mut::<4>().0.iter_mut().enumerate() {
+        let p = vec2((i % width) as f32 + 0.5, (i / width) as f32 + 0.5);
+        let d = (p - at).length() - radius;
+        if d > 1.0 {
+            continue;
+        }
+        let edge = (0.5 - d).clamp(0.0, 1.0) * (d + 2.0 * scale).clamp(0.0, 1.0);
+        let fill = 0.35 * (0.5 - d).clamp(0.0, 1.0);
+        for c in &mut pixel[..3] {
+            let filled = f32::from(*c) * (1.0 - fill) + 128.0 * fill;
+            *c = (filled + (255.0 - filled) * edge * 0.9).round() as u8;
+        }
+    }
+}
+
 /// Plays a person in front of the showcase, and films it.
 struct Camera<'a> {
     studio: Studio<'a>,
     at: Vec2,
     down: bool,
+    /// A finger on the screen takes the place of the mouse.
+    finger: bool,
     film: Option<Film>,
     frames: usize,
 }
@@ -184,7 +225,7 @@ impl Camera<'_> {
         self.frames += 1;
         let picture = self.studio.h.picture();
         let Some(film) = &mut self.film else { return Ok(()) };
-        film.add(picture, self.at, self.down)
+        film.add(picture, (self.at, self.down, self.finger))
     }
 
     fn wait(&mut self, seconds: f64) -> Result {
@@ -201,26 +242,56 @@ impl Camera<'_> {
             let k = t * t * t * (t * (6.0 * t - 15.0) + 10.0);
             let side = vec2(-way.y, way.x) * (bow * (std::f32::consts::PI * k).sin());
             self.at = from + way * k + side;
-            self.step([Event::PointerMoved(self.at)])?;
+            self.moved()?;
         }
         Ok(())
     }
 
+    fn moved(&mut self) -> Result {
+        match (self.finger, self.down) {
+            (false, _) => self.step([Event::PointerMoved(self.at)]),
+            (true, true) => self.step([Event::Touch(Touch::Moved, self.at)]),
+            // A finger in the air is not noticed.
+            (true, false) => self.step([]),
+        }
+    }
+
+    /// Throws what is below the finger, which is still fast when it lets go.
+    fn throw(&mut self, from: Vec2, way: Vec2) -> Result {
+        self.glide(from, 0.4)?;
+        self.down = true;
+        self.step([Event::Touch(Touch::Down, from)])?;
+        for i in 1..=16 {
+            let t = i as f32 / 16.0;
+            self.at = from + way * (t * t);
+            self.moved()?;
+        }
+        self.release()
+    }
+
     fn press(&mut self) -> Result {
         self.down = true;
-        self.step([Event::PointerDown])?;
+        let finger = Event::Touch(Touch::Down, self.at);
+        self.step([if self.finger { finger } else { Event::PointerDown }])?;
         self.wait(0.12)
     }
 
     fn release(&mut self) -> Result {
         self.down = false;
-        self.step([Event::PointerUp])
+        let finger = Event::Touch(Touch::Up, self.at);
+        self.step([if self.finger { finger } else { Event::PointerUp }])
     }
 
     fn click(&mut self, at: Vec2) -> Result {
         let far = (at - self.at).length();
         self.glide(at, f64::from(0.3 + far / 1600.0))?;
         self.wait(0.08)?;
+        self.press()?;
+        self.release()
+    }
+
+    fn double_click(&mut self, at: Vec2) -> Result {
+        self.click(at)?;
         self.press()?;
         self.release()
     }
@@ -256,11 +327,16 @@ impl Camera<'_> {
         self.step([Event::Key(key)])
     }
 
+    /// Presses a letter while Ctrl or Command is held.
+    fn shortcut(&mut self, key: char) -> Result {
+        let held = Modifiers { ctrl: true, command: true, ..Modifiers::default() };
+        self.step([Event::Modifiers(held), Event::Key(Key::Char(key))])?;
+        self.step([Event::Modifiers(Modifiers::default())])
+    }
+
     /// Opens the commands from the keyboard and runs one.
     fn command(&mut self, words: &str) -> Result {
-        let held = Modifiers { ctrl: true, command: true, ..Modifiers::default() };
-        self.step([Event::Modifiers(held), Event::Key(Key::Char('k'))])?;
-        self.step([Event::Modifiers(Modifiers::default())])?;
+        self.shortcut('k')?;
         self.wait(0.45)?;
         self.type_text(words)?;
         self.wait(0.45)?;
@@ -438,4 +514,234 @@ fn tour(c: &mut Camera) -> Result {
     c.wait(0.5)?;
     c.drag(wide, vec2(480.0, 220.0), 0.8)?;
     c.wait(1.2)
+}
+
+fn weather(c: &mut Camera) -> Result {
+    c.begin("weather", "Weather", (3, 2), vec2(640.0, 420.0))?;
+    c.click_on("Copenhagen")?;
+    c.wait(0.8)?;
+    c.click_on("Add")?;
+    c.wait(0.6)?;
+    c.click_on("Kyoto")?;
+    c.wait(0.5)?;
+    c.key(Key::Escape)?;
+    c.wait(0.7)?;
+    c.click_on("°F")?;
+    c.wait(0.7)?;
+    c.glide(vec2(640.0, 420.0), 0.6)?;
+    c.wait(0.4)
+}
+
+fn glass(c: &mut Camera) -> Result {
+    c.begin("glass", "Glass", (0, 1), vec2(560.0, 560.0))?;
+    c.drag(vec2(277.0, 257.0), vec2(440.0, 400.0), 0.8)?;
+    c.wait(0.3)?;
+    for name in ["Refraction", "Magnify"] {
+        c.drag(c.on_slider(name, 0.35)?, c.on_slider(name, 0.95)?, 0.9)?;
+        c.wait(0.4)?;
+    }
+    c.click_on("Lens")?;
+    c.wait(0.9)?;
+    c.click_on("Thick")?;
+    c.wait(0.9)
+}
+
+fn photos(c: &mut Camera) -> Result {
+    c.begin("photos", "Photos", (4, 2), vec2(700.0, 560.0))?;
+    // Pictures in the strip, 86 points from one to the next.
+    for i in [5.0, 6.0] {
+        c.click(vec2(78.0 + 86.0 * i, 658.0))?;
+        c.wait(0.6)?;
+    }
+    c.click(vec2(189.0, 260.0))?;
+    c.wait(0.4)?;
+    c.drag(c.on_slider("Strength", 0.35)?, c.on_slider("Strength", 0.0)?, 0.7)?;
+    c.wait(0.2)?;
+    c.drag(c.on_slider("Light", 0.5)?, c.on_slider("Light", 0.7)?, 0.6)?;
+    c.click_on("Next")?;
+    c.wait(0.7)?;
+    c.glide(vec2(700.0, 560.0), 0.5)?;
+    c.wait(0.4)
+}
+
+fn settings(c: &mut Camera) -> Result {
+    c.begin("settings", "Settings", (2, 1), vec2(760.0, 420.0))?;
+    c.click_on("Airplane Mode")?;
+    c.wait(0.7)?;
+    c.click_on("Airplane Mode")?;
+    c.wait(0.4)?;
+    c.drag(c.on_slider("Volume", 0.6)?, c.on_slider("Volume", 0.95)?, 0.7)?;
+    c.wait(0.3)?;
+    c.click_on("Accent color")?;
+    c.wait(0.9)?;
+    c.key(Key::Escape)?;
+    c.wait(0.4)?;
+    c.command("dark")?;
+    c.wait(1.2)
+}
+
+fn nursery(c: &mut Camera) -> Result {
+    c.begin("nursery", "Nursery", (4, 1), vec2(700.0, 560.0))?;
+    c.click_on("Price")?;
+    c.wait(0.7)?;
+    c.click_on("Garden")?;
+    c.wait(0.8)?;
+    c.click_on("Order")?;
+    c.wait(0.5)?;
+    c.click_on("Continue")?;
+    c.wait(0.7)?;
+    c.click_on("Desk")?;
+    c.wait(0.5)?;
+    let to = c.studio.place("Greenhouse")?.center() + vec2(40.0, 210.0);
+    c.drag(c.studio.find("Sales")?, to, 1.0)?;
+    c.wait(0.9)?;
+    c.click_on("Guide")?;
+    c.wait(1.0)
+}
+
+fn messages(c: &mut Camera) -> Result {
+    c.begin("messages", "Messages", (1, 1), vec2(700.0, 420.0))?;
+    c.click_on("Message")?;
+    c.type_text("The map is on its way")?;
+    c.wait(0.2)?;
+    c.key(Key::Enter)?;
+    c.wait(2.2)?;
+    c.glide(vec2(700.0, 420.0), 0.6)?;
+    c.wait(0.4)
+}
+
+/// Films a view of the shop for plants from close by.
+fn shop(c: &mut Camera, name: &str, view: usize, look: usize, at: Vec2) -> Result {
+    c.studio.app.nursery.view = view;
+    c.begin(name, "Nursery", (4, look), at)
+}
+
+fn table(c: &mut Camera) -> Result {
+    shop(c, "table", 0, 1, vec2(700.0, 440.0))?;
+    for _ in 0..2 {
+        c.click_on("Price")?;
+        c.wait(0.6)?;
+    }
+    // The name in the second row.
+    c.double_click(vec2(300.0, 266.0))?;
+    c.wait(0.3)?;
+    c.shortcut('a')?;
+    c.type_text("Peony, white")?;
+    c.wait(0.2)?;
+    c.key(Key::Enter)?;
+    c.wait(0.5)?;
+    for key in [Key::Right, Key::Right, Key::Down, Key::Down] {
+        c.key(key)?;
+        c.wait(0.25)?;
+    }
+    c.wait(0.6)
+}
+
+fn form(c: &mut Camera) -> Result {
+    shop(c, "form", 1, 1, vec2(560.0, 440.0))?;
+    c.click_on("Where to")?;
+    c.wait(0.4)?;
+    c.type_text("chi")?;
+    c.wait(0.5)?;
+    c.key(Key::Enter)?;
+    c.wait(0.3)?;
+    c.click_on("Such as in the evening")?;
+    c.type_text("in the e")?;
+    c.wait(0.6)?;
+    c.key(Key::Enter)?;
+    c.wait(0.3)?;
+    c.drag(vec2(922.0, 240.0), vec2(1040.0, 240.0), 0.7)?;
+    c.click_on("Add a wish")?;
+    c.type_text("Tall")?;
+    c.key(Key::Enter)?;
+    c.wait(0.4)?;
+    // The last star.
+    c.click(vec2(727.0, 368.0))?;
+    c.wait(0.8)
+}
+
+fn status(c: &mut Camera) -> Result {
+    shop(c, "status", 2, 1, vec2(760.0, 520.0))?;
+    c.click(vec2(1115.0, 164.0))?;
+    c.wait(0.7)?;
+    for name in ["On sale", "Likes shade", "In stock"] {
+        c.click_on(name)?;
+        c.wait(0.3)?;
+    }
+    c.glide(vec2(760.0, 520.0), 0.6)?;
+    c.wait(0.8)
+}
+
+fn writing(c: &mut Camera) -> Result {
+    shop(c, "writing", 3, 1, vec2(420.0, 640.0))?;
+    c.drag(vec2(64.0, 591.0), vec2(118.0, 591.0), 0.6)?;
+    c.wait(0.3)?;
+    // The buttons for bold and code.
+    c.click(vec2(74.0, 534.0))?;
+    c.wait(0.5)?;
+    c.click(vec2(300.0, 572.0))?;
+    c.key(Key::Enter)?;
+    c.type_text("Feed: ")?;
+    c.click(vec2(206.0, 534.0))?;
+    c.type_text("2 ml per litre")?;
+    c.wait(0.4)?;
+    c.glide(vec2(420.0, 640.0), 0.5)?;
+    c.wait(0.8)
+}
+
+fn panes(c: &mut Camera) -> Result {
+    shop(c, "panes", 3, 1, vec2(620.0, 420.0))?;
+    let to = c.studio.place("Greenhouse")?.center() + vec2(40.0, 210.0);
+    c.drag(c.studio.find("Sales")?, to, 1.0)?;
+    c.wait(0.8)?;
+    // The name of the pane, not of the field in it.
+    c.drag(vec2(74.0, 492.0), c.studio.find("Orders")? + vec2(60.0, 0.0), 1.0)?;
+    c.wait(1.0)
+}
+
+fn inspector(c: &mut Camera) -> Result {
+    c.studio.h.ctx.set_inspecting(true);
+    shop(c, "inspector", 0, 2, vec2(560.0, 300.0))?;
+    for name in ["Calathea", "Kind", "Garden"] {
+        c.glide(c.studio.find(name)?, 0.8)?;
+        c.wait(0.8)?;
+    }
+    c.glide(vec2(560.0, 300.0), 0.6)?;
+    c.wait(0.5)
+}
+
+fn dates(c: &mut Camera) -> Result {
+    shop(c, "dates", 1, 1, vec2(420.0, 560.0))?;
+    c.click_on("Days that suit you")?;
+    c.wait(0.7)?;
+    // The first and the last day, a Tuesday and the Saturday after it.
+    for day in [vec2(108.0, 524.0), vec2(264.0, 524.0)] {
+        c.click(day)?;
+        c.wait(0.5)?;
+    }
+    c.glide(vec2(420.0, 560.0), 0.6)?;
+    c.wait(1.0)
+}
+
+fn guide(c: &mut Camera) -> Result {
+    c.finger = true;
+    shop(c, "guide", 4, 1, vec2(590.0, 580.0))?;
+    for way in [-190.0, -170.0, 240.0] {
+        c.throw(vec2(760.0, if way < 0.0 { 580.0 } else { 300.0 }), vec2(0.0, way))?;
+        c.wait(1.3)?;
+    }
+    Ok(())
+}
+
+fn touch(c: &mut Camera) -> Result {
+    c.finger = true;
+    c.begin("touch", "Music", (0, 1), vec2(900.0, 560.0))?;
+    c.throw(vec2(900.0, 560.0), vec2(-260.0, 0.0))?;
+    c.wait(1.2)?;
+    c.throw(vec2(400.0, 560.0), vec2(200.0, 0.0))?;
+    c.wait(1.2)?;
+    c.click(vec2(500.0, 560.0))?;
+    c.wait(1.2)?;
+    c.drag(c.on_slider("Position", 0.0)?, c.on_slider("Position", 0.6)?, 0.8)?;
+    c.wait(0.8)
 }

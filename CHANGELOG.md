@@ -35,6 +35,7 @@ Added:
   their own.
 - The showcase has a new page, Nursery, with all of these.
 - The examples `table`, `form`, `dock` and `desktop`, and `CONTRIBUTING.md`.
+- Every crate has a README of its own, and the README shows what is new in motion.
 
 Changed:
 

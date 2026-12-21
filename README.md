@@ -51,6 +51,15 @@ And its parts from close by:
 | ![A slider and a switch change a picture](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/motion/controls.webp) | ![Glass drops bend what lies behind them](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/motion/drops.webp) |
 | ![A note is moved, resized, written and folded](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/motion/windows.webp) | ![The whole window changes its material](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/motion/materials.webp) |
 
+Tables, forms and tools for work:
+
+| | |
+|---|---|
+| ![A table is sorted, and a name in it is written anew](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/motion/table.webp) | ![A form that finds places and suggests words](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/motion/form.webp) |
+| ![Words turn bold, and a line of code is added](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/motion/writing.webp) | ![Panes are dragged to other places](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/motion/panes.webp) |
+| ![A banner is closed and filters are chosen](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/motion/status.webp) | ![The inspector tells what the pointer is on](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/motion/inspector.webp) |
+| ![A finger throws a page made with Markdown](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/motion/guide.webp) | ![The first and the last day are chosen in a calendar](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/motion/dates.webp) |
+
 Cards that move between lists, and a timer that opens from a bubble:
 
 ![Dragging cards on a board](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/motion/board.webp)
@@ -863,6 +872,8 @@ fn shortcuts(ui: &mut Ui, saved: &mut bool) {
 
 ## Touch
 
+![A finger throws a shelf of records, taps one and pulls a slider](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/motion/touch.webp)
+
 A finger clicks and drags like the mouse. It also scrolls, and what it throws glides on until it
 comes to rest or is tapped. Resting on something for half a second opens its context menu, or lifts
 it when it can be dragged. Sliders and switches keep the finger that lands on them.
@@ -1075,8 +1086,9 @@ cargo run --release -p showcase
 
 | | |
 |---|---|
-| ![Weather](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/pictures/weather.png) | ![Glass studio](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/pictures/glass.png) |
-| ![Photos](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/pictures/photos.png) | ![Settings](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/pictures/settings.png) |
+| ![Another city, one more on the list, and Fahrenheit](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/motion/weather.webp) | ![Glass that bends more, magnifies and turns thick](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/motion/glass.webp) |
+| ![Pictures get a tint and more light](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/motion/photos.webp) | ![Switches, a color, and everything turns dark](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/motion/settings.webp) |
+| ![A large table, an order, panes to arrange and a guide](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/motion/nursery.webp) | ![A message is sent and answered](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/motion/messages.webp) |
 
 Drop a picture on the window to use it as the wallpaper. This saves pictures of every page
 without opening a window:
@@ -1118,10 +1130,10 @@ them as well.
 | Crate | |
 |---|---|
 | `alovira` | Everything below, and what programs depend on |
-| `alovira-core` | Layout, input, text, motion and the list of things to draw |
-| `alovira-widgets` | The widgets |
-| `alovira-wgpu` | Draws the list on the graphics card |
-| `alovira-shell` | Opens the window, draws into the one of another program, or runs without one |
+| [`alovira-core`](https://github.com/thirawat27/Alovira/tree/main/crates/alovira-core) | Layout, input, text, motion and the list of things to draw |
+| [`alovira-widgets`](https://github.com/thirawat27/Alovira/tree/main/crates/alovira-widgets) | The widgets |
+| [`alovira-wgpu`](https://github.com/thirawat27/Alovira/tree/main/crates/alovira-wgpu) | Draws the list on the graphics card |
+| [`alovira-shell`](https://github.com/thirawat27/Alovira/tree/main/crates/alovira-shell) | Opens the window, draws into the one of another program, or runs without one |
 
 `alovira-core` knows nothing about windows or graphics cards, so Alovira can be put into other
 programs and frameworks. `cargo doc --open -p alovira` shows the documentation of every type.
