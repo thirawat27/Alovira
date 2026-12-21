@@ -243,7 +243,7 @@ impl Ui<'_> {
 
     /// Shows widgets while a condition is true. They make room and appear when it turns true, and
     /// fade and close the gap when it turns false.
-    pub fn collapsible<R>(
+    pub fn reveal<R>(
         &mut self,
         name: impl Hash,
         open: bool,
@@ -251,7 +251,7 @@ impl Ui<'_> {
     ) -> Option<R> {
         let (mut f, mut result) = (Some(f), None);
         let show = |ui: &mut Ui, ()| result = f.take().map(|f| f(ui));
-        self.list(("collapsible", Id::new(name)), open.then_some(()), |()| 0, show);
+        self.list(("reveal", Id::new(name)), open.then_some(()), |()| 0, show);
         result
     }
 }
@@ -521,12 +521,12 @@ mod tests {
     }
 
     #[test]
-    fn a_collapsible_part_runs_only_while_it_is_open() {
+    fn a_revealed_part_runs_only_while_it_is_open() {
         let mut b = Bench::new();
         let mut show = |open: bool| {
             let (mut result, mut below) = (None, Rect::ZERO);
             b.frame(&[], |ui| {
-                result = ui.collapsible("more", open, |ui| ui.allocate(SIZE).max.y);
+                result = ui.reveal("more", open, |ui| ui.allocate(SIZE).max.y);
                 below = ui.allocate(SIZE);
             });
             (result.is_some(), below.min.y)

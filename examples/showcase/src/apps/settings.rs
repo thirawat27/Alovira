@@ -128,6 +128,18 @@ fn appearance(ui: &mut Ui) {
     }
     let t = &mut ui.ctx.theme;
     [t.reduce_transparency, t.reduce_motion, t.increase_contrast, t.adaptive] = on;
+    let (mut speed, mut bounce, calm) = (t.motion_speed, t.motion_bounce, t.reduce_motion);
+    ui.reveal("rhythm", !calm, |ui| {
+        ui.separator();
+        ui.setting("Speed of motion", |ui| {
+            ui.add(Slider::new("Speed of motion", &mut speed, 0.25..=2.0).width(180.0))
+        });
+        ui.separator();
+        ui.setting("Bounce", |ui| {
+            ui.add(Slider::new("Bounce", &mut bounce, 0.0..=1.6).width(180.0))
+        });
+    });
+    (ui.ctx.theme.motion_speed, ui.ctx.theme.motion_bounce) = (speed, bounce);
     ui.separator();
     let mut inspecting = ui.ctx.inspecting();
     ui.setting("Tell what the pointer is on", |ui| ui.toggle("", &mut inspecting));

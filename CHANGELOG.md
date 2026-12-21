@@ -13,7 +13,7 @@ Added:
 - 36 more icons, among them `Save`, `Print`, `Undo`, `Filter`, `Sort`, `Table`, `Database` and
   `BarChart`.
 - `Ui::list` shows items that make room when they are new, fade when they are gone and glide when they
-  change places. `Ui::collapsible` does it for a part of a page.
+  change places. `Ui::reveal` does it for a part of a page.
 - `Context::play` plays a `Track`: values with a time and an `Easing` for each part, which can wait,
   repeat and turn around. `Context::replay` starts it again.
 - `Context::animate_color` and `Context::animate_rect`.

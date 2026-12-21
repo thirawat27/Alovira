@@ -10,7 +10,7 @@ authors.workspace = true
 repository.workspace = true
 
 [dependencies]
-alovira.workspace = true
+alovira = { workspace = true, features = ["icons"] }
 image.workspace = true
 
 [lints]

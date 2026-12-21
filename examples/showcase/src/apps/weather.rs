@@ -102,12 +102,17 @@ impl Weather {
         let city = &CITIES[self.city];
         over_wallpaper(ui, |ui| {
             ui.row(|ui| {
-                for i in self.saved.clone() {
-                    let b = Button::new(CITIES[i].name).selected(i == self.city);
-                    if ui.add(b).clicked() {
-                        self.city = i;
-                    }
-                }
+                ui.list(
+                    "cities",
+                    &self.saved,
+                    |i| **i,
+                    |ui, i| {
+                        let b = Button::new(CITIES[*i].name).selected(*i == self.city);
+                        if ui.add(b).clicked() {
+                            self.city = *i;
+                        }
+                    },
+                );
                 let add = ui.add(Button::icon_only(Icon::Plus)).tooltip(ui, "Add a city");
                 self.adding |= add.clicked();
                 ui.row_right(|ui| ui.segmented(&mut self.unit, &["°C", "°F"]));

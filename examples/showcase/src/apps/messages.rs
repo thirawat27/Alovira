@@ -6,10 +6,19 @@ use alovira::prelude::*;
 
 use crate::shell::DOCK;
 
+struct Message {
+    /// Stays the same while others come and go.
+    id: usize,
+    mine: bool,
+    text: String,
+}
+
 struct Chat {
     name: &'static str,
     color: Color,
-    messages: Vec<(bool, String)>,
+    messages: Vec<Message>,
+    /// How many there ever were.
+    written: usize,
     draft: String,
     /// When the other side answers.
     answer_at: Option<f64>,
@@ -18,18 +27,19 @@ struct Chat {
 /// The app.
 pub struct Messages {
     chats: Vec<Chat>,
+    /// Indices of the chats, the one with the newest message first.
+    recent: Vec<usize>,
     open: usize,
     search: String,
 }
 
 impl Default for Messages {
     fn default() -> Self {
-        let chat = |name, color, lines: &[(bool, &str)]| Chat {
-            name,
-            color,
-            messages: lines.iter().map(|(mine, t)| (*mine, (*t).to_string())).collect(),
-            draft: String::new(),
-            answer_at: None,
+        let chat = |name, color, lines: &[(bool, &str)]| {
+            let (messages, draft) = (Vec::new(), String::new());
+            let mut chat = Chat { name, color, messages, written: 0, draft, answer_at: None };
+            lines.iter().for_each(|(mine, text)| chat.write(*mine, *text));
+            chat
         };
         let chats = vec![
             chat(
@@ -59,7 +69,15 @@ impl Default for Messages {
             chat("Book Club", Color::PURPLE, &[(false, "Chapter twelve by Monday, please.")]),
             chat("Kenji", Color::TEAL, &[(true, "Thanks for the ride."), (false, "Any time.")]),
         ];
-        Self { chats, open: 0, search: String::new() }
+        let recent = (0..chats.len()).collect();
+        Self { chats, recent, open: 0, search: String::new() }
+    }
+}
+
+impl Chat {
+    fn write(&mut self, mine: bool, text: impl Into<String>) {
+        self.messages.push(Message { id: self.written, mine, text: text.into() });
+        self.written += 1;
     }
 }
 
@@ -85,15 +103,21 @@ impl Messages {
         Scroll::vertical().show(ui, |ui| {
             ui.padded((10.0, 4.0), |ui| {
                 ui.spacing = 4.0;
-                for (i, chat) in self.chats.iter().enumerate() {
-                    if !chat.name.to_lowercase().contains(&wanted) {
-                        continue;
-                    }
-                    let last = chat.messages.last().map_or("", |m| m.1.as_str());
-                    if row(ui, chat, last, i == self.open).clicked() {
-                        self.open = i;
-                    }
-                }
+                let chats = &self.chats;
+                let found = |i: &&usize| chats[**i].name.to_lowercase().contains(&wanted);
+                let found = self.recent.iter().filter(found);
+                ui.list(
+                    "chats",
+                    found,
+                    |i| **i,
+                    |ui, i| {
+                        let chat = &chats[*i];
+                        let last = chat.messages.last().map_or("", |m| m.text.as_str());
+                        if row(ui, chat, last, *i == self.open).clicked() {
+                            self.open = *i;
+                        }
+                    },
+                );
             });
         });
     }
@@ -102,11 +126,12 @@ impl Messages {
         let now = ui.ctx.time();
         let open = self.open;
         let chat = &mut self.chats[open];
+        let written = chat.written;
         let messages = Scroll::vertical().id(open).insets(84.0, 84.0).fade(70.0, 60.0);
         if let Some(t) = chat.answer_at {
             if now >= t {
                 chat.answer_at = None;
-                chat.messages.push((false, "Sounds good 👍".into()));
+                chat.write(false, "Sounds good 👍");
                 ui.ctx.request_relayout();
             } else {
                 ui.ctx.request_repaint_after(Duration::from_secs_f64(t - now));
@@ -114,42 +139,53 @@ impl Messages {
         }
         ui.at(Id::new("thread"), area, |ui| {
             let known = ui.id().with(("known", open));
-            let count = chat.messages.len() + usize::from(chat.answer_at.is_some());
-            if ui.ctx.try_get::<usize>(known) != Some(count) {
-                ui.ctx.set(known, count);
+            let count = chat.written + usize::from(chat.answer_at.is_some());
+            // What is new makes room for a moment, and the end moves with it.
+            let mut follow = ui.ctx.try_get::<(usize, f64)>(known).unwrap_or((0, 0.0));
+            if follow.0 != count {
+                follow = (count, now + 0.7);
+                ui.ctx.set(known, follow);
+            }
+            if now < follow.1 {
                 messages.scroll_to_end(ui);
             }
             let mut gone = None;
             messages.show(ui, |ui| {
                 ui.padded((22.0, 0.0), |ui| {
                     ui.spacing = 8.0;
-                    for (i, (mine, text)) in chat.messages.iter().enumerate() {
-                        let r = bubble(ui, i, *mine, text);
-                        r.context_menu(ui, |ui| {
-                            if ui.add(MenuItem::new("Copy").icon(Icon::Copy)).clicked() {
-                                ui.ctx.copy_text(text.as_str());
-                                ui.toast_with(Icon::Check, "Copied");
-                            }
-                            let delete = MenuItem::new("Delete").icon(Icon::Trash).destructive();
-                            if ui.add(delete).clicked() {
-                                gone = Some(i);
-                            }
-                        });
-                    }
-                    if chat.answer_at.is_some() {
-                        ui.spinner();
-                    }
+                    ui.list(
+                        "messages",
+                        &chat.messages,
+                        |m| m.id,
+                        |ui, m| {
+                            let r = bubble(ui, m);
+                            r.context_menu(ui, |ui| {
+                                if ui.add(MenuItem::new("Copy").icon(Icon::Copy)).clicked() {
+                                    ui.ctx.copy_text(m.text.as_str());
+                                    ui.toast_with(Icon::Check, "Copied");
+                                }
+                                let delete =
+                                    MenuItem::new("Delete").icon(Icon::Trash).destructive();
+                                if ui.add(delete).clicked() {
+                                    gone = Some(m.id);
+                                }
+                            });
+                        },
+                    );
+                    ui.reveal("answers", chat.answer_at.is_some(), |ui| ui.spinner());
                 });
             });
-            if let Some(i) = gone {
-                chat.messages.remove(i);
-            }
+            chat.messages.retain(|m| Some(m.id) != gone);
         });
 
         let top = rect(area.min.x + 14.0, area.min.y + 14.0, area.width() - 28.0, 52.0);
         header(ui, top, chat);
         let bottom = rect(area.min.x + 14.0, area.max.y - 66.0, area.width() - 28.0, 52.0);
         composer(ui, bottom, chat);
+        if chat.written > written {
+            self.recent.retain(|i| *i != open);
+            self.recent.insert(0, open);
+        }
     }
 }
 
@@ -187,7 +223,7 @@ fn composer(ui: &mut Ui, place: Rect, chat: &mut Chat) {
             let clicked = ui.enabled(ready, |ui| ui.add(send)).clicked();
             if ready && (entered || clicked) {
                 let text = std::mem::take(&mut chat.draft).trim().to_string();
-                chat.messages.push((true, text));
+                chat.write(true, text);
                 chat.answer_at = Some(ui.ctx.time() + 1.4);
                 ui.ctx.request_repaint();
             }
@@ -236,16 +272,16 @@ fn row(ui: &mut Ui, chat: &Chat, last: &str, open: bool) -> Response {
     r
 }
 
-fn bubble(ui: &mut Ui, i: usize, mine: bool, text: &str) -> Response {
+fn bubble(ui: &mut Ui, m: &Message) -> Response {
     const PADDING: Vec2 = vec2(14.0, 9.0);
     let most = (ui.available_width() * 0.68).max(80.0);
     let style = ui.ctx.theme.body();
-    let layout = ui.layout_text(text, &style, Some(most - 2.0 * PADDING.x));
+    let layout = ui.layout_text(&m.text, &style, Some(most - 2.0 * PADDING.x));
     let size = layout.size + PADDING * 2.0;
     let line = ui.allocate(vec2(ui.available_width(), size.y));
-    let x = if mine { line.max.x - size.x } else { line.min.x };
+    let x = if m.mine { line.max.x - size.x } else { line.min.x };
     let place = rect(x, line.min.y, size.x, size.y);
-    let (fill, ink) = if mine {
+    let (fill, ink) = if m.mine {
         (ui.ctx.theme.accent, Color::WHITE)
     } else {
         (ui.surface.strong_fill(), ui.surface.text())
@@ -253,7 +289,7 @@ fn bubble(ui: &mut Ui, i: usize, mine: bool, text: &str) -> Response {
     let mut painter = ui.painter();
     painter.fill(place, 18.0, fill);
     painter.text(place.min + PADDING, &layout, ink);
-    let id = ui.name(("message", i));
-    ui.describe(|| alovira::AccessNode::new(id, alovira::Role::Label, place, text));
+    let id = ui.name("message");
+    ui.describe(|| alovira::AccessNode::new(id, alovira::Role::Label, place, m.text.as_str()));
     ui.interact(id, place, Sense::Hover)
 }

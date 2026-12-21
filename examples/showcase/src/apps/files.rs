@@ -1,6 +1,7 @@
-//! A file browser with a hundred thousand files, and a spreadsheet.
+//! A file browser with a hundred thousand files, a spreadsheet, and all icons.
 
 use alovira::prelude::*;
+use alovira::{AccessNode, Role, icons};
 
 use crate::shell::DOCK;
 
@@ -14,7 +15,9 @@ const KINDS: [(&str, Icon); 4] = [
 
 /// The app.
 pub struct Files {
-    view: usize,
+    /// 0 is the list, 1 the sheet and 2 the icons.
+    pub view: usize,
+    icons: Icons,
     sort: usize,
     selected: usize,
     history: Vec<usize>,
@@ -23,7 +26,14 @@ pub struct Files {
 
 impl Default for Files {
     fn default() -> Self {
-        Self { view: 0, sort: 0, selected: 3, history: Vec::new(), updating: false }
+        Self {
+            view: 0,
+            icons: Icons::default(),
+            sort: 0,
+            selected: 3,
+            history: Vec::new(),
+            updating: false,
+        }
     }
 }
 
@@ -42,8 +52,13 @@ impl Files {
             ui.spacing = 14.0;
             ui.row(|ui| {
                 ui.heading("Files");
-                ui.segmented(&mut self.view, &["List", "Sheet"]);
+                ui.segmented(&mut self.view, &["List", "Sheet", "Icons"]);
                 ui.row_right(|ui| {
+                    if self.view == 2 {
+                        let field = TextField::new("Search icons", &mut self.icons.search);
+                        ui.add(field.icon(Icon::Search).width(ui.available_width().min(240.0)));
+                        return;
+                    }
                     ui.combo_sized("Sort", &mut self.sort, &["Newest", "Oldest"], 130.0);
                     let back = ui.enabled(!self.history.is_empty(), |ui| {
                         ui.add(Button::icon_only(Icon::ChevronLeft)).tooltip(ui, "Back")
@@ -57,6 +72,10 @@ impl Files {
             });
             if self.view == 1 {
                 sheet(ui);
+                return;
+            }
+            if self.view == 2 {
+                self.icons.ui(ui);
                 return;
             }
             let area = ui.available();
@@ -194,4 +213,90 @@ fn sheet(ui: &mut Ui) {
             }
         }
     });
+}
+
+/// Every icon there is, found by its name.
+#[derive(Default)]
+struct Icons {
+    search: String,
+    /// What was searched, and the indices of what was found.
+    found: Option<(String, Vec<usize>)>,
+}
+
+impl Icons {
+    fn ui(&mut self, ui: &mut Ui) {
+        let searched = self.found.take().filter(|f| f.0 == self.search);
+        let (search, found) = searched.unwrap_or_else(|| (self.search.clone(), find(&self.search)));
+        ui.secondary(match found.len() {
+            0 => "No icon has this name. Try a simpler word.".to_string(),
+            1 => "1 icon. Click it to copy its name.".to_string(),
+            n => format!("{n} icons. Click one to copy its name."),
+        });
+        const CELL: f32 = 104.0;
+        ui.spacing = 8.0;
+        let columns = (((ui.available_width() + 8.0) / (CELL + 8.0)) as usize).max(1);
+        let width = (ui.available_width() + 8.0) / columns as f32 - 8.0;
+        let area = Scroll::vertical().id(("icons", &search)).insets(0.0, DOCK).fade(16.0, 30.0);
+        area.show_rows(ui, 84.0, found.len().div_ceil(columns), |ui, rows| {
+            for row in rows {
+                ui.row(|ui| {
+                    for i in found.iter().skip(row * columns).take(columns) {
+                        let (name, icon) = icons::ALL[*i];
+                        cell(ui, name, icon, vec2(width, 84.0));
+                    }
+                });
+            }
+        });
+        self.found = Some((search, found));
+    }
+}
+
+/// Icons whose name has all of the words.
+fn find(search: &str) -> Vec<usize> {
+    let search = search.to_lowercase();
+    let has = |(name, icon): &(&str, Icon)| {
+        let text = format!("{} {}", name.to_lowercase(), icon.label().to_lowercase());
+        search.split_whitespace().all(|word| text.contains(word))
+    };
+    (0..icons::ALL.len()).filter(|i| has(&icons::ALL[*i])).collect()
+}
+
+fn cell(ui: &mut Ui, name: &str, icon: Icon, size: Vec2) {
+    let id = ui.name(("icon", name));
+    let r = ui.allocate_response(id, size, Sense::Click);
+    ui.focusable(&r);
+    ui.describe(|| AccessNode::new(id, Role::Button, r.rect, icon.label()));
+    let (s, caption) = (ui.surface, ui.ctx.theme.caption().max_lines(1));
+    let label = ui.layout_text(icon.label(), &caption, Some(size.x - 12.0));
+    let fill = if r.hovered { s.strong_fill() } else { s.fill().fade(0.6) };
+    let (top, x) = (r.rect.min.y, r.rect.center().x);
+    let below = Rect::from_center_size(vec2(x, top + 66.0), vec2(size.x - 12.0, 18.0));
+    let mut painter = ui.painter();
+    painter.fill(r.rect, 14.0, fill);
+    painter.icon(vec2(x, top + 32.0), 28.0, icon, s.text());
+    painter.text_centered(below, &label, s.secondary(), 1.0);
+    ui.focus_ring(id, r.rect, 14.0);
+    if r.hovered {
+        ui.ctx.set_cursor(Cursor::Hand);
+    }
+    if r.clicked {
+        ui.ctx.copy_text(format!("icons::{name}"));
+        ui.toast_with(icon, format!("Copied icons::{name}"));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn icons_are_found_by_all_words() {
+        assert_eq!(find("").len(), icons::ALL.len());
+        assert_eq!(find("  ").len(), icons::ALL.len());
+        let found: Vec<_> = find("PLUS document").into_iter().map(|i| icons::ALL[i].0).collect();
+        assert!(found.contains(&"DOCUMENT_PLUS"), "{found:?}");
+        assert!(found.iter().all(|n| n.contains("PLUS")), "{found:?}");
+        assert!(find("no such icon anywhere").is_empty());
+        assert!(find("ไอคอน").is_empty());
+    }
 }

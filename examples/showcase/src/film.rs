@@ -34,9 +34,11 @@ const fn scene(
     Scene { name, view, scale, width, play }
 }
 
-const SCENES: [Scene; 24] = [
+const SCENES: [Scene; 26] = [
     scene("tour", (0.0, 0.0, SIZE.x, SIZE.y), (1.5, 960), tour),
     scene("records", (0.0, 0.0, SIZE.x, SIZE.y), (1.5, 960), records),
+    scene("queue", (0.0, 0.0, SIZE.x, SIZE.y), (1.5, 800), queue),
+    scene("icons", (0.0, 0.0, SIZE.x, SIZE.y), (1.5, 800), icons),
     scene("dock", (240.0, 690.0, 700.0, 110.0), (2.0, 800), dock),
     scene("controls", (560.0, 138.0, 590.0, 262.0), (2.0, 800), controls),
     scene("share", (30.0, 72.0, 410.0, 122.0), (2.0, 800), share),
@@ -363,6 +365,38 @@ fn records(c: &mut Camera) -> Result {
     c.wait(0.5)?;
     c.glide(vec2(700.0, 420.0), 0.6)?;
     c.wait(0.4)
+}
+
+/// Records wait for their turn, and leave the list when it comes.
+fn queue(c: &mut Camera) -> Result {
+    c.begin("queue", "Music", (0, 1), vec2(900.0, 420.0))?;
+    for name in ["Umbrella Street", "Mango Hours", "Monsoon Radio"] {
+        let cover = c.studio.place(name)?;
+        c.click(vec2(cover.max.x - 23.0, cover.min.y + 23.0))?;
+        c.wait(0.5)?;
+    }
+    // The one in the middle.
+    let first = c.studio.place("Close")?.center();
+    c.click(first - vec2(0.0, 50.0))?;
+    c.wait(0.7)?;
+    c.click_on("Forward")?;
+    c.wait(1.2)?;
+    c.glide(vec2(900.0, 420.0), 0.6)?;
+    c.wait(0.4)
+}
+
+fn icons(c: &mut Camera) -> Result {
+    c.studio.app.files.view = 2;
+    c.begin("icons", "Files", (5, 1), vec2(700.0, 420.0))?;
+    c.click_on("Search icons")?;
+    c.type_text("cloud")?;
+    c.wait(0.8)?;
+    c.click_on("Cloud, download")?;
+    c.wait(1.0)?;
+    c.click_on("Search icons")?;
+    c.shortcut('a')?;
+    c.type_text("heart")?;
+    c.wait(1.0)
 }
 
 fn dock(c: &mut Camera) -> Result {

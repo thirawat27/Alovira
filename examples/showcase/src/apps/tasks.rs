@@ -127,15 +127,21 @@ impl Tasks {
             ui.strong(format!("{}  {}", NAMES[column], board[column].len()));
             let (_, dropped) = ui.drop_zone::<(usize, usize), _>(column, (0.0, 190.0), |ui| {
                 ui.spacing = 6.0;
-                for (i, text) in board[column].iter().enumerate() {
-                    ui.drag_source(text, (column, i), |ui| {
-                        card(ui, |ui| {
-                            let (style, ink) =
-                                (ui.ctx.theme.body().max_lines(1), ui.surface.text());
-                            ui.text(text, &style, ink);
-                        })
-                    });
-                }
+                let cards = board[column].iter().enumerate();
+                ui.list(
+                    "cards",
+                    cards,
+                    |card| card.1,
+                    |ui, (i, text)| {
+                        ui.drag_source(text, (column, i), |ui| {
+                            card(ui, |ui| {
+                                let (style, ink) =
+                                    (ui.ctx.theme.body().max_lines(1), ui.surface.text());
+                                ui.text(text, &style, ink);
+                            })
+                        });
+                    },
+                );
             });
             if let Some((from, i)) = dropped {
                 moved = Some((from, i, column));

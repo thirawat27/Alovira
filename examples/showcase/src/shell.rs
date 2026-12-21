@@ -53,7 +53,8 @@ pub struct Showcase {
     weather: weather::Weather,
     photos: photos::Photos,
     tasks: tasks::Tasks,
-    files: files::Files,
+    /// The file browser.
+    pub files: files::Files,
     /// The shop for plants.
     pub nursery: nursery::Nursery,
     settings: settings::Settings,
@@ -248,7 +249,9 @@ impl Showcase {
             .iter()
             .map(|w| PaletteItem::new(format!("Wallpaper: {}", w.0)).icon(Icon::Photo));
         let note = PaletteItem::new("Show or hide the note").icon(Icon::Pencil);
-        let items: Vec<_> = pages.chain([note]).chain(looks).chain(made_of).chain(papers).collect();
+        let icons = PaletteItem::new("Find an icon").icon(Icon::Search).keywords("symbol");
+        let items: Vec<_> =
+            pages.chain([note, icons]).chain(looks).chain(made_of).chain(papers).collect();
         let palette = CommandPalette::new("What do you want to do?");
         let Some(mut i) = palette.show(ui, &mut self.commands, &items) else { return };
         // The items come in groups, one after the other.
@@ -261,7 +264,12 @@ impl Showcase {
             self.noting ^= true;
             return;
         }
-        i -= 1;
+        if i == 1 {
+            self.page = PAGES.iter().position(|p| p.1 == "Files").unwrap_or(0);
+            self.files.view = 2;
+            return;
+        }
+        i -= 2;
         if i < LOOKS.len() {
             self.appearance = i;
             return;

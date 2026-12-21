@@ -131,6 +131,7 @@ pub fn run(folder: &Path) -> Result {
     let mut s = Studio::new((1770, 1200, 1.5), folder)?;
     let report = every_page(&mut s)?;
     music_and_messages(&mut s)?;
+    icons(&mut s)?;
     weather_and_photos(&mut s)?;
     moving_tasks(&mut s)?;
     popups(&mut s)?;
@@ -176,12 +177,39 @@ fn music_and_messages(s: &mut Studio<'_>) -> Result {
     s.save_after(60, "still-record")?;
     // The time changes once a second, and nothing is drawn in between.
     s.rests("a playing song")?;
+    // The first two records on the shelf wait for their turn.
+    for name in ["Monsoon Radio", "Umbrella Street"] {
+        let cover = s.place(name)?;
+        s.click(vec2(cover.max.x - 23.0, cover.min.y + 23.0));
+        s.frames(8);
+    }
+    s.save("still-queue-opening")?;
+    s.save_after(60, "still-queue")?;
+    s.rests("a queue")?;
 
     s.open("Messages", 1)?;
     s.click_on("Message")?;
     s.send([Event::Text("The map is on its way".into())]);
     s.key(Key::Enter);
+    s.save_after(8, "still-sending")?;
     s.save_after(50, "still-answer")
+}
+
+fn icons(s: &mut Studio<'_>) -> Result {
+    s.app.files.view = 2;
+    for (look, name) in [(1, "light"), (2, "dark")] {
+        s.app.appearance = look;
+        s.open("Files", 5)?;
+        s.save(&format!("still-icons-{name}"))?;
+    }
+    s.click_on("Search icons")?;
+    s.send([Event::Text("document".into())]);
+    s.save_after(60, "still-icons-found")?;
+    s.send([Event::Text(" nowhere".into())]);
+    s.save_after(60, "still-icons-none")?;
+    s.app.files = Default::default();
+    s.app.appearance = 0;
+    Ok(())
 }
 
 fn weather_and_photos(s: &mut Studio<'_>) -> Result {
@@ -208,6 +236,7 @@ fn moving_tasks(s: &mut Studio<'_>) -> Result {
     s.pull(from, to + vec2(0.0, 60.0));
     s.save_after(20, "still-drag")?;
     s.send([Event::PointerUp]);
+    s.save_after(8, "still-drop")?;
     s.frames(90);
     let from = s.find("Call the printer")?;
     s.pull(from, from + vec2(6.0, 110.0));
@@ -216,6 +245,13 @@ fn moving_tasks(s: &mut Studio<'_>) -> Result {
 
 fn popups(s: &mut Studio<'_>) -> Result {
     s.open("Settings", 2)?;
+    s.send([Event::PointerMoved(vec2(590.0, 400.0)), Event::Scroll(vec2(0.0, -560.0))]);
+    s.save_after(60, "still-rhythm")?;
+    s.click_on("Reduce motion")?;
+    s.save_after(3, "still-rhythm-closing")?;
+    s.click_on("Reduce motion")?;
+    s.send([Event::Scroll(vec2(0.0, 900.0))]);
+    s.h.settle(&mut s.app, 1.0);
     s.click_on("Accent color")?;
     s.save_after(60, "still-color")?;
     s.key(Key::Escape);
@@ -329,6 +365,9 @@ fn small_window(s: &mut Studio<'_>) -> Result {
         s.open("Nursery", 4)?;
         s.save(&format!("small-nursery-{part}"))?;
     }
+    s.app.files.view = 2;
+    s.open("Files", 0)?;
+    s.save("small-icons")?;
     s.app.commands = true;
     s.save_after(60, "small-commands")
 }

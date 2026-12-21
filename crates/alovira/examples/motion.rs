@@ -79,10 +79,10 @@ impl Player {
             },
         );
         self.songs.retain(|s| Some(s.id) != gone);
-        ui.collapsible("empty", self.songs.is_empty(), |ui| ui.secondary("Nothing to play."));
+        ui.reveal("empty", self.songs.is_empty(), |ui| ui.secondary("Nothing to play."));
 
         ui.toggle("Rhythm of the window", &mut self.details);
-        ui.collapsible("rhythm", self.details, |ui| {
+        ui.reveal("rhythm", self.details, |ui| {
             let theme = &ui.ctx.theme;
             let (mut speed, mut bounce) = (theme.motion_speed, theme.motion_bounce);
             let mut calm = theme.reduce_motion;

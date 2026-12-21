@@ -36,6 +36,7 @@ dialogs, dragging, touch and screen readers.
 - **Fits into your game.** Draw it inside of a program that has its own wgpu, and its glass
   bends the picture of that program.
 - **Springs everywhere.** Every motion can be interrupted and keeps its speed.
+- **Lists that move.** What is new makes room, what is gone fades, and the rest glides.
 - **Asleep when nothing moves.** A window that rests draws no frames.
 - **Text in every script.** Shaping, emoji, input methods, and shortcuts that work on keyboards
   without Latin letters.
@@ -56,6 +57,7 @@ And its parts from close by:
 | ![Pulling the glass mark along the dock](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/motion/dock.webp) | ![A button splits into three drops and back](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/motion/share.webp) |
 | ![A slider and a switch change a picture](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/motion/controls.webp) | ![Glass drops bend what lies behind them](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/motion/drops.webp) |
 | ![A note is moved, resized, written and folded](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/motion/windows.webp) | ![The whole window changes its material](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/motion/materials.webp) |
+| ![Songs line up, one is taken out, and the next one plays](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/motion/queue.webp) | ![Icons are found by their name, and one is copied](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/motion/icons.webp) |
 
 Tables, forms and tools for work:
 
@@ -255,7 +257,7 @@ the screen turns into pixels.
 | `ui.at(id, rect, …)` | Any rectangle of the window |
 | `ui.scroll(…)` | What does not fit scrolls |
 | `ui.flow(count, …)` | Side by side, and on in the next line where there is no more room. The code runs once per item |
-| `ui.list(…)` `ui.collapsible(…)` | What comes and goes makes room with motion, see [Motion](#motion) |
+| `ui.list(…)` `ui.reveal(…)` | What comes and goes makes room with motion, see [Motion](#motion) |
 | `ui.space(8.0)` | More space before the next widget |
 | `ui.spacing = 14.0` | The gap between widgets, until the region ends |
 | `ui.available_width()` | What is left, to build layouts that follow the window |
@@ -774,12 +776,12 @@ fn songs(ui: &mut Ui, songs: &mut Vec<Song>) {
         });
     });
     songs.retain(|song| Some(song.id) != gone);
-    ui.collapsible("empty", songs.is_empty(), |ui| ui.secondary("Nothing to play."));
+    ui.reveal("empty", songs.is_empty(), |ui| ui.secondary("Nothing to play."));
 }
 ```
 
 - The key of an item has to stay the same while the item moves, so take its number and not its index.
-- `ui.collapsible` does the same for a single part of a page.
+- `ui.reveal` does the same for a single part of a page.
 - Inside of `ui.row` the items go side by side.
 - Every item is laid out in every frame. For thousands of them take a table or a tree.
 
@@ -825,7 +827,8 @@ fn dots(ui: &mut Ui) {
 `motion_speed` and `motion_bounce` of the theme change all of it at once, with the widgets. With
 `reduce_motion` springs are short and do not overshoot, and tracks are over at once.
 
-`cargo run --release -p alovira --example motion` shows everything of this chapter.
+`cargo run --release -p alovira --example motion` shows everything of this chapter. In the
+[showcase](#showcase) the queue of the music, the messages and the board move this way.
 
 ## Look and theme
 
@@ -948,7 +951,8 @@ fn invoice(ui: &mut Ui) {
 ```
 
 The program only holds the icons it uses. [All of them with their names](https://github.com/thirawat27/Alovira/tree/main/crates/alovira-icons#readme)
-are in the README of the crate, next to the SVG files they are made from.
+are in the README of the crate, next to the SVG files they are made from. The files of the
+[showcase](#showcase) have a page that finds them by their name. A click copies `icons::BELL_OFF`.
 
 ## Images
 
