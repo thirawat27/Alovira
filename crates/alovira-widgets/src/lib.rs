@@ -85,3 +85,8 @@ pub use util::Text;
 pub use wheel::{Time, TimePicker, Wheel};
 pub use widgets::{ResponseExt, Widgets, run};
 pub use window::{Panel, Window};
+
+/// The examples of the README, compiled by the tests.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;

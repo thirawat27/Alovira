@@ -34,3 +34,8 @@ pub use spring::{Motion, Spring, SpringRect, SpringVec2};
 pub use text::{Mark, Span, TextEngine, TextLayout, TextStyle, Weight};
 pub use theme::{Surface, Theme};
 pub use ui::{Align, Placed, Ui, Widget};
+
+/// The examples of the README, compiled by the tests.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;

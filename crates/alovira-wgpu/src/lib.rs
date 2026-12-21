@@ -14,3 +14,8 @@ mod renderer;
 pub use gpu::{Card, Gpu, GpuError, Power, read_pixels};
 pub use renderer::{Quality, Renderer, Stats};
 pub use wgpu;
+
+/// The examples of the README, compiled by the tests.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;
