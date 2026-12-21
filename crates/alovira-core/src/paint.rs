@@ -242,7 +242,7 @@ pub enum Op {
         /// Multiplied with the image.
         tint: Color,
     },
-    /// A built in icon.
+    /// An icon.
     Icon {
         /// Square it is drawn in.
         rect: Rect,

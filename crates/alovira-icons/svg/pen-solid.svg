@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Pen, filled</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" stroke-width="1.8" d="M12 4V10.5M11 12A1 1 0 1 0 13 12A1 1 0 1 0 11 12Z"/></mask>
+  <g mask="url(#a)">
+    <path fill="currentColor" stroke="none" d="M12.6 3.62L17.4 11.08Q18 12 17.52 12.99L15.78 16.51Q15.3 17.5 14.2 17.5L9.8 17.5Q8.7 17.5 8.22 16.51L6.48 12.99Q6 12 6.6 11.08L11.4 3.62Q12 2.7 12.6 3.62Z"/>
+    <path d="M12.6 3.62L17.4 11.08Q18 12 17.52 12.99L15.78 16.51Q15.3 17.5 14.2 17.5L9.8 17.5Q8.7 17.5 8.22 16.51L6.48 12.99Q6 12 6.6 11.08L11.4 3.62Q12 2.7 12.6 3.62Z"/>
+  </g>
+  <path d="M8.5 20.8H15.5"/>
+</svg>

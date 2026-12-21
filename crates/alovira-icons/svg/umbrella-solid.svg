@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Umbrella, filled</title>
+  <path fill="currentColor" stroke="none" d="M3.03 11.7C3.44 7.1 7.3 3.5 12 3.5C16.7 3.5 20.56 7.1 20.97 11.7Q21 12.5 20.2 12.5L3.8 12.5Q3 12.5 3.03 11.7Z"/>
+  <path d="M3.03 11.7C3.44 7.1 7.3 3.5 12 3.5C16.7 3.5 20.56 7.1 20.97 11.7Q21 12.5 20.2 12.5L3.8 12.5Q3 12.5 3.03 11.7Z"/>
+  <path d="M12 12.5V18.5A2 2 0 0 0 16 18.5"/>
+</svg>

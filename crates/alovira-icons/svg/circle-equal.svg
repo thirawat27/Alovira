@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Equal in a circle</title>
+  <path d="M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12Z"/>
+  <path d="M8.08 10.32L15.92 10.32M8.08 13.68L15.92 13.68"/>
+</svg>

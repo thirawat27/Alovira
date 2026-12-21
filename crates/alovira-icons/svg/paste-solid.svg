@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Paste, filled</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" stroke-width="1.8" d="M9 12H15M9 16H13"/></mask>
+  <mask id="b" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" stroke-width="4.6" d="M10 3H14Q15.5 3 15.5 4.5V5.5Q15.5 7 14 7H10Q8.5 7 8.5 5.5V4.5Q8.5 3 10 3Z"/></mask>
+  <g mask="url(#b)">
+    <g mask="url(#a)">
+      <path fill="currentColor" stroke="none" d="M8.5 5H7Q5 5 5 7V18.5Q5 20.5 7 20.5H17Q19 20.5 19 18.5V7Q19 5 17 5H15.5"/>
+      <path d="M8.5 5H7Q5 5 5 7V18.5Q5 20.5 7 20.5H17Q19 20.5 19 18.5V7Q19 5 17 5H15.5"/>
+    </g>
+  </g>
+  <path d="M10 3H14Q15.5 3 15.5 4.5V5.5Q15.5 7 14 7H10Q8.5 7 8.5 5.5V4.5Q8.5 3 10 3Z"/>
+</svg>

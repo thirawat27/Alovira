@@ -32,6 +32,7 @@ The manual shows how to use them: [a first program](https://github.com/thirawat2
 | [`alovira-core`](https://crates.io/crates/alovira-core) | Layout, input, text, motion and the list of things to draw |
 | [`alovira-widgets`](https://crates.io/crates/alovira-widgets) | The widgets |
 | [`alovira-wgpu`](https://crates.io/crates/alovira-wgpu) | Draws the list on the graphics card |
+| [`alovira-icons`](https://crates.io/crates/alovira-icons) | More than a thousand icons |
 
 All of them have the same version, and are made to be used together. The [manual](https://github.com/thirawat27/Alovira#readme) shows
 everything with examples, and the [changelog](https://github.com/thirawat27/Alovira/blob/main/CHANGELOG.md) tells what is new.

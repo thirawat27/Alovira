@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Headphones, off</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" stroke-width="5.2" d="M4 4L20 20"/></mask>
+  <g mask="url(#a)">
+    <path d="M4 15V12A8 8 0 0 1 20 12V15M5.2 14H5.8Q7.5 14 7.5 15.7V18.8Q7.5 20.5 5.8 20.5H5.2Q3.5 20.5 3.5 18.8V15.7Q3.5 14 5.2 14ZM18.2 14H18.8Q20.5 14 20.5 15.7V18.8Q20.5 20.5 18.8 20.5H18.2Q16.5 20.5 16.5 18.8V15.7Q16.5 14 18.2 14Z"/>
+  </g>
+  <path d="M4 4L20 20"/>
+</svg>

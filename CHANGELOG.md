@@ -1,5 +1,25 @@
 # Changelog
 
+## Unreleased
+
+Added:
+
+- `Icon::line` and `Icon::solid` make icons of your own from the path of an SVG file. They work
+  everywhere the built in ones do. `Icon::layers` puts several `Layer`s on top of each other, which
+  can also cut holes.
+- The crate `alovira-icons` with 1,278 icons: filled forms, icons in a circle or a square, icons with
+  a small mark, and crossed out ones. The feature `icons` puts them into `alovira::icons`. A program
+  only holds those it uses.
+- 36 more icons, among them `Save`, `Print`, `Undo`, `Filter`, `Sort`, `Table`, `Database` and
+  `BarChart`.
+
+Changed:
+
+- The icons are softer: tips and corners that were sharp are round now, such as those of `Star`,
+  `Bolt`, `Moon` and `Play`. The cart has wheels that can be seen when it is small.
+- `Icon` is `non_exhaustive`. Code that lists every icon in a `match` needs a `_` arm, and an icon
+  cannot be turned into a number with `as` any more.
+
 ## 0.4.0
 
 Added:

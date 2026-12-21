@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Webcam, filled</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" stroke-width="1.8" d="M9.5 10A2.5 2.5 0 1 0 14.5 10A2.5 2.5 0 1 0 9.5 10Z"/></mask>
+  <g mask="url(#a)">
+    <path fill="currentColor" stroke="none" d="M5 10A7 7 0 1 0 19 10A7 7 0 1 0 5 10Z"/>
+    <path d="M5 10A7 7 0 1 0 19 10A7 7 0 1 0 5 10Z"/>
+  </g>
+  <path d="M8 20.5H16M12 17V20.5"/>
+</svg>

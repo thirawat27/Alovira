@@ -35,6 +35,7 @@ jobs:
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
       - run: cargo doc --workspace --no-deps --all-features --locked
+      - run: python crates/alovira-icons/convert.py --check
 
   test:
     name: Tests on ${{ matrix.os }}

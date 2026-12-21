@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Inbox, filled</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" stroke-width="1.8" d="M3.5 13.5H8L9.5 16H14.5L16 13.5H20.5"/></mask>
+  <g mask="url(#a)">
+    <path fill="currentColor" stroke="none" d="M3 13.5L5.8 6Q6.3 4.5 7.8 4.5H16.2Q17.7 4.5 18.2 6L21 13.5V17.5Q21 19.5 19 19.5H5Q3 19.5 3 17.5Z"/>
+    <path d="M3 13.5L5.8 6Q6.3 4.5 7.8 4.5H16.2Q17.7 4.5 18.2 6L21 13.5V17.5Q21 19.5 19 19.5H5Q3 19.5 3 17.5Z"/>
+  </g>
+</svg>

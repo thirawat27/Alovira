@@ -27,6 +27,7 @@ The other examples are `form`, `dock`, `greenhouse`, `island`, `live_image` and 
 | `crates/alovira-widgets` | The widgets. Most changes happen here |
 | `crates/alovira-wgpu` | Draws the list on the graphics card |
 | `crates/alovira-shell` | Opens the window, or runs without one |
+| `crates/alovira-icons` | More icons. The SVG files are in `svg`, and `convert.py` turns them into code |
 | `crates/alovira` | What programs depend on, with the small examples |
 | `examples/showcase` | Small apps that use everything |
 
@@ -52,6 +53,7 @@ cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
 cargo test --workspace --all-features --locked
 cargo doc --workspace --no-deps --all-features --locked
+python crates/alovira-icons/convert.py --check
 ```
 
 These run for every pull request on Windows, Linux and macOS. Tests that draw need a graphics card

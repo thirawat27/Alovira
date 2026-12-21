@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Forward in a circle</title>
+  <path d="M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12Z"/>
+  <path fill="currentColor" stroke="none" d="M7.63 8.3L11.22 10.99Q12.56 12 11.22 13.01L7.63 15.7C6.84 16.29 6.29 16.02 6.29 15.02L6.29 8.98C6.29 7.98 6.84 7.71 7.63 8.3ZM13.12 8.3L16.7 10.99Q18.05 12 16.7 13.01L13.12 15.7C12.32 16.29 11.78 16.02 11.78 15.02L11.78 8.98C11.78 7.98 12.32 7.71 13.12 8.3Z"/>
+</svg>

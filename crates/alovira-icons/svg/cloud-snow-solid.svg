@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Snow, filled</title>
+  <path fill="currentColor" stroke="none" d="M7.5 14.5A4 4 0 0 1 7.2 6.5A5.3 5.3 0 0 1 17.3 7.5A3.6 3.6 0 0 1 17 14.5Z"/>
+  <path d="M7.5 14.5A4 4 0 0 1 7.2 6.5A5.3 5.3 0 0 1 17.3 7.5A3.6 3.6 0 0 1 17 14.5Z"/>
+  <path d="M8 18H8.1M12 20.5H12.1M16 18H16.1"/>
+</svg>

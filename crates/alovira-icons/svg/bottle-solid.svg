@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Bottle, filled</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" stroke-width="1.8" d="M7.5 14H16.5"/></mask>
+  <g mask="url(#a)">
+    <path fill="currentColor" stroke="none" d="M10.8 3L13.2 3Q14 3 14 3.8L14 6.7Q14 7.5 14.46 8.15L16.04 10.35Q16.5 11 16.5 11.8L16.5 19.5Q16.5 21 15 21L9 21Q7.5 21 7.5 19.5L7.5 11.8Q7.5 11 7.96 10.35L9.54 8.15Q10 7.5 10 6.7L10 3.8Q10 3 10.8 3Z"/>
+    <path d="M10.8 3L13.2 3Q14 3 14 3.8L14 6.7Q14 7.5 14.46 8.15L16.04 10.35Q16.5 11 16.5 11.8L16.5 19.5Q16.5 21 15 21L9 21Q7.5 21 7.5 19.5L7.5 11.8Q7.5 11 7.96 10.35L9.54 8.15Q10 7.5 10 6.7L10 3.8Q10 3 10.8 3Z"/>
+  </g>
+</svg>

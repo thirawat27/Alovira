@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Air conditioner, filled</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" stroke-width="1.8" d="M6 9.7H18"/></mask>
+  <g mask="url(#a)">
+    <path fill="currentColor" stroke="none" d="M4.5 5H19.5Q21.5 5 21.5 7V11Q21.5 13 19.5 13H4.5Q2.5 13 2.5 11V7Q2.5 5 4.5 5Z"/>
+    <path d="M4.5 5H19.5Q21.5 5 21.5 7V11Q21.5 13 19.5 13H4.5Q2.5 13 2.5 11V7Q2.5 5 4.5 5Z"/>
+  </g>
+  <path d="M7 16.5V19M12 16.5V20.5M17 16.5V19"/>
+</svg>

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Asterisk in a circle</title>
+  <path d="M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12Z"/>
+  <path d="M12 7.52L12 16.48M8.08 9.76L15.92 14.24M15.92 9.76L8.08 14.24"/>
+</svg>

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Router, off</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" stroke-width="5.2" d="M4 4L20 20"/></mask>
+  <g mask="url(#a)">
+    <path d="M5 13H19Q21 13 21 15V18Q21 20 19 20H5Q3 20 3 18V15Q3 13 5 13ZM7 16.5H7.1M10.5 16.5H10.6M17 13V9.5M13.8 7.3A4.5 4.5 0 0 1 20.2 7.3"/>
+  </g>
+  <path d="M4 4L20 20"/>
+</svg>

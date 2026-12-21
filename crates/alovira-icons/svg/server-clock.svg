@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Server, later</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path fill="#000" stroke="none" d="M12.4 18A5.6 5.6 0 1 0 23.6 18A5.6 5.6 0 1 0 12.4 18Z"/></mask>
+  <g mask="url(#a)">
+    <path d="M5.5 4H18.5Q20.5 4 20.5 6V9Q20.5 11 18.5 11H5.5Q3.5 11 3.5 9V6Q3.5 4 5.5 4ZM7 7.5H7.1M11 7.5H17M11.3 13H5.5Q3.5 13 3.5 15V18Q3.5 20 5.5 20H11.3M7 16.5H7.1"/>
+  </g>
+  <path stroke-width="1.6" d="M14.5 18A3.5 3.5 0 1 0 21.5 18A3.5 3.5 0 1 0 14.5 18Z"/>
+  <path stroke-width="1.4" d="M18 16.4V18.3H19.2"/>
+</svg>

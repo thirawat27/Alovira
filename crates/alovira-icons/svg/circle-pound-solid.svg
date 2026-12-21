@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Pound in a full circle</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" d="M15 9.3Q14.4 7.38 12.48 7.38Q10.2 7.38 10.2 9.9L10.2 13.8Q10.2 15.6 8.7 16.5L15.3 16.5M8.4 12.3L13.2 12.3"/></mask>
+  <g mask="url(#a)">
+    <path fill="currentColor" stroke="none" d="M2.05 12A9.95 9.95 0 1 0 21.95 12A9.95 9.95 0 1 0 2.05 12Z"/>
+  </g>
+</svg>

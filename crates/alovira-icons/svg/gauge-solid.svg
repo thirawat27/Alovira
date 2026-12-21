@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Gauge, filled</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" stroke-width="1.8" d="M12 14.5L16 9.5"/></mask>
+  <g mask="url(#a)">
+    <path fill="currentColor" stroke="none" d="M4.47 18.27C2.09 14.65 2.63 9.77 5.86 6.76C9.32 3.54 14.68 3.54 18.14 6.76C21.37 9.77 21.91 14.65 19.53 18.27Q19 19 18.1 19L5.9 19Q5 19 4.47 18.27Z"/>
+    <path d="M4.47 18.27C2.09 14.65 2.63 9.77 5.86 6.76C9.32 3.54 14.68 3.54 18.14 6.76C21.37 9.77 21.91 14.65 19.53 18.27Q19 19 18.1 19L5.9 19Q5 19 4.47 18.27Z"/>
+  </g>
+</svg>

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Airplane mode, off</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" stroke-width="5.2" d="M4 4L20 20"/></mask>
+  <g mask="url(#a)">
+    <path fill="currentColor" stroke="none" d="M11.55 1.4L12.45 1.4Q13.8 1.4 13.8 2.75L13.8 7.45Q13.8 8.8 14.96 9.49L21.09 13.14Q22.2 13.8 22.2 15.09L22.2 15.31Q22.2 16.6 20.95 16.27L15.11 14.74Q13.8 14.4 13.73 15.75L13.67 17.05Q13.6 18.4 14.74 19.13L15.55 19.65Q16.4 20.2 16.4 21.21L16.4 21.39Q16.4 22.4 15.42 22.13L13.3 21.56Q12 21.2 10.7 21.56L8.58 22.13Q7.6 22.4 7.6 21.39L7.6 21.21Q7.6 20.2 8.45 19.65L9.26 19.13Q10.4 18.4 10.33 17.05L10.27 15.75Q10.2 14.4 8.89 14.74L3.05 16.27Q1.8 16.6 1.8 15.31L1.8 15.09Q1.8 13.8 2.91 13.14L9.04 9.49Q10.2 8.8 10.2 7.45L10.2 2.75Q10.2 1.4 11.55 1.4Z"/>
+  </g>
+  <path d="M4 4L20 20"/>
+</svg>

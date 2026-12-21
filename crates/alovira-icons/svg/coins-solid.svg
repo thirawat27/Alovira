@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Coins, filled</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" stroke-width="1.8" d="M9 7V11"/></mask>
+  <g mask="url(#a)">
+    <path fill="currentColor" stroke="none" d="M3.3 9A5.7 5.7 0 1 0 14.7 9A5.7 5.7 0 1 0 3.3 9Z"/>
+    <path d="M3.3 9A5.7 5.7 0 1 0 14.7 9A5.7 5.7 0 1 0 3.3 9Z"/>
+  </g>
+  <path d="M16.9 9.8A5.5 5.5 0 1 1 9.8 16.9"/>
+</svg>

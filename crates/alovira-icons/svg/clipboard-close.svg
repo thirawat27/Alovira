@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Clipboard, discard</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path fill="#000" stroke="none" d="M12.4 18A5.6 5.6 0 1 0 23.6 18A5.6 5.6 0 1 0 12.4 18Z"/></mask>
+  <g mask="url(#a)">
+    <path d="M7.2 5H16.8Q19 5 19 7.2V18.3Q19 20.5 16.8 20.5H7.2Q5 20.5 5 18.3V7.2Q5 5 7.2 5ZM10 3H14Q15.5 3 15.5 4.5V5.5Q15.5 7 14 7H10Q8.5 7 8.5 5.5V4.5Q8.5 3 10 3Z"/>
+  </g>
+  <path d="M15.8 15.8L20.2 20.2M20.2 15.8L15.8 20.2"/>
+</svg>

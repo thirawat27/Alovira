@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Factory, filled</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" stroke-width="1.8" d="M8 16.3H8.1M12 16.3H12.1M16 16.3H16.1"/></mask>
+  <g mask="url(#a)">
+    <path fill="currentColor" stroke="none" d="M3 19.1L3 9.9C3 9.31 3.27 9.16 3.78 9.45L8.22 12.05C8.73 12.34 9 12.19 9 11.6L9 9.9C9 9.31 9.27 9.16 9.78 9.45L14.22 12.05C14.73 12.34 15 12.19 15 11.6L15 5.4Q15 4.5 15.9 4.5L19.6 4.5Q20.5 4.5 20.5 5.4L20.5 19.1Q20.5 20 19.6 20L3.9 20Q3 20 3 19.1Z"/>
+    <path d="M3 19.1L3 9.9C3 9.31 3.27 9.16 3.78 9.45L8.22 12.05C8.73 12.34 9 12.19 9 11.6L9 9.9C9 9.31 9.27 9.16 9.78 9.45L14.22 12.05C14.73 12.34 15 12.19 15 11.6L15 5.4Q15 4.5 15.9 4.5L19.6 4.5Q20.5 4.5 20.5 5.4L20.5 19.1Q20.5 20 19.6 20L3.9 20Q3 20 3 19.1Z"/>
+  </g>
+</svg>

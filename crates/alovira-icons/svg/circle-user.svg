@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Person in a circle</title>
+  <path d="M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12Z"/>
+  <path fill="currentColor" stroke="none" d="M9.8 9.53C9.8 10.74 10.78 11.72 12 11.72C13.22 11.72 14.2 10.74 14.2 9.53C14.2 8.31 13.22 7.32 12 7.32C10.78 7.32 9.8 8.31 9.8 9.53ZM7.6 15.96C7.6 14.09 9.53 12.82 12 12.82C14.47 12.82 16.4 14.09 16.4 15.96Q16.4 16.84 15.52 16.84L8.48 16.84Q7.6 16.84 7.6 15.96Z"/>
+</svg>

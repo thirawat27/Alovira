@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Ship, filled</title>
+  <path fill="currentColor" stroke="none" d="M4.14 12.62L10.86 10.38Q12 10 13.14 10.38L19.86 12.62Q21 13 20.5 14.09L18.5 18.41Q18 19.5 16.8 19.5L7.2 19.5Q6 19.5 5.5 18.41L3.5 14.09Q3 13 4.14 12.62Z"/>
+  <path d="M4.14 12.62L10.86 10.38Q12 10 13.14 10.38L19.86 12.62Q21 13 20.5 14.09L18.5 18.41Q18 19.5 16.8 19.5L7.2 19.5Q6 19.5 5.5 18.41L3.5 14.09Q3 13 4.14 12.62Z"/>
+  <path d="M6.5 11.5V7H17.5V11.5M12 7V3.5"/>
+</svg>

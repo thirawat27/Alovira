@@ -82,6 +82,7 @@ Cards that move between lists, and a timer that opens from a bubble:
 [Floating](#floating) ·
 [Lists and dragging](#lists-and-dragging) ·
 [Look and theme](#look-and-theme) ·
+[Icons](#icons) ·
 [Images](#images) ·
 [Inside of a game](#inside-of-a-game) ·
 [Keyboard](#keyboard) ·
@@ -819,6 +820,51 @@ fn made_of(ui: &mut Ui) {
 For the whole window, use `Theme::dark().made_of(Finish::FABRIC)`. Most of them take less time to
 draw than glass. Acrylic takes more, because it still lets some light through.
 
+## Icons
+
+`Icon` has 108 icons, which stay sharp in every size and take the color of the text around them:
+
+![All built in icons with their names](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/pictures/icons.png)
+
+Make your own with `Icon::line` or `Icon::solid`. They go everywhere the built in ones go:
+
+```rust
+use alovira::prelude::*;
+
+const TENT: Icon = Icon::line("Camping", "M12 4.5L21 19.5H3ZM8.5 19.5L12 13L15.5 19.5");
+
+fn trip(ui: &mut Ui) {
+    ui.add(Button::new("Plan a trip").icon(TENT));
+}
+```
+
+- The path is what stands in the `d` of an SVG `<path>`, on a grid of 24 by 24. If a file has several,
+  put them behind each other.
+- Screen readers say the first text where a button has no other name.
+- A mistake in a path panics in a debug build, so you see it the first time the icon is drawn.
+- For a picture with colors of its own, use an image.
+- `Icon::layers` puts several shapes on top of each other, and can cut holes into those below.
+
+### More icons
+
+There are 1,278 of them in a crate of their own, which costs nothing until you ask for it:
+
+```sh
+cargo add alovira --features icons
+```
+
+```rust,ignore
+use alovira::{icons, prelude::*};
+
+fn invoice(ui: &mut Ui) {
+    ui.add(Button::new("New invoice").icon(icons::DOCUMENT_PLUS));
+    ui.icon_button(icons::BELL_OFF);
+}
+```
+
+The program only holds the icons it uses. [All of them with their names](https://github.com/thirawat27/Alovira/tree/main/crates/alovira-icons#readme)
+are in the README of the crate, next to the SVG files they are made from.
+
 ## Images
 
 Upload the pixels once, 8 bit RGBA and row by row, and keep the `ImageId`. Any library can
@@ -1179,6 +1225,7 @@ them as well.
 | [`alovira-widgets`](https://github.com/thirawat27/Alovira/tree/main/crates/alovira-widgets) | The widgets |
 | [`alovira-wgpu`](https://github.com/thirawat27/Alovira/tree/main/crates/alovira-wgpu) | Draws the list on the graphics card |
 | [`alovira-shell`](https://github.com/thirawat27/Alovira/tree/main/crates/alovira-shell) | Opens the window, draws into the one of another program, or runs without one |
+| [`alovira-icons`](https://github.com/thirawat27/Alovira/tree/main/crates/alovira-icons) | More than a thousand icons, with the feature `icons` |
 
 `alovira-core` knows nothing about windows or graphics cards, so Alovira can be put into other
 programs and frameworks. `cargo doc --open -p alovira` shows the documentation of every type.

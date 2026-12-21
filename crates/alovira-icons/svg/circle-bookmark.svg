@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Bookmark in a circle</title>
+  <path d="M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12Z"/>
+  <path d="M9.48 7.24L14.52 7.24Q15.36 7.24 15.36 8.08L15.36 16.09C15.36 16.49 15.14 16.6 14.82 16.36L12.54 14.64Q12 14.24 11.46 14.64L9.18 16.36C8.86 16.6 8.64 16.49 8.64 16.09L8.64 8.08Q8.64 7.24 9.48 7.24Z"/>
+</svg>

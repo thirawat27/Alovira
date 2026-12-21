@@ -1,0 +1,19 @@
+[package]
+name = "alovira-icons"
+description = "More than a thousand icons for the Alovira UI framework, of which a program only holds those it uses"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+keywords = ["gui", "icons", "svg", "ui"]
+categories = ["gui"]
+# The code has all that is in them.
+exclude = ["/svg", "/convert.py"]
+
+[dependencies]
+alovira-core.workspace = true
+
+[lints]
+workspace = true

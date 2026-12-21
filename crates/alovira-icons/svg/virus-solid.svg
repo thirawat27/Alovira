@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Virus, filled</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" stroke-width="1.8" d="M10.7 11H10.8M13.5 13H13.6"/></mask>
+  <g mask="url(#a)">
+    <path fill="currentColor" stroke="none" d="M7 12A5 5 0 1 0 17 12A5 5 0 1 0 7 12Z"/>
+    <path d="M7 12A5 5 0 1 0 17 12A5 5 0 1 0 7 12Z"/>
+  </g>
+  <path d="M12 7V3M12 21V17M3 12H7M17 12H21M5.6 5.6L8.5 8.5M15.5 15.5L18.4 18.4M18.4 5.6L15.5 8.5M8.5 15.5L5.6 18.4"/>
+</svg>

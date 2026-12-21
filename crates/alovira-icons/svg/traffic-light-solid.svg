@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Traffic light, filled</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" stroke-width="1.8" d="M12 7H12.1M12 12H12.1M12 17H12.1"/></mask>
+  <g mask="url(#a)">
+    <path fill="currentColor" stroke="none" d="M10 2.8H14Q17 2.8 17 5.8V18.2Q17 21.2 14 21.2H10Q7 21.2 7 18.2V5.8Q7 2.8 10 2.8Z"/>
+    <path d="M10 2.8H14Q17 2.8 17 5.8V18.2Q17 21.2 14 21.2H10Q7 21.2 7 18.2V5.8Q7 2.8 10 2.8Z"/>
+  </g>
+</svg>

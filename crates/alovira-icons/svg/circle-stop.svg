@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Stop in a circle</title>
+  <path d="M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12Z"/>
+  <path fill="currentColor" stroke="none" d="M9.2 8.08L14.8 8.08Q15.92 8.08 15.92 9.2L15.92 14.8Q15.92 15.92 14.8 15.92L9.2 15.92Q8.08 15.92 8.08 14.8L8.08 9.2Q8.08 8.08 9.2 8.08Z"/>
+</svg>

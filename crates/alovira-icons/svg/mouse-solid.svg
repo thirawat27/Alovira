@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Mouse, filled</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" stroke-width="1.8" d="M12 7V10.5"/></mask>
+  <g mask="url(#a)">
+    <path fill="currentColor" stroke="none" d="M12 3H12Q17.5 3 17.5 8.5V15.5Q17.5 21 12 21H12Q6.5 21 6.5 15.5V8.5Q6.5 3 12 3Z"/>
+    <path d="M12 3H12Q17.5 3 17.5 8.5V15.5Q17.5 21 12 21H12Q6.5 21 6.5 15.5V8.5Q6.5 3 12 3Z"/>
+  </g>
+</svg>

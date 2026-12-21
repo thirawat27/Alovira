@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Support, filled</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" stroke-width="1.8" d="M8.3 12A3.7 3.7 0 1 0 15.7 12A3.7 3.7 0 1 0 8.3 12ZM5.7 5.7L9.3 9.3M18.3 5.7L14.7 9.3M5.7 18.3L9.3 14.7M18.3 18.3L14.7 14.7"/></mask>
+  <g mask="url(#a)">
+    <path fill="currentColor" stroke="none" d="M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12Z"/>
+    <path d="M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12Z"/>
+  </g>
+</svg>

@@ -13,6 +13,7 @@ categories = ["gui"]
 
 [dependencies]
 alovira-core.workspace = true
+alovira-icons = { workspace = true, optional = true }
 alovira-shell.workspace = true
 alovira-wgpu.workspace = true
 alovira-widgets.workspace = true
@@ -21,6 +22,8 @@ alovira-widgets.workspace = true
 pollster.workspace = true
 
 [features]
+# More than a thousand icons in `alovira::icons`.
+icons = ["dep:alovira-icons"]
 # Windows of the system in which the user picks files.
 dialogs = ["alovira-core/dialogs", "alovira-shell/dialogs"]
 # An icon next to the clock, with a menu.

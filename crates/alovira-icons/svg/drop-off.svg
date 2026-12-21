@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Drop, off</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" stroke-width="5.2" d="M4 4L20 20"/></mask>
+  <g mask="url(#a)">
+    <path fill="currentColor" stroke="none" d="M10.38 3.63C8.09 6.65 5 11.32 5 14.7C5 18.57 8.13 21.7 12 21.7C15.87 21.7 19 18.57 19 14.7C19 11.32 15.91 6.65 13.62 3.63Q12 1.6 10.38 3.63Z"/>
+  </g>
+  <path d="M4 4L20 20"/>
+</svg>

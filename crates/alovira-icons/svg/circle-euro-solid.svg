@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Euro in a full circle</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" d="M15.6 8.7C13.81 7.04 11.02 7.11 9.32 8.86C7.61 10.61 7.61 13.39 9.32 15.14C11.02 16.89 13.81 16.96 15.6 15.3M6.9 10.98L12.9 10.98M6.9 13.02L12.9 13.02"/></mask>
+  <g mask="url(#a)">
+    <path fill="currentColor" stroke="none" d="M2.05 12A9.95 9.95 0 1 0 21.95 12A9.95 9.95 0 1 0 2.05 12Z"/>
+  </g>
+</svg>

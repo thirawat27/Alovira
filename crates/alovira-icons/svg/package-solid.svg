@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Package, filled</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" stroke-width="1.8" d="M4.5 7.4L12 11.3L19.5 7.4M12 11.3V20.5M8 5L16 9.2V12.5"/></mask>
+  <g mask="url(#a)">
+    <path fill="currentColor" stroke="none" d="M13.24 3.45L18.76 6.35Q20 7 20 8.4L20 15.6Q20 17 18.76 17.65L13.24 20.55Q12 21.2 10.76 20.55L5.24 17.65Q4 17 4 15.6L4 8.4Q4 7 5.24 6.35L10.76 3.45Q12 2.8 13.24 3.45Z"/>
+    <path d="M13.24 3.45L18.76 6.35Q20 7 20 8.4L20 15.6Q20 17 18.76 17.65L13.24 20.55Q12 21.2 10.76 20.55L5.24 17.65Q4 17 4 15.6L4 8.4Q4 7 5.24 6.35L10.76 3.45Q12 2.8 13.24 3.45Z"/>
+  </g>
+</svg>

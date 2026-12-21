@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Library, filled</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" stroke-width="1.8" d="M7.5 4.5V19.5"/></mask>
+  <g mask="url(#a)">
+    <path fill="currentColor" stroke="none" d="M4.5 4H6.5Q7.5 4 7.5 5V19Q7.5 20 6.5 20H4.5Q3.5 20 3.5 19V5Q3.5 4 4.5 4ZM8.5 4H10.5Q11.5 4 11.5 5V19Q11.5 20 10.5 20H8.5Q7.5 20 7.5 19V5Q7.5 4 8.5 4ZM14.17 5.19L16.23 4.61Q17 4.4 17.2 5.17L20.6 18.03Q20.8 18.8 20.03 19.01L17.97 19.59Q17.2 19.8 17 19.03L13.6 6.17Q13.4 5.4 14.17 5.19Z"/>
+    <path d="M4.5 4H6.5Q7.5 4 7.5 5V19Q7.5 20 6.5 20H4.5Q3.5 20 3.5 19V5Q3.5 4 4.5 4ZM8.5 4H10.5Q11.5 4 11.5 5V19Q11.5 20 10.5 20H8.5Q7.5 20 7.5 19V5Q7.5 4 8.5 4ZM14.17 5.19L16.23 4.61Q17 4.4 17.2 5.17L20.6 18.03Q20.8 18.8 20.03 19.01L17.97 19.59Q17.2 19.8 17 19.03L13.6 6.17Q13.4 5.4 14.17 5.19Z"/>
+  </g>
+</svg>

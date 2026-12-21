@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Pause in a square</title>
+  <path d="M6.7 3.5H17.3Q20.5 3.5 20.5 6.7V17.3Q20.5 20.5 17.3 20.5H6.7Q3.5 20.5 3.5 17.3V6.7Q3.5 3.5 6.7 3.5Z"/>
+  <path fill="currentColor" stroke="none" d="M9.2 7.52L10.1 7.52Q10.88 7.52 10.88 8.3L10.88 15.7Q10.88 16.48 10.1 16.48L9.2 16.48Q8.42 16.48 8.42 15.7L8.42 8.3Q8.42 7.52 9.2 7.52ZM13.9 7.52L14.8 7.52Q15.58 7.52 15.58 8.3L15.58 15.7Q15.58 16.48 14.8 16.48L13.9 16.48Q13.12 16.48 13.12 15.7L13.12 8.3Q13.12 7.52 13.9 7.52Z"/>
+</svg>

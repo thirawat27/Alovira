@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Clipboard, favorite</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path fill="#000" stroke="none" d="M12.4 18A5.6 5.6 0 1 0 23.6 18A5.6 5.6 0 1 0 12.4 18Z"/></mask>
+  <g mask="url(#a)">
+    <path d="M7.2 5H16.8Q19 5 19 7.2V18.3Q19 20.5 16.8 20.5H7.2Q5 20.5 5 18.3V7.2Q5 5 7.2 5ZM10 3H14Q15.5 3 15.5 4.5V5.5Q15.5 7 14 7H10Q8.5 7 8.5 5.5V4.5Q8.5 3 10 3Z"/>
+  </g>
+  <path fill="currentColor" stroke="none" d="M17.19 21.44C15.01 19.76 13.97 18.32 13.97 16.74C13.97 15.48 14.93 14.56 16.07 14.56C16.56 14.56 16.99 14.7 17.35 14.97Q18 15.73 18.65 14.97C19.01 14.7 19.44 14.56 19.93 14.56C21.07 14.56 22.03 15.48 22.03 16.74C22.03 18.32 20.99 19.76 18.81 21.44Q18 22.03 17.19 21.44Z"/>
+</svg>

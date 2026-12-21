@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Note, filled</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" stroke-width="1.8" d="M14 20V16Q14 14 16 14H20M7.5 8.5H16M7.5 12.5H11"/></mask>
+  <g mask="url(#a)">
+    <path fill="currentColor" stroke="none" d="M5.5 3.5L18.5 3.5Q20.5 3.5 20.5 5.5L20.5 13.2Q20.5 14 19.93 14.57L14.57 19.93Q14 20.5 13.2 20.5L5.5 20.5Q3.5 20.5 3.5 18.5L3.5 5.5Q3.5 3.5 5.5 3.5Z"/>
+    <path d="M5.5 3.5L18.5 3.5Q20.5 3.5 20.5 5.5L20.5 13.2Q20.5 14 19.93 14.57L14.57 19.93Q14 20.5 13.2 20.5L5.5 20.5Q3.5 20.5 3.5 18.5L3.5 5.5Q3.5 3.5 5.5 3.5Z"/>
+  </g>
+</svg>

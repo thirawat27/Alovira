@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Memory card, filled</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" stroke-width="1.8" d="M9 6.5V9M12.5 6.5V9"/></mask>
+  <g mask="url(#a)">
+    <path fill="currentColor" stroke="none" d="M7 3L13.1 3Q14 3 14.64 3.64L18.36 7.36Q19 8 19 8.9L19 19Q19 21 17 21L7 21Q5 21 5 19L5 5Q5 3 7 3Z"/>
+    <path d="M7 3L13.1 3Q14 3 14.64 3.64L18.36 7.36Q19 8 19 8.9L19 19Q19 21 17 21L7 21Q5 21 5 19L5 5Q5 3 7 3Z"/>
+  </g>
+</svg>

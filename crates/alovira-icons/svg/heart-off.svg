@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Favorite, off</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" stroke-width="5.2" d="M4 4L20 20"/></mask>
+  <g mask="url(#a)">
+    <path fill="currentColor" stroke="none" d="M10.07 20.18C4.88 16.2 2.4 12.76 2.4 9C2.4 6 4.7 3.8 7.4 3.8C8.57 3.8 9.6 4.14 10.46 4.78Q12 6.6 13.54 4.78C14.4 4.14 15.43 3.8 16.6 3.8C19.3 3.8 21.6 6 21.6 9C21.6 12.76 19.12 16.2 13.93 20.18Q12 21.6 10.07 20.18Z"/>
+  </g>
+  <path d="M4 4L20 20"/>
+</svg>

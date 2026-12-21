@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Ghost, filled</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" stroke-width="1.8" d="M9.5 11H9.6M14.5 11H14.6"/></mask>
+  <g mask="url(#a)">
+    <path fill="currentColor" stroke="none" d="M5 19.9L5 11C5 7.13 8.13 4 12 4C15.87 4 19 7.13 19 11L19 19.9C19 20.35 18.69 20.49 18.36 20.16L17.34 19.14Q16.7 18.5 16.05 19.12L14.95 20.18Q14.3 20.8 13.66 20.16L12.64 19.14Q12 18.5 11.36 19.14L10.34 20.16Q9.7 20.8 9.05 20.18L7.95 19.12Q7.3 18.5 6.66 19.14L5.64 20.16C5.31 20.49 5 20.35 5 19.9Z"/>
+    <path d="M5 19.9L5 11C5 7.13 8.13 4 12 4C15.87 4 19 7.13 19 11L19 19.9C19 20.35 18.69 20.49 18.36 20.16L17.34 19.14Q16.7 18.5 16.05 19.12L14.95 20.18Q14.3 20.8 13.66 20.16L12.64 19.14Q12 18.5 11.36 19.14L10.34 20.16Q9.7 20.8 9.05 20.18L7.95 19.12Q7.3 18.5 6.66 19.14L5.64 20.16C5.31 20.49 5 20.35 5 19.9Z"/>
+  </g>
+</svg>

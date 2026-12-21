@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Award, filled</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" stroke-width="1.8" d="M10 9A2 2 0 1 0 14 9A2 2 0 1 0 10 9Z"/></mask>
+  <g mask="url(#a)">
+    <path fill="currentColor" stroke="none" d="M6 9A6 6 0 1 0 18 9A6 6 0 1 0 6 9Z"/>
+    <path d="M6 9A6 6 0 1 0 18 9A6 6 0 1 0 6 9Z"/>
+  </g>
+  <path d="M8.5 14L7 21L12 18.3L17 21L15.5 14"/>
+</svg>

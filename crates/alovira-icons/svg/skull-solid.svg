@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Danger, filled</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" stroke-width="1.8" d="M9 11.5H9.1M15 11.5H15.1M12 17.5V20"/></mask>
+  <g mask="url(#a)">
+    <path fill="currentColor" stroke="none" d="M8 19.8L8 17.7Q8 17 7.38 16.68Q3.8 14.68 3.8 10.8C3.8 6.27 7.47 2.6 12 2.6C16.53 2.6 20.2 6.27 20.2 10.8Q20.2 14.68 16.62 16.68Q16 17 16 17.7L16 19.8Q16 20.5 15.3 20.5L8.7 20.5Q8 20.5 8 19.8Z"/>
+    <path d="M8 19.8L8 17.7Q8 17 7.38 16.68Q3.8 14.68 3.8 10.8C3.8 6.27 7.47 2.6 12 2.6C16.53 2.6 20.2 6.27 20.2 10.8Q20.2 14.68 16.62 16.68Q16 17 16 17.7L16 19.8Q16 20.5 15.3 20.5L8.7 20.5Q8 20.5 8 19.8Z"/>
+  </g>
+</svg>

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Wallet, filled</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" stroke-width="1.8" d="M20 10.3H16Q14 10.3 14 12.3T16 14.3H20"/></mask>
+  <g mask="url(#a)">
+    <path fill="currentColor" stroke="none" d="M5.5 5H18Q20 5 20 7V17.5Q20 19.5 18 19.5H5.5Q3.5 19.5 3.5 17.5V7Q3.5 5 5.5 5Z"/>
+    <path d="M5.5 5H18Q20 5 20 7V17.5Q20 19.5 18 19.5H5.5Q3.5 19.5 3.5 17.5V7Q3.5 5 5.5 5Z"/>
+  </g>
+</svg>

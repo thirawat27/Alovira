@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>News, filled</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" stroke-width="1.8" d="M6.5 8H14.5M6.5 12H14.5M6.5 16H11"/></mask>
+  <g mask="url(#a)">
+    <path fill="currentColor" stroke="none" d="M3 5.5Q3 4 4.5 4H16.5Q18 4 18 5.5V18Q18 20 19.5 20H5Q3 20 3 18Z"/>
+    <path d="M3 5.5Q3 4 4.5 4H16.5Q18 4 18 5.5V18Q18 20 19.5 20H5Q3 20 3 18Z"/>
+  </g>
+  <path d="M18 9H20Q21.3 9 21.3 10.3V18Q21.3 20 19.5 20"/>
+</svg>

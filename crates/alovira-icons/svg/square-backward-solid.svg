@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Backward in a full square</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path fill="#000" stroke="none" d="M16.37 8.3L12.78 10.99Q11.44 12 12.78 13.01L16.37 15.7C17.16 16.29 17.71 16.02 17.71 15.02L17.71 8.98C17.71 7.98 17.16 7.71 16.37 8.3ZM10.88 8.3L7.3 10.99Q5.95 12 7.3 13.01L10.88 15.7C11.68 16.29 12.22 16.02 12.22 15.02L12.22 8.98C12.22 7.98 11.68 7.71 10.88 8.3Z"/></mask>
+  <g mask="url(#a)">
+    <path fill="currentColor" stroke="none" d="M6.75 2.55H17.25Q21.45 2.55 21.45 6.75V17.25Q21.45 21.45 17.25 21.45H6.75Q2.55 21.45 2.55 17.25V6.75Q2.55 2.55 6.75 2.55Z"/>
+  </g>
+</svg>

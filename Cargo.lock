@@ -157,6 +157,7 @@ name = "alovira"
 version = "0.4.0"
 dependencies = [
  "alovira-core",
+ "alovira-icons",
  "alovira-shell",
  "alovira-wgpu",
  "alovira-widgets",
@@ -170,6 +171,13 @@ dependencies = [
  "cosmic-text",
  "unicode-segmentation",
  "zeno",
+]
+
+[[package]]
+name = "alovira-icons"
+version = "0.4.0"
+dependencies = [
+ "alovira-core",
 ]
 
 [[package]]

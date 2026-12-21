@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Number in a circle</title>
+  <path d="M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12Z"/>
+  <path stroke-width="1.8" d="M10.65 7.41L9.57 16.59M14.43 7.41L13.35 16.59M7.95 10.11L16.59 10.11M7.41 13.89L16.05 13.89"/>
+</svg>

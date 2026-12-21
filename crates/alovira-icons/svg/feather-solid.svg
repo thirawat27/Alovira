@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Feather, filled</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" stroke-width="4.6" d="M4 20.3L14.5 9.5"/></mask>
+  <g mask="url(#a)">
+    <path fill="currentColor" stroke="none" d="M19.01 3.9Q11.75 3.35 8 8.5Q5.71 11.7 5.94 17Q6 18 7 18.05Q13.29 18.17 17 14Q20.2 10.34 20.06 5Q20 4 19.01 3.9Z"/>
+    <path d="M19.01 3.9Q11.75 3.35 8 8.5Q5.71 11.7 5.94 17Q6 18 7 18.05Q13.29 18.17 17 14Q20.2 10.34 20.06 5Q20 4 19.01 3.9Z"/>
+  </g>
+  <path d="M4 20.3L14.5 9.5"/>
+</svg>

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Popular, off</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" stroke-width="5.2" d="M4 4L20 20"/></mask>
+  <g mask="url(#a)">
+    <path d="M12.18 3.48C13.36 7.36 19 9.88 19 15C19 18.87 15.87 22 12 22C8.13 22 5 18.87 5 15Q5 11.95 6.89 9.66C7.31 9.21 7.6 9.27 7.8 9.85Q8.21 10.7 8.97 11.15C9.55 11.39 9.78 11.22 9.74 10.6C9.61 7.82 10.06 5.37 11.46 3.32C11.75 2.93 12.08 3 12.18 3.48Z"/>
+  </g>
+  <path d="M4 4L20 20"/>
+</svg>

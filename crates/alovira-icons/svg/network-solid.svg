@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Network, filled</title>
+  <path fill="currentColor" stroke="none" d="M10.2 3H13.8Q15 3 15 4.2V6.8Q15 8 13.8 8H10.2Q9 8 9 6.8V4.2Q9 3 10.2 3ZM4.2 16H7.8Q9 16 9 17.2V19.8Q9 21 7.8 21H4.2Q3 21 3 19.8V17.2Q3 16 4.2 16ZM16.2 16H19.8Q21 16 21 17.2V19.8Q21 21 19.8 21H16.2Q15 21 15 19.8V17.2Q15 16 16.2 16Z"/>
+  <path d="M10.2 3H13.8Q15 3 15 4.2V6.8Q15 8 13.8 8H10.2Q9 8 9 6.8V4.2Q9 3 10.2 3ZM4.2 16H7.8Q9 16 9 17.2V19.8Q9 21 7.8 21H4.2Q3 21 3 19.8V17.2Q3 16 4.2 16ZM16.2 16H19.8Q21 16 21 17.2V19.8Q21 21 19.8 21H16.2Q15 21 15 19.8V17.2Q15 16 16.2 16Z"/>
+  <path d="M12 8V12M6 16V12H18V16"/>
+</svg>

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Photo, with a star</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path fill="#000" stroke="none" d="M12.4 18A5.6 5.6 0 1 0 23.6 18A5.6 5.6 0 1 0 12.4 18Z"/></mask>
+  <g mask="url(#a)">
+    <path d="M5.5 4H18.5Q21 4 21 6.5V17.5Q21 20 18.5 20H5.5Q3 20 3 17.5V6.5Q3 4 5.5 4ZM14.3 8.8A1.2 1.2 0 1 0 16.7 8.8A1.2 1.2 0 1 0 14.3 8.8ZM3.5 17L8.3 12.2Q9 11.5 9.7 12.2L11.3 13.8"/>
+  </g>
+  <path fill="currentColor" stroke="none" d="M18.59 14.46L18.92 15.13Q19.51 16.33 20.83 16.52L21.58 16.63C22.35 16.74 22.5 17.21 21.95 17.75L21.4 18.28Q20.45 19.21 20.68 20.53L20.8 21.27C20.93 22.03 20.54 22.32 19.85 21.96L19.18 21.61Q18 20.99 16.82 21.61L16.15 21.96C15.46 22.32 15.07 22.03 15.2 21.27L15.32 20.53Q15.55 19.21 14.6 18.28L14.05 17.75C13.5 17.21 13.65 16.74 14.42 16.63L15.17 16.52Q16.49 16.33 17.08 15.13L17.41 14.46C17.76 13.76 18.24 13.76 18.59 14.46Z"/>
+</svg>

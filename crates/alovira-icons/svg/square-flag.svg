@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Flag in a square</title>
+  <path d="M6.7 3.5H17.3Q20.5 3.5 20.5 6.7V17.3Q20.5 20.5 17.3 20.5H6.7Q3.5 20.5 3.5 17.3V6.7Q3.5 3.5 6.7 3.5Z"/>
+  <path d="M8.36 17.04L8.36 7.52M8.36 7.8Q10.32 6.68 12 7.8Q13.68 8.92 15.92 7.8L15.92 12.84Q13.96 13.96 12 12.84Q10.04 11.72 8.36 12.84"/>
+</svg>

@@ -29,6 +29,8 @@
 //! [`Embedded`] draws Alovira inside of another program, such as a game.
 
 pub use alovira_core::*;
+#[cfg(feature = "icons")]
+pub use alovira_icons as icons;
 pub use alovira_shell::*;
 pub use alovira_wgpu as wgpu;
 pub use alovira_widgets::*;

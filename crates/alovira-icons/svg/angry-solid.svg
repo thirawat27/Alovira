@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Angry, filled</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" stroke-width="1.8" d="M8.5 16.3Q12 13.3 15.5 16.3M7.8 8.5L10.2 10M16.2 8.5L13.8 10"/></mask>
+  <g mask="url(#a)">
+    <path fill="currentColor" stroke="none" d="M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12Z"/>
+    <path d="M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12Z"/>
+  </g>
+</svg>

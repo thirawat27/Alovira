@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Joystick, filled</title>
+  <path fill="currentColor" stroke="none" d="M5.5 15.5H18.5Q20 15.5 20 17V19Q20 20.5 18.5 20.5H5.5Q4 20.5 4 19V17Q4 15.5 5.5 15.5ZM9 6A3 3 0 1 0 15 6A3 3 0 1 0 9 6Z"/>
+  <path d="M5.5 15.5H18.5Q20 15.5 20 17V19Q20 20.5 18.5 20.5H5.5Q4 20.5 4 19V17Q4 15.5 5.5 15.5ZM9 6A3 3 0 1 0 15 6A3 3 0 1 0 9 6Z"/>
+  <path d="M12 15.5V9"/>
+</svg>

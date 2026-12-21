@@ -26,7 +26,7 @@ pub use context::{Context, Cursor, NewWindow, Order, Response, Sense};
 pub use context::{FileChoice, FileDialog};
 pub use finish::Finish;
 pub use geometry::{Corners, Insets, Rect, Vec2, rect, vec2};
-pub use icon::Icon;
+pub use icon::{Icon, Layer, OwnIcon};
 pub use id::Id;
 pub use material::Material;
 pub use paint::{Glass, ImageId, Mask, Outline, Paint, Painter};

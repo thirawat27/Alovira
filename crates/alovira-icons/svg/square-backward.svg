@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Backward in a square</title>
+  <path d="M6.7 3.5H17.3Q20.5 3.5 20.5 6.7V17.3Q20.5 20.5 17.3 20.5H6.7Q3.5 20.5 3.5 17.3V6.7Q3.5 3.5 6.7 3.5Z"/>
+  <path fill="currentColor" stroke="none" d="M16.37 8.3L12.78 10.99Q11.44 12 12.78 13.01L16.37 15.7C17.16 16.29 17.71 16.02 17.71 15.02L17.71 8.98C17.71 7.98 17.16 7.71 16.37 8.3ZM10.88 8.3L7.3 10.99Q5.95 12 7.3 13.01L10.88 15.7C11.68 16.29 12.22 16.02 12.22 15.02L12.22 8.98C12.22 7.98 11.68 7.71 10.88 8.3Z"/>
+</svg>
