@@ -136,6 +136,7 @@ pub fn run(folder: &Path) -> Result {
     moving_tasks(&mut s)?;
     popups(&mut s)?;
     nursery(&mut s)?;
+    more_contrast(&mut s)?;
     every_finish(&mut s)?;
     small_window(&mut s)?;
     std::fs::write(folder.join("report.txt"), &report)?;
@@ -247,7 +248,7 @@ fn nursery(s: &mut Studio<'_>) -> Result {
     s.app.noting = false;
     for (look, name) in [(1, "light"), (2, "dark")] {
         s.app.appearance = look;
-        for (view, part) in [(1, "order"), (2, "status"), (3, "desk")] {
+        for (view, part) in [(1, "order"), (2, "status"), (3, "desk"), (4, "guide")] {
             s.app.nursery.view = view;
             s.open("Nursery", 4)?;
             s.save(&format!("nursery-{part}-{name}"))?;
@@ -282,6 +283,27 @@ fn nursery(s: &mut Studio<'_>) -> Result {
     Ok(())
 }
 
+/// Pages with stronger colors, and what the inspector tells about one.
+fn more_contrast(s: &mut Studio<'_>) -> Result {
+    s.h.ctx.theme.increase_contrast = true;
+    for (look, name) in [(1, "light"), (2, "dark")] {
+        s.app.appearance = look;
+        for (page, wallpaper) in [("Nursery", 4), ("Settings", 2)] {
+            s.open(page, wallpaper)?;
+            s.save(&format!("contrast-{}-{name}", file_name(page)))?;
+        }
+    }
+    s.h.ctx.theme.increase_contrast = false;
+    s.app.appearance = 0;
+    s.open("Nursery", 4)?;
+    s.h.ctx.set_inspecting(true);
+    let at = s.find("Kind")?;
+    s.send([Event::PointerMoved(at)]);
+    s.save_after(30, "still-inspector")?;
+    s.h.ctx.set_inspecting(false);
+    Ok(())
+}
+
 /// The settings made of everything but glass, which is on the other pictures.
 fn every_finish(s: &mut Studio<'_>) -> Result {
     for (name, finish) in Finish::ALL.iter().skip(1) {
@@ -303,7 +325,7 @@ fn small_window(s: &mut Studio<'_>) -> Result {
         s.open(page, 0)?;
         s.save(&format!("small-{}", file_name(page)))?;
     }
-    for (view, part) in [(1, "order"), (2, "status"), (3, "desk")] {
+    for (view, part) in [(1, "order"), (2, "status"), (3, "desk"), (4, "guide")] {
         s.app.nursery.view = view;
         s.open("Nursery", 4)?;
         s.save(&format!("small-nursery-{part}"))?;

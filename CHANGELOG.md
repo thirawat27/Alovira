@@ -18,11 +18,21 @@ Added:
 - `Chip`, `TagField`, `Rating`, `Badge`, `Avatar` and `Banner`.
 - `breadcrumbs`, `pagination`, `steps`, `skeleton`, `chip`, `badge` and `flow`, which places widgets
   in lines that wrap, for every `Ui`.
+- `RichText` has bold, colored and crossed out words and links in one text, and `Markdown` shows
+  headings, lists, tasks, quotes, tables and code. `Ui::layout_marked` does it for own widgets.
+- `App::remember` opens the window where it was closed the last time. `DataGrid::widths` keeps the
+  widths of columns, and `Dock::to_text` and `Dock::from_text` keep an arrangement.
+- `Context::set_inspecting` shows what the pointer is on, how large it is, and what the last frame
+  cost.
 - The showcase has a new page, Nursery, with all of these.
+- The examples `table`, `form` and `dock`, and `CONTRIBUTING.md`.
 
 Changed:
 
 - Code that lists every `Event` in a `match` needs an arm for `Event::Touch`.
+- `Theme::increase_contrast` also makes text, lines, fills and the focus stronger. Before, only the
+  edge of glass changed. Code that writes out a whole `Surface` needs its new field `contrast`, or
+  `..Surface::glass(0.0)`.
 - `Sense::Press` reacts to a finger when it is lifted, because it may be about to scroll.
 - `arboard` is only used on desktops. Elsewhere, text that was copied stays inside of the program.
 

@@ -41,6 +41,7 @@ struct Sheet {
     sort: Option<Sort>,
     events: Vec<GridEvent>,
     by_cell: bool,
+    widths: Vec<Option<f32>>,
     /// Rows that were asked for in the last frame.
     asked: usize,
 }
@@ -48,7 +49,7 @@ struct Sheet {
 fn sheet(count: usize, by_cell: bool) -> Sim<Sheet> {
     let rows = (0..count).map(|i| [format!("Row {i}"), format!("{}", i * i)]).collect();
     let (at, sort, events) = (None, None, Vec::new());
-    Sim::new(Sheet { rows, at, sort, events, by_cell, asked: 0 }, show_sheet)
+    Sim::new(Sheet { rows, at, sort, events, by_cell, widths: Vec::new(), asked: 0 }, show_sheet)
 }
 
 /// Rows begin at 32 and are 34 high. The first column ends at 200.
@@ -58,6 +59,7 @@ fn show_sheet(ui: &mut Ui, s: &mut Sheet) {
         Column::new("Number").at_end().sortable(),
     ];
     let mut grid = DataGrid::new("Sheet", &columns).sort(s.sort).selected(&mut s.at).height(400.0);
+    grid = grid.widths(&mut s.widths);
     if s.by_cell {
         grid = grid.by_cell();
     }
@@ -185,11 +187,27 @@ fn columns_change_their_width_and_get_it_back() {
     let edge = vec2(200.0, 16.0);
     s.drag(edge, edge + vec2(80.0, 0.0));
     assert_eq!(s.rect("Name").max.x, 280.0);
+    assert_eq!(s.state.widths, [Some(280.0), None]);
     s.drag(vec2(280.0, 16.0), vec2(-300.0, 16.0));
     assert_eq!(s.rect("Name").max.x, 44.0, "it never vanishes");
     s.double_click(vec2(44.0, 16.0));
     assert_eq!(s.rect("Name").max.x, 200.0);
     assert!(s.state.events.is_empty(), "the edge does not sort");
+    assert_eq!(s.state.widths, [None, None]);
+}
+
+#[test]
+fn kept_widths_are_used_again() {
+    let mut s = sheet(5, false);
+    s.state.widths = vec![Some(150.0)];
+    s.idle(2);
+    assert_eq!(s.rect("Name").max.x, 150.0);
+    // A damaged file, or one of a version with more columns.
+    s.state.widths = vec![Some(f32::NAN), Some(-4.0), Some(90.0)];
+    s.idle(2);
+    assert_eq!(s.rect("Name").max.x, 200.0);
+    assert_eq!(s.state.widths, [None, Some(44.0)]);
+    s.rests();
 }
 
 #[test]
@@ -480,6 +498,47 @@ fn a_tab_is_dragged_to_another_place() {
     let left = Dock::Tabs { tabs: vec!['b', 'a'], active: 1 };
     assert_eq!(s.state.dock, Dock::beside(0.5, left, Dock::tabs(['c'])));
     s.rests();
+}
+
+#[test]
+fn an_arrangement_is_written_down_and_read() {
+    let last = Dock::Tabs { tabs: vec!["b".to_owned(), "two\nlines \\n".to_owned()], active: 1 };
+    let dock = Dock::beside(
+        0.25,
+        Dock::tabs(["a".to_owned()]),
+        Dock::stacked(0.5, last, Dock::tabs(["c".into()])),
+    );
+    let text = dock.to_text(String::clone);
+    let all = |name: &str| Some(name.to_owned());
+    assert_eq!(Dock::from_text(&text, all), Some(dock.clone()));
+    assert_eq!(
+        Dock::from_text(&text.replace('\n', "\r\n"), all),
+        Some(dock),
+        "from another editor"
+    );
+
+    // Tabs that are gone leave no empty panes, and the same tab stays in front.
+    let some = |name: &str| (name != "a" && name != "b").then(|| name.to_owned());
+    let left =
+        Dock::stacked(0.5, Dock::tabs(["two\nlines \\n".to_owned()]), Dock::tabs(["c".into()]));
+    assert_eq!(Dock::from_text(&text, some), Some(left));
+
+    let deep = "beside 0.5\n".repeat(100_000);
+    let damaged = [
+        "",
+        "tabs",
+        "tabs 0 0",
+        "tabs 2 0\na",
+        "tabs 99999999999 0\na",
+        "beside x\n",
+        "beside NaN\ntabs 1 0\na\ntabs 1 0\nb",
+        "beside 0.5\ntabs 1 0\na",
+        &deep,
+    ];
+    for text in damaged {
+        assert_eq!(Dock::from_text(text, all), None, "{:?}", &text[..text.len().min(30)]);
+    }
+    assert_eq!(Dock::from_text("tabs 1 7\na", all), Some(Dock::tabs(["a".to_owned()])));
 }
 
 #[test]

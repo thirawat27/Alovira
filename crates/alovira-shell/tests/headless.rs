@@ -2,7 +2,7 @@
 
 use alovira_core::context::Repaint;
 use alovira_core::input::Event;
-use alovira_core::{Color, Id, Sense, Ui, rect, vec2};
+use alovira_core::{Color, Id, Mark, Sense, Span, TextStyle, Ui, Weight, rect, vec2};
 use alovira_shell::Headless;
 
 #[test]
@@ -30,6 +30,40 @@ fn clicks_reach_the_program_and_the_picture_follows() {
     assert!(picture.pixel(20, 20).is_some_and(|p| p[0] > p[2]), "the click changed the color");
     assert_eq!(picture.pixel(200, 0), None);
     assert_eq!(clicks, 1, "a fast click counts once");
+}
+
+#[test]
+fn marked_text_has_its_own_colors() {
+    let Ok(mut h) = Headless::new(300, 100, 1.0) else {
+        eprintln!("skipped, there is no graphics card");
+        return;
+    };
+    let mut color = Color::RED;
+    let mut last = Vec::new();
+    // Only the color changes at the end, which has to be noticed.
+    for new in [Color::RED, Color::RED, Color::hex(0x0000FF)] {
+        color = if new == color { color } else { new };
+        let mut program = |ui: &mut Ui| {
+            let style = TextStyle::new(40.0).weight(Weight::Bold);
+            let mark = Mark::background(Color::GREEN).and(Mark::STRIKE);
+            let spans = [Span::new(4..8, Mark::color(color)), Span::new(9..12, mark)];
+            let layout = ui.layout_marked("HHH HHHH HHH", &spans, &style, None);
+            ui.painter().text(vec2(0.0, 20.0), &layout, Color::BLACK);
+        };
+        assert!(h.settle(&mut program, 2.0));
+        last.push(h.picture());
+    }
+    let count = |i: usize, like: [u8; 3]| {
+        let near = |p: &&[u8]| p.iter().zip(like).all(|(a, b)| a.abs_diff(b) < 12);
+        last[i].rgba.chunks(4).map(|p| &p[..3]).filter(near).count()
+    };
+    let bytes = |c: Color| [c.r, c.g, c.b].map(|v| (v * 255.0).round() as u8);
+    let (red, blue) = (bytes(Color::RED), [0, 0, 255]);
+    assert!(count(1, red) > 100, "{} red", count(1, red));
+    assert!(count(1, bytes(Color::GREEN)) > 100, "{} green", count(1, bytes(Color::GREEN)));
+    assert!(count(1, [0, 0, 0]) > 200, "the rest is black");
+    assert_eq!((count(1, blue), count(2, red)), (0, 0));
+    assert!(count(2, blue) > 100, "{} blue", count(2, blue));
 }
 
 #[test]

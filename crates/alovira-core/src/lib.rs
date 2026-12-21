@@ -29,6 +29,6 @@ pub use id::Id;
 pub use material::Material;
 pub use paint::{Glass, ImageId, Mask, Outline, Paint, Painter};
 pub use spring::{Motion, Spring, SpringRect, SpringVec2};
-pub use text::{TextEngine, TextLayout, TextStyle, Weight};
+pub use text::{Mark, Span, TextEngine, TextLayout, TextStyle, Weight};
 pub use theme::{Surface, Theme};
 pub use ui::{Align, Placed, Ui, Widget};

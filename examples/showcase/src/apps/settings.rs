@@ -128,4 +128,8 @@ fn appearance(ui: &mut Ui) {
     }
     let t = &mut ui.ctx.theme;
     [t.reduce_transparency, t.reduce_motion, t.increase_contrast, t.adaptive] = on;
+    ui.separator();
+    let mut inspecting = ui.ctx.inspecting();
+    ui.setting("Tell what the pointer is on", |ui| ui.toggle("", &mut inspecting));
+    ui.ctx.set_inspecting(inspecting);
 }

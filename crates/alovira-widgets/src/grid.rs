@@ -146,6 +146,7 @@ pub struct DataGrid<'a> {
     columns: &'a [Column<'a>],
     sort: Option<Sort>,
     selected: Option<&'a mut Option<GridCell>>,
+    widths: Option<&'a mut Vec<Option<f32>>>,
     by_cell: bool,
     row_height: f32,
     height: Option<f32>,
@@ -230,6 +231,7 @@ impl<'a> DataGrid<'a> {
             columns,
             sort: None,
             selected: None,
+            widths: None,
             by_cell: false,
             row_height: 34.0,
             height: None,
@@ -247,6 +249,13 @@ impl<'a> DataGrid<'a> {
     /// Lets the user select a row.
     pub fn selected(mut self, cell: &'a mut Option<GridCell>) -> Self {
         self.selected = Some(cell);
+        self
+    }
+
+    /// Keeps the widths that the user chose, so you can store them. `None` is a column as wide as
+    /// the program made it.
+    pub fn widths(mut self, widths: &'a mut Vec<Option<f32>>) -> Self {
+        self.widths = Some(widths);
         self
     }
 
@@ -310,6 +319,11 @@ impl<'a> DataGrid<'a> {
         text: &dyn Fn(GridCell) -> Text<'t>,
     ) -> Option<GridEvent> {
         let mut s: State = ui.ctx.take(id).unwrap_or_default();
+        if let Some(kept) = self.widths.as_deref() {
+            // They may come from a file.
+            let usual = |w: f32| w.is_finite().then(|| w.clamp(Column::LEAST, 100_000.0));
+            s.widths = kept.iter().map(|w| w.and_then(usual)).collect();
+        }
         s.widths.resize(self.columns.len(), None);
         let head = rect(area.min.x, area.min.y, area.width(), Self::HEAD);
         let body = Rect::from_min_max(vec2(area.min.x, head.max.y), area.max);
@@ -367,6 +381,9 @@ impl<'a> DataGrid<'a> {
         ui.focus_ring(id, area.shrink(3.5), 8.5);
         if let Some(selected) = self.selected.as_deref_mut() {
             *selected = at;
+        }
+        if let Some(kept) = self.widths.as_deref_mut() {
+            kept.clone_from(&s.widths);
         }
         let sorted = sorted.or(waiting);
         // Leaving a cell for a title keeps its text, and the rows are sorted one frame later.

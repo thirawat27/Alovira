@@ -386,6 +386,7 @@ pub struct Context {
     next_image: u64,
 
     access_on: bool,
+    inspecting: bool,
     access_nodes: Vec<AccessNode>,
     access_requests: Vec<(Id, AccessRequest)>,
 }
@@ -476,6 +477,7 @@ impl Context {
             text_caret: None,
             next_image: 0,
             access_on: false,
+            inspecting: false,
             access_nodes: Vec::new(),
             access_requests: Vec::new(),
         }
@@ -1227,9 +1229,23 @@ impl Context {
         self.access_on = on;
     }
 
+    /// Whether the inspector is shown.
+    pub fn inspecting(&self) -> bool {
+        self.inspecting
+    }
+
+    /// Shows or hides the inspector, which tells developers what the pointer is on, how large it
+    /// is, and how long the last frame took.
+    pub fn set_inspecting(&mut self, on: bool) {
+        if on != self.inspecting {
+            self.inspecting = on;
+            self.request_repaint();
+        }
+    }
+
     /// Adds a description, when somebody listens.
     pub fn describe(&mut self, node: impl FnOnce() -> AccessNode) {
-        if self.access_on && self.hidden == 0 {
+        if (self.access_on || self.inspecting) && self.hidden == 0 {
             let mut n = node();
             n.layer = self.current;
             self.access_nodes.push(n);

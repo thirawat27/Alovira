@@ -13,7 +13,7 @@ use crate::util::semibold;
 use crate::{
     Badge, Button, Chip, Gauge, MenuButton, MenuItem, Number, Progress, Scroll, Segmented, Setting,
     Slider, TabBar, Text, TextField, Toggle, button, card, choice, dialog, drag, field, float,
-    navigate, numbers, popup, show, status, toast, tooltip,
+    inspect, navigate, numbers, popup, show, status, toast, tooltip,
 };
 
 /// Runs a program for one frame and draws the messages it wants to show.
@@ -21,6 +21,7 @@ pub fn run<R>(ctx: &mut Context, f: impl FnOnce(&mut Ui) -> R) -> R {
     Ui::root(ctx, |ui| {
         let result = f(ui);
         toast::show(ui);
+        inspect::show(ui);
         result
     })
 }
@@ -55,6 +56,9 @@ pub trait Widgets {
     fn subheading<'t>(&mut self, text: impl Into<Text<'t>>) -> Response;
     /// Text that reacts to clicks.
     fn link<'t>(&mut self, text: impl Into<Text<'t>>) -> Response;
+    /// Text in Markdown, whose links open in the browser. See [`Markdown`](crate::Markdown) for
+    /// links of the program itself, and [`RichText`](crate::RichText) for a single piece of text.
+    fn markdown<'t>(&mut self, text: impl Into<Text<'t>>);
     /// Text that opens a web address.
     fn hyperlink<'t>(&mut self, text: impl Into<Text<'t>>, url: &str) -> Response;
 
@@ -317,6 +321,12 @@ impl Widgets for Ui<'_> {
             self.ctx.open_url(url);
         }
         r
+    }
+
+    fn markdown<'t>(&mut self, text: impl Into<Text<'t>>) {
+        if let Some(address) = crate::Markdown::new(text).show(self) {
+            self.ctx.open_url(address);
+        }
     }
 
     fn button<'t>(&mut self, label: impl Into<Text<'t>>) -> Response {

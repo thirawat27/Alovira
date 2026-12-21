@@ -215,7 +215,7 @@ fn details(ui: &mut Ui, plant: &mut Plant, room: f32, view: &mut usize, toggled:
     let (size, at) = if wide { (hero.height() - 20.0, 0.7) } else { (190.0, 0.83) };
     scene(ui, plant, hero, 26.0, size, at);
     let id = ui.id();
-    let light = Surface { glass: false, darkness: 1.0 };
+    let light = Surface { glass: false, ..Surface::glass(1.0) };
     ui.at(id.with("bar"), hero.inset(Insets::all(16.0)), |ui| {
         ui.row(|ui| {
             let button = ui.icon_button(Icon::Sidebar);

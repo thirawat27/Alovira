@@ -70,6 +70,98 @@ impl<T> Dock<T> {
         found.into_iter()
     }
 
+    /// Writes the arrangement down, so that it can be stored. `name` gives every tab a name that
+    /// stays the same in later versions of the program.
+    ///
+    /// ```
+    /// use alovira_widgets::Dock;
+    ///
+    /// let dock = Dock::beside(0.3, Dock::tabs(["files"]), Dock::tabs(["editor", "log"]));
+    /// let text = dock.to_text(|tab| tab.to_string());
+    /// let again = Dock::from_text(&text, |name| {
+    ///     ["files", "editor", "log"].into_iter().find(|tab| *tab == name)
+    /// });
+    /// assert_eq!(again, Some(dock));
+    /// ```
+    pub fn to_text(&self, name: impl Fn(&T) -> String) -> String {
+        let mut out = String::new();
+        self.write(&name, &mut out);
+        out
+    }
+
+    fn write(&self, name: &impl Fn(&T) -> String, out: &mut String) {
+        match self {
+            Self::Tabs { tabs, active } => {
+                out.push_str(&format!("tabs {} {active}\n", tabs.len()));
+                for tab in tabs {
+                    out.push_str(&name(tab).replace('\\', "\\\\").replace('\n', "\\n"));
+                    out.push('\n');
+                }
+            }
+            Self::Split { stacked, part, panes } => {
+                let kind = if *stacked { "stacked" } else { "beside" };
+                out.push_str(&format!("{kind} {part}\n"));
+                panes.iter().for_each(|p| p.write(name, out));
+            }
+        }
+    }
+
+    /// Reads what [`Dock::to_text`] wrote. `find` returns the tab with a name. Tabs that it does
+    /// not know are left out. Returns nothing when the text is damaged or no tab is left.
+    pub fn from_text(text: &str, mut find: impl FnMut(&str) -> Option<T>) -> Option<Self> {
+        let mut lines = text.split('\n');
+        let mut dock = Self::read(&mut lines, &mut find, 0)?;
+        dock.tidy();
+        dock.iter().next()?;
+        Some(dock)
+    }
+
+    fn read<'t>(
+        lines: &mut impl Iterator<Item = &'t str>,
+        find: &mut impl FnMut(&str) -> Option<T>,
+        depth: u32,
+    ) -> Option<Self> {
+        let mut words = lines.next()?.trim_end().split(' ');
+        let kind = words.next()?;
+        if kind == "tabs" {
+            let count: usize = words.next()?.parse().ok()?;
+            let mut active: usize = words.next()?.parse().ok()?;
+            let mut tabs = Vec::new();
+            for i in 0..count {
+                let name = lines.next()?.trim_end_matches('\r');
+                let mut chars = name.chars();
+                let mut plain = String::with_capacity(name.len());
+                while let Some(c) = chars.next() {
+                    plain.push(match c {
+                        '\\' if chars.next()? == 'n' => '\n',
+                        c => c,
+                    });
+                }
+                match find(&plain) {
+                    Some(tab) => tabs.push(tab),
+                    // Those behind it move up.
+                    None if i < active => active = active.saturating_sub(1),
+                    None => {}
+                }
+            }
+            active = active.min(tabs.len().saturating_sub(1));
+            return Some(Self::Tabs { tabs, active });
+        }
+        let stacked = match kind {
+            "stacked" => true,
+            "beside" => false,
+            _ => return None,
+        };
+        let part: f32 = words.next()?.parse().ok()?;
+        // Deeper than any path to a pane.
+        if !part.is_finite() || depth >= 60 {
+            return None;
+        }
+        let mut pane = || Self::read(lines, find, depth + 1);
+        let panes = Box::new([pane()?, pane()?]);
+        Some(Self::Split { stacked, part: part.clamp(0.0, 1.0), panes })
+    }
+
     fn collect<'t>(&'t self, found: &mut Vec<&'t T>) {
         match self {
             Self::Tabs { tabs, .. } => found.extend(tabs),

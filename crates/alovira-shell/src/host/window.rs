@@ -6,6 +6,7 @@ use alovira_wgpu::Card;
 use winit::dpi::{LogicalSize, PhysicalPosition, PhysicalSize};
 use winit::window::{Icon, ResizeDirection, Window, WindowAttributes, WindowLevel};
 
+use super::kept::is_reachable;
 use crate::{Options, Place, TitleBarColors, display, viewport};
 
 /// Icons for the title bar and the task bar. Programs without their own get the one of
@@ -133,8 +134,13 @@ pub fn card_of(window: &Window) -> Option<Card> {
 }
 
 /// Shrinks the window to the screen if needed and puts it in the given place, or in the middle,
-/// a little above the center.
-pub fn fit(window: &Window, place: Place) {
+/// a little above the center. A corner that is given in pixels goes first, if it is on a screen.
+pub fn fit(window: &Window, place: Place, corner: Option<(i32, i32)>) {
+    let kept = corner.map(PhysicalPosition::from).filter(|c| is_reachable(window, *c));
+    if let Some(c) = kept {
+        // Before the size, because that depends on the screen the window is on.
+        window.set_outer_position(c);
+    }
     let Some(m) = window.current_monitor().or_else(|| window.primary_monitor()) else { return };
     let (screen, corner) = (m.size(), m.position());
     // Room for the title bar and the task bar.
@@ -144,6 +150,9 @@ pub fn fit(window: &Window, place: Place) {
     let h = size.height.min(screen.height.saturating_sub(reserve));
     if (w, h) != (size.width, size.height) && w > 0 && h > 0 {
         _ = window.request_inner_size(PhysicalSize::new(w, h));
+    }
+    if kept.is_some() {
+        return;
     }
     let (x, y) = match place {
         Place::Top(y) => (

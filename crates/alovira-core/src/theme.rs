@@ -20,7 +20,7 @@ pub struct Theme {
     pub reduce_transparency: bool,
     /// Short motion without overshoot or deformation.
     pub reduce_motion: bool,
-    /// Stronger edges.
+    /// Stronger edges, lines and text.
     pub increase_contrast: bool,
     /// Glass of controls and bars.
     pub regular: Material,
@@ -106,12 +106,13 @@ impl Theme {
 
     /// What widgets lie on when the surface has this finish.
     pub fn surface_of(&self, finish: &Finish) -> Surface {
-        Surface { glass: finish.is_glass(), darkness: if self.dark { 1.0 } else { 0.0 } }
+        Surface { glass: finish.is_glass(), ..self.content() }
     }
 
     /// Surface of content without glass.
     pub fn content(&self) -> Surface {
-        Surface { glass: false, darkness: if self.dark { 1.0 } else { 0.0 } }
+        let darkness = if self.dark { 1.0 } else { 0.0 };
+        Surface { glass: false, darkness, contrast: self.increase_contrast }
     }
 
     /// How far the tint setting lies above its default, 0 to 1.
@@ -132,46 +133,59 @@ pub struct Surface {
     pub glass: bool,
     /// 0 is light, 1 is dark.
     pub darkness: f32,
+    /// Colors that stand out more. Every [`Ui`](crate::Ui) takes it from
+    /// [`Theme::increase_contrast`].
+    pub contrast: bool,
 }
 
 impl Surface {
     /// Glass of some darkness.
     pub const fn glass(darkness: f32) -> Self {
-        Self { glass: true, darkness }
+        Self { glass: true, darkness, contrast: false }
     }
 
     fn pick(self, light: Color, dark: Color) -> Color {
         light.lerp(dark, self.darkness.clamp(0.0, 1.0))
     }
 
+    /// Black on light and white on dark, as strong as given for each, or as the last number with
+    /// more contrast.
+    fn ink(self, light: f32, dark: f32, strong: f32) -> Color {
+        let (light, dark) = if self.contrast { (strong, strong) } else { (light, dark) };
+        self.pick(Color::BLACK.alpha(light), Color::WHITE.alpha(dark))
+    }
+
     /// Color of text.
     pub fn text(self) -> Color {
+        if self.contrast {
+            return self.pick(Color::BLACK, Color::WHITE);
+        }
         self.pick(Color::gray(0.04), Color::gray(0.99))
     }
 
     /// Color of less important text.
     pub fn secondary(self) -> Color {
-        self.pick(Color::BLACK.alpha(0.52), Color::WHITE.alpha(0.62))
+        self.ink(0.52, 0.62, 0.8)
     }
 
     /// Color of hints.
     pub fn tertiary(self) -> Color {
-        self.pick(Color::BLACK.alpha(0.30), Color::WHITE.alpha(0.36))
+        self.ink(0.30, 0.36, 0.62)
     }
 
     /// Color of tracks, wells and hovered rows.
     pub fn fill(self) -> Color {
-        self.pick(Color::BLACK.alpha(0.085), Color::WHITE.alpha(0.13))
+        self.ink(0.085, 0.13, 0.17)
     }
 
     /// Color of selections and of a switch that is off.
     pub fn strong_fill(self) -> Color {
-        self.pick(Color::BLACK.alpha(0.15), Color::WHITE.alpha(0.22))
+        self.ink(0.15, 0.22, 0.42)
     }
 
     /// Color of thin lines between things.
     pub fn separator(self) -> Color {
-        self.pick(Color::BLACK.alpha(0.10), Color::WHITE.alpha(0.14))
+        self.ink(0.10, 0.14, 0.5)
     }
 
     /// Color of a thumb at rest.
@@ -187,8 +201,27 @@ mod tests {
     #[test]
     fn text_contrasts_with_its_surface() {
         for (darkness, paper) in [(0.0, Color::gray(0.95)), (1.0, Color::gray(0.1))] {
-            let s = Surface { glass: false, darkness };
+            let s = Surface { glass: false, darkness, contrast: false };
             assert!(s.text().contrast(paper) > 12.0);
+        }
+    }
+
+    #[test]
+    fn more_contrast_makes_everything_readable() {
+        // What a translucent color looks like on paper.
+        let on = |c: Color, paper: Color| paper.lerp(c.alpha(1.0), c.a);
+        for dark in [false, true] {
+            let theme = Theme { dark, increase_contrast: true, ..Theme::default() };
+            let (s, paper) = (theme.content(), Color::gray(if dark { 0.1 } else { 0.95 }));
+            let usual = Surface { contrast: false, ..s };
+            let contrast = |c: Color| on(c, paper).contrast(paper);
+            // The numbers that WCAG asks of small text and of what is not text.
+            assert!(contrast(s.secondary()) >= 7.0, "{}", contrast(s.secondary()));
+            assert!(contrast(s.tertiary()) >= 4.5, "{}", contrast(s.tertiary()));
+            assert!(contrast(s.separator()) >= 3.0, "{}", contrast(s.separator()));
+            for f in [Surface::text, Surface::fill, Surface::strong_fill] {
+                assert!(contrast(f(s)) > contrast(f(usual)));
+            }
         }
     }
 }

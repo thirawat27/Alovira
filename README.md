@@ -265,6 +265,7 @@ Every widget has a short method. Where you need more options, build it and pass 
 | Short | With options |
 |---|---|
 | `label` `strong` `secondary` `caption` `heading` `subheading` | `ui.text(text, &style, color)` |
+| `markdown` | `RichText::new("Press ").code("Ctrl+K").bold(" now")`, see [Text with styles](#text-with-styles) |
 | `link` `hyperlink(text, url)` | |
 | `button` `prominent_button` `icon_button` | `Button::new("Save").icon(Icon::Check).tinted(Color::TEAL).small()` |
 | `button_group` `split_button` | |
@@ -364,6 +365,30 @@ A chart moves to new values by itself. For numbers that come in all the time, ad
 `submitted` is true when the user pressed Enter in the field. `ui.enabled(false, …)` dims
 widgets and takes away their input.
 
+### Text with styles
+
+`RichText` has words that are bold, colored, crossed out or links. `Markdown` reads headings, lists,
+tasks, quotes, tables and code from a text:
+
+```rust
+use alovira::prelude::*;
+
+fn help(ui: &mut Ui, notes: &str, page: &mut usize) {
+    let text = RichText::new("Saved ").bold("just now").push(", see the ");
+    ui.add(text.link("history", "https://example.com"));
+
+    // Links open in the browser with `ui.markdown(notes)`. Here the program takes them.
+    match Markdown::new(notes).show(ui) {
+        Some(link) if link == "page:2" => *page = 2,
+        Some(link) => ui.ctx.open_url(link),
+        None => {}
+    }
+}
+```
+
+For own widgets, `ui.layout_marked(text, &spans, &style, width)` takes a `Mark` for any range of
+bytes, for example to color code.
+
 ### Large data
 
 A `DataGrid` only asks for the cells that are visible, so a million rows cost as much as twenty. The
@@ -407,6 +432,7 @@ fn parts(ui: &mut Ui, parts: &mut [Part], sort: &mut Option<Sort>, at: &mut Opti
 With `by_cell` it works like a spreadsheet: the arrow keys go from cell to cell, typing writes into
 one, `Enter` keeps it and `Escape` does not. Without it, whole rows are selected. `Ctrl`+`C` copies.
 `draw` puts widgets into cells.
+`.widths(&mut widths)` keeps how wide the user made the columns.
 
 A `Tree` shows things that lie in each other. What is closed is not asked for:
 
@@ -569,7 +595,36 @@ fn main() -> Result<(), Error> {
 }
 ```
 
-`cargo run --release -p alovira --example island` is a timer for tea made this way.
+`cargo run --release -p alovira --example island` is a timer for tea made this way. The examples
+`table`, `form` and `dock` start the same way.
+
+### Where it was
+
+`App::remember` opens the window where it was closed the last time, as large as it was then. The
+program chooses the file. What is inside of the window belongs to the program, and it can store it
+like everything else: `Window::place`, `Split::new`, `DataGrid::widths`, and a `Dock` as text:
+
+```rust,no_run
+use alovira::prelude::*;
+
+fn main() -> Result<(), Error> {
+    let tabs = ["Files", "Editor", "Log"];
+    let known = |name: &str| tabs.into_iter().find(|tab| *tab == name);
+    let kept = std::fs::read_to_string("dock.txt").ok();
+    let kept = kept.and_then(|text| Dock::from_text(&text, known));
+    let mut dock = kept.unwrap_or_else(|| Dock::tabs(tabs));
+
+    App::new("Desk").remember("window.txt").run(move |ui| {
+        let before = dock.clone();
+        DockArea::new("desk").show(ui, &mut dock, |tab| (*tab).into(), |ui, tab| {
+            ui.label(*tab);
+        });
+        if dock != before {
+            _ = std::fs::write("dock.txt", dock.to_text(|tab| tab.to_string()));
+        }
+    })
+}
+```
 
 ## Lists and dragging
 
@@ -650,7 +705,8 @@ your own.
 | `adaptive` | Small glass turns light or dark with its backdrop |
 | `control_height` `spacing` `body_size` `caption_size` `title_size` | Sizes |
 | `regular` `clear` `thick` `lens` | The materials of controls, of controls over photos, of panels, and of lifted thumbs |
-| `reduce_motion` `reduce_transparency` `increase_contrast` | For people who need a calmer or clearer picture |
+| `reduce_motion` `reduce_transparency` | For people who need a calmer or clearer picture |
+| `increase_contrast` | Stronger text, lines and edges. Own widgets follow when they take their colors from `ui.surface` |
 
 A `Material` describes glass. Start from a preset and change what you need. The studio in the
 [showcase](#showcase) has a slider for nearly every field:
@@ -982,6 +1038,10 @@ cargo run --release -p showcase -- --bench bench.txt
 
 ## Troubleshooting
 
+`ui.ctx.set_inspecting(true)` shows what the pointer is on, how large it is, its id, and what the
+last frame cost. It sees what screen readers get, so a widget that is missing there is missing for
+them as well.
+
 | | |
 |---|---|
 | The window does not open | `run` returns an error that says why. Most often the driver of the graphics card is too old |
@@ -1006,7 +1066,8 @@ programs and frameworks. `cargo doc --open -p alovira` shows the documentation o
 
 ## Contributing
 
-Contributions are welcome. Please run these before you open a pull request:
+Contributions are welcome. [CONTRIBUTING.md](https://github.com/thirawat27/Alovira/blob/main/CONTRIBUTING.md) tells where things are and how to
+add a widget. Please run these before you open a pull request:
 
 ```sh
 cargo fmt --all --check

@@ -1,10 +1,12 @@
 //! Runs a program in a window.
 
+mod kept;
 mod picture;
 mod window;
 
 use std::fmt;
 use std::panic::AssertUnwindSafe;
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
@@ -20,6 +22,7 @@ use winit::event::{ElementState, MouseButton, StartCause, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop, EventLoopProxy};
 use winit::window::{ResizeDirection, Window, WindowId};
 
+use self::kept::Kept;
 use self::picture::{Missed, Picture};
 use self::window::{bytes, card_of, edge_at, edge_cursor, fit, level, set_title_bar, viewport_of};
 use crate::clipboard::Clipboard;
@@ -124,6 +127,14 @@ impl App {
         self
     }
 
+    /// Opens the window where it was closed the last time, as large as it was then. That is kept
+    /// in this file, which the program chooses. A window that would be on no screen any more opens
+    /// as if there was no file.
+    pub fn remember(mut self, file: impl Into<PathBuf>) -> Self {
+        self.0.remember = Some(file.into());
+        self
+    }
+
     /// Lets clicks go to whatever lies below the window wherever no widget is. With
     /// [`App::floating`], only what can be seen is in the way of the user. On Windows; elsewhere
     /// the whole window takes the clicks.
@@ -212,7 +223,9 @@ impl App {
         // It can only fail when the program is ending anyway.
         ctx.waker = Some(Waker::new(move || _ = wake.send_event(Message::Wake)));
         let trace = std::env::var_os("ALOVIRA_TRACE").and_then(|p| std::fs::File::create(p).ok());
+        let kept = self.0.remember.as_deref().map(Kept::open);
         let mut host = Host {
+            kept,
             options: self.0,
             program,
             ctx,
@@ -235,6 +248,10 @@ impl App {
             failed: None,
         };
         events.run_app(&mut host).map_err(|e| error("the window system stopped", e))?;
+        if let Some(kept) = &host.kept {
+            // A full disk must not turn the end of the program into an error.
+            _ = kept.save();
+        }
         host.failed.map_or(Ok(()), Err)
     }
 }
@@ -279,6 +296,8 @@ struct Open {
 
 struct Host<P> {
     options: Options,
+    /// Where the window was, for the next time.
+    kept: Option<Kept>,
     program: P,
     ctx: Context,
     /// What is prepared on other threads until the window opens.
@@ -349,13 +368,20 @@ impl<P: Program> Host<P> {
     }
 
     fn create(&mut self, events: &ActiveEventLoop) -> Result<(), Error> {
-        let o = &self.options;
+        let o = &mut self.options;
+        let shape = self.kept.as_ref().and_then(Kept::shape);
+        if let Some(s) = shape.filter(|_| o.resizable) {
+            o.size = (s.size.0.max(o.min_size.0), s.size.1.max(o.min_size.1));
+        }
         let window =
             events.create_window(window::attributes(o)).map_err(|e| error("no window", e))?;
         let window = Arc::new(window);
         // This has to happen before the window is shown.
         let access = Adapter::with_event_loop_proxy(events, &window, self.proxy.clone());
-        fit(&window, o.position);
+        fit(&window, o.position, shape.and_then(|s| s.corner));
+        if shape.is_some_and(|s| s.maximized && o.resizable) {
+            window.set_maximized(true);
+        }
         self.program.window_created(&window);
 
         // Drivers for Windows take most of a second. The window already appears in its color.
@@ -821,6 +847,9 @@ impl<P: Program> ApplicationHandler<Message> for Host<P> {
             self.reopen();
         }
         let Some(open) = &mut self.open else { return };
+        if let Some(kept) = &mut self.kept {
+            kept.look(&open.window);
+        }
         let mut poll = None;
         if let Some(p) = self.picture.as_mut().filter(|p| !self.dirty && p.renderer.is_measuring())
         {

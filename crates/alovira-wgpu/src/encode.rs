@@ -316,7 +316,8 @@ impl Encoded {
             }
             Op::Text { origin, layout, color, scale } => {
                 let s = GpuShape { color: pen.faded(*color), ..pen.base };
-                return self.lines(*origin, layout, *scale, s, draw, env);
+                let ink = |c: Color| pen.faded(c.fade(color.a));
+                return self.lines(*origin, layout, *scale, (s, &ink), draw, env);
             }
             Op::Glass(g) => {
                 self.glass(g, draw, env);
@@ -340,7 +341,7 @@ impl Encoded {
         origin: Vec2,
         layout: &TextLayout,
         scale: f32,
-        base: GpuShape,
+        (base, ink): (GpuShape, &dyn Fn(Color) -> [f32; 4]),
         draw: &Draw,
         env: &mut Surroundings<'_>,
     ) -> Result<(), Full> {
@@ -354,7 +355,7 @@ impl Encoded {
                 break;
             }
             let first = self.shapes.len() as u32;
-            self.text(origin, &layout.glyphs[l.glyphs.clone()], scale, base, env)?;
+            self.text(origin, &layout.glyphs[l.glyphs.clone()], scale, (base, ink), env)?;
             self.finish(first, draw, 0, env);
         }
         Ok(())
@@ -375,7 +376,7 @@ impl Encoded {
             hash = if i == 0 {
                 hash_bytes(hash, bytemuck::bytes_of(s))
             } else {
-                let own = [s.area, s.place, s.extra];
+                let own = [s.area, s.place, s.extra, s.color];
                 hash_bytes(mix(hash, s.kind.into()), bytemuck::cast_slice(&own))
             };
             s.masks = [draw.masks.0, draw.masks.1];
@@ -440,7 +441,7 @@ impl Encoded {
         origin: Vec2,
         glyphs: &[Glyph],
         scale: f32,
-        base: GpuShape,
+        (base, ink): (GpuShape, &dyn Fn(Color) -> [f32; 4]),
         env: &mut Surroundings<'_>,
     ) -> Result<(), Full> {
         let origin = origin * env.scale;
@@ -487,7 +488,8 @@ impl Encoded {
             if outer(cut(quad, clip)).is_empty() {
                 continue;
             }
-            self.letter(min, size, slot, side, GpuShape { kind, ..base });
+            let color = glyph.color.map_or(base.color, ink);
+            self.letter(min, size, slot, side, GpuShape { kind, color, ..base });
         }
         Ok(())
     }

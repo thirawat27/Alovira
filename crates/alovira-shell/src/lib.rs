@@ -9,6 +9,8 @@ mod headless;
 mod host;
 mod performance;
 
+use std::path::PathBuf;
+
 use alovira_core::context::Viewport;
 use alovira_core::{Color, Context, Theme, Ui, vec2};
 pub use alovira_wgpu::{Power, Quality};
@@ -80,6 +82,7 @@ pub(crate) struct Options {
     pub quality: Quality,
     pub visible: bool,
     pub position: Place,
+    pub remember: Option<PathBuf>,
     pub gaps: bool,
     pub resizable: bool,
     pub frameless: bool,
@@ -103,6 +106,7 @@ impl Default for Options {
             quality: Quality::Auto,
             visible: true,
             position: Place::Center,
+            remember: None,
             gaps: false,
             resizable: true,
             frameless: false,

@@ -529,7 +529,18 @@ impl<'a> Painter<'a> {
         scale: f32,
     ) {
         if color.a > 0.0 && scale > 0.0 && !layout.glyphs.is_empty() {
+            self.decorate(origin, layout, color, scale, true);
             self.add(Op::Text { origin, layout: layout.clone(), color, scale });
+            self.decorate(origin, layout, color, scale, false);
+        }
+    }
+
+    fn decorate(&mut self, at: Vec2, l: &TextLayout, color: Color, scale: f32, behind: bool) {
+        for d in l.decorations.iter().filter(|d| d.behind == behind) {
+            let area = Rect::from_min_max(at + d.area.min * scale, at + d.area.max * scale);
+            let corners = if behind { Corners::Round(4.0 * scale) } else { Corners::Sharp };
+            // Fading text takes all of it along.
+            self.fill(area, corners, d.color.map_or(color, |c| c.fade(color.a)));
         }
     }
 

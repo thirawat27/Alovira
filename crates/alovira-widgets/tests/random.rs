@@ -134,6 +134,8 @@ fn everything(ui: &mut Ui, s: &mut Everything) {
         ui.add(RangeSlider::new("Price", &mut s.price, 0..=10));
         ui.add(Rating::new("Stars", &mut s.stars));
         ui.pagination(&mut s.page, 12);
+        // Whatever is typed is also read as Markdown.
+        ui.markdown(format!("# *a* [b](c)\n- {}\n\n{}", s.line, s.text));
         let columns = [Column::new("A").sortable().editable(), Column::new("B").editable()];
         let grid = DataGrid::new("Grid", &columns).sort(s.sort).selected(&mut s.cell).by_cell();
         // Rows come and go while they are used.

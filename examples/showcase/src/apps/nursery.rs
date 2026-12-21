@@ -4,7 +4,7 @@ use alovira::prelude::*;
 
 use crate::shell::DOCK;
 
-const VIEWS: [&str; 4] = ["Stock", "Order", "Status", "Desk"];
+const VIEWS: [&str; 5] = ["Stock", "Order", "Status", "Desk", "Guide"];
 
 const KINDS: [(&str, [&str; 4]); 3] = [
     ("Indoor", ["Monstera", "Calathea", "Peace lily", "Snake plant"]),
@@ -36,6 +36,40 @@ const MOMENTS: [&str; 5] = [
     "After a call",
     "Leave it at the door",
 ];
+
+const GUIDE: &str = "# Caring for a peace lily
+
+It forgives a lot, but *not* wet feet. **Water it when the leaves hang**, and it stands up again \
+within hours. ~~Once a week~~ is a myth.
+
+## Through the year
+
+| Season | Water | Place |
+|---|---|---|
+| Hot | Every 3 days | Away from the window |
+| Rainy | Every 6 days | **Bright**, no direct sun |
+| Cool | Every 10 days | Not below `16 °C` |
+
+## When it arrives
+
+- [x] Take off the paper
+- [x] Let it rest for a day
+- [ ] Give it a new pot, one size larger
+  - Loose soil, with bark in it
+  - A hole at the bottom
+
+> The leaves are poisonous for cats. Keep it on a high shelf, or \
+[choose another plant](view:0).
+
+1. Mix the feed
+2. Pour it on *damp* soil
+
+```
+feed = 2 ml per litre, once a month from March to October
+```
+
+ดอกใหม่จะออกเมื่อได้ **แสงรำไร** เพียงพอ. More in the \
+[encyclopedia](https://en.wikipedia.org/wiki/Spathiphyllum).";
 
 /// How many plants the table has.
 const PLANTS: usize = 5000;
@@ -74,6 +108,7 @@ pub struct Nursery {
     pub view: usize,
     plants: Vec<Plant>,
     sort: Option<Sort>,
+    widths: Vec<Option<f32>>,
     at: Option<GridCell>,
     kind: Option<(usize, Option<usize>)>,
     place: usize,
@@ -114,6 +149,7 @@ impl Default for Nursery {
             view: 0,
             plants: (0..PLANTS).map(plant).collect(),
             sort: None,
+            widths: Vec::new(),
             at: Some(GridCell { row: 2, column: 1 }),
             kind: None,
             place: 1,
@@ -146,13 +182,14 @@ impl Nursery {
                 if wide {
                     ui.heading("Nursery");
                 }
-                ui.row_right(|ui| ui.add(Segmented::new(&mut self.view, &VIEWS).fit()));
+                ui.add(Segmented::new(&mut self.view, &VIEWS).fit());
             });
             match self.view {
                 0 => self.stock(ui),
                 1 => ui.scroll(|ui| self.order(ui)),
                 2 => ui.scroll(|ui| self.status(ui)),
-                _ => self.desk(ui),
+                3 => self.desk(ui),
+                _ => ui.scroll(|ui| self.guide(ui)),
             }
         });
     }
@@ -210,7 +247,7 @@ impl Nursery {
         ];
         let plants = &self.plants;
         let grid = DataGrid::new("Plants", &columns).sort(self.sort).selected(&mut self.at);
-        let grid = grid.by_cell().draw(|ui, c| {
+        let grid = grid.widths(&mut self.widths).by_cell().draw(|ui, c| {
             if c.column != 4 {
                 return false;
             }
@@ -349,6 +386,15 @@ impl Nursery {
 
         ui.strong("Pages");
         ui.pagination(&mut self.page, 24);
+    }
+
+    fn guide(&mut self, ui: &mut Ui) {
+        ui.centered(620.0, |ui| match Markdown::new(GUIDE).show(ui) {
+            // Links of the program itself, and those to the web.
+            Some(link) if link == "view:0" => self.view = 0,
+            Some(link) => ui.ctx.open_url(link),
+            None => {}
+        });
     }
 
     fn desk(&mut self, ui: &mut Ui) {

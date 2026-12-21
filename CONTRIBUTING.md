@@ -1,0 +1,80 @@
+# Contributing
+
+Bug reports, fixes, widgets and corrections of the text are all welcome. For anything larger than a
+fix, please open an issue first, so that nobody works for nothing.
+
+macOS and Linux need people the most: Alovira compiles and is tested there by machines, but nobody
+has used it there yet.
+
+## Start
+
+You need Rust 1.90 or newer, and a graphics card with Vulkan, Metal or DirectX 12.
+
+```sh
+git clone https://github.com/thirawat27/Alovira
+cd Alovira
+cargo run --release -p showcase
+cargo run --release -p alovira --example table
+```
+
+The other examples are `form`, `dock`, `greenhouse`, `island`, `live_image` and `embed`.
+
+## Where things are
+
+| | |
+|---|---|
+| `crates/alovira-core` | Layout, input, text, motion and the list of things to draw. It knows nothing about windows or graphics cards |
+| `crates/alovira-widgets` | The widgets. Most changes happen here |
+| `crates/alovira-wgpu` | Draws the list on the graphics card |
+| `crates/alovira-shell` | Opens the window, or runs without one |
+| `crates/alovira` | What programs depend on, with the small examples |
+| `examples/showcase` | Small apps that use everything |
+
+## A new widget
+
+1. Look at one that is similar. `rating` in `crates/alovira-widgets/src/status.rs` is small and has
+   all parts.
+2. Take the name from `ui.name`, the space from `ui.allocate_response`, and the colors from
+   `ui.surface` and `ui.ctx.theme`. Then it fits light, dark and strong contrast.
+3. Make it work with the keyboard (`ui.focusable`, `ui.focus_ring`) and for screen readers
+   (`ui.describe`). `ui.ctx.set_inspecting(true)` shows what they get.
+4. Ask for frames only while something moves. `ui.ctx.animate` does that by itself. A window at rest
+   does not draw.
+5. Test it in `crates/alovira-widgets/tests` with the pointer, the keys and odd values, and end with
+   `rests()`.
+6. Show it in the showcase, and add it to the README and the changelog.
+
+## Before a pull request
+
+```sh
+cargo fmt --all --check
+cargo clippy --workspace --all-targets --locked -- -D warnings
+cargo test --workspace --locked
+cargo doc --workspace --no-deps --locked
+```
+
+These run for every pull request on Windows, Linux and macOS. Tests that draw need a graphics card
+and are skipped without one. The examples of the README are compiled as well.
+
+If something looks different, save pictures of every page and look at them, also at the small ones:
+
+```sh
+cargo run --release -p showcase -- --capture captures
+```
+
+If you changed how windows open, close or draw, this checks a real one. It needs Python:
+
+```sh
+cargo build -p showcase
+python .github/window.py target/debug/showcase
+```
+
+## Rules
+
+- A bug that is fixed gets a test that fails without the fix.
+- There is no `unsafe` code, and everything public has documentation.
+- New dependencies and changes that break programs are talked about first.
+- Sentences are short, in plain English. Comments tell why, not what.
+- Changes that users notice go into `CHANGELOG.md` under `Unreleased`.
+
+What you contribute is under the [Apache-2.0 license](LICENSE), like the rest.

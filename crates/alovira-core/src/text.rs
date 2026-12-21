@@ -1,14 +1,18 @@
 //! Text: finding fonts, shaping, wrapping, measuring and turning glyphs into pixels.
 
+mod mark;
+
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 use std::sync::{Arc, Weak};
 
 use cosmic_text::{
     Attrs, Buffer, CacheKey, CacheKeyFlags, Ellipsize, EllipsizeHeightLimit, Family, FontSystem,
-    LayoutRun, Metrics, Shaping, SwashCache, SwashContent, Wrap, fontdb, skrifa,
+    LayoutRun, Metrics, Shaping, Style, SwashCache, SwashContent, Wrap, fontdb, skrifa,
 };
 
+pub use self::mark::{Mark, Span};
+use crate::color::Color;
 use crate::geometry::{Rect, Vec2, rect, vec2};
 
 /// Thickness of letters.
@@ -79,6 +83,8 @@ pub struct Glyph {
     pub position: Vec2,
     /// Font size in points.
     pub size: f32,
+    /// Its color, when a [`Mark`] gives it one of its own.
+    pub color: Option<Color>,
     font: fontdb::ID,
     index: u16,
     weight: fontdb::Weight,
@@ -176,6 +182,16 @@ fn same_paragraphs(a: &str, b: &str) -> (usize, usize) {
     (head, b[start..].iter().position(|c| *c == b'\n').map_or(0, |i| tail - i - 1))
 }
 
+/// Something drawn along with the letters of a [`TextLayout`].
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Decoration {
+    pub area: Rect,
+    /// `None` is the color of the text.
+    pub color: Option<Color>,
+    /// Lies behind the letters instead of over them.
+    pub behind: bool,
+}
+
 /// Shaped and wrapped text, ready to measure and draw.
 #[derive(Clone, Debug, PartialEq)]
 pub struct TextLayout {
@@ -185,12 +201,58 @@ pub struct TextLayout {
     pub lines: Vec<TextLine>,
     /// Glyphs in drawing order.
     pub glyphs: Vec<Glyph>,
+    pub(crate) decorations: Vec<Decoration>,
     text: String,
 }
 
 impl TextLayout {
+    fn empty(text: &str) -> Self {
+        Self {
+            size: Vec2::ZERO,
+            lines: Vec::new(),
+            glyphs: Vec::new(),
+            decorations: Vec::new(),
+            text: text.to_owned(),
+        }
+    }
+
+    /// Adds the backgrounds and lines of marked parts.
+    fn decorate(&mut self, parts: &[Span], size: f32) {
+        for Span { range, mark } in parts {
+            if mark.background.is_none() && !mark.underline && !mark.strike {
+                continue;
+            }
+            let size = size * mark.scale.unwrap_or(1.0);
+            let thick = (size * 0.075).max(1.0);
+            for line in 0..self.lines.len() {
+                let l = &self.lines[line];
+                if l.end <= range.start || l.start >= range.end {
+                    continue;
+                }
+                let glyphs = &self.glyphs[l.glyphs.clone()];
+                let Some(base) = glyphs.first().map(|g| g.position.y) else { continue };
+                let (from, to) = (range.start.max(l.start), range.end.min(l.end));
+                for r in self.selection(from, to) {
+                    let across = |y: f32, h: f32| rect(r.min.x, y, r.width(), h);
+                    if let Some(color) = mark.background {
+                        let area = across(base - 0.95 * size, 1.25 * size).expand2(vec2(2.5, 0.0));
+                        let color = Some(color);
+                        self.decorations.push(Decoration { area, color, behind: true });
+                    }
+                    for (on, y) in [(mark.underline, 0.12), (mark.strike, -0.3)] {
+                        if on {
+                            let area = across(base + y * size, thick);
+                            let color = mark.color;
+                            self.decorations.push(Decoration { area, color, behind: false });
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     /// Adds a line as it comes from the shaper. Its paragraph starts at `base`.
-    fn add_run(&mut self, run: &LayoutRun<'_>, base: usize) {
+    fn add_run(&mut self, run: &LayoutRun<'_>, base: usize, parts: &[Span]) {
         let mut clusters: Vec<Cluster> = Vec::with_capacity(run.glyphs.len());
         let first = self.glyphs.len();
         for g in run.glyphs {
@@ -200,6 +262,7 @@ impl TextLayout {
                     run.line_y + g.y - g.font_size * g.y_offset,
                 ),
                 size: g.font_size,
+                color: parts.get(g.metadata).and_then(|p| p.mark.color),
                 font: g.font_id,
                 index: g.glyph_id,
                 weight: g.font_weight,
@@ -344,10 +407,11 @@ struct LayoutKey {
     line_height: u32,
     max_lines: usize,
     width: Option<u32>,
+    marks: Vec<(usize, [u32; 11])>,
 }
 
 impl LayoutKey {
-    fn new(text: &str, style: &TextStyle, width: Option<f32>) -> Self {
+    fn new(text: &str, parts: &[Span], style: &TextStyle, width: Option<f32>) -> Self {
         Self {
             text: text.to_owned(),
             size: style.size.to_bits(),
@@ -356,6 +420,7 @@ impl LayoutKey {
             line_height: style.line_height.to_bits(),
             max_lines: style.max_lines,
             width: width.map(f32::to_bits),
+            marks: parts.iter().map(|p| (p.range.end, p.mark.bits())).collect(),
         }
     }
 }
@@ -626,20 +691,34 @@ impl TextEngine {
 
     /// Lays out text, wrapped at `width` points when given.
     pub fn layout(&mut self, text: &str, style: &TextStyle, width: Option<f32>) -> Arc<TextLayout> {
+        self.layout_marked(text, &[], style, width)
+    }
+
+    /// Like [`TextEngine::layout`], for a text of which some parts look different. Where spans
+    /// overlap, all of them count, and the later one wins.
+    pub fn layout_marked(
+        &mut self,
+        text: &str,
+        spans: &[Span],
+        style: &TextStyle,
+        width: Option<f32>,
+    ) -> Arc<TextLayout> {
         let width = width.filter(|w| w.is_finite()).map(|w| w.max(1.0));
-        let key = LayoutKey::new(text, style, width);
+        let parts = mark::parts(text, spans);
+        let key = LayoutKey::new(text, &parts, style, width);
         if let Some(c) = self.cache.get_mut(&key) {
             (c.used, c.time) = (self.frame, self.now);
             return c.layout.clone();
         }
-        let edited = self.shape_edited(text, style, width);
-        let mut layout = edited.unwrap_or_else(|| self.shape(text, style, width));
+        let plain = parts.is_empty();
+        let edited = if plain { self.shape_edited(text, style, width) } else { None };
+        let mut layout = edited.unwrap_or_else(|| self.shape(text, &parts, style, width));
         // Glyph 0 stands for a character that the font does not have.
         if layout.glyphs.iter().any(|g| g.index == 0) && self.find_missing(text) {
-            layout = self.shape(text, style, width);
+            layout = self.shape(text, &parts, style, width);
         }
         let layout = Arc::new(layout);
-        if Self::can_be_edited(text, style) {
+        if plain && Self::can_be_edited(text, style) {
             if self.long.len() == Self::MOST_LONG {
                 self.long.remove(0);
             }
@@ -677,14 +756,11 @@ impl TextEngine {
         let end = text.len() - tail;
         // With something after it, the last line break does not open another line.
         let middle = &text[head..if tail > 0 { end - 1 } else { end }];
-        let middle = self.shape(middle, style, width);
+        let middle = self.shape(middle, &[], style, width);
 
-        let mut out = TextLayout {
-            size: Vec2::ZERO,
-            lines: Vec::with_capacity(old.lines.len() + middle.lines.len()),
-            glyphs: Vec::with_capacity(old.glyphs.len() + middle.glyphs.len()),
-            text: text.to_owned(),
-        };
+        let mut out = TextLayout::empty(text);
+        out.lines.reserve(old.lines.len() + middle.lines.len());
+        out.glyphs.reserve(old.glyphs.len() + middle.glyphs.len());
         let old_end = old.text.len() - tail;
         let first = old.lines.partition_point(|l| l.start < head);
         out.add_lines(&old, 0..first, |i| i);
@@ -694,7 +770,7 @@ impl TextEngine {
             out.add_lines(&old, last..old.lines.len(), |i| i - old_end + end);
         }
 
-        let key = LayoutKey::new(&old.text, style, width);
+        let key = LayoutKey::new(&old.text, &[], style, width);
         if self.cache.get(&key).is_some_and(|c| c.used != self.frame) {
             self.cache.remove(&key);
             self.long.remove(at);
@@ -702,17 +778,19 @@ impl TextEngine {
         Some(out)
     }
 
-    fn shape(&mut self, text: &str, style: &TextStyle, width: Option<f32>) -> TextLayout {
+    fn shape(
+        &mut self,
+        text: &str,
+        parts: &[Span],
+        style: &TextStyle,
+        width: Option<f32>,
+    ) -> TextLayout {
         // The shaper does not accept a size of zero.
         let size = if style.size.is_finite() { style.size.clamp(0.5, 2000.0) } else { 14.0 };
-        let row = (size * style.line_height * self.pixels).round().max(1.0) / self.pixels;
-        let buffer = self.shape_buffer(text, style, width, Metrics::new(size, row));
-        let mut out = TextLayout {
-            size: Vec2::ZERO,
-            lines: Vec::new(),
-            glyphs: Vec::new(),
-            text: text.to_owned(),
-        };
+        let metrics = self.metrics(size, style);
+        let row = metrics.line_height;
+        let buffer = self.shape_buffer(text, parts, style, width, metrics);
+        let mut out = TextLayout::empty(text);
         // Where each paragraph starts in the text.
         let starts: Vec<usize> = buffer
             .lines
@@ -724,7 +802,7 @@ impl TextEngine {
             })
             .collect();
         for run in buffer.layout_runs() {
-            out.add_run(&run, starts[run.line_i]);
+            out.add_run(&run, starts[run.line_i], parts);
         }
         // Text that is empty or ends in a line break still has a line for the caret.
         let ends_open =
@@ -737,23 +815,48 @@ impl TextEngine {
             out.lines.push(TextLine { start: end, end, rect: area, glyphs, clusters: Vec::new() });
             out.size.y = y + row;
         }
+        out.decorate(parts, size);
         out
+    }
+
+    /// Size and height of a line, which is a whole number of physical pixels.
+    fn metrics(&self, size: f32, style: &TextStyle) -> Metrics {
+        let row = (size * style.line_height * self.pixels).round().max(1.0) / self.pixels;
+        Metrics::new(size, row)
     }
 
     /// Finds the glyphs of a text and breaks it into lines.
     fn shape_buffer(
         &mut self,
         text: &str,
+        parts: &[Span],
         style: &TextStyle,
         width: Option<f32>,
         metrics: Metrics,
     ) -> Buffer {
-        let family = match (style.monospace, &self.family, &self.mono_family) {
+        let family = |monospace: bool| match (monospace, &self.family, &self.mono_family) {
             (true, _, Some(name)) | (false, Some(name), _) => Family::Name(name),
             (true, ..) => Family::Monospace,
             (false, ..) => Family::SansSerif,
         };
-        let attrs = Attrs::new().family(family).weight(fontdb::Weight(style.weight.number()));
+        let weight = |w: Weight| fontdb::Weight(w.number());
+        let attrs = Attrs::new().family(family(style.monospace)).weight(weight(style.weight));
+        let marked = parts.iter().enumerate().map(|(i, p)| {
+            let m = &p.mark;
+            let mut a = Attrs::new()
+                .family(family(style.monospace || m.monospace))
+                .weight(weight(m.weight.unwrap_or(style.weight)))
+                .metadata(i);
+            if m.italic {
+                a = a.style(Style::Italic);
+            }
+            if let Some(k) = m.scale.filter(|k| k.is_finite()) {
+                let size = (metrics.font_size * k).clamp(0.5, 2000.0);
+                a = a.metrics(self.metrics(size, style));
+            }
+            (&text[p.range.clone()], a)
+        });
+        let marked: Vec<_> = marked.collect();
         let mut buffer = Buffer::new(&mut self.fonts, metrics);
         buffer.set_wrap(if width.is_some() { Wrap::WordOrGlyph } else { Wrap::None });
         if style.max_lines > 0 {
@@ -761,7 +864,11 @@ impl TextEngine {
             buffer.set_ellipsize(Ellipsize::End(limit));
         }
         buffer.set_size(width, None);
-        buffer.set_text(text, &attrs, Shaping::Advanced, None);
+        if marked.is_empty() {
+            buffer.set_text(text, &attrs, Shaping::Advanced, None);
+        } else {
+            buffer.set_rich_text(marked, &attrs, Shaping::Advanced, None);
+        }
         buffer.shape_until_scroll(&mut self.fonts, false);
         buffer
     }
@@ -888,7 +995,7 @@ mod tests {
                 for (i, text) in texts.iter().enumerate() {
                     t.begin_frame(0.0, scale);
                     let edited = t.layout(text, &BODY, width);
-                    let new = t.shape(text, &BODY, width);
+                    let new = t.shape(text, &[], &BODY, width);
                     assert_eq!(edited.text, new.text);
                     assert_eq!(edited.lines.len(), new.lines.len(), "edit {i}");
                     let near = |a: Rect, b: Rect| {
@@ -974,10 +1081,48 @@ mod tests {
     }
 
     #[test]
+    fn marked_parts_look_different() {
+        let mut t = TextEngine::new();
+        let text = "one two three\nfour ห้า six";
+        let two = Span::new(4..7, Mark::color(Color::RED).and(Mark::UNDERLINE));
+        let last = Span::new(14..text.len(), Mark::scale(2.0).and(Mark::ITALIC));
+        let plain = t.layout(text, &BODY, None);
+        let l = t.layout_marked(text, &[two.clone(), last.clone()], &BODY, None);
+        assert_eq!(l.glyphs.iter().filter(|g| g.color == Some(Color::RED)).count(), 3);
+        assert_eq!(l.decorations.len(), 1);
+        assert_eq!(l.selection(4, 7), plain.selection(4, 7));
+        // The larger line is higher, and the first one is not.
+        assert_eq!(l.lines[0].rect, plain.lines[0].rect);
+        assert_eq!(l.lines[1].rect.height(), 36.0);
+        assert!(l.lines[1].rect.width() > 1.7 * plain.lines[1].rect.width());
+        assert_eq!(l.lines[1].start, 14);
+
+        // It is found again, and other colors make another layout.
+        assert!(Arc::ptr_eq(&l, &t.layout_marked(text, &[two, last.clone()], &BODY, None)));
+        let blue = Span::new(4..7, Mark::color(Color::BLUE).and(Mark::UNDERLINE));
+        assert!(!Arc::ptr_eq(&l, &t.layout_marked(text, &[blue, last], &BODY, None)));
+        assert!(Arc::ptr_eq(&plain, &t.layout_marked(text, &[], &BODY, None)));
+    }
+
+    #[test]
+    fn marks_that_wrap_are_decorated_on_every_line() {
+        let mut t = TextEngine::new();
+        let text = "some words that have to wrap";
+        let all = [Span::new(0..text.len(), Mark::STRIKE)];
+        let l = t.layout_marked(text, &all, &BODY, Some(70.0));
+        assert!(l.lines.len() > 2);
+        assert_eq!(l.decorations.len(), l.lines.len());
+        for (d, line) in l.decorations.iter().zip(&l.lines) {
+            assert!(line.rect.min.y < d.area.min.y && d.area.max.y < line.rect.max.y);
+        }
+    }
+
+    #[test]
     fn odd_sizes_do_not_panic() {
         let mut t = TextEngine::new();
         for size in [0.0, -3.0, f32::NAN, 1e9] {
             t.layout("x", &TextStyle::new(size), Some(-1.0));
+            t.layout_marked("x", &[Span::new(0..1, Mark::scale(size))], &BODY, None);
         }
     }
 }

@@ -10,7 +10,7 @@ use crate::finish::Finish;
 use crate::geometry::{Corners, Insets, Rect, Vec2, vec2};
 use crate::id::{Id, IdMap};
 use crate::paint::{Glass, Limits, Mask, Painter};
-use crate::text::{TextLayout, TextStyle};
+use crate::text::{Span, TextLayout, TextStyle};
 use crate::theme::Surface;
 
 /// Something that can be added to a [`Ui`].
@@ -85,11 +85,12 @@ impl<'a> Ui<'a> {
         ctx: &'a mut Context,
         id: Id,
         area: Rect,
-        surface: Surface,
+        mut surface: Surface,
         limits: Limits,
         enabled: bool,
     ) -> Self {
         let spacing = ctx.theme.spacing;
+        surface.contrast |= ctx.theme.increase_contrast;
         Self {
             ctx,
             spacing,
@@ -541,6 +542,17 @@ impl<'a> Ui<'a> {
         self.ctx.text.layout(text, style, width)
     }
 
+    /// Lays out text of which some parts look different.
+    pub fn layout_marked(
+        &mut self,
+        text: &str,
+        spans: &[Span],
+        style: &TextStyle,
+        width: Option<f32>,
+    ) -> Arc<TextLayout> {
+        self.ctx.text.layout_marked(text, spans, style, width)
+    }
+
     /// Places text that wraps at the region, and returns where it went.
     pub fn text(&mut self, text: &str, style: &TextStyle, color: Color) -> Rect {
         self.text_as(text, style, color, Role::Label)
@@ -580,8 +592,10 @@ impl<'a> Ui<'a> {
                 Corners::Smooth(c) => Corners::Smooth(c + 3.5),
                 other => other,
             };
-            let color = self.ctx.theme.accent.alpha(0.85);
-            self.painter().stroke(r.expand(3.5), corners, 2.5, color);
+            let strong = self.ctx.theme.increase_contrast;
+            let color = self.ctx.theme.accent.alpha(if strong { 1.0 } else { 0.85 });
+            let width = if strong { 3.5 } else { 2.5 };
+            self.painter().stroke(r.expand(3.5), corners, width, color);
         }
     }
 
