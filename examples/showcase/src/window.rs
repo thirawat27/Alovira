@@ -26,6 +26,7 @@ struct Check {
     last: Instant,
     minimized: bool,
     back: bool,
+    closes: bool,
 }
 
 impl Program for Check {
@@ -58,12 +59,14 @@ impl Program for Check {
         }
         ui.ctx.request_repaint();
 
-        if self.losses > 0 || now - self.since < OPEN || ui.ctx.frame() < FRAMES {
+        // macOS may still ask for a frame after the window was closed.
+        if self.closes || self.losses > 0 || now - self.since < OPEN || ui.ctx.frame() < FRAMES {
             return;
         }
         let passes = ui.ctx.performance.passes;
         if self.back || !self.minimizes {
             println!("closes with {passes} passes");
+            self.closes = true;
             ui.ctx.command(Command::Close);
         } else if !self.minimized {
             println!("minimizes after {} frames with {passes} passes", ui.ctx.frame());
@@ -92,6 +95,7 @@ pub fn run(losses: u32, minimizes: bool) -> Result<(), Box<dyn std::error::Error
         last: now,
         minimized: false,
         back: false,
+        closes: false,
     };
     App::new(TITLE).size(600.0, 400.0).run_program(check)?;
     println!("closed");
