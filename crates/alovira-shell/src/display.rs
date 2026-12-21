@@ -1,5 +1,6 @@
 //! What winit does not offer: which graphics card a screen is connected to, where the pointer is
-//! while it is over other windows, and color in a window that no graphics card draws into yet.
+//! while it is over other windows, color in a window that no graphics card draws into yet, and
+//! memory that is not used.
 
 use alovira_wgpu::Card;
 use winit::monitor::MonitorHandle;
@@ -60,6 +61,17 @@ pub fn fill(window: &Window, [r, g, b]: [u8; 3]) {
 /// Fills a window with a color, without a graphics card.
 #[cfg(not(windows))]
 pub fn fill(_: &Window, _: [u8; 3]) {}
+
+/// Hands the memory of the program to the system, which brings back what is used again.
+#[cfg(windows)]
+pub fn give_memory_back() {
+    // Without success everything stays as it was.
+    _ = winsafe::HPROCESS::GetCurrentProcess().EmptyWorkingSet();
+}
+
+/// Hands the memory of the program to the system. Others look for unused memory on their own.
+#[cfg(not(windows))]
+pub fn give_memory_back() {}
 
 /// Reads an address such as `PCI\VEN_10DE&DEV_28A1&SUBSYS_3D7A103C&REV_A1`.
 #[cfg_attr(not(windows), allow(dead_code))]

@@ -17,6 +17,8 @@ Changed:
 - `Headless` calls `Program::setup` before the first frame, as a window does. Code that called it by
   itself has to stop, or it happens twice.
 - Code that lists every `GridEvent` in a `match` needs an arm for `GridEvent::Turned`.
+- On Windows a program gives back the memory that only its start needed, once it rests a few seconds
+  after its first picture, and again whenever none of its windows can be seen.
 
 Fixed:
 

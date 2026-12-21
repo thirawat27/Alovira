@@ -22,7 +22,7 @@ zeno = "0.3.3"
 wgpu = { version = "31", default-features = false, features = ["std", "wgsl", "vulkan", "dx12", "metal"] }
 pollster = "1"
 winit = "0.30.13"
-winsafe = { version = "0.0.29", features = ["gdi"] }
+winsafe = { version = "0.0.29", features = ["gdi", "psapi"] }
 accesskit = "0.25"
 accesskit_winit = "0.34.3"
 # Only with the feature of each. They need no libraries of the system to build.

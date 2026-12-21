@@ -3,6 +3,7 @@
 mod kept;
 mod picture;
 mod shown;
+mod spare;
 mod window;
 
 use std::fmt;
@@ -21,9 +22,10 @@ use winit::window::WindowId;
 use self::kept::Kept;
 use self::picture::Picture;
 use self::shown::{Common, Shown};
+use self::spare::Spare;
 use self::window::is_dark;
 use crate::clipboard::Clipboard;
-use crate::{Options, Place, Program, TitleBarColors};
+use crate::{Options, Place, Program, TitleBarColors, display};
 
 /// Why a window could not be opened.
 #[derive(Debug)]
@@ -259,6 +261,7 @@ impl App {
             windows: vec![first],
             common,
             loading: Some((fonts, instance)),
+            spare: Spare::default(),
             #[cfg(feature = "tray")]
             tray: None,
             failed: None,
@@ -298,6 +301,7 @@ struct Host<P> {
     windows: Vec<Shown>,
     common: Common<P>,
     loading: Option<Loading>,
+    spare: Spare,
     #[cfg(feature = "tray")]
     tray: Option<tray_icon::TrayIcon>,
     failed: Option<Error>,
@@ -461,6 +465,14 @@ impl<P: Program> ApplicationHandler<Message> for Host<P> {
         // A window that just opened may have had news for all of them.
         self.share(usize::MAX, events);
         let next = self.windows.iter_mut().filter_map(Shown::wait).min();
+        if cfg!(windows) && self.windows[0].has_shown() {
+            let rests = self.windows.iter().all(|w| !w.dirty);
+            let hidden = self.windows.iter().all(Shown::is_hidden);
+            if self.spare.look(now, rests, hidden) {
+                display::give_memory_back();
+            }
+        }
+        let next = next.into_iter().chain(self.spare.wake_at().filter(|t| *t > now)).min();
         events.set_control_flow(next.map_or(ControlFlow::Wait, ControlFlow::WaitUntil));
     }
 }
