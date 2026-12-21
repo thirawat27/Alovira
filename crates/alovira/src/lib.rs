@@ -37,7 +37,8 @@ pub use alovira_widgets::*;
 pub mod prelude {
     pub use alovira_core::{
         Align, Color, Corners, Cursor, Finish, Icon, Id, ImageId, Insets, Mark, Material, Motion,
-        Paint, Rect, Response, Sense, Span, TextStyle, Theme, Ui, Vec2, Weight, Widget, rect, vec2,
+        NewWindow, Paint, Rect, Response, Sense, Span, TextStyle, Theme, Ui, Vec2, Weight, Widget,
+        rect, vec2,
     };
     pub use alovira_shell::{App, Error, Program};
     pub use alovira_widgets::{

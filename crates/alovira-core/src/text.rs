@@ -549,6 +549,17 @@ impl TextEngine {
         engine
     }
 
+    /// Another engine with the same fonts, for another window. The files are not read again.
+    pub fn same_fonts(&self) -> Self {
+        let (locale, db) = (self.fonts.locale().to_owned(), self.fonts.db().clone());
+        let mut new = Self::with_fonts(FontSystem::new_with_locale_and_db(locale, db));
+        new.others = self.others.clone();
+        new.hopeless.clone_from(&self.hopeless);
+        (new.family, new.mono_family) = (self.family.clone(), self.mono_family.clone());
+        new.retention = self.retention;
+        new
+    }
+
     /// Moves fonts from the rest of the system to the ones in use.
     fn bring_in(&mut self, wanted: impl Fn(&fontdb::FaceInfo) -> bool) -> bool {
         let found: Vec<_> = self.others.faces().filter(|f| wanted(f)).cloned().collect();

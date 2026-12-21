@@ -2,22 +2,28 @@
 
 mod access;
 mod clipboard;
+#[cfg(feature = "dialogs")]
+mod dialogs;
 mod display;
 mod embedded;
 mod events;
 mod headless;
 mod host;
 mod performance;
+#[cfg(feature = "tray")]
+mod tray;
 
 use std::path::PathBuf;
 
 use alovira_core::context::Viewport;
-use alovira_core::{Color, Context, Theme, Ui, vec2};
+use alovira_core::{Color, Context, NewWindow, Theme, Ui, vec2};
 pub use alovira_wgpu::{Power, Quality};
 pub use embedded::{Embedded, Painted};
 pub use events::cursor_icon;
 pub use headless::{Headless, Picture};
 pub use host::{App, Error};
+#[cfg(feature = "tray")]
+pub use tray::Tray;
 pub use winit;
 
 /// A program with a user interface.
@@ -25,7 +31,8 @@ pub use winit;
 /// Any function that takes a [`Ui`] is one. Implement the trait yourself to keep the state in a
 /// struct or to take part in how the window starts and ends.
 pub trait Program {
-    /// Describes the whole window. Runs for every frame.
+    /// Describes the whole window. Runs for every frame. With more than one window it runs for
+    /// each, and [`Context::window`] tells which one it is.
     fn ui(&mut self, ui: &mut Ui);
 
     /// Runs once before the first frame, for example to upload images.
@@ -36,12 +43,13 @@ pub trait Program {
     /// [`Context::update_image`], which keeps their ids.
     fn images_lost(&mut self, _ctx: &mut Context) {}
 
-    /// The user wants to close the window. Return `false` to keep it open.
+    /// The user wants to close a window. Return `false` to keep it open. [`Context::window`]
+    /// tells which one it is.
     fn close_requested(&mut self, _ctx: &mut Context) -> bool {
         true
     }
 
-    /// The window exists and is still hidden, for calls that only the system offers.
+    /// A window exists and is still hidden, for calls that only the system offers.
     fn window_created(&mut self, _window: &winit::window::Window) {}
 }
 
@@ -92,6 +100,34 @@ pub(crate) struct Options {
     pub in_task_bar: bool,
     pub icon: Option<(u32, u32, Vec<u8>)>,
     pub title_bar: Option<TitleBarColors>,
+    /// Only the first window has one.
+    #[cfg(feature = "tray")]
+    pub tray: Option<Tray>,
+    /// Name of the program for the system.
+    #[cfg(feature = "notifications")]
+    pub id: Option<String>,
+}
+
+impl Options {
+    /// Those of another window that belongs to the same program.
+    fn beside(first: &Self, new: &NewWindow) -> Self {
+        Self {
+            title: new.title.clone(),
+            size: (new.size.x, new.size.y),
+            min_size: (new.min_size.x, new.min_size.y),
+            vsync: first.vsync,
+            quality: first.quality,
+            power: first.power,
+            icon: first.icon.clone(),
+            title_bar: first.title_bar,
+            #[cfg(feature = "notifications")]
+            id: first.id.clone(),
+            resizable: new.resizable,
+            on_top: new.on_top,
+            frameless: new.frameless,
+            ..Self::default()
+        }
+    }
 }
 
 impl Default for Options {
@@ -116,6 +152,10 @@ impl Default for Options {
             in_task_bar: true,
             icon: None,
             title_bar: None,
+            #[cfg(feature = "tray")]
+            tray: None,
+            #[cfg(feature = "notifications")]
+            id: None,
         }
     }
 }

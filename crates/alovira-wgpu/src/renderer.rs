@@ -180,6 +180,12 @@ impl Renderer {
         self.pictures.set_texture(id.value(), view);
     }
 
+    /// Copies the images that another renderer got with [`Renderer::apply`], for another window
+    /// that shows the same. Both have to use the same device.
+    pub fn copy_images(&mut self, other: &Self) {
+        self.pictures.copy_from(&other.pictures);
+    }
+
     /// Hands out what was measured behind glass in an earlier frame. Give it to
     /// [`Context::set_measurement`](alovira_core::Context::set_measurement).
     pub fn take_measurements(&mut self, f: impl FnMut(Id, Measurement)) {
@@ -540,5 +546,54 @@ mod tests {
         }
         show("\u{1F680}", 0.2);
         assert!(show("\u{1F600}", 0.3) == first, "the emoji is gone");
+    }
+
+    /// A second window shows the images that the first one got, and keeps them on its own.
+    #[test]
+    fn images_are_copied_to_the_renderer_of_another_window() {
+        use alovira_core::context::Command;
+        use alovira_core::paint::{Limits, Painter};
+        use alovira_core::{Context, rect, vec2};
+
+        use crate::{Gpu, Power, read_pixels};
+
+        let Ok(gpu) = pollster::block_on(Gpu::open(&Gpu::instance(), None, Power::Low)) else {
+            eprintln!("skipped, there is no graphics card");
+            return;
+        };
+        let format = wgpu::TextureFormat::Rgba8Unorm;
+        let target = gpu.device.create_texture(&wgpu::TextureDescriptor {
+            label: None,
+            size: wgpu::Extent3d { width: 64, height: 64, depth_or_array_layers: 1 },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+            view_formats: &[],
+            texture_binding_view_dimension: None,
+        });
+        let view = Viewport { size: vec2(64.0, 64.0), pixels_per_point: 1.0 };
+        let new = || Renderer::new(&gpu.device, &gpu.queue, format);
+        let (mut first, mut second, mut without) = (new(), new(), new());
+        let mut ctx = Context::default();
+        let id = ctx.new_image();
+        let green = [0, 255, 0, 255].repeat(16);
+        first.apply(&Command::UploadImage { id, width: 4, height: 4, rgba: green });
+        second.copy_images(&first);
+        first.apply(&Command::RemoveImage(id));
+        let mut middle = |renderer: &mut Renderer, time: f64| {
+            let out = ctx.run(view, time, [], |ctx| {
+                let mut painter = Painter::new(ctx.draw_list(), Limits::default());
+                painter.image(rect(0.0, 0.0, 64.0, 64.0), 0.0, id);
+            });
+            let texture = target.create_view(&wgpu::TextureViewDescriptor::default());
+            renderer.render(&texture, view, &out, &mut ctx.text);
+            let pixels = read_pixels(&gpu.device, &gpu.queue, &target).expect("pixels");
+            pixels[(32 * 64 + 32) * 4..][..3].to_vec()
+        };
+        assert_eq!(middle(&mut second, 0.1), [0, 255, 0]);
+        assert_ne!(middle(&mut without, 0.2), [0, 255, 0]);
+        assert_ne!(middle(&mut first, 0.3), [0, 255, 0], "it was removed there");
     }
 }

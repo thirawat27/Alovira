@@ -20,10 +20,22 @@ winit.workspace = true
 # Knows the clipboards of desktops only.
 [target.'cfg(not(any(target_os = "android", target_os = "ios", target_family = "wasm")))'.dependencies]
 arboard.workspace = true
+notify-rust = { workspace = true, optional = true }
+rfd = { workspace = true, optional = true }
+tray-icon = { workspace = true, optional = true }
 
 # Tells which graphics card a screen is connected to.
 [target.'cfg(windows)'.dependencies]
 winsafe.workspace = true
+
+[features]
+# See the features of `alovira`.
+dialogs = ["dep:rfd", "alovira-core/dialogs"]
+tray = ["dep:tray-icon", "alovira-core/tray"]
+notifications = ["dep:notify-rust", "alovira-core/notifications"]
+
+[package.metadata.docs.rs]
+all-features = true
 
 [lints]
 workspace = true

@@ -2,33 +2,27 @@
 
 mod kept;
 mod picture;
+mod shown;
 mod window;
 
 use std::fmt;
-use std::panic::AssertUnwindSafe;
 use std::path::PathBuf;
-use std::sync::Arc;
 use std::thread::JoinHandle;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
-use accesskit_winit::{Adapter, WindowEvent as AccessEvent};
-use alovira_core::context::{Command, FrameOutput, Repaint, Viewport, Waker};
-use alovira_core::input::Event;
-use alovira_core::{Color, Context, Cursor, Id, Rect, TextEngine, Theme, Ui};
+use alovira_core::context::{Command, Waker};
+use alovira_core::{Color, Context, TextEngine, Theme, Ui};
 use alovira_wgpu::{Gpu, Power, Quality, wgpu};
 use winit::application::ApplicationHandler;
-use winit::dpi::{LogicalPosition, LogicalSize, PhysicalPosition};
-use winit::event::{ElementState, MouseButton, StartCause, WindowEvent};
-use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop, EventLoopProxy};
-use winit::window::{ResizeDirection, Window, WindowId};
+use winit::event::{StartCause, WindowEvent};
+use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
+use winit::window::WindowId;
 
 use self::kept::Kept;
-use self::picture::{Missed, Picture};
-use self::window::{bytes, card_of, edge_at, edge_cursor, fit, level, set_title_bar, viewport_of};
+use self::picture::Picture;
+use self::shown::{Common, Shown};
 use crate::clipboard::Clipboard;
-use crate::events::{Translator, at, cursor_icon, open_url};
-use crate::performance::{Cause, name_of, record, remark, trace};
-use crate::{Options, Place, Program, TitleBarColors, access, display};
+use crate::{Options, Place, Program, TitleBarColors};
 
 /// Why a window could not be opened.
 #[derive(Debug)]
@@ -200,6 +194,23 @@ impl App {
         self
     }
 
+    /// Puts an icon with a menu into the tray next to the clock.
+    #[cfg(feature = "tray")]
+    pub fn tray(mut self, tray: crate::Tray) -> Self {
+        self.0.tray = Some(tray);
+        self
+    }
+
+    /// Name that the system knows the program by, such as `Example.Player`. On Windows, messages
+    /// of [`Context::notify`] carry the name and the icon of the shortcut in the start menu that
+    /// has this name as its `AppUserModelID`, which is something for the installer. They do not
+    /// appear when there is none, and come in the name of PowerShell without this.
+    #[cfg(feature = "notifications")]
+    pub fn id(mut self, id: impl Into<String>) -> Self {
+        self.0.id = Some(id.into());
+        self
+    }
+
     /// Opens the window, describes it with `ui` for every frame, and returns when it is closed.
     pub fn run(self, ui: impl FnMut(&mut Ui)) -> Result<(), Error> {
         self.run_program(ui)
@@ -223,32 +234,28 @@ impl App {
         // It can only fail when the program is ending anyway.
         ctx.waker = Some(Waker::new(move || _ = wake.send_event(Message::Wake)));
         let trace = std::env::var_os("ALOVIRA_TRACE").and_then(|p| std::fs::File::create(p).ok());
-        let kept = self.0.remember.as_deref().map(Kept::open);
-        let mut host = Host {
-            kept,
-            options: self.0,
+        let common = Common {
             program,
-            ctx,
-            loading: Some((fonts, instance)),
             proxy,
-            events: Vec::new(),
-            instance: None,
-            window: None,
-            early: Vec::new(),
-            first: None,
-            picture: None,
-            reopen_at: None,
-            open: None,
-            start: Instant::now(),
-            dirty: true,
-            wake_at: None,
-            rest_until: None,
             clipboard: Clipboard::default(),
             trace,
+            theme: (ctx.theme.clone(), 0),
+            news: false,
+            images: Vec::new(),
+            asked: Vec::new(),
+        };
+        let mut first = Shown::new(self.0, ctx);
+        first.kept = first.options.remember.as_deref().map(Kept::open);
+        let mut host = Host {
+            windows: vec![first],
+            common,
+            loading: Some((fonts, instance)),
+            #[cfg(feature = "tray")]
+            tray: None,
             failed: None,
         };
         events.run_app(&mut host).map_err(|e| error("the window system stopped", e))?;
-        if let Some(kept) = &host.kept {
+        if let Some(kept) = &host.windows[0].kept {
             // A full disk must not turn the end of the program into an error.
             _ = kept.save();
         }
@@ -261,6 +268,11 @@ enum Message {
     Access(accesskit_winit::Event),
     /// The graphics card is open, or `None` when that went wrong.
     Ready(Option<Box<Picture>>),
+    /// What the user picked in a dialog of this name.
+    #[cfg(feature = "dialogs")]
+    Files(WindowId, String, Vec<PathBuf>),
+    #[cfg(feature = "tray")]
+    Tray(crate::tray::Wish),
 }
 
 impl From<accesskit_winit::Event> for Message {
@@ -269,608 +281,172 @@ impl From<accesskit_winit::Event> for Message {
     }
 }
 
-/// A frame that was described and not drawn yet.
-struct Frame {
-    viewport: Viewport,
-    out: FrameOutput,
-    begin: Instant,
-    ui_time: Duration,
-    cause: Cause,
-}
-
-/// Everything that exists while the window does.
-struct Open {
-    access: Adapter,
-    window: Arc<Window>,
-    translator: Translator,
-    cursor: Cursor,
-    caret: Option<Rect>,
-    dark: Option<bool>,
-    occluded: bool,
-    /// The pointer is over a gap between the widgets, and the window lets it through.
-    in_gap: bool,
-    /// The edge below the pointer, when the system has none to pull.
-    edge: Option<ResizeDirection>,
-    last_frame: Option<Instant>,
-}
+/// What is prepared on other threads until the window opens.
+type Loading = (JoinHandle<TextEngine>, JoinHandle<wgpu::Instance>);
 
 struct Host<P> {
-    options: Options,
-    /// Where the window was, for the next time.
-    kept: Option<Kept>,
-    program: P,
-    ctx: Context,
-    /// What is prepared on other threads until the window opens.
-    loading: Option<(JoinHandle<TextEngine>, JoinHandle<wgpu::Instance>)>,
-    proxy: EventLoopProxy<Message>,
-    events: Vec<(Event, Instant)>,
-    /// What looks for a graphics card when that does not happen beside the rest.
-    instance: Option<wgpu::Instance>,
-    /// The window while its graphics card opens.
-    window: Option<(Arc<Window>, Adapter)>,
-    /// What happened to the window while its graphics card opened.
-    early: Vec<WindowEvent>,
-    /// The first frame, described while the graphics card opens.
-    first: Option<Frame>,
-    /// What is drawn into the window. It has to go before the window, and is missing while the
-    /// graphics card is gone.
-    picture: Option<Picture>,
-    /// When to look for a graphics card after the last one was lost.
-    reopen_at: Option<Instant>,
-    open: Option<Open>,
-    start: Instant,
-    /// A frame is needed.
-    dirty: bool,
-    wake_at: Option<Instant>,
-    /// No frame before this. Frames that are not shown do not wait for the screen, and would
-    /// follow each other as fast as the processor can.
-    rest_until: Option<Instant>,
-    clipboard: Clipboard,
-    trace: Option<std::fs::File>,
+    /// The first one is the main window, with which the program ends.
+    windows: Vec<Shown>,
+    common: Common<P>,
+    loading: Option<Loading>,
+    #[cfg(feature = "tray")]
+    tray: Option<tray_icon::TrayIcon>,
     failed: Option<Error>,
 }
 
 impl<P: Program> Host<P> {
-    /// How often to look for results of the graphics card while nothing else happens.
-    const POLL: Duration = Duration::from_millis(8);
-
-    /// How often to look for the pointer while it is over a gap. The system does not report it
-    /// to a window that lets it through.
-    const WATCH: Duration = Duration::from_millis(16);
-
-    /// How long to wait before looking for a graphics card again.
-    const RETRY: Duration = Duration::from_secs(1);
-
-    /// How far from the edge of a window without a border the user can pull at it, in points.
-    const EDGE: f64 = 6.0;
-
-    /// Lets the pointer through where no widget is, and takes it back over widgets. Outside of
-    /// the window nothing has to be watched, because the system tells when it enters.
-    fn watch_gaps(&mut self) {
-        let Some(open) = self.open.as_mut().filter(|_| self.options.gaps) else { return };
-        let place = display::pointer().zip(open.window.inner_position().ok());
-        let Some((pointer, corner)) = place else { return };
-        let (size, scale) = (open.window.inner_size(), open.window.scale_factor());
-        let p =
-            PhysicalPosition::new(f64::from(pointer.0 - corner.x), f64::from(pointer.1 - corner.y));
-        let inside =
-            p.x >= 0.0 && p.y >= 0.0 && p.x < f64::from(size.width) && p.y < f64::from(size.height);
-        let busy = self.ctx.input.down || !self.events.is_empty();
-        let gap = inside && !busy && !self.ctx.is_widget_at(at(p, scale));
-        if gap != open.in_gap && open.window.set_cursor_hittest(!gap).is_ok() {
-            open.in_gap = gap;
-            self.push(if gap || !inside {
-                Event::PointerLeft
-            } else {
-                Event::PointerMoved(at(p, scale))
-            });
-        }
+    fn fail(&mut self, events: &ActiveEventLoop, e: Error) {
+        self.failed = Some(e);
+        events.exit();
     }
 
-    fn create(&mut self, events: &ActiveEventLoop) -> Result<(), Error> {
-        let o = &mut self.options;
-        let shape = self.kept.as_ref().and_then(Kept::shape);
-        if let Some(s) = shape.filter(|_| o.resizable) {
-            o.size = (s.size.0.max(o.min_size.0), s.size.1.max(o.min_size.1));
-        }
-        let window =
-            events.create_window(window::attributes(o)).map_err(|e| error("no window", e))?;
-        let window = Arc::new(window);
-        // This has to happen before the window is shown.
-        let access = Adapter::with_event_loop_proxy(events, &window, self.proxy.clone());
-        fit(&window, o.position, shape.and_then(|s| s.corner));
-        if shape.is_some_and(|s| s.maximized && o.resizable) {
-            window.set_maximized(true);
-        }
-        self.program.window_created(&window);
-
-        // Drivers for Windows take most of a second. The window already appears in its color.
-        if cfg!(windows) && o.visible && !o.see_through {
-            self.ctx.follow_theme();
-            set_title_bar(&window, self.ctx.theme.dark, o.title_bar);
-            window.set_visible(true);
-            display::fill(&window, bytes(self.ctx.clear));
-        }
-
-        let (fonts, instance) =
-            self.loading.take().map_or((None, None), |(f, i)| (Some(f), i.join().ok()));
-        let instance = instance.unwrap_or_else(Gpu::instance);
-        self.window = Some((window.clone(), access));
-
-        let beside = self.connect(window.clone(), instance);
-        self.ctx.text = fonts.and_then(|f| f.join().ok()).unwrap_or_default();
-        self.program.setup(&mut self.ctx);
-        self.first = self.describe(&window, Instant::now());
-        if beside { Ok(()) } else { self.show(events, None) }
-    }
-
-    /// Opens the graphics card for a window on another thread, and returns whether that happens.
-    ///
-    /// Drivers for Windows take hundreds of milliseconds to connect a card to a window. The first
-    /// frame is described in the meantime. Nothing here waits for the other thread, because the
-    /// driver may send messages to the window, which this one has to answer. A see-through window
-    /// may need a second surface, and only this thread can create those.
-    fn connect(&mut self, window: Arc<Window>, instance: wgpu::Instance) -> bool {
-        let o = &self.options;
-        let (size, power, card) = (window.inner_size(), o.power, card_of(&window));
-        let kind = (o.vsync, o.quality, o.see_through);
-        let surface = (cfg!(windows) && !o.see_through)
-            .then(|| instance.create_surface(window).ok())
-            .flatten();
-        let Some(surface) = surface else {
-            self.instance = Some(instance);
-            return false;
-        };
-        let proxy = self.proxy.clone();
-        std::thread::spawn(move || {
-            let open = || {
-                let open = Gpu::for_surface(&instance, &surface, power, card);
-                let gpu = pollster::block_on(open).ok()?;
-                Picture::new(surface, gpu, size, kind).ok()
-            };
-            let picture = std::panic::catch_unwind(AssertUnwindSafe(open)).ok().flatten();
-            // It can only fail when the program is ending anyway.
-            _ = proxy.send_event(Message::Ready(picture.map(Box::new)));
-        });
-        true
-    }
-
-    /// Shows the window with its first frame. Opens the graphics card when there is no picture
-    /// yet.
-    fn show(
-        &mut self,
-        events: &ActiveEventLoop,
-        picture: Option<Box<Picture>>,
-    ) -> Result<(), Error> {
-        let Some((window, access)) = self.window.take() else { return Ok(()) };
-        let picture = match picture {
-            Some(p) => *p,
-            None => {
-                let instance = self.instance.take().unwrap_or_else(Gpu::instance);
-                self.open_picture(&window, instance)?
-            }
-        };
-        let visible = self.options.visible;
-        self.keep(picture);
-        self.open = Some(Open {
-            access,
-            window: window.clone(),
-            translator: Translator::default(),
-            cursor: Cursor::Arrow,
-            caret: None,
-            dark: None,
-            occluded: false,
-            in_gap: false,
-            edge: None,
-            last_frame: None,
-        });
-        // Where the window does not appear early, its first frame is ready before it does.
-        self.draw(events);
-        if visible {
-            window.set_visible(true);
-        }
-        for e in std::mem::take(&mut self.early) {
-            self.window_event(events, window.id(), e);
-        }
-        self.dirty = true;
-        Ok(())
-    }
-
-    /// Opens a graphics card for a window and waits for it.
-    fn open_picture(
-        &self,
-        window: &Arc<Window>,
-        instance: wgpu::Instance,
-    ) -> Result<Picture, Error> {
-        let o = &self.options;
-        let card = card_of(window);
-        let open = Gpu::for_window(instance, window.clone(), o.power, card, o.see_through);
-        let (surface, gpu) = pollster::block_on(open).map_err(|e| Error(e.to_string()))?;
-        Picture::new(surface, gpu, window.inner_size(), (o.vsync, o.quality, o.see_through))
-    }
-
-    /// Draws with this picture from now on.
-    fn keep(&mut self, picture: Picture) {
-        let proxy = self.proxy.clone();
+    #[cfg(feature = "tray")]
+    fn put_into_tray(&mut self) {
+        let o = &self.windows[0].options;
+        let Some(tray) = &o.tray else { return };
+        let proxy = self.common.proxy.clone();
         // It can only fail when the program is ending anyway.
-        picture.watch(move || _ = proxy.send_event(Message::Wake));
-        self.picture = Some(picture);
+        let tell = move |wish| _ = proxy.send_event(Message::Tray(wish));
+        self.tray = tray.install(o.icon.as_ref(), tell);
+        // Without the icon nobody could bring a hidden window back.
+        self.windows[0].hides = self.tray.is_some() && tray.keeps_running();
     }
 
-    /// Opens a graphics card again after the last one was lost. A driver that is being replaced is
-    /// missing for some seconds, so this tries until it works.
-    fn reopen(&mut self) {
-        let Some(open) = &self.open else { return };
-        let window = open.window.clone();
-        let time = self.start.elapsed().as_secs_f64();
-        match self.open_picture(&window, Gpu::quick_instance()) {
-            Ok(picture) => {
-                remark(&mut self.trace, time, "opened the graphics card again");
-                self.keep(picture);
-                (self.reopen_at, self.dirty) = (None, true);
-                self.program.images_lost(&mut self.ctx);
+    /// Carries out what a window asked for that concerns others too.
+    fn share(&mut self, from: usize, events: &ActiveEventLoop) {
+        let c = &mut self.common;
+        let (news, images) = (std::mem::take(&mut c.news), std::mem::take(&mut c.images));
+        for (_, w) in self.windows.iter_mut().enumerate().filter(|(i, _)| *i != from) {
+            if let Some(p) = &mut w.picture {
+                images.iter().for_each(|c| p.renderer.apply(c));
             }
-            Err(e) => {
-                remark(&mut self.trace, time, &format!("the graphics card is gone: {e}"));
-                self.reopen_at = Some(Instant::now() + Self::RETRY);
-            }
+            w.dirty |= news || !images.is_empty();
         }
+        self.open_and_close(events);
     }
 
-    fn push(&mut self, e: Event) {
-        self.events.push((e, Instant::now()));
-        self.dirty = true;
-    }
-
-    /// Runs the program for the next frame. `None` when the window has no size.
-    fn describe(&mut self, window: &Window, begin: Instant) -> Option<Frame> {
-        let viewport = viewport_of(window)?;
-        self.dirty = false;
-        self.wake_at = None;
-        self.rest_until = None;
-        let time = (begin - self.start).as_secs_f64();
-        let input = std::mem::take(&mut self.events);
-        let cause = input.first().map(|(e, t)| (name_of(e), *t));
-        let program = &mut self.program;
-        let out = self.ctx.run(viewport, time, input.into_iter().map(|e| e.0), |ctx| {
-            alovira_widgets::run(ctx, |ui| program.ui(ui));
-        });
-        Some(Frame { viewport, out, begin, ui_time: begin.elapsed(), cause })
-    }
-
-    /// The frame to draw now: the one that waits for the graphics card, or a new one.
-    fn next_frame(&mut self, window: &Window) -> Option<Frame> {
-        let now = Instant::now();
-        let Some(mut first) = self.first.take() else { return self.describe(window, now) };
-        // The time until the window appears does not count for what moves in it.
-        self.start += now - first.begin;
-        if Some(first.viewport) == viewport_of(window) {
-            return Some(Frame { begin: now, ..first });
-        }
-        // The window changed in the meantime. What the program asked for still counts.
-        let mut new = self.describe(window, now)?;
-        first.out.commands.append(&mut new.out.commands);
-        new.out.commands = first.out.commands;
-        Some(new)
-    }
-
-    fn draw(&mut self, events: &ActiveEventLoop) {
-        let Some(open) = &mut self.open else { return };
-        let size = open.window.inner_size();
-        if size.width == 0 || size.height == 0 {
-            return;
-        }
-        if self.picture.as_ref().is_some_and(Picture::is_lost) {
-            // The window can only have one surface, so this one goes before there is another.
-            (self.picture, self.reopen_at) = (None, Some(Instant::now()));
-        }
-        let Some(picture) = &mut self.picture else { return };
-        // Five times, which is what `.github/window.py` waits for.
-        #[cfg(alovira_lose_card)]
-        if self.ctx.frame() <= 100 && self.ctx.frame().is_multiple_of(20) {
-            picture.lose_card();
-        }
-        picture.fit(size);
-        picture.renderer.take_measurements(|id, m| _ = self.ctx.set_measurement(id, m));
-        let window = open.window.clone();
-        let Some(frame) = self.next_frame(&window) else { return };
-        self.render(&frame);
-
-        let Some(open) = &mut self.open else { return };
-        let Frame { out, begin, .. } = frame;
-        let cursor = open.edge.map_or(out.cursor, edge_cursor);
-        if open.cursor != cursor {
-            open.cursor = cursor;
-            open.window.set_cursor(cursor_icon(cursor));
-        }
-        open.sync_title_bar(self.ctx.theme.dark, self.options.title_bar);
-        open.last_frame = (out.repaint == Repaint::Now).then_some(begin);
-        match out.repaint {
-            Repaint::Now => self.dirty = true,
-            Repaint::After(wait) => self.wake_at = Some(begin + wait),
-            Repaint::Wait => {}
-        }
-        for c in out.commands {
-            self.command(events, c);
-        }
-    }
-
-    /// Draws a frame and shows it, unless it looks like the last one.
-    fn render(&mut self, frame: &Frame) {
-        let (Some(open), Some(picture)) = (&mut self.open, &mut self.picture) else { return };
-        let Frame { viewport, out, begin, ui_time, cause } = frame;
-        let interval = open.last_frame.map(|t| *begin - t).unwrap_or_default();
-        let encoding = Instant::now();
-        if let Some(nodes) = &out.access {
-            let tree = || access::tree(&self.options.title, *viewport, nodes, out.focus);
-            open.access.update_if_active(tree);
-        }
-        open.sync_caret(out.text_caret);
-        out.commands.iter().for_each(|c| picture.renderer.apply(c));
-
-        // The window keeps its picture, so one that looks the same is not sent again.
-        if !picture.renderer.prepare(*viewport, out, &mut self.ctx.text) && !picture.expose {
-            self.rest_until = Some(*begin + open.frame_time());
-            return;
-        }
-        let texture = match picture.texture() {
-            Ok(t) => t,
-            Err(Missed::Stale) => {
-                self.dirty = true;
-                return;
-            }
-            Err(Missed::Unseen) => {
-                self.dirty = !open.occluded && open.window.is_minimized() != Some(true);
-                self.rest_until = Some(*begin + open.frame_time());
-                return;
-            }
-        };
-        let stats = picture.show(texture, &open.window);
-        let p = &mut self.ctx.performance;
-        record(p, *ui_time, encoding.elapsed(), interval.as_secs_f64(), stats);
-        if let Some(file) = &mut self.trace {
-            trace(file, (*begin - self.start).as_secs_f64(), *p, *cause);
-        }
-    }
-
-    fn command(&mut self, events: &ActiveEventLoop, c: Command) {
-        let Some(open) = &self.open else { return };
-        match c {
-            Command::Copy(text) => self.clipboard.copy(text),
-            Command::Paste => self.paste(),
-            Command::OpenUrl(url) => open_url(&url),
-            Command::Close => events.exit(),
-            Command::HideWindow => open.window.set_visible(false),
-            Command::ShowWindow => {
-                open.window.set_visible(true);
-                open.window.set_minimized(false);
-                open.window.focus_window();
-                self.dirty = true;
-            }
-            Command::DragWindow => {
-                if open.window.drag_window().is_ok() {
-                    // The system keeps the end of the drag to itself.
-                    self.push(Event::PointerUp);
+    /// Opens and closes the windows that the program asked for.
+    fn open_and_close(&mut self, events: &ActiveEventLoop) {
+        let c = &mut self.common;
+        // While the graphics card is gone, new windows wait for it.
+        if self.windows[0].picture.is_some() {
+            for command in std::mem::take(&mut c.asked) {
+                let named = |name: &str, all: &[Shown]| {
+                    all.iter().position(|w| !w.closing && w.ctx.window() == name)
+                };
+                match command {
+                    Command::OpenWindow(new) => match named(&new.name, &self.windows) {
+                        Some(i) => self.windows[i].come_forward(),
+                        None => match self.windows[0].open_beside(c, events, new) {
+                            Ok(w) => self.windows.push(w),
+                            Err(e) => {
+                                self.windows[0].remark(c, &format!("a window did not open: {e}"));
+                            }
+                        },
+                    },
+                    Command::CloseWindow(name) => {
+                        if let Some(i) = named(&name, &self.windows) {
+                            self.windows[i].closing = true;
+                        }
+                    }
+                    _ => {}
                 }
             }
-            Command::Minimize => open.window.set_minimized(true),
-            Command::ToggleMaximized => {
-                open.window.set_maximized(!open.window.is_maximized());
-            }
-            Command::KeepOnTop(on) => open.window.set_window_level(level(on)),
-            Command::ClickThrough(on) => {
-                // Systems without this leave the window as it is.
-                _ = open.window.set_cursor_hittest(!on);
-            }
-            Command::SetTitle(title) => {
-                open.window.set_title(&title);
-                self.options.title = title;
-            }
-            _ => {}
         }
-    }
-
-    fn paste(&mut self) {
-        if let Some(t) = self.clipboard.text() {
-            self.push(Event::Paste(t));
-        }
-    }
-
-    /// Something happens to the window while its graphics card opens.
-    fn early_event(&mut self, events: &ActiveEventLoop, e: WindowEvent) {
-        match e {
-            WindowEvent::RedrawRequested | WindowEvent::Resized(_) => {
-                if let Some((window, _)) = &self.window
-                    && self.options.visible
-                    && !self.options.see_through
-                {
-                    display::fill(window, bytes(self.ctx.clear));
-                }
-            }
-            WindowEvent::CloseRequested => self.close(events),
-            // What it asks for happens anyway.
-            WindowEvent::ScaleFactorChanged { .. } => {}
-            e => self.early.push(e),
-        }
-    }
-
-    /// The user wants to close the window.
-    fn close(&mut self, events: &ActiveEventLoop) {
-        if self.program.close_requested(&mut self.ctx) {
+        if self.windows[0].closing {
             events.exit();
+        } else {
+            self.windows.retain(|w| !w.closing);
         }
-    }
-
-    /// Shows the next frame even if it looks like the last one.
-    fn expose(&mut self) {
-        if let Some(p) = &mut self.picture {
-            p.expose = true;
-        }
-    }
-
-    fn access(&mut self, e: AccessEvent) {
-        self.dirty = true;
-        match e {
-            AccessEvent::InitialTreeRequested => self.ctx.set_accessibility(true),
-            AccessEvent::AccessibilityDeactivated => self.ctx.set_accessibility(false),
-            AccessEvent::ActionRequested(r) => {
-                if let Some((id, what)) = access::request(r) {
-                    self.ctx.access_request(Id::from_value(id), what);
-                }
-            }
-        }
-    }
-}
-
-impl Open {
-    /// Time between two pictures of the screen.
-    fn frame_time(&self) -> Duration {
-        let rate = self.window.current_monitor().and_then(|m| m.refresh_rate_millihertz());
-        Duration::from_secs_f64(1000.0 / f64::from(rate.unwrap_or(60_000).clamp(24_000, 1_000_000)))
-    }
-
-    fn sync_caret(&mut self, caret: Option<Rect>) {
-        if caret == self.caret {
-            return;
-        }
-        if caret.is_some() != self.caret.is_some() {
-            self.window.set_ime_allowed(caret.is_some());
-        }
-        if let Some(r) = caret {
-            self.window.set_ime_cursor_area(
-                LogicalPosition::new(r.min.x, r.min.y),
-                LogicalSize::new(r.width().max(1.0), r.height().max(1.0)),
-            );
-        }
-        self.caret = caret;
-    }
-
-    fn sync_title_bar(&mut self, dark: bool, colors: Option<TitleBarColors>) {
-        if self.dark == Some(dark) {
-            return;
-        }
-        self.dark = Some(dark);
-        set_title_bar(&self.window, dark, colors);
     }
 }
 
 impl<P: Program> ApplicationHandler<Message> for Host<P> {
     fn new_events(&mut self, _: &ActiveEventLoop, cause: StartCause) {
-        if matches!(cause, StartCause::ResumeTimeReached { .. })
-            && self.wake_at.is_some_and(|t| t <= Instant::now())
-        {
-            // Once is enough, even when nothing can be drawn for a while.
-            (self.dirty, self.wake_at) = (true, None);
+        if matches!(cause, StartCause::ResumeTimeReached { .. }) {
+            self.windows.iter_mut().for_each(Shown::tick);
         }
     }
 
     fn resumed(&mut self, events: &ActiveEventLoop) {
-        if self.open.is_none()
-            && self.window.is_none()
-            && let Err(e) = self.create(events)
-        {
-            self.failed = Some(e);
-            events.exit();
+        if self.windows[0].window().is_some() {
+            return;
+        }
+        let loading = self.loading.take();
+        match self.windows[0].create(&mut self.common, events, loading) {
+            Ok(()) => {
+                #[cfg(feature = "tray")]
+                self.put_into_tray();
+                self.share(0, events);
+            }
+            Err(e) => self.fail(events, e),
         }
     }
 
     fn user_event(&mut self, events: &ActiveEventLoop, m: Message) {
         match m {
-            Message::Wake => self.dirty = true,
-            Message::Access(e) => self.access(e.window_event),
-            Message::Ready(picture) => {
-                if let Err(e) = self.show(events, picture) {
-                    self.failed = Some(e);
-                    events.exit();
+            Message::Wake => self.windows.iter_mut().for_each(|w| w.dirty = true),
+            #[cfg(feature = "dialogs")]
+            Message::Files(id, name, files) => {
+                let mut all = self.windows.iter_mut();
+                if let Some(w) = all.find(|w| w.window().is_some_and(|w| w.id() == id)) {
+                    w.answer_dialog(name, files);
                 }
             }
+            #[cfg(feature = "tray")]
+            Message::Tray(wish) => {
+                self.windows[0].fulfil(&mut self.common, wish);
+                self.share(0, events);
+            }
+            Message::Access(e) => {
+                let mut all = self.windows.iter_mut();
+                if let Some(w) = all.find(|w| w.window().is_some_and(|w| w.id() == e.window_id)) {
+                    w.access(e.window_event);
+                }
+            }
+            Message::Ready(picture) => match self.windows[0].show(&mut self.common, picture) {
+                Ok(()) => self.share(0, events),
+                Err(e) => self.fail(events, e),
+            },
         }
     }
 
-    fn window_event(&mut self, events: &ActiveEventLoop, _: WindowId, e: WindowEvent) {
-        let Some(open) = &mut self.open else {
-            return self.early_event(events, e);
-        };
-        open.access.process_event(&open.window, &e);
-        let scale = open.window.scale_factor();
-        match e {
-            WindowEvent::RedrawRequested => self.draw(events),
-            WindowEvent::CloseRequested => {
-                self.dirty = true;
-                self.close(events);
-            }
-            WindowEvent::Resized(_) | WindowEvent::ScaleFactorChanged { .. } => {
-                self.dirty = true;
-                self.expose();
-            }
-            WindowEvent::Occluded(hidden) => {
-                open.occluded = hidden;
-                self.dirty |= !hidden;
-                self.expose();
-            }
-            WindowEvent::ThemeChanged(_) => self.dirty = true,
-            WindowEvent::CursorMoved { position, .. } => {
-                let free = self.options.frameless && self.options.resizable;
-                if free && !open.window.is_maximized() {
-                    open.edge = edge_at(position, open.window.inner_size(), Self::EDGE * scale);
-                }
-                self.push(Event::PointerMoved(at(position, scale)));
-            }
-            WindowEvent::MouseInput {
-                state: ElementState::Pressed,
-                button: MouseButton::Left,
-                ..
-            } if open.edge.is_some() => {
-                if let Some(edge) = open.edge {
-                    // It fails where windows cannot be resized like this. The press is lost then.
-                    _ = open.window.drag_resize_window(edge);
-                }
-            }
-            e => {
-                let (mut new, now) = (Vec::new(), Instant::now());
-                let pasted = open.translator.translate(&e, scale, |e| new.push((e, now)));
-                self.dirty |= !new.is_empty();
-                self.events.append(&mut new);
-                if pasted {
-                    self.paste();
-                }
-                if matches!(e, WindowEvent::Focused(_)) {
-                    self.expose();
+    fn window_event(&mut self, events: &ActiveEventLoop, id: WindowId, e: WindowEvent) {
+        let mut all = self.windows.iter();
+        // The last events of a window may arrive after it was closed.
+        let Some(i) = all.position(|w| w.window().is_some_and(|w| w.id() == id)) else { return };
+        let turn = matches!(e, WindowEvent::RedrawRequested);
+        self.windows[i].window_event(&mut self.common, e);
+        self.share(i, events);
+        if cfg!(windows) && turn {
+            // Windows lets the front one draw as often as it likes before the others get a turn.
+            for k in (0..self.windows.len()).filter(|k| *k != i) {
+                if let Some(w) = self.windows.get_mut(k) {
+                    w.draw_if_waiting(&mut self.common);
+                    self.share(k, events);
                 }
             }
         }
     }
 
     fn about_to_wait(&mut self, events: &ActiveEventLoop) {
-        self.watch_gaps();
-        if self.reopen_at.is_some_and(|t| t <= Instant::now()) {
-            self.reopen();
-        }
-        let Some(open) = &mut self.open else { return };
-        if let Some(kept) = &mut self.kept {
-            kept.look(&open.window);
-        }
-        let mut poll = None;
-        if let Some(p) = self.picture.as_mut().filter(|p| !self.dirty && p.renderer.is_measuring())
-        {
-            p.renderer.take_measurements(|id, m| self.dirty |= self.ctx.set_measurement(id, m));
-            if !self.dirty && p.renderer.is_measuring() {
-                poll = Some(Instant::now() + Self::POLL);
+        let now = Instant::now();
+        self.windows.iter_mut().for_each(Shown::notice_loss);
+        for i in 0..self.windows.len() {
+            if self.windows[i].reopen_at.is_none_or(|t| t > now) {
+                continue;
+            }
+            // The first window looks for a card, and the others draw with the same.
+            match self.windows.split_first_mut() {
+                Some((first, _)) if i == 0 => first.reopen(&mut self.common),
+                Some((first, others)) => others[i - 1].draw_like(first),
+                None => {}
             }
         }
-        let rest = self.rest_until.filter(|t| self.dirty && *t > Instant::now());
-        // A minimized window has no size. Asking for its frames would never end.
-        let seen = !open.occluded && viewport_of(&open.window).is_some();
-        if self.dirty && seen && rest.is_none() && self.picture.is_some() {
-            open.window.request_redraw();
-        }
-        let gap = open.in_gap.then(|| Instant::now() + Self::WATCH);
-        events.set_control_flow(
-            match [poll, self.wake_at, rest, gap, self.reopen_at].into_iter().flatten().min() {
-                Some(t) => ControlFlow::WaitUntil(t),
-                None => ControlFlow::Wait,
-            },
-        );
+        // A window that just opened may have had news for all of them.
+        self.share(usize::MAX, events);
+        let next = self.windows.iter_mut().filter_map(Shown::wait).min();
+        events.set_control_flow(next.map_or(ControlFlow::Wait, ControlFlow::WaitUntil));
     }
 }
 

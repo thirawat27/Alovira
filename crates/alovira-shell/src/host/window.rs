@@ -1,5 +1,7 @@
 //! The window of the system: how it is made, where it opens, and how it looks.
 
+use std::ops::Range;
+
 use alovira_core::context::Viewport;
 use alovira_core::{Color, Cursor};
 use alovira_wgpu::Card;
@@ -176,9 +178,38 @@ pub fn fit(window: &Window, place: Place, corner: Option<(i32, i32)>) {
     window.set_outer_position(PhysicalPosition::new(x, y));
 }
 
+/// Where a window opens next to another one: a little lower and further right, so that both can be
+/// seen, and still on the screen.
+pub fn beside(first: &Window, new: &Window) -> Option<(i32, i32)> {
+    /// Distance in points, about as much as a title bar.
+    const STEP: f64 = 36.0;
+    let (screen, corner) = (first.current_monitor()?, first.outer_position().ok()?);
+    let step = (STEP * screen.scale_factor()) as i32;
+    let (from, all) = (screen.position(), screen.size());
+    let size = new.outer_size();
+    Some((
+        step_along(corner.x, step, from.x..from.x + all.width as i32, size.width),
+        step_along(corner.y, step, from.y..from.y + all.height as i32, size.height),
+    ))
+}
+
+/// A step further along one side of the screen, for a window of this size.
+fn step_along(at: i32, step: i32, screen: Range<i32>, size: u32) -> i32 {
+    // The start of the window counts more than its end.
+    (at + step).min(screen.end - size as i32 - step).max(screen.start)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn another_window_opens_beside_the_first_and_on_the_screen() {
+        assert_eq!(step_along(100, 36, 0..1920, 400), 136);
+        assert_eq!(step_along(1500, 36, 0..1920, 400), 1484, "not over the edge");
+        assert_eq!(step_along(100, 36, 0..1920, 2500), 0, "the start can be seen");
+        assert_eq!(step_along(-1900, 36, -1920..0, 400), -1864, "a screen on the left");
+    }
 
     #[test]
     fn edges_and_corners_are_found() {

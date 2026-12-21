@@ -55,6 +55,8 @@ pub struct Gpu {
     pub device: wgpu::Device,
     /// Takes work for it.
     pub queue: wgpu::Queue,
+    /// Where it was found. Surfaces for more windows have to come from here.
+    pub instance: wgpu::Instance,
 }
 
 impl Gpu {
@@ -205,7 +207,7 @@ impl Gpu {
             })
             .await
             .map_err(|e| GpuError::NoDevice(e.to_string()))?;
-        Ok(Self { adapter, device, queue })
+        Ok(Self { adapter, device, queue, instance: instance.clone() })
     }
 }
 

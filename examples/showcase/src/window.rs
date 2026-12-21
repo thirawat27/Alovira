@@ -12,6 +12,8 @@ const TITLE: &str = "Alovira window check";
 const OPEN: Duration = Duration::from_secs(2);
 /// Without a frame for this long, the window was away.
 const AWAY: Duration = Duration::from_secs(1);
+/// Name of a second window, which has to draw on the same graphics card and to come back with it.
+const SECOND: &str = "second";
 /// Slow graphics cards are not ready with the first frames.
 const FRAMES: u64 = 10;
 
@@ -27,6 +29,10 @@ struct Check {
     minimized: bool,
     back: bool,
     closes: bool,
+    /// How many losses the second window has seen, and its frames since the last one.
+    second: (u32, u64),
+    /// The second window is done.
+    second_closed: bool,
 }
 
 impl Program for Check {
@@ -45,6 +51,13 @@ impl Program for Check {
     }
 
     fn ui(&mut self, ui: &mut Ui) {
+        if ui.ctx.window() == SECOND {
+            return self.second(ui);
+        }
+        if ui.ctx.frame() == 1 {
+            let title = format!("{TITLE}, {SECOND}");
+            ui.ctx.open_window(NewWindow::new(SECOND).title(title).size(300.0, 200.0));
+        }
         let now = Instant::now();
         if self.minimized && !self.back && now - self.last > AWAY {
             println!("back");
@@ -60,7 +73,12 @@ impl Program for Check {
         ui.ctx.request_repaint();
 
         // macOS may still ask for a frame after the window was closed.
-        if self.closes || self.losses > 0 || now - self.since < OPEN || ui.ctx.frame() < FRAMES {
+        if self.closes
+            || !self.second_closed
+            || self.losses > 0
+            || now - self.since < OPEN
+            || ui.ctx.frame() < FRAMES
+        {
             return;
         }
         let passes = ui.ctx.performance.passes;
@@ -77,6 +95,25 @@ impl Program for Check {
 }
 
 impl Check {
+    fn second(&mut self, ui: &mut Ui) {
+        if self.second.0 != self.losses {
+            self.second = (self.losses, 0);
+            ui.ctx.performance = Performance::default();
+        }
+        self.second.1 += 1;
+        ui.progress((self.second.1 % 60) as f32 / 60.0);
+        if let Some(image) = self.image {
+            ui.image(image, vec2(64.0, 64.0), 8.0);
+        }
+        ui.ctx.request_repaint();
+        let passes = ui.ctx.performance.passes;
+        if self.losses == 0 && self.second.1 >= FRAMES && passes > 0 && !self.second_closed {
+            println!("the second window closes with {passes} passes");
+            self.second_closed = true;
+            ui.ctx.command(Command::Close);
+        }
+    }
+
     fn paint(&self, ctx: &mut Context) {
         if let Some(image) = self.image {
             ctx.update_image(image, 1, 1, vec![15, 154, 108, 255]);
@@ -96,6 +133,8 @@ pub fn run(losses: u32, minimizes: bool) -> Result<(), Box<dyn std::error::Error
         minimized: false,
         back: false,
         closes: false,
+        second: (losses, 0),
+        second_closed: false,
     };
     App::new(TITLE).size(600.0, 400.0).run_program(check)?;
     println!("closed");

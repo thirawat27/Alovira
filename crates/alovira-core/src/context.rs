@@ -1,10 +1,14 @@
 //! Everything that lives longer than one frame: state of widgets, focus, layers and input.
 
+#[cfg(feature = "dialogs")]
+mod files;
 mod touch;
+mod windows;
 
 use std::any::{Any, TypeId};
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 use crate::access::{AccessNode, AccessRequest};
@@ -16,6 +20,10 @@ use crate::paint::{DrawList, ImageId};
 use crate::spring::{Motion, Spring, SpringRect, SpringVec2};
 use crate::text::TextEngine;
 use crate::theme::Theme;
+
+#[cfg(feature = "dialogs")]
+pub use self::files::{FileChoice, FileDialog};
+pub use self::windows::NewWindow;
 
 /// Which layers lie above others. Later ones cover earlier ones.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -161,6 +169,21 @@ pub enum Command {
     ClickThrough(bool),
     /// Change the window title.
     SetTitle(String),
+    /// Open another window, or bring it to the front. See [`Context::open_window`].
+    OpenWindow(NewWindow),
+    /// Close the window with this name.
+    CloseWindow(String),
+    /// Let the user pick files, and answer with [`Context::give_files`].
+    #[cfg(feature = "dialogs")]
+    ChooseFiles(FileDialog),
+    /// Show a message of the system. See [`Context::notify`].
+    #[cfg(feature = "notifications")]
+    Notify {
+        /// The first line.
+        title: String,
+        /// The rest of it.
+        body: String,
+    },
     /// Send an image to the renderer: 8 bit RGBA, not premultiplied. It replaces the one that
     /// had this name before.
     UploadImage {
@@ -383,7 +406,12 @@ pub struct Context {
     hidden: u32,
     cursor: Cursor,
     text_caret: Option<Rect>,
-    next_image: u64,
+
+    window: String,
+    #[cfg(feature = "dialogs")]
+    chosen: Vec<(String, Vec<std::path::PathBuf>)>,
+    #[cfg(feature = "tray")]
+    tray_clicks: Vec<String>,
 
     access_on: bool,
     inspecting: bool,
@@ -475,7 +503,11 @@ impl Context {
             hidden: 0,
             cursor: Cursor::Arrow,
             text_caret: None,
-            next_image: 0,
+            window: String::new(),
+            #[cfg(feature = "dialogs")]
+            chosen: Vec::new(),
+            #[cfg(feature = "tray")]
+            tray_clicks: Vec::new(),
             access_on: false,
             inspecting: false,
             access_nodes: Vec::new(),
@@ -611,6 +643,8 @@ impl Context {
             self.request_repaint();
         }
         self.access_requests.clear();
+        #[cfg(feature = "tray")]
+        self.tray_clicks.clear();
         // A widget that disappeared cannot keep the pointer or the focus.
         if let Some(a) = self.active
             && !self.layers.values().any(|l| l.hits.iter().any(|h| h.id == a))
@@ -779,6 +813,27 @@ impl Context {
         self.commands.push(Command::OpenUrl(url.into()));
     }
 
+    /// Shows a message of the system, which the user sees while other programs are in front. Where
+    /// the user turned those off, nothing happens.
+    #[cfg(feature = "notifications")]
+    pub fn notify(&mut self, title: impl Into<String>, body: impl Into<String>) {
+        self.commands.push(Command::Notify { title: title.into(), body: body.into() });
+    }
+
+    /// Whether the user just chose this item of the menu in the tray.
+    #[cfg(feature = "tray")]
+    pub fn tray_item_clicked(&self, name: &str) -> bool {
+        self.pass == 0 && self.tray_clicks.iter().any(|n| n == name)
+    }
+
+    /// Chooses an item of the menu in the tray, for the next frame. Windows do this, and tests
+    /// that play the user.
+    #[cfg(feature = "tray")]
+    pub fn click_tray_item(&mut self, name: impl Into<String>) {
+        self.tray_clicks.push(name.into());
+        self.request_repaint();
+    }
+
     /// Uploads an image: 8 bit RGBA, row by row, not premultiplied. Upload it once and keep
     /// the id. `None` when the number of bytes does not fit the size.
     pub fn add_image(&mut self, width: u32, height: u32, rgba: Vec<u8>) -> Option<ImageId> {
@@ -807,8 +862,9 @@ impl Context {
     /// Makes a name for a picture that is already on the graphics card, and that the renderer
     /// gets from the program around it. Nothing is drawn for it until then.
     pub fn new_image(&mut self) -> ImageId {
-        self.next_image += 1;
-        ImageId(self.next_image)
+        // Windows share their images, so no two of them may use the same name.
+        static NEXT: AtomicU64 = AtomicU64::new(1);
+        ImageId(NEXT.fetch_add(1, Ordering::Relaxed))
     }
 
     /// Frees an image.

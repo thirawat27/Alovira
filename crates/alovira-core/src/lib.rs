@@ -21,7 +21,9 @@ pub mod ui;
 
 pub use access::{AccessNode, Role};
 pub use color::Color;
-pub use context::{Context, Cursor, Order, Response, Sense};
+pub use context::{Context, Cursor, NewWindow, Order, Response, Sense};
+#[cfg(feature = "dialogs")]
+pub use context::{FileChoice, FileDialog};
 pub use finish::Finish;
 pub use geometry::{Corners, Insets, Rect, Vec2, rect, vec2};
 pub use icon::Icon;

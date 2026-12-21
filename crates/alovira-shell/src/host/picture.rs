@@ -8,6 +8,7 @@ use winit::dpi::PhysicalSize;
 use winit::window::Window;
 
 use super::Error;
+use crate::Options;
 
 /// Why a frame could not be shown.
 pub enum Missed {
@@ -61,6 +62,18 @@ impl Picture {
         surface.configure(&gpu.device, &config);
         let gone = Arc::default();
         Ok(Self { surface, config, gpu, renderer, gone, losses: 0, stale: false, expose: true })
+    }
+
+    /// What draws into another window with the same graphics card and the same images.
+    pub fn beside(&self, window: &Arc<Window>, o: &Options) -> Result<Self, Error> {
+        let gpu = self.gpu.clone();
+        let surface = gpu.instance.create_surface(window.clone());
+        let surface = surface.map_err(|e| Error(e.to_string()))?;
+        let kind = (o.vsync, o.quality, o.see_through);
+        let mut new = Self::new(surface, gpu, window.inner_size(), kind)?;
+        new.renderer.copy_images(&self.renderer);
+        new.gone = self.gone.clone();
+        Ok(new)
     }
 
     /// Calls `wake` when the graphics card is gone, so that a window at rest notices it too.

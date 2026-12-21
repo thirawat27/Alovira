@@ -20,5 +20,20 @@ alovira-widgets.workspace = true
 [dev-dependencies]
 pollster.workspace = true
 
+[features]
+# Windows of the system in which the user picks files.
+dialogs = ["alovira-core/dialogs", "alovira-shell/dialogs"]
+# An icon next to the clock, with a menu.
+tray = ["alovira-core/tray", "alovira-shell/tray"]
+# Messages of the system.
+notifications = ["alovira-core/notifications", "alovira-shell/notifications"]
+
+[[example]]
+name = "desktop"
+required-features = ["dialogs", "tray", "notifications"]
+
+[package.metadata.docs.rs]
+all-features = true
+
 [lints]
 workspace = true

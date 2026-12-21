@@ -13,5 +13,14 @@ cosmic-text.workspace = true
 unicode-segmentation.workspace = true
 zeno.workspace = true
 
+[features]
+# See the features of `alovira`.
+dialogs = []
+tray = []
+notifications = []
+
+[package.metadata.docs.rs]
+all-features = true
+
 [lints]
 workspace = true

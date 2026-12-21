@@ -1,4 +1,4 @@
-"""Checks a real window: it opens, rests while it is minimized, comes back and closes.
+"""Checks a real window: it opens, opens a second one, rests while it is minimized, comes back and closes.
 
 window.py PROGRAM [--lose-card] [--stay]
 
@@ -101,6 +101,7 @@ def check(program, losses, stay):
     try:
         for _ in range(losses):
             expect("card is back")
+        expect_drawn("the second window closes")
         if not stay:
             rest_and_return()
         expect_drawn("closes")

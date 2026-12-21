@@ -91,6 +91,54 @@ impl Images {
         self.pictures.insert(id, picture);
     }
 
+    /// Copies all images that belong to others, which have to be on the same graphics card.
+    /// Textures of the program around stay where they are.
+    pub fn copy_from(&mut self, others: &Self) {
+        let label = Some("alovira images");
+        let mut encoder =
+            self.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label });
+        let own = others.pictures.iter().filter(|(id, _)| **id != 0);
+        for (id, from) in own.filter_map(|(id, p)| Some((*id, p.texture.as_ref()?))) {
+            let size = (from.width(), from.height());
+            let texture = self.new_texture(size);
+            // The smaller sizes are drawn anew, because these may not be there yet.
+            let (from, to) = (from.as_image_copy(), texture.as_image_copy());
+            encoder.copy_texture_to_texture(from, to, texture.size());
+            self.insert(id, texture);
+        }
+        self.queue.submit([encoder.finish()]);
+    }
+
+    fn new_texture(&self, (width, height): (u32, u32)) -> wgpu::Texture {
+        self.device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("alovira image"),
+            size: wgpu::Extent3d { width, height, depth_or_array_layers: 1 },
+            mip_level_count: width.max(height).ilog2() + 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: FORMAT,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING
+                | wgpu::TextureUsages::COPY_DST
+                | wgpu::TextureUsages::COPY_SRC
+                | wgpu::TextureUsages::RENDER_ATTACHMENT,
+            view_formats: &[],
+            texture_binding_view_dimension: None,
+        })
+    }
+
+    /// Keeps a texture as an image whose smaller sizes are drawn with the next frame.
+    fn insert(&mut self, id: u64, texture: wgpu::Texture) {
+        self.version += 1;
+        if !self.changed.contains(&id) {
+            self.changed.push(id);
+        }
+        let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+        let binding = bind_picture(&self.device, &self.layout, &view);
+        let picture =
+            Picture { binding, texture: Some(texture), version: self.version, film: None };
+        self.pictures.insert(id, picture);
+    }
+
     /// Takes the pixels of an image, row by row.
     pub fn upload(&mut self, id: u64, size: (u32, u32), rgba: &[u8]) {
         let most = self.device.limits().max_texture_dimension_2d;
@@ -113,15 +161,15 @@ impl Images {
             let (smaller, data) = halved(size, &pixels);
             (size, pixels) = (smaller, data.into());
         }
-        self.version += 1;
-        if !self.changed.contains(&id) {
-            self.changed.push(id);
-        }
         // Films bring a picture of the same size again and again.
         if let Some(p) = self.pictures.get_mut(&id)
             && let Some(t) = p.texture.as_ref().filter(|t| (t.width(), t.height()) == size)
         {
+            self.version += 1;
             p.version = self.version;
+            if !self.changed.contains(&id) {
+                self.changed.push(id);
+            }
             if !p.film.as_mut().is_some_and(|f| f.write(&self.device, t, &pixels)) {
                 write(&self.queue, t, &pixels);
             }
@@ -135,25 +183,9 @@ impl Images {
             return;
         }
 
-        let texture = self.device.create_texture(&wgpu::TextureDescriptor {
-            label: Some("alovira image"),
-            size: wgpu::Extent3d { width: size.0, height: size.1, depth_or_array_layers: 1 },
-            mip_level_count: size.0.max(size.1).ilog2() + 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format: FORMAT,
-            usage: wgpu::TextureUsages::TEXTURE_BINDING
-                | wgpu::TextureUsages::COPY_DST
-                | wgpu::TextureUsages::RENDER_ATTACHMENT,
-            view_formats: &[],
-            texture_binding_view_dimension: None,
-        });
+        let texture = self.new_texture(size);
         write(&self.queue, &texture, &pixels);
-        let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
-        let binding = bind_picture(&self.device, &self.layout, &view);
-        let picture =
-            Picture { binding, texture: Some(texture), version: self.version, film: None };
-        self.pictures.insert(id, picture);
+        self.insert(id, texture);
     }
 
     /// Call it once per frame, so that films which have stopped give their memory back.
