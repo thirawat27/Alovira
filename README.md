@@ -70,6 +70,7 @@ Cards that move between lists, and a timer that opens from a bubble:
 [Images](#images) ·
 [Inside of a game](#inside-of-a-game) ·
 [Keyboard](#keyboard) ·
+[Touch](#touch) ·
 [Background work](#background-work) ·
 [Own widgets](#own-widgets) ·
 [Window and icon](#window-and-icon) ·
@@ -711,6 +712,17 @@ fn shortcuts(ui: &mut Ui, saved: &mut bool) {
     }
 }
 ```
+
+## Touch
+
+A finger clicks and drags like the mouse. It also scrolls, and what it throws glides on until it
+comes to rest or is tapped. Resting on something for half a second opens its context menu, or lifts
+it when it can be dragged. Sliders and switches keep the finger that lands on them.
+
+An own widget that is dragged asks for `ui.ctx.drag_sense()` instead of `Sense::Drag`, so that a
+finger can still scroll the list it is in, and drags once `ui.ctx.may_lift()` is true.
+
+Only the first finger counts. There is no zooming with two fingers yet.
 
 ## Background work
 

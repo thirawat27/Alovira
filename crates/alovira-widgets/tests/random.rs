@@ -5,7 +5,7 @@
 mod common;
 
 use alovira_core::context::Repaint;
-use alovira_core::input::{Event, Key, Modifiers};
+use alovira_core::input::{Event, Key, Modifiers, Touch};
 use alovira_core::{Context, Ui, Vec2, vec2};
 use alovira_widgets::{ResponseExt, TextField, Widgets};
 use common::{Sim, VIEWPORT};
@@ -78,6 +78,18 @@ impl Dice {
             ]),
         }
     }
+
+    /// Mostly what a finger does, also in an order that makes no sense.
+    fn touch(&mut self) -> Event {
+        let what = match self.below(16) {
+            0..=2 => Touch::Down,
+            3..=9 => Touch::Moved,
+            10..=11 => Touch::Up,
+            12 => Touch::Canceled,
+            _ => return self.event(),
+        };
+        Event::Touch(what, self.within(VIEWPORT.size))
+    }
 }
 
 #[derive(Default)]
@@ -116,15 +128,25 @@ fn everything(ui: &mut Ui, s: &mut Everything) {
 
 #[test]
 fn random_input_breaks_nothing_and_comes_to_rest() {
+    hit_everything(Dice::event);
+}
+
+#[test]
+fn a_random_finger_breaks_nothing_and_comes_to_rest() {
+    hit_everything(Dice::touch);
+}
+
+fn hit_everything(event: fn(&mut Dice) -> Event) {
     for seed in 1..=6_u64 {
         let mut dice = Dice(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15));
         let mut s = Sim::start(Context::default(), 0, Everything::default(), everything);
         for _ in 0..1500 {
-            let events: Vec<_> = (0..dice.below(4)).map(|_| dice.event()).collect();
+            let events: Vec<_> = (0..dice.below(4)).map(|_| event(&mut dice)).collect();
             s.frame(events);
             let part = s.state.part;
             assert!((0.0..=1.0).contains(&part) && s.state.choice < 3, "seed {seed}");
         }
+        s.frame([Event::Touch(Touch::Canceled, Vec2::ZERO)]);
         s.frame([Event::PointerUp, Event::PointerLeft, Event::Focus(false)]);
         s.idle(300);
         // A blinking caret may ask for a frame later, but nothing keeps moving.

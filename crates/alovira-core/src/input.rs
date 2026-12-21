@@ -39,6 +39,19 @@ pub struct Modifiers {
     pub command: bool,
 }
 
+/// What a finger does on a touch screen.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Touch {
+    /// It touched the screen.
+    Down,
+    /// It moved while it touches the screen.
+    Moved,
+    /// It was lifted.
+    Up,
+    /// The system took it away, for example for a gesture of its own. Nothing is clicked then.
+    Canceled,
+}
+
 /// Something that happened in the window.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Event {
@@ -52,6 +65,10 @@ pub enum Event {
     PointerUp,
     /// The secondary button was clicked.
     SecondaryClick,
+    /// A finger did something at a position in points. It clicks and drags like the pointer,
+    /// scrolls what it is moved over, and opens menus by resting. Only hand in one finger at a
+    /// time.
+    Touch(Touch, Vec2),
     /// The wheel or a touch pad scrolled, in points.
     Scroll(Vec2),
     /// A key went down, or repeats while held.
@@ -76,6 +93,8 @@ pub enum Event {
 pub struct Input {
     /// Pointer position, or `None` outside the window.
     pub pointer: Option<Vec2>,
+    /// The pointer is a finger, or was one when it last did something.
+    pub touch: bool,
     /// Movement of the pointer during this frame.
     pub pointer_delta: Vec2,
     /// Whether the primary button is held.
@@ -118,10 +137,19 @@ impl Input {
     pub const DOUBLE_CLICK_TIME: f64 = 0.35;
     /// Farthest distance between the presses of a double click, in points.
     pub const DOUBLE_CLICK_DISTANCE: f32 = 5.0;
+    /// The same for a finger, which is less exact.
+    pub const DOUBLE_TAP_DISTANCE: f32 = 24.0;
 
     /// Input of a window that has the focus.
     pub fn new() -> Self {
         Self { focused: true, ..Self::default() }
+    }
+
+    /// A finger that was lifted points at nothing any more.
+    pub(crate) fn lift_finger(&mut self) {
+        if self.touch && !self.down {
+            self.pointer = None;
+        }
     }
 
     /// Forgets what happened in the last frame and keeps what is held.
@@ -143,10 +171,13 @@ impl Input {
     /// that it would hide or change. Widgets only see the sum of a frame, and not its order.
     pub fn must_defer(&self, event: &Event) -> bool {
         match event {
-            Event::PointerDown | Event::PointerMoved(_) | Event::PointerLeft => {
+            Event::PointerDown
+            | Event::PointerMoved(_)
+            | Event::PointerLeft
+            | Event::Touch(Touch::Down | Touch::Moved, _) => {
                 self.pressed || self.released || self.secondary_clicked
             }
-            Event::PointerUp => self.released,
+            Event::PointerUp | Event::Touch(Touch::Up | Touch::Canceled, _) => self.released,
             // Widgets handle keys before text.
             Event::Key(k) => self.acts(*k) && (!self.text.is_empty() || self.paste.is_some()),
             Event::Text(_) | Event::Compose(..) => self.paste.is_some() || self.has_acting_key(),
@@ -179,7 +210,12 @@ impl Input {
     /// Adds an event that happened at `time` seconds.
     pub fn apply(&mut self, event: &Event, time: f64) {
         match event {
+            // Some systems also move the pointer to a finger.
+            Event::PointerMoved(_) | Event::PointerDown | Event::PointerUp
+                if self.touch && self.down => {}
+            Event::Touch(touch, p) => self.apply_touch(*touch, *p, time),
             Event::PointerMoved(p) if p.is_finite() => {
+                self.touch = false;
                 if let Some(old) = self.pointer {
                     self.pointer_delta += *p - old;
                 }
@@ -190,16 +226,8 @@ impl Input {
             Event::PointerLeft if !self.down => self.pointer = None,
             Event::PointerLeft => {}
             Event::PointerDown => {
-                let p = self.pointer.unwrap_or_default();
-                self.double_clicked = self.last_press.is_some_and(|(t, q)| {
-                    time - t <= Self::DOUBLE_CLICK_TIME
-                        && p.distance(q) <= Self::DOUBLE_CLICK_DISTANCE
-                });
-                // A third press starts over instead of pairing with the second.
-                self.last_press = (!self.double_clicked).then_some((time, p));
-                self.down = true;
-                self.pressed = true;
-                self.press_origin = p;
+                self.touch = false;
+                self.press(time, Self::DOUBLE_CLICK_DISTANCE);
             }
             Event::PointerUp => {
                 self.released |= self.down;
@@ -227,6 +255,46 @@ impl Input {
                     self.down = false;
                 }
             }
+        }
+    }
+
+    fn press(&mut self, time: f64, reach: f32) {
+        let p = self.pointer.unwrap_or_default();
+        self.double_clicked = self
+            .last_press
+            .is_some_and(|(t, q)| time - t <= Self::DOUBLE_CLICK_TIME && p.distance(q) <= reach);
+        // A third press starts over instead of pairing with the second.
+        self.last_press = (!self.double_clicked).then_some((time, p));
+        self.down = true;
+        self.pressed = true;
+        self.press_origin = p;
+    }
+
+    /// The last press was no click, so the next one does not make a double click of it.
+    pub(crate) fn forget_press(&mut self) {
+        self.last_press = None;
+    }
+
+    fn apply_touch(&mut self, touch: Touch, p: Vec2, time: f64) {
+        // A finger that nobody saw landing holds nothing.
+        if touch == Touch::Down {
+            if !p.is_finite() || self.down {
+                return;
+            }
+            (self.touch, self.pointer) = (true, Some(p));
+            return self.press(time, Self::DOUBLE_TAP_DISTANCE);
+        }
+        if !self.touch || !self.down {
+            return;
+        }
+        if let Some(old) = self.pointer.filter(|_| p.is_finite()) {
+            self.pointer_delta += p - old;
+            self.pointer = Some(p);
+        }
+        if touch != Touch::Moved {
+            self.canceled |= touch == Touch::Canceled;
+            self.released = true;
+            self.down = false;
         }
     }
 

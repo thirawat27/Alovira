@@ -4,7 +4,7 @@ use std::hash::Hash;
 
 use alovira_core::input::Key;
 use alovira_core::spring::{Spring, SpringRect};
-use alovira_core::{Cursor, Id, Motion, Order, Rect, Response, Sense, Surface, Ui, Vec2, vec2};
+use alovira_core::{Cursor, Id, Motion, Order, Rect, Response, Surface, Ui, Vec2, vec2};
 
 use crate::util::{fade, follow, glass, smoothstep};
 
@@ -53,7 +53,7 @@ fn draggable<T: 'static>(
     let mut s: State = ui.ctx.get(id);
     let slot = ui.faded(s.seen_in_place(ghost), |ui| ui.keyed(id, &mut content)).rect;
     let slot = slot.snap(ui.ctx.pixels_per_point());
-    let mut r = ui.interact(id, slot, Sense::Drag);
+    let mut r = ui.interact(id, slot, ui.ctx.drag_sense());
     s.follow_pointer(ui, &r, payload);
     s.animate(ui, &r);
     r.changed = s.phase == Phase::Dragging;
@@ -93,7 +93,7 @@ impl State {
             let far = pointer.distance(ui.ctx.input.press_origin) > 6.0;
             if !r.held {
                 self.phase = Phase::Arrived;
-            } else if far && ui.ctx.drag_source().is_none() {
+            } else if far && ui.ctx.may_lift() && ui.ctx.drag_source().is_none() {
                 self.phase = Phase::Dragging;
                 ui.ctx.start_drag(id, payload);
             }

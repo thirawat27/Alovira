@@ -22,7 +22,8 @@ use winit::window::{ResizeDirection, Window, WindowId};
 
 use self::picture::{Missed, Picture};
 use self::window::{bytes, card_of, edge_at, edge_cursor, fit, level, set_title_bar, viewport_of};
-use crate::events::{Clipboard, Translator, at, cursor_icon, open_url};
+use crate::clipboard::Clipboard;
+use crate::events::{Translator, at, cursor_icon, open_url};
 use crate::performance::{Cause, name_of, record, remark, trace};
 use crate::{Options, Place, Program, TitleBarColors, access, display};
 

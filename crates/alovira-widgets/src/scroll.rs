@@ -201,7 +201,7 @@ impl Scroll {
             s.target -= ui.ctx.wheel(id, seen, scrolls[0], scrolls[1]);
         }
         let most = s.most(view);
-        s.glide(ui, scrolls, most);
+        s.glide(ui, id, scrolls, most);
 
         let ppp = ui.ctx.pixels_per_point();
         let snap = |v: f32| (v * ppp).round() / ppp;
@@ -359,7 +359,10 @@ impl Scroll {
             }
         };
         let at = place(shown);
-        let r = ui.interact(id, strip(at, 0.0, 10.0 + self.bar_inset), Sense::Drag);
+        // A finger scrolls the content itself, and would only get caught by the bar.
+        let sense = if ui.ctx.input.touch { Sense::Hover } else { Sense::Drag };
+        let reach = if ui.ctx.input.touch { 0.0 } else { 10.0 + self.bar_inset };
+        let r = ui.interact(id, strip(at, 0.0, reach), sense);
         if let Some(p) = r.pointer.filter(|_| r.held && track > length) {
             let p = part(p, axis);
             if r.pressed {
@@ -407,20 +410,41 @@ impl State {
     }
 
     /// Moves toward the target. Past an end it pulls back like rubber.
-    fn glide(&mut self, ui: &mut Ui, scrolls: [bool; 2], most: Vec2) {
+    fn glide(&mut self, ui: &mut Ui, id: Id, scrolls: [bool; 2], most: Vec2) {
         let (dt, calm) = (ui.ctx.dt(), ui.ctx.theme.reduce_motion);
+        let limit = if calm { 0.5 } else { 46.0 };
+        let (held, thrown) = (ui.ctx.is_held_by_finger(id), ui.ctx.is_gliding(id));
+        let mut shown = self.target;
         for (axis, on) in scrolls.into_iter().enumerate() {
             let end = if on { part(most, axis) } else { 0.0 };
             let target = part_mut(&mut self.target, axis);
             let inside = target.clamp(0.0, end);
             let mut over = *target - inside;
+            if held {
+                // The band gives way under the finger, and pulls once it is lifted.
+                over = over.clamp(-4.0 * limit, 4.0 * limit);
+                *part_mut(&mut shown, axis) = inside + rubber(over, limit);
+                *target = inside + over;
+                continue;
+            }
             if over != 0.0 {
-                let limit = if calm { 0.5 } else { 46.0 };
+                if thrown {
+                    ui.ctx.brake();
+                }
                 over = rubber(over, limit) * (-11.0 * dt).exp();
                 over = if over.abs() < 0.4 { 0.0 } else { over };
                 ui.ctx.request_repaint();
             }
             *target = inside + over;
+            *part_mut(&mut shown, axis) = *target;
+        }
+        if held || thrown {
+            // It stays under the finger instead of following it.
+            if self.shown.value() != shown {
+                self.shown = SpringVec2::new(shown);
+                ui.ctx.request_repaint();
+            }
+            return;
         }
         if self.shown.step(self.target, Motion::new(0.17, 1.0), dt) {
             ui.ctx.request_repaint();

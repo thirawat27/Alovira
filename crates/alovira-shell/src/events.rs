@@ -1,6 +1,6 @@
 //! What winit reports, in the words of Alovira, and what else two kinds of hosts share.
 
-use alovira_core::input::{Event, Key, Modifiers};
+use alovira_core::input::{Event, Key, Modifiers, Touch};
 use alovira_core::{Cursor, Vec2, vec2};
 use winit::dpi::PhysicalPosition;
 use winit::event::{
@@ -18,6 +18,8 @@ pub fn at(p: PhysicalPosition<f64>, scale: f64) -> Vec2 {
 #[derive(Debug, Default)]
 pub struct Translator {
     modifiers: Modifiers,
+    /// The finger that counts, while it touches the screen. Others are ignored until then.
+    finger: Option<u64>,
 }
 
 impl Translator {
@@ -36,13 +38,19 @@ impl Translator {
                 _ => {}
             },
             WindowEvent::Touch(t) => {
-                push(Event::PointerMoved(at(t.location, scale)));
-                match t.phase {
-                    TouchPhase::Started => push(Event::PointerDown),
-                    TouchPhase::Moved => {}
-                    TouchPhase::Ended | TouchPhase::Cancelled => {
-                        push(Event::PointerUp);
-                        push(Event::PointerLeft);
+                let touch = match t.phase {
+                    TouchPhase::Started => Touch::Down,
+                    TouchPhase::Moved => Touch::Moved,
+                    TouchPhase::Ended => Touch::Up,
+                    TouchPhase::Cancelled => Touch::Canceled,
+                };
+                if touch == Touch::Down {
+                    self.finger.get_or_insert(t.id);
+                }
+                if self.finger == Some(t.id) {
+                    push(Event::Touch(touch, at(t.location, scale)));
+                    if matches!(touch, Touch::Up | Touch::Canceled) {
+                        self.finger = None;
                     }
                 }
             }
@@ -125,30 +133,6 @@ pub fn cursor_icon(cursor: Cursor) -> CursorIcon {
     }
 }
 
-/// The clipboard, opened when it is first needed.
-#[derive(Default)]
-pub struct Clipboard(Option<arboard::Clipboard>);
-
-impl Clipboard {
-    fn open(&mut self) -> Option<&mut arboard::Clipboard> {
-        if self.0.is_none() {
-            self.0 = arboard::Clipboard::new().ok();
-        }
-        self.0.as_mut()
-    }
-
-    pub fn copy(&mut self, text: String) {
-        if let Some(c) = self.open() {
-            // Another program may hold the clipboard. There is nobody to tell.
-            _ = c.set_text(text);
-        }
-    }
-
-    pub fn text(&mut self) -> Option<String> {
-        self.open()?.get_text().ok()
-    }
-}
-
 /// Opens web addresses only: the text may come from outside of the program.
 pub fn open_url(url: &str) {
     if !url.starts_with("https://") && !url.starts_with("http://") {
@@ -207,4 +191,34 @@ fn latin(e: &KeyEvent) -> Option<Key> {
         (KeyCode::KeyZ, 'z'),
     ];
     letters.iter().find(|l| l.0 == code).map(|l| Key::Char(l.1))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use winit::event::{DeviceId, Touch as Finger};
+
+    #[test]
+    fn only_the_first_finger_counts() {
+        let mut translator = Translator::default();
+        let mut touch = |id, phase, x| {
+            let mut new = Vec::new();
+            let location = PhysicalPosition::new(x, 40.0);
+            let e = Finger { device_id: DeviceId::dummy(), phase, location, force: None, id };
+            translator.translate(&WindowEvent::Touch(e), 2.0, |e| new.push(e));
+            new
+        };
+        let one = |what, x| vec![Event::Touch(what, vec2(x, 20.0))];
+        assert_eq!(touch(7, TouchPhase::Started, 10.0), one(Touch::Down, 5.0));
+        assert_eq!(touch(8, TouchPhase::Started, 90.0), []);
+        assert_eq!(touch(8, TouchPhase::Moved, 80.0), []);
+        assert_eq!(touch(7, TouchPhase::Moved, 12.0), one(Touch::Moved, 6.0));
+        assert_eq!(touch(8, TouchPhase::Ended, 80.0), []);
+        assert_eq!(touch(7, TouchPhase::Ended, 14.0), one(Touch::Up, 7.0));
+        // The second one does not take over, and the next one starts anew.
+        assert_eq!(touch(8, TouchPhase::Moved, 80.0), []);
+        assert_eq!(touch(9, TouchPhase::Started, 20.0), one(Touch::Down, 10.0));
+        assert_eq!(touch(9, TouchPhase::Cancelled, 20.0), one(Touch::Canceled, 10.0));
+        assert_eq!(touch(9, TouchPhase::Moved, 20.0), []);
+    }
 }

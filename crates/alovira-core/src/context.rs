@@ -1,5 +1,7 @@
 //! Everything that lives longer than one frame: state of widgets, focus, layers and input.
 
+mod touch;
+
 use std::any::{Any, TypeId};
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::Arc;
@@ -360,6 +362,7 @@ pub struct Context {
     active_in: ((Order, Id), Sense),
     wheel_x: Option<Id>,
     wheel_y: Option<Id>,
+    finger: touch::Finger,
 
     focus: Option<Id>,
     focus_visible: bool,
@@ -454,6 +457,7 @@ impl Context {
             active_in: (root, Sense::Hover),
             wheel_x: None,
             wheel_y: None,
+            finger: touch::Finger::default(),
             focus: None,
             focus_visible: false,
             focus_order: Vec::new(),
@@ -509,6 +513,7 @@ impl Context {
         self.text.begin_frame(time, viewport.pixels_per_point);
 
         self.pending.extend(events);
+        self.input.lift_finger();
         self.input.begin_frame();
         while self.pending.front().is_some_and(|e| !self.input.must_defer(e)) {
             if let Some(e) = self.pending.pop_front() {
@@ -522,7 +527,9 @@ impl Context {
         self.kept_focus = Id::new("none");
         self.reveal_rect = None;
         self.repaint = if self.pending.is_empty() { Repaint::Wait } else { Repaint::Now };
+        self.land_finger();
         self.find_targets();
+        self.follow_finger();
         self.route_focus();
         self.turn_light();
         self.pass = 0;
@@ -587,6 +594,10 @@ impl Context {
         if !self.input.down && self.active.is_some() {
             self.active = None;
             // What is hovered changes once the button is free again.
+            self.request_repaint();
+        }
+        if self.has_finger() && !self.input.down {
+            // Nothing is hovered once the finger is gone.
             self.request_repaint();
         }
         if self.drag.is_some() && !self.input.down {
@@ -655,16 +666,9 @@ impl Context {
     fn find_targets(&mut self) {
         (self.hot, self.hot_in, self.wheel_x, self.wheel_y) = (None, None, None, None);
         let Some(p) = self.input.pointer else { return };
+        (self.wheel_x, self.wheel_y) = (self.wheel_at(p, 0), self.wheel_at(p, 1));
         for key in self.layer_order.iter().rev() {
             let Some(layer) = self.layers.get(key) else { continue };
-            for w in layer.wheels.iter().rev().filter(|w| w.rect.contains(p)) {
-                if w.x {
-                    self.wheel_x.get_or_insert(w.id);
-                }
-                if w.y {
-                    self.wheel_y.get_or_insert(w.id);
-                }
-            }
             if let Some(hit) = layer.hits.iter().rev().find(|h| h.rect.contains(p)) {
                 (self.hot, self.hot_in) = (Some(hit.id), Some(*key));
                 // The page itself stays below everything that floats over it.
@@ -681,9 +685,15 @@ impl Context {
     fn route_focus(&mut self) {
         if self.input.pressed {
             self.focus_visible = false;
-            if self.focus != self.hot {
-                self.focus = None;
-            }
+        }
+        // A finger may still scroll, which leaves the focus where it is.
+        let elsewhere = if self.input.touch {
+            self.input.released && !self.input.canceled && !self.finger.scrolls()
+        } else {
+            self.input.pressed
+        };
+        if elsewhere && self.focus != self.hot {
+            self.focus = None;
         }
         if self.input.composition.is_empty() && self.input.take_key(Key::Tab) {
             let (n, back) = (self.focus_order.len(), self.input.modifiers.shift);
@@ -1037,7 +1047,8 @@ impl Context {
             r.delta = if r.held { self.input.pointer_delta } else { Vec2::ZERO };
         }
         r.clicked = match sense {
-            Sense::Press => r.pressed,
+            // A finger that lands may be about to scroll.
+            Sense::Press if !self.input.touch => r.pressed,
             _ => r.released && over && !self.input.canceled,
         };
         if sense != Sense::Drag && r.focused && self.focus_visible {
@@ -1153,6 +1164,10 @@ impl Context {
         let changed = if open { self.popups.insert(id) } else { self.popups.remove(&id) };
         if changed {
             self.request_repaint();
+        }
+        if changed && open && self.input.touch && self.input.secondary_clicked {
+            // The finger rested to open this, and does not click when it is lifted.
+            self.active = None;
         }
     }
 

@@ -5,7 +5,7 @@ use std::io::Write;
 use std::time::{Duration, Instant};
 
 use alovira_core::context::Performance;
-use alovira_core::input::Event;
+use alovira_core::input::{Event, Touch};
 use alovira_wgpu::Stats;
 
 /// What a frame is drawn for, and when that happened.
@@ -57,9 +57,9 @@ pub fn remark(file: &mut Option<File>, time: f64, what: &str) {
 /// How a frame calls the event that it is drawn for.
 pub fn name_of(e: &Event) -> &'static str {
     match e {
-        Event::PointerDown => "press",
-        Event::PointerUp => "release",
-        Event::PointerMoved(_) => "move",
+        Event::PointerDown | Event::Touch(Touch::Down, _) => "press",
+        Event::PointerUp | Event::Touch(Touch::Up, _) => "release",
+        Event::PointerMoved(_) | Event::Touch(Touch::Moved, _) => "move",
         Event::Scroll(_) => "scroll",
         Event::Key(_) => "key",
         _ => "input",

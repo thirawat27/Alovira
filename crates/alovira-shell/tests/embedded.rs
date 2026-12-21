@@ -1,7 +1,7 @@
 //! An interface inside of a program that draws by itself.
 
 use alovira_core::context::Command;
-use alovira_core::input::{Event, Key};
+use alovira_core::input::{Event, Key, Touch};
 use alovira_core::{Cursor, Rect, Ui, Vec2, rect, vec2};
 use alovira_shell::{Embedded, Program};
 use alovira_wgpu::{Gpu, Power, read_pixels, wgpu};
@@ -126,6 +126,13 @@ fn a_game_keeps_its_picture_and_its_input() {
     assert!(taken && menu.clicks == 1);
     assert_eq!(painted.commands, [Command::Close]);
     assert_eq!(painted.cursor, Cursor::Hand);
+
+    // The same goes for a finger.
+    let mut touch = |what, at| step(&mut ui, &mut menu, Event::Touch(what, at)).0;
+    assert!(!touch(Touch::Down, outside) && !touch(Touch::Moved, button));
+    assert!(!touch(Touch::Up, button));
+    assert!(touch(Touch::Down, button) && touch(Touch::Up, button));
+    assert_eq!(menu.clicks, 2);
 
     // Keys belong to the menu while one writes into it.
     let field = menu.field.center();

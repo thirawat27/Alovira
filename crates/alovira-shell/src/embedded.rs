@@ -3,12 +3,13 @@
 use std::time::Instant;
 
 use alovira_core::context::{Command, FrameOutput, Repaint};
-use alovira_core::input::Event;
+use alovira_core::input::{Event, Touch};
 use alovira_core::{Color, Context, Cursor, ImageId, Rect, TextEngine, rect, vec2};
 use alovira_wgpu::{Renderer, Stats, wgpu};
 use winit::event::WindowEvent;
 
-use crate::events::{Clipboard, Translator, open_url};
+use crate::clipboard::Clipboard;
+use crate::events::{Translator, open_url};
 use crate::{Program, viewport};
 
 /// An interface inside of a program that already draws with wgpu, such as a game or a viewer.
@@ -114,13 +115,20 @@ impl Embedded {
     /// the interface.
     pub fn event(&mut self, e: Event) -> bool {
         let taken = match &e {
-            Event::PointerDown => {
-                let own = self.is_over();
+            Event::PointerDown | Event::Touch(Touch::Down, _) => {
+                let own = match &e {
+                    Event::Touch(_, p) => self.ctx.is_widget_at(*p),
+                    _ => self.is_over(),
+                };
                 *self.owns_press.insert(own)
             }
             // A press belongs to where it began until it ends.
-            Event::PointerMoved(_) => self.owns_press.unwrap_or_else(|| self.is_over()),
-            Event::PointerUp => self.owns_press.take().unwrap_or(false),
+            Event::PointerMoved(_) | Event::Touch(Touch::Moved, _) => {
+                self.owns_press.unwrap_or_else(|| self.is_over())
+            }
+            Event::PointerUp | Event::Touch(Touch::Up | Touch::Canceled, _) => {
+                self.owns_press.take().unwrap_or(false)
+            }
             Event::SecondaryClick | Event::Scroll(_) => self.is_over(),
             Event::Key(_) | Event::Text(_) | Event::Compose(..) | Event::Paste(_) => {
                 self.ctx.wants_keyboard()

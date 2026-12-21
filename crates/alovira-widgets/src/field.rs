@@ -36,6 +36,8 @@ struct State {
     scroll: Vec2,
     /// When the caret last did something.
     active: f64,
+    /// The finger that is on the field tapped it just before.
+    tapped: bool,
 }
 
 impl State {
@@ -378,14 +380,21 @@ impl Widget for TextField<'_> {
         let row = (1.28 * style.size).ceil();
         let height = if many { row * self.rows as f32 + 22.0 } else { ui.ctx.theme.control_height };
         let width = self.width.unwrap_or(ui.available_width().clamp(80.0, 420.0));
-        let mut r = ui.allocate_response(id, vec2(width, height), Sense::Drag);
+        let sense = ui.ctx.drag_sense();
+        let mut r = ui.allocate_response(id, vec2(width, height), sense);
         ui.focusable(&r);
         let area = r.rect;
         let before = self.text.clone();
         let mut s: State = ui.ctx.take(id).unwrap_or_default();
         s.editor.sync(self.text);
 
+        // A finger that lands may be about to scroll, so it counts when it is lifted.
+        let finger = ui.ctx.has_finger();
+        let tapped = finger && r.released && r.clicked;
         if r.pressed {
+            s.tapped = r.double_clicked;
+        }
+        if tapped || (r.pressed && !finger) {
             ui.ctx.set_focus(Some(id));
             r.focused = true;
         }
@@ -422,7 +431,10 @@ impl Widget for TextField<'_> {
         if let Some(AccessRequest::SetText(new)) = ui.ctx.take_access(id, wanted) {
             self.replace_all(&mut s, &new, ui.ctx.time());
         }
-        if r.held && !composing {
+        if !composing && tapped {
+            let press = Response { pressed: true, double_clicked: s.tapped, ..r };
+            self.point(ui, &mut s, &press, &form);
+        } else if r.held && !composing && !finger {
             self.point(ui, &mut s, &r, &form);
         }
 

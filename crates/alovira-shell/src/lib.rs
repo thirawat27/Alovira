@@ -1,6 +1,7 @@
 //! Runs Alovira programs in a window, or without one for tests and pictures.
 
 mod access;
+mod clipboard;
 mod display;
 mod embedded;
 mod events;

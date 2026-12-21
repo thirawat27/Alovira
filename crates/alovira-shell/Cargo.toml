@@ -14,9 +14,12 @@ accesskit_winit.workspace = true
 alovira-core.workspace = true
 alovira-wgpu.workspace = true
 alovira-widgets.workspace = true
-arboard.workspace = true
 pollster.workspace = true
 winit.workspace = true
+
+# Knows the clipboards of desktops only.
+[target.'cfg(not(any(target_os = "android", target_os = "ios", target_family = "wasm")))'.dependencies]
+arboard.workspace = true
 
 # Tells which graphics card a screen is connected to.
 [target.'cfg(windows)'.dependencies]

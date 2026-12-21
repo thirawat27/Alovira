@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+Added:
+
+- Touch screens. A finger scrolls what it is moved over, which glides on when it lets go. It opens
+  menus by resting, and lifts what can be dragged the same way. Before, a finger was only taken for
+  a mouse, so lists could not be scrolled with it.
+- `Event::Touch` hands in what a finger does, for windows that are not made by winit.
+- `Input::touch`, `Context::has_finger`, `Context::drag_sense` and `Context::may_lift` help own
+  widgets that are dragged to work inside of what scrolls.
+
+Changed:
+
+- Code that lists every `Event` in a `match` needs an arm for `Event::Touch`.
+- `Sense::Press` reacts to a finger when it is lifted, because it may be about to scroll.
+- `arboard` is only used on desktops. Elsewhere, text that was copied stays inside of the program.
+
 ## 0.2.2
 
 Added:

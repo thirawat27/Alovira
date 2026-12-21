@@ -288,6 +288,7 @@ impl Widget for MenuItem<'_> {
             && ui.ctx.input.released
             && !ui.ctx.input.canceled
             && !r.clicked
+            && ui.ctx.may_lift()
             && menu.is_some_and(|m| m.ready)
             && let Some(p) = ui.ctx.input.pointer
             && r.rect.intersect(ui.clip()).contains(p)
@@ -418,7 +419,7 @@ impl<'a> MenuButton<'a> {
         let p = press(ui, &r, if enabled { 1.0 } else { 0.0 });
         let before = presence(ui.ctx, popup_id);
         // Pressing is enough, so that one can slide to an item and let go.
-        if (r.pressed || r.clicked) && before < 0.5 {
+        if ((r.pressed && !ui.ctx.has_finger()) || r.clicked) && before < 0.5 {
             ui.ctx.set_open(popup_id, true);
         }
         // The bubble takes the place of the button.
