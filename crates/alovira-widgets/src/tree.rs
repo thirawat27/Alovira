@@ -1,6 +1,5 @@
 //! Things that lie in each other, such as files in folders.
 
-use std::f32::consts::TAU;
 use std::hash::Hash;
 
 use alovira_core::access::{AccessNode, Role};
@@ -8,7 +7,7 @@ use alovira_core::input::Key;
 use alovira_core::{Context, Corners, Icon, Id, Rect, Response, Sense, Ui, Vec2, rect, vec2};
 
 use crate::scroll::Scroll;
-use crate::util::{Text, fade, medium};
+use crate::util::{Text, fade, medium, turning_arrow};
 
 /// A list of things that lie in each other. Only the visible rows are drawn, so it can have any
 /// number of them.
@@ -251,12 +250,7 @@ fn show_row<K>(ui: &mut Ui, row: &Row<K>, chosen: bool) -> Option<bool> {
     let mut painter = ui.painter();
     painter.fill(light, Corners::Round(8.0), fill);
     if row.open.is_some() {
-        let center = arrow.center();
-        let (sin, cos) = (turned * TAU * 0.25).sin_cos();
-        let turn = |v: Vec2| center + vec2(v.x * cos - v.y * sin, v.x * sin + v.y * cos);
-        for end in [vec2(-2.0, -4.0), vec2(-2.0, 4.0)] {
-            painter.line(turn(end), turn(vec2(2.0, 0.0)), 1.8, s.secondary());
-        }
+        turning_arrow(&mut painter, arrow.center(), turned, s.secondary());
     }
     x += Tree::ARROW;
     let ink = if chosen { s.text() } else { s.secondary() };

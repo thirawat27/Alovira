@@ -6,7 +6,7 @@ use alovira_core::{Corners, Cursor, Icon, Id, Rect, Response, Sense, Ui, Vec2, r
 
 use crate::field::TextField;
 use crate::scroll::Scroll;
-use crate::util::{Text, fade, semibold};
+use crate::util::{Text, fade, semibold, turning_arrow};
 use crate::widgets::ResponseExt;
 
 /// A column of a [`DataGrid`].
@@ -18,6 +18,7 @@ pub struct Column<'a> {
     fills: bool,
     at_end: bool,
     sortable: bool,
+    largest_first: bool,
     editable: bool,
 }
 
@@ -33,6 +34,7 @@ impl<'a> Column<'a> {
             fills: false,
             at_end: false,
             sortable: false,
+            largest_first: false,
             editable: false,
         }
     }
@@ -61,6 +63,14 @@ impl<'a> Column<'a> {
         self
     }
 
+    /// Sorts the largest to the top with the first click, as is usual for numbers of which the
+    /// largest matter. The second click turns it around.
+    pub fn largest_first(mut self) -> Self {
+        self.sortable = true;
+        self.largest_first = true;
+        self
+    }
+
     /// Lets the user write into the cells, in a grid with [`DataGrid::by_cell`].
     pub fn editable(mut self) -> Self {
         self.editable = true;
@@ -86,6 +96,15 @@ pub struct GridCell {
     pub column: usize,
 }
 
+/// How a row of a [`DataGrid`] lies in the ones above it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Nesting {
+    /// How many rows it lies in.
+    pub depth: usize,
+    /// Whether it is open, for a row that can have others in it.
+    pub open: Option<bool>,
+}
+
 /// What the user did with a [`DataGrid`].
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum GridEvent {
@@ -93,6 +112,9 @@ pub enum GridEvent {
     Sorted(Sort),
     /// A row was double clicked, or Enter was pressed on it.
     Opened(usize),
+    /// A row with others in it has to open, or to close if it is open. The program does that, by
+    /// adding the rows below it or leaving them out.
+    Turned(usize),
     /// A text was written into a cell. The program stores it.
     Edited(GridCell, String),
 }
@@ -152,6 +174,7 @@ pub struct DataGrid<'a> {
     height: Option<f32>,
     empty: Text<'a>,
     draw: Option<Draw<'a>>,
+    nested: Option<Box<dyn Fn(usize) -> Nesting + 'a>>,
 }
 
 #[derive(Clone, Default)]
@@ -223,6 +246,8 @@ struct Table<'f, 't> {
 impl<'a> DataGrid<'a> {
     const HEAD: f32 = 32.0;
     const PAD: f32 = 10.0;
+    /// Width of the arrow that opens a row, and how much further in the rows in it begin.
+    const ARROW: f32 = 18.0;
 
     /// A table with columns. The name is for screen readers.
     pub fn new(name: impl Into<Text<'a>>, columns: &'a [Column<'a>]) -> Self {
@@ -237,6 +262,7 @@ impl<'a> DataGrid<'a> {
             height: None,
             empty: "Nothing here".into(),
             draw: None,
+            nested: None,
         }
     }
 
@@ -291,6 +317,48 @@ impl<'a> DataGrid<'a> {
         self
     }
 
+    /// Shows rows that lie in others. `nested` tells how each row does, and the first column shows
+    /// it. The program hands in only the rows that can be seen, and opens and closes them when it
+    /// gets [`GridEvent::Turned`]. With [`DataGrid::selected`], the left and right arrow keys do
+    /// it too.
+    ///
+    /// ```
+    /// use alovira_core::Ui;
+    /// use alovira_widgets::{Column, DataGrid, GridEvent, Nesting};
+    ///
+    /// struct Shelf {
+    ///     name: &'static str,
+    ///     books: Vec<&'static str>,
+    ///     open: bool,
+    /// }
+    ///
+    /// fn library(ui: &mut Ui, shelves: &mut [Shelf]) {
+    ///     // The number of a shelf, and that of a book in it.
+    ///     let mut rows = Vec::new();
+    ///     for (i, s) in shelves.iter().enumerate() {
+    ///         rows.push((i, None));
+    ///         rows.extend((0..s.books.len()).filter(|_| s.open).map(|b| (i, Some(b))));
+    ///     }
+    ///     let columns = [Column::new("Name")];
+    ///     let grid = DataGrid::new("Library", &columns).nested(|row| match rows[row] {
+    ///         (i, None) => Nesting { depth: 0, open: Some(shelves[i].open) },
+    ///         _ => Nesting { depth: 1, open: None },
+    ///     });
+    ///     let event = grid.show(ui, rows.len(), |c| match rows[c.row] {
+    ///         (i, None) => shelves[i].name.into(),
+    ///         (i, Some(b)) => shelves[i].books[b].into(),
+    ///     });
+    ///     if let Some(GridEvent::Turned(row)) = event {
+    ///         let shelf = &mut shelves[rows[row].0];
+    ///         shelf.open = !shelf.open;
+    ///     }
+    /// }
+    /// ```
+    pub fn nested(mut self, nested: impl Fn(usize) -> Nesting + 'a) -> Self {
+        self.nested = Some(Box::new(nested));
+        self
+    }
+
     /// Shows a number of rows. `text` tells what is in a cell, which is also what screen readers
     /// say and what is copied.
     pub fn show<'t>(
@@ -342,8 +410,11 @@ impl<'a> DataGrid<'a> {
         let before = self.selected.as_deref().copied().flatten();
         let mut at = before.filter(|c| c.row < rows && c.column < self.columns.len());
         let mut event = None;
-        if self.selected.is_some() {
+        let selects = self.selected.is_some();
+        if selects || self.nested.is_some() {
             event = self.use_pointer(ui, &mut s, &r, body.min - shown, &table, &mut at);
+        }
+        if selects {
             ui.focusable(&r);
             if s.edit.is_none() && rows > 0 {
                 let page = ((body.height() / self.row_height) as usize).max(1);
@@ -363,8 +434,14 @@ impl<'a> DataGrid<'a> {
             for row in visible {
                 let row_id = id.with(("row", row));
                 let asked = |q: &AccessRequest| *q == AccessRequest::Click;
-                if self.selected.is_some() && ui.ctx.take_access(row_id, asked).is_some() {
-                    at = Some(GridCell { row, column: at.map_or(0, |c| c.column) });
+                let opens = self.nesting(row).open.is_some();
+                if (selects || opens) && ui.ctx.take_access(row_id, asked).is_some() {
+                    if selects {
+                        at = Some(GridCell { row, column: at.map_or(0, |c| c.column) });
+                    }
+                    if opens {
+                        event = Some(GridEvent::Turned(row));
+                    }
                     ui.ctx.request_repaint();
                 }
                 self.show_row(ui, row_id, &r, origin, row, at, &table);
@@ -395,6 +472,15 @@ impl<'a> DataGrid<'a> {
         edited.or(sorted.map(GridEvent::Sorted)).or(event)
     }
 
+    fn nesting(&self, row: usize) -> Nesting {
+        self.nested.as_ref().map_or(Nesting::default(), |n| n(row))
+    }
+
+    /// How far in the content of the first column begins, behind the arrow.
+    fn inset(&self, n: Nesting) -> f32 {
+        if self.nested.is_some() { (n.depth + 1) as f32 * Self::ARROW } else { 0.0 }
+    }
+
     fn title_place(head: Rect, (from, to): (f32, f32), shown: f32) -> Rect {
         rect(head.min.x + from - shown, head.min.y, to - from, head.height())
     }
@@ -423,7 +509,7 @@ impl<'a> DataGrid<'a> {
                         ui.ctx.set_cursor(Cursor::Hand);
                     }
                     if r.clicked {
-                        let descending = sorted.is_some_and(|s| !s.descending);
+                        let descending = sorted.map_or(c.largest_first, |s| !s.descending);
                         asked = Some(Sort { column: i, descending });
                     }
                 }
@@ -510,8 +596,17 @@ impl<'a> DataGrid<'a> {
             return None;
         }
         let cell = GridCell { row, column: table.places.at(p.x) };
-        ui.ctx.set_focus(Some(r.id));
-        let before = at.replace(cell);
+        let mut before = None;
+        if self.selected.is_some() {
+            ui.ctx.set_focus(Some(r.id));
+            before = at.replace(cell);
+        }
+        let n = self.nesting(row);
+        if n.open.is_some() && cell.column == 0 && p.x < Self::PAD + self.inset(n) {
+            s.double = false;
+            ui.ctx.request_repaint();
+            return Some(GridEvent::Turned(row));
+        }
         let same = if self.by_cell { before == *at } else { before.is_some_and(|c| c.row == row) };
         if std::mem::take(&mut s.double) && same { self.enter(ui, s, cell, table) } else { None }
     }
@@ -537,11 +632,32 @@ impl<'a> DataGrid<'a> {
             let c = at.unwrap_or_default();
             // The first key only selects the first cell.
             let from = |step: GridCell| Some(if at.is_some() { step } else { c });
+            // In the first column, left and right go through what lies in each other.
+            let nests = at.is_some() && self.nested.is_some() && (!self.by_cell || c.column == 0);
+            let n = if nests { self.nesting(c.row) } else { Nesting::default() };
             let to = match key {
                 Key::Up => from(GridCell { row: c.row.saturating_sub(1), ..c }),
                 Key::Down => from(GridCell { row: (c.row + 1).min(last.row), ..c }),
                 Key::PageUp => from(GridCell { row: c.row.saturating_sub(page), ..c }),
                 Key::PageDown => from(GridCell { row: (c.row + page).min(last.row), ..c }),
+                Key::Left if n.open == Some(true) => {
+                    ui.ctx.request_repaint();
+                    return Some(GridEvent::Turned(c.row));
+                }
+                Key::Right if n.open == Some(false) => {
+                    ui.ctx.request_repaint();
+                    return Some(GridEvent::Turned(c.row));
+                }
+                Key::Left if nests => {
+                    let outer = (0..c.row).rev().find(|r| self.nesting(*r).depth < n.depth);
+                    outer.map(|row| GridCell { row, ..c })
+                }
+                Key::Right if nests && !self.by_cell => {
+                    // What lies in it comes right after it, if there is anything.
+                    let next = Some(c.row + 1).filter(|r| *r <= last.row);
+                    let inner = next.filter(|r| self.nesting(*r).depth > n.depth);
+                    inner.map(|row| GridCell { row, ..c })
+                }
                 Key::Left if self.by_cell => {
                     from(GridCell { column: c.column.saturating_sub(1), ..c })
                 }
@@ -658,6 +774,8 @@ impl<'a> DataGrid<'a> {
             painter.fill(place, Corners::Sharp, accent.alpha(strength));
         }
 
+        let nesting = self.nesting(row);
+        let turned = fade(ui.ctx, id.with("open"), nesting.open == Some(true));
         let (clip, style) = (ui.clip(), ui.ctx.theme.body().max_lines(1));
         for (column, c) in self.columns.iter().enumerate() {
             let cell = GridCell { row, column };
@@ -665,7 +783,17 @@ impl<'a> DataGrid<'a> {
             if place.intersect(clip).is_empty() {
                 continue;
             }
-            let inner = place.expand2(vec2(-Self::PAD, 0.0));
+            let mut inner = place.expand2(vec2(-Self::PAD, 0.0));
+            if column == 0 && self.nested.is_some() {
+                inner.min.x += self.inset(nesting);
+                if nesting.open.is_some() {
+                    let center = vec2(inner.min.x - 0.5 * Self::ARROW - 2.0, inner.center().y);
+                    let mut painter = ui.painter().clipped(place.intersect(clip));
+                    turning_arrow(&mut painter, center, turned, s.secondary());
+                }
+                // Deep in others there may be no room left.
+                inner.min.x = inner.min.x.min(inner.max.x);
+            }
             let drawn = self.draw.as_mut().is_some_and(|draw| {
                 let widgets = |ui: &mut Ui| {
                     ui.at(id.with(column), inner, |ui| {
@@ -696,6 +824,10 @@ impl<'a> DataGrid<'a> {
                 (0..self.columns.len()).map(|column| (table.text)(GridCell { row, column }));
             let name = texts.collect::<Vec<_>>().join(", ");
             let node = AccessNode::new(id, Role::ListItem, place, name).selected(chosen.is_some());
+            let node = match nesting.open {
+                Some(open) => node.expanded(open),
+                None => node,
+            };
             match chosen.filter(|_| self.by_cell) {
                 Some(c) => node.value((table.text)(c)),
                 None => node,

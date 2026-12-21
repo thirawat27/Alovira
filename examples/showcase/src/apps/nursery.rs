@@ -242,7 +242,7 @@ impl Nursery {
             Column::new("Plant").width(180.0).fill().sortable().editable(),
             Column::new("Kind").width(100.0).sortable(),
             Column::new("Pot").width(80.0).at_end().sortable(),
-            Column::new("Price").width(96.0).at_end().sortable(),
+            Column::new("Price").width(96.0).at_end().largest_first(),
             Column::new("State").width(110.0),
         ];
         let plants = &self.plants;

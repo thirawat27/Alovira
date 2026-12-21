@@ -358,6 +358,9 @@ pub struct Context {
     pub performance: Performance,
     /// Wakes the window from another thread. `None` when there is no window.
     pub waker: Option<Waker>,
+    /// Whether the system shows its programs dark. Windows keep it up to date on Windows and macOS.
+    /// `None` where the system does not tell, and without a window.
+    pub system_dark: Option<bool>,
     light: Spring,
     swing: f32,
     viewport: Viewport,
@@ -465,6 +468,7 @@ impl Context {
             tilt: 0.0,
             performance: Performance::default(),
             waker: None,
+            system_dark: None,
             light: Spring::new(0.0),
             swing: 0.0,
             viewport: Viewport { size: vec2(800.0, 600.0), pixels_per_point: 1.0 },

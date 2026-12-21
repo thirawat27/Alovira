@@ -6,8 +6,8 @@ use alovira_core::context::Repaint;
 use alovira_core::input::{Event, Key, Modifiers, Touch};
 use alovira_core::{Context, Icon, Id, Ui, Vec2, rect, vec2};
 use alovira_widgets::{
-    Autocomplete, Column, ComboBox, DataGrid, Dock, DockArea, GridCell, GridEvent, RangeSlider,
-    Rating, ResponseExt, Sort, TagField, TextField, Tree, Widgets,
+    Autocomplete, Column, ComboBox, DataGrid, Dock, DockArea, GridCell, GridEvent, Nesting,
+    RangeSlider, Rating, ResponseExt, Sort, TagField, TextField, Tree, Widgets,
 };
 use common::{Sim, VIEWPORT};
 
@@ -138,11 +138,17 @@ fn everything(ui: &mut Ui, s: &mut Everything) {
         ui.markdown(format!("# *a* [b](c)\n- {}\n\n{}", s.line, s.text));
         let columns = [Column::new("A").sortable().editable(), Column::new("B").editable()];
         let grid = DataGrid::new("Grid", &columns).sort(s.sort).selected(&mut s.cell).by_cell();
+        // Deeper than there is room for.
+        let grid = grid.nested(|row| Nesting {
+            depth: row * row,
+            open: (row % 3 != 1).then_some(row % 2 == 0),
+        });
         // Rows come and go while they are used.
         match grid.height(200.0).show(ui, s.rows, |c| c.row.to_string().into()) {
             Some(GridEvent::Sorted(sort)) => (s.sort, s.rows) = (Some(sort), 3),
             Some(GridEvent::Edited(..)) => s.rows += 7,
             Some(GridEvent::Opened(row)) => s.rows = row,
+            Some(GridEvent::Turned(row)) => s.rows = row + 2,
             None => {}
         }
         Tree::new("Tree").height(120.0).show(ui, &mut s.leaf, |t| {

@@ -376,7 +376,7 @@ fn plants(ui: &mut Ui, side: &mut f32, names: &mut Vec<String>, moisture: &[f32]
 ```
 
 A chart moves to new values by itself. For numbers that come in all the time, add `.live()`. With
-`.plain()` it is a small line for a row. Values that are `NaN` leave a gap.
+`.plain()` it is a small line for a row, and `.legend()` names its colors even then. Values that are `NaN` leave a gap.
 
 `submitted` is true when the user pressed Enter in the field. `ui.enabled(false, …)` dims
 widgets and takes away their input.
@@ -464,7 +464,43 @@ fn parts(ui: &mut Ui, parts: &mut [Part], sort: &mut Option<Sort>, at: &mut Opti
 With `by_cell` it works like a spreadsheet: the arrow keys go from cell to cell, typing writes into
 one, `Enter` keeps it and `Escape` does not. Without it, whole rows are selected. `Ctrl`+`C` copies.
 `draw` puts widgets into cells.
-`.widths(&mut widths)` keeps how wide the user made the columns.
+`.widths(&mut widths)` keeps how wide the user made the columns, and `Column::largest_first` sorts
+the largest to the top with the first click.
+
+Rows can lie in others. Tell how each does with `nested`, and leave out what is closed:
+
+```rust
+use alovira::prelude::*;
+
+struct Shelf {
+    name: &'static str,
+    books: Vec<&'static str>,
+    open: bool,
+}
+
+fn library(ui: &mut Ui, shelves: &mut [Shelf], at: &mut Option<GridCell>) {
+    // The number of a shelf, and that of a book in it.
+    let mut rows = Vec::new();
+    for (i, s) in shelves.iter().enumerate() {
+        rows.push((i, None));
+        rows.extend((0..s.books.len()).filter(|_| s.open).map(|b| (i, Some(b))));
+    }
+    let columns = [Column::new("Name")];
+    let grid = DataGrid::new("Library", &columns).selected(at).nested(|row| match rows[row] {
+        (i, None) => Nesting { depth: 0, open: Some(shelves[i].open) },
+        _ => Nesting { depth: 1, open: None },
+    });
+    let event = grid.show(ui, rows.len(), |c| match rows[c.row] {
+        (i, None) => shelves[i].name.into(),
+        (i, Some(b)) => shelves[i].books[b].into(),
+    });
+    // The arrow of a row was clicked, or an arrow key pressed.
+    if let Some(GridEvent::Turned(row)) = event {
+        let shelf = &mut shelves[rows[row].0];
+        shelf.open = !shelf.open;
+    }
+}
+```
 
 A `Tree` shows things that lie in each other. What is closed is not asked for:
 
@@ -726,6 +762,9 @@ fn main() -> Result<(), Error> {
     })
 }
 ```
+
+With `App::follow_system_theme` the window is light or dark like the system, and changes with it, on
+Windows and macOS. `ui.ctx.system_dark` tells what the system has, for a setting with three choices.
 
 The window behind everything turns light or dark with the theme. Set `ui.ctx.clear` for a color of
 your own.

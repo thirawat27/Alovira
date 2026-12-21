@@ -4,7 +4,8 @@ use std::borrow::Cow;
 
 use alovira_core::spring::Spring;
 use alovira_core::{
-    Context, Corners, Glass, Id, Material, Motion, Outline, Rect, TextStyle, Vec2, Weight,
+    Color, Context, Corners, Glass, Id, Material, Motion, Outline, Painter, Rect, TextStyle, Vec2,
+    Weight, vec2,
 };
 
 /// Text of a widget: `"text"`, a `String` or a `&String`.
@@ -48,6 +49,15 @@ pub(crate) fn glass(r: Rect, corners: impl Into<Corners>, material: Material) ->
 
 pub(crate) fn medium(size: f32) -> TextStyle {
     TextStyle::new(size).weight(Weight::Medium)
+}
+
+/// The arrow of something that opens. It points down when `turned` is one.
+pub(crate) fn turning_arrow(painter: &mut Painter<'_>, center: Vec2, turned: f32, color: Color) {
+    let (sin, cos) = (turned * std::f32::consts::TAU * 0.25).sin_cos();
+    let turn = |v: Vec2| center + vec2(v.x * cos - v.y * sin, v.x * sin + v.y * cos);
+    for end in [vec2(-2.0, -4.0), vec2(-2.0, 4.0)] {
+        painter.line(turn(end), turn(vec2(2.0, 0.0)), 1.8, color);
+    }
 }
 
 pub(crate) fn semibold(size: f32) -> TextStyle {

@@ -63,7 +63,7 @@ pub use date::{CalendarNames, Date, DatePicker, DateRangePicker};
 pub use dock::{Dock, DockArea};
 pub use field::TextField;
 pub use float::{Bubble, TitleBar};
-pub use grid::{Column, DataGrid, GridCell, GridEvent, Sort};
+pub use grid::{Column, DataGrid, GridCell, GridEvent, Nesting, Sort};
 pub use island::{Island, Stage};
 pub use markdown::Markdown;
 pub use navigate::TagField;

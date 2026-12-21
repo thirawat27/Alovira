@@ -1,5 +1,31 @@
 # Changelog
 
+## Unreleased
+
+Added:
+
+- `App::follow_system_theme` makes the window light or dark like the system, and changes it when the
+  system does. `Context::system_dark` tells what the system has. Both on Windows and macOS.
+- `DataGrid::nested` shows rows that lie in others, which open and close with the pointer, the keys
+  and screen readers.
+- `Column::largest_first` sorts the largest to the top with the first click.
+- `Chart::legend` names the colors of a `plain` chart too.
+- The prelude has `Context`, which `Program::setup` needs.
+
+Changed:
+
+- `Headless` calls `Program::setup` before the first frame, as a window does. Code that called it by
+  itself has to stop, or it happens twice.
+- Code that lists every `GridEvent` in a `match` needs an arm for `GridEvent::Turned`.
+
+Fixed:
+
+- With `TextStyle::max_lines` of two or more, the last line could start with a space. Text that fits
+  was cut too early because of it.
+- A long name of a series could reach beyond its chart.
+- The title bar took the look of the system, and not that of the program, once the theme of the
+  system changed on Windows.
+
 ## 0.3.0
 
 Added:

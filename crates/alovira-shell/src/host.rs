@@ -21,6 +21,7 @@ use winit::window::WindowId;
 use self::kept::Kept;
 use self::picture::Picture;
 use self::shown::{Common, Shown};
+use self::window::is_dark;
 use crate::clipboard::Clipboard;
 use crate::{Options, Place, Program, TitleBarColors};
 
@@ -80,6 +81,14 @@ impl App {
     /// theme that is set later, for example in [`Program::setup`], comes too late for that.
     pub fn theme(mut self, theme: Theme) -> Self {
         self.0.theme = theme;
+        self
+    }
+
+    /// Starts light or dark like the system, and changes when the system does, on Windows and
+    /// macOS. Elsewhere it is as [`App::theme`] says. Until the system changes the next time, the
+    /// program may choose something else. [`Context::system_dark`] tells what the system has.
+    pub fn follow_system_theme(mut self) -> Self {
+        self.0.follow_system = true;
         self
     }
 
@@ -416,6 +425,12 @@ impl<P: Program> ApplicationHandler<Message> for Host<P> {
         // The last events of a window may arrive after it was closed.
         let Some(i) = all.position(|w| w.window().is_some_and(|w| w.id() == id)) else { return };
         let turn = matches!(e, WindowEvent::RedrawRequested);
+        if matches!(e, WindowEvent::ThemeChanged(_) | WindowEvent::Focused(true)) {
+            // Not every system tells it to a window with a theme of its own. It cannot change
+            // without the user going elsewhere, though.
+            let dark = is_dark(events);
+            self.windows.iter_mut().for_each(|w| w.system_theme(dark));
+        }
         self.windows[i].window_event(&mut self.common, e);
         self.share(i, events);
         if cfg!(windows) && turn {
@@ -453,6 +468,28 @@ impl<P: Program> ApplicationHandler<Message> for Host<P> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_theme_follows_the_system_only_when_asked() {
+        let shown = |app: App| Shown::new(app.0, Context::new(TextEngine::from_fonts([])));
+        let mut w = shown(App::new("Follows").follow_system_theme());
+        w.system_theme(None);
+        assert!(!w.ctx.theme.dark && w.ctx.system_dark.is_none(), "the system does not tell");
+        w.system_theme(Some(true));
+        assert!(w.ctx.theme.dark && w.ctx.system_dark == Some(true));
+        // What the program chose stays until the system changes.
+        w.ctx.theme.dark = false;
+        w.dirty = false;
+        w.system_theme(Some(true));
+        assert!(!w.ctx.theme.dark && !w.dirty);
+        w.system_theme(Some(false));
+        w.system_theme(Some(true));
+        assert!(w.ctx.theme.dark && w.dirty);
+
+        let mut w = shown(App::new("Does not"));
+        w.system_theme(Some(true));
+        assert!(!w.ctx.theme.dark && w.ctx.system_dark == Some(true));
+    }
 
     #[test]
     fn a_small_window_is_not_made_larger() {

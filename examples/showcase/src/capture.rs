@@ -36,7 +36,6 @@ impl<'a> Studio<'a> {
     pub fn new((width, height, scale): (u32, u32, f32), folder: &'a Path) -> Result<Self> {
         let h = Headless::new(width, height, scale)?;
         let mut s = Self { h, app: Showcase::default(), folder };
-        s.app.setup(&mut s.h.ctx);
         s.h.ctx.set_accessibility(true);
         Ok(s)
     }

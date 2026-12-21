@@ -2,8 +2,9 @@
 
 use alovira_core::context::Repaint;
 use alovira_core::input::Event;
-use alovira_core::{Color, Id, Mark, Sense, Span, TextStyle, Ui, Weight, rect, vec2};
-use alovira_shell::Headless;
+use alovira_core::{Color, Context, Id, Mark, Sense, Span, TextStyle, Ui, Weight, rect, vec2};
+use alovira_shell::{Headless, Program};
+use alovira_widgets::Chart;
 
 #[test]
 fn clicks_reach_the_program_and_the_picture_follows() {
@@ -30,6 +31,52 @@ fn clicks_reach_the_program_and_the_picture_follows() {
     assert!(picture.pixel(20, 20).is_some_and(|p| p[0] > p[2]), "the click changed the color");
     assert_eq!(picture.pixel(200, 0), None);
     assert_eq!(clicks, 1, "a fast click counts once");
+}
+
+#[test]
+fn a_program_is_set_up_once_before_its_first_frame() {
+    struct Counts(Vec<&'static str>);
+    impl Program for Counts {
+        fn setup(&mut self, ctx: &mut Context) {
+            assert_eq!(ctx.frame(), 0);
+            self.0.push("setup");
+        }
+
+        fn ui(&mut self, _: &mut Ui) {
+            self.0.push("ui");
+        }
+    }
+    let Ok(mut h) = Headless::new(50, 50, 1.0) else {
+        eprintln!("skipped, there is no graphics card");
+        return;
+    };
+    let mut program = Counts(Vec::new());
+    h.step(&mut program, 0.02, []);
+    h.step(&mut program, 0.02, []);
+    assert_eq!(program.0, ["setup", "ui", "ui"]);
+}
+
+#[test]
+fn a_small_chart_can_name_its_colors() {
+    let Ok(mut h) = Headless::new(200, 80, 1.0) else {
+        eprintln!("skipped, there is no graphics card");
+        return;
+    };
+    let mut reds = |named: bool| {
+        let mut program = |ui: &mut Ui| {
+            let chart = Chart::new("Load").line("All", &[1.0, 1.0]).color(Color::BLUE);
+            let chart = chart.line("A name too long for this chart by far", &[0.0, 0.0]);
+            let chart = chart.color(Color::hex(0xFF0000)).plain().live().height(80.0);
+            ui.add(if named { chart.legend() } else { chart });
+        };
+        h.settle(&mut program, 1.0);
+        let picture = h.picture();
+        let red = |x, y| picture.pixel(x, y).is_some_and(|p| p[0] > 200 && p[1] < 60 && p[2] < 60);
+        // The line lies at the bottom, and its name in the upper half.
+        (0..200).flat_map(|x| (0..40).map(move |y| (x, y))).filter(|(x, y)| red(*x, *y)).count()
+    };
+    assert_eq!(reds(false), 0);
+    assert!((30..70).contains(&reds(true)), "a square of eight points");
 }
 
 #[test]

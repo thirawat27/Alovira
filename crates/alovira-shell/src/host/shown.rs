@@ -17,7 +17,7 @@ use winit::window::{ResizeDirection, Window};
 use super::kept::Kept;
 use super::picture::{Missed, Picture};
 use super::window::{
-    attributes, beside, bytes, card_of, edge_at, edge_cursor, fit, level, set_title_bar,
+    attributes, beside, bytes, card_of, edge_at, edge_cursor, fit, is_dark, level, set_title_bar,
     viewport_of,
 };
 use super::{Error, Loading, Message, error};
@@ -210,6 +210,22 @@ impl Shown {
         }
     }
 
+    /// The system shows programs light or dark, if it tells.
+    pub fn system_theme(&mut self, dark: Option<bool>) {
+        if let Some(open) = &mut self.open {
+            // The system may have given the title bar its own look.
+            open.dark = None;
+            self.dirty = true;
+        }
+        if dark == self.ctx.system_dark {
+            return;
+        }
+        (self.ctx.system_dark, self.dirty) = (dark, true);
+        if let Some(dark) = dark.filter(|_| self.options.follow_system) {
+            self.ctx.theme.dark = dark;
+        }
+    }
+
     /// Opens the first window. `loading` is what other threads prepared for it.
     pub fn create(
         &mut self,
@@ -217,6 +233,7 @@ impl Shown {
         events: &ActiveEventLoop,
         loading: Option<Loading>,
     ) -> Result<(), Error> {
+        self.system_theme(is_dark(events));
         let o = &mut self.options;
         let shape = self.kept.as_ref().and_then(Kept::shape);
         if let Some(s) = shape.filter(|_| o.resizable) {
@@ -273,6 +290,7 @@ impl Shown {
         let mut ctx = Context::new(self.ctx.text.same_fonts());
         ctx.theme.clone_from(&c.theme.0);
         ctx.waker.clone_from(&self.ctx.waker);
+        ctx.system_dark = self.ctx.system_dark;
         ctx.set_window(new.name);
         let mut new = Self::new(options, ctx);
         new.theme = c.theme.1;

@@ -61,6 +61,7 @@ pub struct Chart<'a> {
     unit: Text<'a>,
     decimals: Option<usize>,
     plain: bool,
+    legend: bool,
     live: bool,
 }
 
@@ -167,6 +168,7 @@ impl<'a> Chart<'a> {
             unit: "".into(),
             decimals: None,
             plain: false,
+            legend: false,
             live: false,
         }
     }
@@ -236,6 +238,13 @@ impl<'a> Chart<'a> {
         self
     }
 
+    /// Shows the names and colors of the series above a [`Chart::plain`] one too. Others do it by
+    /// themselves as soon as there are two series.
+    pub fn legend(mut self) -> Self {
+        self.legend = true;
+        self
+    }
+
     /// Shows new values at once instead of moving to them, for numbers that come in all the time.
     pub fn live(mut self) -> Self {
         self.live = true;
@@ -301,15 +310,15 @@ impl<'a> Chart<'a> {
     }
 
     /// Names and colors of all series in one line. Returns the height it took.
-    fn legend(&self, ui: &mut Ui, r: Rect, dark: bool) -> f32 {
-        if self.plain || self.series.len() < 2 {
+    fn draw_legend(&self, ui: &mut Ui, r: Rect, dark: bool) -> f32 {
+        if !self.legend && (self.plain || self.series.len() < 2) {
             return 0.0;
         }
-        let style = medium(ui.ctx.theme.caption_size);
+        let style = medium(ui.ctx.theme.caption_size).max_lines(1);
         let ink = ui.surface.secondary();
         let (mut x, mut y) = (r.min.x, r.min.y);
         for (i, s) in self.series.iter().enumerate() {
-            let text = ui.layout_text(&s.name, &style, None);
+            let text = ui.layout_text(&s.name, &style, Some((r.width() - 14.0).max(8.0)));
             let width = 14.0 + text.size.x;
             if x > r.min.x && x + width > r.max.x {
                 (x, y) = (r.min.x, y + 18.0);
@@ -665,7 +674,7 @@ impl Widget for Chart<'_> {
         let dark = ui.surface.darkness > 0.5;
 
         let mut space = r.rect.shrink(if self.plain { 2.0 } else { 0.0 });
-        space.min.y += self.legend(ui, r.rect, dark);
+        space.min.y = (space.min.y + self.draw_legend(ui, r.rect, dark)).min(space.max.y - 1.0);
         let plot = Plot {
             rect: if self.plain { space } else { self.draw_axis(ui, space, axis) },
             axis,

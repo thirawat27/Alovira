@@ -6,6 +6,7 @@ use alovira_core::context::Viewport;
 use alovira_core::{Color, Cursor};
 use alovira_wgpu::Card;
 use winit::dpi::{LogicalSize, PhysicalPosition, PhysicalSize};
+use winit::event_loop::ActiveEventLoop;
 use winit::window::{Icon, ResizeDirection, Window, WindowAttributes, WindowLevel};
 
 use super::kept::is_reachable;
@@ -115,6 +116,11 @@ pub fn set_title_bar(window: &Window, dark: bool, colors: Option<TitleBarColors>
     }
     #[cfg(not(windows))]
     let _ = colors;
+}
+
+/// Whether the system shows programs dark, if it tells.
+pub fn is_dark(events: &ActiveEventLoop) -> Option<bool> {
+    events.system_theme().map(|t| t == winit::window::Theme::Dark)
 }
 
 /// A color without its opacity.

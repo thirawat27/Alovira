@@ -9,7 +9,7 @@ use alovira_core::input::{Event, Key, Modifiers};
 use alovira_core::{Icon, Id, Ui, Vec2, rect, vec2};
 use alovira_widgets::{
     Autocomplete, Column, ComboBox, DataGrid, Date, DateRangePicker, Dock, DockArea, GridCell,
-    GridEvent, RangeSlider, Sort, TextField, Tree, Widgets,
+    GridEvent, Nesting, RangeSlider, Sort, TextField, Tree, Widgets,
 };
 use common::Sim;
 
@@ -240,6 +240,136 @@ fn a_grid_survives_rows_that_vanish() {
     s.click(first(0));
     assert_eq!(s.state.at, None);
     s.rests();
+}
+
+/// Three shelves with two boxes each, and one with nothing.
+#[derive(Default)]
+struct Shelves {
+    open: Vec<usize>,
+    at: Option<GridCell>,
+    sort: Option<Sort>,
+    events: Vec<GridEvent>,
+    by_cell: bool,
+    fixed: bool,
+}
+
+fn shelves(ui: &mut Ui, s: &mut Shelves) {
+    let mut rows = Vec::new();
+    for shelf in 0..3 {
+        rows.push((shelf, None));
+        let boxes = if shelf < 2 { 2 } else { 0 };
+        rows.extend((0..boxes).filter(|_| s.open.contains(&shelf)).map(|b| (shelf, Some(b))));
+    }
+    let columns = [Column::new("Name").width(200.0), Column::new("Size").largest_first()];
+    let open = s.open.clone();
+    let mut grid = DataGrid::new("Shelves", &columns).sort(s.sort).nested(|row| match rows[row] {
+        (shelf, None) => Nesting { depth: 0, open: Some(open.contains(&shelf)) },
+        _ => Nesting { depth: 1, open: None },
+    });
+    if !s.fixed {
+        grid = grid.selected(&mut s.at);
+    }
+    let grid = if s.by_cell { grid.by_cell() } else { grid };
+    let event = grid.show(ui, rows.len(), |c| match (c.column, rows[c.row]) {
+        (0, (shelf, None)) => format!("Shelf {shelf}").into(),
+        (0, (shelf, Some(b))) => format!("Box {shelf}{b}").into(),
+        _ => "1".into(),
+    });
+    match &event {
+        Some(GridEvent::Turned(row)) => {
+            let shelf = rows[*row].0;
+            if s.open.contains(&shelf) {
+                s.open.retain(|i| *i != shelf);
+            } else {
+                s.open.push(shelf);
+            }
+        }
+        Some(GridEvent::Sorted(sort)) => s.sort = Some(*sort),
+        _ => {}
+    }
+    s.events.extend(event);
+}
+
+#[test]
+fn rows_open_with_the_pointer() {
+    let mut s = Sim::new(Shelves::default(), shelves);
+    assert!(s.find("Box 00, 1").is_none());
+    // One click only selects, except on the arrow.
+    s.click(first(0));
+    assert_eq!((s.state.at, s.state.open.len()), (cell(0, 0), 0));
+    let arrow = |row| vec2(16.0, first(row).y);
+    s.click(arrow(1));
+    assert_eq!((s.state.at, &*s.state.open), (cell(1, 0), &[1][..]));
+    assert_eq!(s.find("Shelf 1, 1").and_then(|n| n.expanded), Some(true));
+    assert_eq!(s.find("Shelf 0, 1").and_then(|n| n.expanded), Some(false));
+    assert_eq!(s.find("Box 10, 1").and_then(|n| n.expanded), None);
+    // A box has no arrow, and the second column of a shelf has none either.
+    s.click(arrow(2));
+    s.click(vec2(216.0, first(0).y));
+    assert_eq!((s.state.at, &*s.state.open), (cell(0, 1), &[1][..]));
+    // Two fast clicks turn it twice, and do not open the row as well.
+    s.state.events.clear();
+    s.double_click(arrow(1));
+    assert_eq!(s.state.events, [GridEvent::Turned(1), GridEvent::Turned(1)]);
+    s.double_click(first(1));
+    assert_eq!(s.state.events[2..], [GridEvent::Opened(1)]);
+    s.rests();
+}
+
+#[test]
+fn rows_open_without_a_selection_and_for_screen_readers() {
+    let mut s = Sim::new(Shelves { fixed: true, ..Shelves::default() }, shelves);
+    s.click(first(0));
+    assert!(s.state.events.is_empty());
+    s.click(vec2(16.0, first(0).y));
+    assert_eq!((s.state.at, &*s.state.open), (None, &[0][..]));
+    let id = s.find("Shelf 0, 1").expect("a row").id;
+    s.ctx.access_request(id, AccessRequest::Click);
+    s.idle(3);
+    assert!(s.state.open.is_empty());
+    s.rests();
+}
+
+#[test]
+fn rows_open_with_the_keys() {
+    for by_cell in [false, true] {
+        let mut s = Sim::new(Shelves { by_cell, ..Shelves::default() }, shelves);
+        s.click(first(0));
+        for (key, row, open) in [
+            (Key::Left, 0, 0),
+            (Key::Right, 0, 1),
+            (Key::Down, 1, 1),
+            (Key::Down, 2, 1),
+            (Key::Left, 0, 1),
+            (Key::Left, 0, 0),
+            (Key::End, 2, 0),
+            (Key::Right, 2, 1),
+            (Key::Left, 2, 0),
+        ] {
+            // By cell, this key goes to the last column.
+            let key = if by_cell && key == Key::End { Key::PageDown } else { key };
+            s.key(key);
+            assert_eq!((s.state.at, s.state.open.len()), (cell(row, 0), open), "{key:?} {by_cell}");
+        }
+        s.key(Key::Home);
+        s.click(first(0));
+        s.key(Key::Right);
+        s.key(Key::Right);
+        // To what lies in it, or to the next cell.
+        assert_eq!(s.state.at, if by_cell { cell(0, 1) } else { cell(1, 0) });
+        s.key(Key::Left);
+        assert_eq!((s.state.at, s.state.open.len()), (cell(0, 0), 1));
+        s.rests();
+    }
+}
+
+#[test]
+fn a_column_can_begin_with_the_largest() {
+    let mut s = Sim::new(Shelves::default(), shelves);
+    for descending in [true, false, true] {
+        s.click_on("Size");
+        assert_eq!(s.state.sort, Some(Sort { column: 1, descending }));
+    }
 }
 
 // ---- Tree ----

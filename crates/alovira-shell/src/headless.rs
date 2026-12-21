@@ -46,6 +46,8 @@ pub struct Headless {
     viewport: Viewport,
     time: f64,
     repaint: Repaint,
+    /// A program was already set up.
+    ready: bool,
     /// What the last frame returned.
     pub output: Option<FrameOutput>,
 }
@@ -90,6 +92,7 @@ impl Headless {
             viewport: viewport((width, height), scale),
             time: 0.0,
             repaint: Repaint::Now,
+            ready: false,
             output: None,
         })
     }
@@ -120,13 +123,17 @@ impl Headless {
         format!("{} ({})", info.name, info.backend)
     }
 
-    /// Runs one frame `dt` seconds after the last one.
+    /// Runs one frame `dt` seconds after the last one. Before the first frame, the program gets
+    /// its [`Program::setup`], as in a window.
     pub fn step(
         &mut self,
         program: &mut impl Program,
         dt: f64,
         events: impl IntoIterator<Item = Event>,
     ) {
+        if !std::mem::replace(&mut self.ready, true) {
+            program.setup(&mut self.ctx);
+        }
         self.time += dt;
         let start = Instant::now();
         let out = self.ctx.run(self.viewport, self.time, events, |ctx| {
