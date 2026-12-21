@@ -1,5 +1,7 @@
 //! Placing widgets.
 
+mod list;
+
 use std::hash::Hash;
 use std::sync::Arc;
 
@@ -808,6 +810,100 @@ mod tests {
             assert!(out.draws.draws.is_empty());
         }
         assert!(!hovered);
+    }
+
+    #[test]
+    fn a_track_plays_once_and_the_window_sleeps_while_it_waits() {
+        use crate::context::Repaint;
+        use crate::track::{Easing, Track};
+        let track = Track::new(0.0).to(1.0, 0.1, Easing::LINEAR).wait(1.0).to(0.0, 0.1, Easing::IN);
+        let id = Id::new("track");
+        let mut b = Bench::new();
+        let show = |b: &mut Bench| {
+            let mut v = 0.0;
+            let out = b.run(&[], |ui| {
+                v = ui.ctx.play(id, &track);
+                // Asking twice in a frame does not make it faster.
+                assert_eq!(ui.ctx.play(id, &track), v);
+            });
+            (v, out.repaint)
+        };
+        assert_eq!(show(&mut b), (0.0, Repaint::Now));
+        let (v, _) = show(&mut b);
+        assert!((v - 1.0 / 6.0).abs() < 1e-3, "{v}");
+        for _ in 0..6 {
+            show(&mut b);
+        }
+        let (v, repaint) = show(&mut b);
+        let Repaint::After(wait) = repaint else { panic!("{repaint:?}") };
+        assert!(v == 1.0 && (0.9..1.0).contains(&wait.as_secs_f32()), "{wait:?}");
+        // The time that it slept counts.
+        b.frame += (wait.as_secs_f32() * 60.0) as u32;
+        let (v, repaint) = show(&mut b);
+        assert!(v > 0.9 && repaint == Repaint::Now, "{v} {repaint:?}");
+        assert!(b.ctx.is_playing(id));
+        for _ in 0..8 {
+            show(&mut b);
+        }
+        assert_eq!(show(&mut b), (0.0, Repaint::Wait));
+        assert!(!b.ctx.is_playing(id));
+        b.ctx.replay(id);
+        show(&mut b);
+        assert!(show(&mut b).0 > 0.1, "it plays again");
+        for _ in 0..2 {
+            b.run(&[], |_| {});
+        }
+        assert!(!b.ctx.is_playing(id));
+        assert_eq!(show(&mut b), (0.0, Repaint::Now), "it starts anew when it comes back");
+    }
+
+    #[test]
+    fn tracks_follow_the_speed_and_the_wish_for_calm() {
+        use crate::context::Repaint;
+        use crate::track::{Easing, Track};
+        let track = Track::new(0.0).to(1.0, 0.2, Easing::LINEAR);
+        let mut b = Bench::new();
+        let show = |b: &mut Bench, track: &Track<f32>| {
+            let mut v = 0.0;
+            let out = b.run(&[], |ui| v = ui.ctx.play(Id::new("track"), track));
+            (v, out.repaint)
+        };
+        b.ctx.theme.motion_speed = 3.0;
+        show(&mut b, &track);
+        assert!((show(&mut b, &track).0 - 0.25).abs() < 1e-3);
+        b.ctx.theme.reduce_motion = true;
+        assert_eq!(show(&mut b, &track), (1.0, Repaint::Wait));
+        assert_eq!(show(&mut b, &track.clone().forever()), (1.0, Repaint::Wait));
+        b.ctx.theme.reduce_motion = false;
+        assert_eq!(show(&mut b, &track), (1.0, Repaint::Wait), "it was over");
+    }
+
+    #[test]
+    fn colors_and_rectangles_follow_their_target() {
+        use crate::context::Repaint;
+        use crate::spring::Motion;
+        let mut b = Bench::new();
+        let mut show = |c: Color, r: Rect| {
+            let mut now = (c, r);
+            let out = b.run(&[], |ui| {
+                now.0 = ui.ctx.animate_color(Id::new("c"), c, Motion::SMOOTH);
+                now.1 = ui.ctx.animate_rect(Id::new("r"), r, Motion::SMOOTH);
+            });
+            (now, out.repaint)
+        };
+        let (a, b) = (rect(0.0, 0.0, 10.0, 10.0), rect(100.0, 50.0, 40.0, 0.0));
+        let (red, clear) = (Color::RED, Color::BLUE.alpha(0.0));
+        assert_eq!(show(red, a), ((red, a), Repaint::Wait));
+        for _ in 0..6 {
+            let ((c, r), repaint) = show(clear, b);
+            assert_eq!(repaint, Repaint::Now);
+            assert!(c.r > 0.99 && c.b < 0.2 && c.a < 1.0, "no blue on the way: {c:?}");
+            assert!(r.min.x > 0.0 && r.width() < 41.0, "{r:?}");
+        }
+        for _ in 0..200 {
+            show(clear, b);
+        }
+        assert_eq!(show(clear, b), ((clear, b), Repaint::Wait));
     }
 
     #[test]

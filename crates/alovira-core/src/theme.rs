@@ -3,6 +3,7 @@
 use crate::color::Color;
 use crate::finish::Finish;
 use crate::material::Material;
+use crate::spring::Motion;
 use crate::text::{TextStyle, Weight};
 
 /// The look of the whole window.
@@ -20,6 +21,11 @@ pub struct Theme {
     pub reduce_transparency: bool,
     /// Short motion without overshoot or deformation.
     pub reduce_motion: bool,
+    /// How fast everything moves. 1 is the usual speed, 2 is twice as fast. What the user drags
+    /// always stays with the pointer.
+    pub motion_speed: f32,
+    /// How much motion overshoots. 1 is the usual amount, 0 stops without any.
+    pub motion_bounce: f32,
     /// Stronger edges, lines and text.
     pub increase_contrast: bool,
     /// Glass of controls and bars.
@@ -55,6 +61,8 @@ impl Default for Theme {
             adaptive: true,
             reduce_transparency: false,
             reduce_motion: false,
+            motion_speed: 1.0,
+            motion_bounce: 1.0,
             increase_contrast: false,
             regular: Material::REGULAR,
             clear: Material::CLEAR,
@@ -102,6 +110,23 @@ impl Theme {
     /// Style of headings.
     pub fn title(&self) -> TextStyle {
         TextStyle::new(self.title_size).weight(Weight::Bold)
+    }
+
+    /// The motion to use instead of this one, with the speed and the bounce of the theme, and calm
+    /// with [`Theme::reduce_motion`].
+    pub fn motion(&self, m: Motion) -> Motion {
+        let mut damping = m.damping;
+        if damping < 1.0 && self.motion_bounce != 1.0 && self.motion_bounce.is_finite() {
+            // Less than this would swing for many seconds.
+            damping = (1.0 - (1.0 - damping) * self.motion_bounce.max(0.0)).max(damping.min(0.2));
+        }
+        let m = Motion::new(m.response / self.speed(), damping);
+        if self.reduce_motion { m.calm() } else { m }
+    }
+
+    /// [`Theme::motion_speed`] without the numbers that would stop everything.
+    pub(crate) fn speed(&self) -> f32 {
+        if self.motion_speed.is_nan() { 1.0 } else { self.motion_speed.clamp(0.1, 10.0) }
     }
 
     /// What widgets lie on when the surface has this finish.
@@ -197,6 +222,28 @@ impl Surface {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn motion_follows_the_speed_and_the_bounce() {
+        let theme =
+            |motion_speed, motion_bounce| Theme { motion_speed, motion_bounce, ..Theme::default() };
+        let all = [Motion::SNAP, Motion::SMOOTH, Motion::PRESS, Motion::BOUNCY];
+        for m in all {
+            assert_eq!(theme(2.0, 1.0).motion(m).response, m.response / 2.0);
+            assert!((theme(1.0, 1.0).motion(m).damping - m.damping).abs() < 1e-6);
+            assert_eq!(theme(1.0, 0.0).motion(m).damping, 1.0);
+            let calm = Theme { reduce_motion: true, ..theme(0.5, 3.0) }.motion(m);
+            assert!(calm.damping == 1.0 && calm.response <= 0.25);
+            for odd in [0.0, -1.0, f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+                let m = theme(odd, odd).motion(m);
+                assert!(m.response.is_finite() && m.response > 0.0, "{odd} {m:?}");
+                assert!((0.2..=1.0).contains(&m.damping), "{odd} {m:?}");
+            }
+        }
+        assert!(theme(1.0, 1.5).motion(Motion::BOUNCY).damping < Motion::BOUNCY.damping);
+        let loose = Motion::new(0.3, 0.05);
+        assert_eq!(theme(1.0, 9.0).motion(loose).damping, 0.05, "not stiffer than it was");
+    }
 
     #[test]
     fn text_contrasts_with_its_surface() {

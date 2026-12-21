@@ -100,7 +100,7 @@ impl<'a, S: AsRef<str>> TabBar<'a, S> {
             lifted: Self::BLOB,
             flex: Flex::BLOB.liquid(ui.ctx.theme.blob.liquidity),
         };
-        t.step(&goal, ui.ctx.theme.reduce_motion, ui.ctx.dt());
+        t.step(&goal, &ui.ctx.theme, ui.ctx.dt());
 
         let body = draw_bar(ui, &r, bar);
         self.draw_tabs(ui, &t, bar, &body);

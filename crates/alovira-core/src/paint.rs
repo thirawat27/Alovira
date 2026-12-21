@@ -99,6 +99,11 @@ impl Outline {
         (vec2(r.x * k.x / base.x.max(0.1), r.y * k.y / base.y.max(0.1)), exponent)
     }
 
+    /// Moves the shape.
+    pub fn translate(self, by: Vec2) -> Self {
+        Self { rect: self.rect.translate(by), ..self }
+    }
+
     /// A capsule made for `base` and stretched to `rect`.
     pub const fn stretched_capsule(rect: Rect, base: Vec2, exponent: f32) -> Self {
         Self { rect, corners: Corners::Capsule, stretched: Some((base, exponent)) }
@@ -296,6 +301,28 @@ impl Op {
             Self::Glass(g) => g.reach(),
             Self::Blur { outline, .. } => outline.rect.expand(1.0),
         }
+    }
+
+    /// The same drawing in another place.
+    pub fn translate(mut self, by: Vec2) -> Self {
+        match &mut self {
+            Self::Fill { outline, .. }
+            | Self::Stroke { outline, .. }
+            | Self::Shadow { outline, .. }
+            | Self::Image { outline, .. }
+            | Self::Blur { outline, .. } => *outline = outline.translate(by),
+            Self::Line { from, to, .. } => (*from, *to) = (*from + by, *to + by),
+            Self::Arc { center, .. } => *center += by,
+            Self::Icon { rect, .. } => *rect = rect.translate(by),
+            Self::Text { origin, .. } => *origin += by,
+            Self::Glass(g) => {
+                g.shapes.iter_mut().for_each(|(s, _)| *s = s.translate(by));
+                if let Some((at, _)) = &mut g.glow {
+                    *at += by;
+                }
+            }
+        }
+        self
     }
 
     /// Whether it needs to read what was drawn before.

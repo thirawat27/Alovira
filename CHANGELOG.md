@@ -12,9 +12,18 @@ Added:
   only holds those it uses.
 - 36 more icons, among them `Save`, `Print`, `Undo`, `Filter`, `Sort`, `Table`, `Database` and
   `BarChart`.
+- `Ui::list` shows items that make room when they are new, fade when they are gone and glide when they
+  change places. `Ui::collapsible` does it for a part of a page.
+- `Context::play` plays a `Track`: values with a time and an `Easing` for each part, which can wait,
+  repeat and turn around. `Context::replay` starts it again.
+- `Context::animate_color` and `Context::animate_rect`.
+- `Theme::motion_speed` and `Theme::motion_bounce` change the motion of all widgets.
+  `Context::motion` applies them to motion of your own.
+- `Op::translate` and `Outline::translate`.
 
 Changed:
 
+- Code that names every field of a `Theme` needs the two new ones, or `..Theme::default()`.
 - The icons are softer: tips and corners that were sharp are round now, such as those of `Star`,
   `Bolt`, `Moon` and `Play`. The cart has wheels that can be seen when it is small.
 - `Icon` is `non_exhaustive`. Code that lists every icon in a `match` needs a `_` arm, and an icon

@@ -17,7 +17,7 @@ cargo run --release -p showcase
 cargo run --release -p alovira --example table
 ```
 
-The other examples are `form`, `dock`, `greenhouse`, `island`, `live_image` and `embed`.
+The other examples are `form`, `dock`, `greenhouse`, `island`, `live_image`, `motion` and `embed`.
 
 ## Where things are
 

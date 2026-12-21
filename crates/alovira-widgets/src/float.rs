@@ -11,7 +11,7 @@ use alovira_core::{
 
 use crate::popup::{popup, presence};
 use crate::press::press;
-use crate::util::{Text, glass, semibold};
+use crate::util::{Text, by_hand, glass, semibold};
 use crate::window::corner_button;
 
 /// A round button above everything else. The user can drag it anywhere, and it goes to the
@@ -68,7 +68,7 @@ impl State {
         let dt = ui.ctx.dt();
         if let Some(p) = r.pointer.filter(|_| r.held && self.dragged) {
             // It stays close to the pointer, and its speed decides where it goes after.
-            let motion = ui.ctx.motion(Motion::new(0.10, 0.9));
+            let motion = by_hand(&ui.ctx.theme, Motion::new(0.10, 0.9));
             self.center.step(room.clamp(p - self.grab), motion, dt);
             ui.ctx.request_repaint();
             return;

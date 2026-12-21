@@ -260,7 +260,7 @@ impl<T: Number> Widget for Slider<'_, T> {
         };
         let flex = Flex::thumb(rest.y).liquid(ui.ctx.theme.lens.liquidity);
         let goal = Goal { target, follow, raised: r.held, rest, lifted, flex };
-        t.step(&goal, ui.ctx.theme.reduce_motion, ui.ctx.dt());
+        t.step(&goal, &ui.ctx.theme, ui.ctx.dt());
 
         self.draw_track(ui, r.rect, t.position(), &scale);
         let thumb = t.rect(r.rect.min.x, r.rect.center().y, ui.ctx.pixels_per_point());
@@ -394,7 +394,7 @@ impl<T: Number> Widget for RangeSlider<'_, T> {
             }
             let follow = Motion::new(if r.held { 0.12 } else { 0.30 }, 0.88);
             let goal = Goal { target, follow, raised: r.held, rest, lifted, flex };
-            t.step(&goal, ui.ctx.theme.reduce_motion, ui.ctx.dt());
+            t.step(&goal, &ui.ctx.theme, ui.ctx.dt());
         }
 
         let (line, y) = (7.2, area.center().y);

@@ -150,7 +150,7 @@ impl Widget for Toggle<'_> {
             lifted: vec2(52.0, 35.0) * k,
             flex: Flex::thumb(rest.y).liquid(ui.ctx.theme.lens.liquidity),
         };
-        t.step(&goal, ui.ctx.theme.reduce_motion, ui.ctx.dt());
+        t.step(&goal, &ui.ctx.theme, ui.ctx.dt());
 
         let part = ((t.position() - ends.0) / (ends.1 - ends.0)).clamp(0.0, 1.0);
         let thumb = t.rect(left, y, ui.ctx.pixels_per_point());
@@ -453,7 +453,7 @@ impl<S: AsRef<str>> Widget for Segmented<'_, S> {
             lifted: vec2(wide * 1.07 + 4.0 * k, size.y * 1.34),
             flex: Flex::thumb(rest.y).liquid(ui.ctx.theme.lens.liquidity),
         };
-        t.step(&goal, ui.ctx.theme.reduce_motion, ui.ctx.dt());
+        t.step(&goal, &ui.ctx.theme, ui.ctx.dt());
         let lift = t.lift().clamp(0.0, 1.0);
         let thumb = t.rect(left, r.rect.center().y, ppp);
 

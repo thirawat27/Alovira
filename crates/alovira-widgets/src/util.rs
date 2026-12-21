@@ -4,8 +4,8 @@ use std::borrow::Cow;
 
 use alovira_core::spring::Spring;
 use alovira_core::{
-    Color, Context, Corners, Glass, Id, Material, Motion, Outline, Painter, Rect, TextStyle, Vec2,
-    Weight, vec2,
+    Color, Context, Corners, Glass, Id, Material, Motion, Outline, Painter, Rect, TextStyle, Theme,
+    Vec2, Weight, vec2,
 };
 
 /// Text of a widget: `"text"`, a `String` or a `&String`.
@@ -31,7 +31,13 @@ pub(crate) fn follow(
 /// Follows 1 while `on` and 0 otherwise, fast and without overshoot.
 pub(crate) fn fade(ctx: &mut Context, id: Id, on: bool) -> f32 {
     let target = if on { 1.0 } else { 0.0 };
-    follow(ctx, id, target, target, Motion::SNAP, Spring::PRECISION).clamp(0.0, 1.0)
+    let motion = ctx.motion(Motion::SNAP);
+    follow(ctx, id, target, target, motion, Spring::PRECISION).clamp(0.0, 1.0)
+}
+
+/// The motion of what the user holds. The speed of the theme would let it fall behind the pointer.
+pub(crate) fn by_hand(theme: &Theme, m: Motion) -> Motion {
+    if theme.reduce_motion { m.calm() } else { m }
 }
 
 pub(crate) fn smoothstep(from: f32, to: f32, v: f32) -> f32 {

@@ -26,6 +26,7 @@ cargo add alovira-core
 | `TextEngine` `TextStyle` `Span` | Text in any script, with styles for parts of it |
 | `Theme` `Material` `Finish` | Colors, and what glass is made of |
 | `Spring` `Motion` | Motion that can be interrupted and keeps its speed |
+| `Track` `Easing` | Motion with a time for each part |
 | `Color` `Rect` `Vec2` `Corners` `Insets` | Color and geometry |
 
 ## A widget of your own

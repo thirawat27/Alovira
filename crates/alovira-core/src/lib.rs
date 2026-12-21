@@ -17,6 +17,7 @@ pub mod paint;
 pub mod spring;
 pub mod text;
 pub mod theme;
+pub mod track;
 pub mod ui;
 
 pub use access::{AccessNode, Role};
@@ -33,6 +34,7 @@ pub use paint::{Glass, ImageId, Mask, Outline, Paint, Painter};
 pub use spring::{Motion, Spring, SpringRect, SpringVec2};
 pub use text::{Mark, Span, TextEngine, TextLayout, TextStyle, Weight};
 pub use theme::{Surface, Theme};
+pub use track::{Blend, Easing, Track};
 pub use ui::{Align, Placed, Ui, Widget};
 
 /// The examples of the README, compiled by the tests.

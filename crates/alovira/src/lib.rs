@@ -38,9 +38,9 @@ pub use alovira_widgets::*;
 /// Everything most programs need.
 pub mod prelude {
     pub use alovira_core::{
-        Align, Color, Context, Corners, Cursor, Finish, Icon, Id, ImageId, Insets, Mark, Material,
-        Motion, NewWindow, Paint, Rect, Response, Sense, Span, TextStyle, Theme, Ui, Vec2, Weight,
-        Widget, rect, vec2,
+        Align, Color, Context, Corners, Cursor, Easing, Finish, Icon, Id, ImageId, Insets, Mark,
+        Material, Motion, NewWindow, Paint, Rect, Response, Sense, Span, TextStyle, Theme, Track,
+        Ui, Vec2, Weight, Widget, rect, vec2,
     };
     pub use alovira_shell::{App, Error, Program};
     pub use alovira_widgets::{

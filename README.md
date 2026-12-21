@@ -81,6 +81,7 @@ Cards that move between lists, and a timer that opens from a bubble:
 [Dialogs and menus](#dialogs-and-menus) ·
 [Floating](#floating) ·
 [Lists and dragging](#lists-and-dragging) ·
+[Motion](#motion) ·
 [Look and theme](#look-and-theme) ·
 [Icons](#icons) ·
 [Images](#images) ·
@@ -254,6 +255,7 @@ the screen turns into pixels.
 | `ui.at(id, rect, …)` | Any rectangle of the window |
 | `ui.scroll(…)` | What does not fit scrolls |
 | `ui.flow(count, …)` | Side by side, and on in the next line where there is no more room. The code runs once per item |
+| `ui.list(…)` `ui.collapsible(…)` | What comes and goes makes room with motion, see [Motion](#motion) |
 | `ui.space(8.0)` | More space before the next widget |
 | `ui.spacing = 14.0` | The gap between widgets, until the region ends |
 | `ui.available_width()` | What is left, to build layouts that follow the window |
@@ -743,6 +745,88 @@ fn board(ui: &mut Ui, order: &mut Vec<String>, todo: &mut Vec<String>, done: &mu
 }
 ```
 
+## Motion
+
+The widgets move by themselves. This is for what you add.
+
+### Lists that change
+
+`ui.list` lets new items make room and appear, lets those that are gone fade and close their gap, and
+lets items glide when they change places. Change the list however you like, for example with `retain`,
+`sort` or data from a server:
+
+```rust
+use alovira::prelude::*;
+
+struct Song {
+    id: u32,
+    name: String,
+}
+
+fn songs(ui: &mut Ui, songs: &mut Vec<Song>) {
+    let mut gone = None;
+    ui.list("songs", songs.iter_mut(), |song| song.id, |ui, song| {
+        ui.row(|ui| {
+            ui.label(song.name.as_str());
+            if ui.icon_button(Icon::Close).clicked() {
+                gone = Some(song.id);
+            }
+        });
+    });
+    songs.retain(|song| Some(song.id) != gone);
+    ui.collapsible("empty", songs.is_empty(), |ui| ui.secondary("Nothing to play."));
+}
+```
+
+- The key of an item has to stay the same while the item moves, so take its number and not its index.
+- `ui.collapsible` does the same for a single part of a page.
+- Inside of `ui.row` the items go side by side.
+- Every item is laid out in every frame. For thousands of them take a table or a tree.
+
+### Values that follow or play
+
+| | |
+|---|---|
+| `ui.ctx.animate(id, target, motion)` | A number that follows its target with a spring, also when the target changes on the way. `animate_vec2`, `animate_rect` and `animate_color` do it for others |
+| `ui.ctx.play(id, &track)` | Plays a `Track`, which has a time for each part. It starts when it is shown first. `replay` starts it again, and `is_playing` tells whether it is over |
+| `ui.ctx.morph(key, view, rect)` | Moves something from one page to another, such as a cover that grows |
+
+```rust
+use alovira::prelude::*;
+
+/// Dots that appear one after the other, and then pulse.
+fn dots(ui: &mut Ui) {
+    let r = ui.allocate(vec2(60.0, 20.0));
+    for i in 0..3 {
+        let pulse = Track::new(0.3)
+            .delay(0.15 * i as f32)
+            .to(1.0, 0.4, Easing::OUT)
+            .to(0.3, 0.4, Easing::IN)
+            .wait(0.6)
+            .forever();
+        let opacity = ui.ctx.play(Id::new(("dot", i)), &pulse);
+        let at = vec2(r.min.x + 10.0 + 20.0 * i as f32, r.center().y);
+        let dot = Rect::from_center_size(at, vec2(10.0, 10.0));
+        ui.painter().fill(dot, Corners::Capsule, Color::BLUE.alpha(opacity));
+    }
+}
+```
+
+- `Motion::SNAP`, `SMOOTH`, `PRESS` and `BOUNCY` are springs, and `Motion::new(response, damping)` makes
+  your own: the seconds of a swing, and 1 for no overshoot or less for more.
+- `Easing::LINEAR`, `IN`, `OUT`, `IN_OUT` and `OVERSHOOT` are curves, and `Easing::bezier` takes the four
+  numbers of `cubic-bezier` in CSS.
+- A track can `wait`, start after a `delay`, `repeat`, go on `forever` and move `back_and_forth`. It
+  takes numbers, `Vec2`, `Rect`, `Color` and whatever implements `Blend`.
+- The window sleeps while nothing moves, also during a `wait`.
+
+### The rhythm of the window
+
+`motion_speed` and `motion_bounce` of the theme change all of it at once, with the widgets. With
+`reduce_motion` springs are short and do not overshoot, and tracks are over at once.
+
+`cargo run --release -p alovira --example motion` shows everything of this chapter.
+
 ## Look and theme
 
 `Theme` holds the colors, sizes and glass of the whole window. Set it at the start with
@@ -777,6 +861,7 @@ your own.
 | `adaptive` | Small glass turns light or dark with its backdrop |
 | `control_height` `spacing` `body_size` `caption_size` `title_size` | Sizes |
 | `regular` `clear` `thick` `lens` | The materials of controls, of controls over photos, of panels, and of lifted thumbs |
+| `motion_speed` `motion_bounce` | How fast everything moves and how much it overshoots. 1 is the usual, see [Motion](#motion) |
 | `reduce_motion` `reduce_transparency` | For people who need a calmer or clearer picture |
 | `increase_contrast` | Stronger text, lines and edges. Own widgets follow when they take their colors from `ui.surface` |
 
@@ -1048,8 +1133,8 @@ fn dots(ui: &mut Ui) {
 ```
 
 - `ui.painter()` draws shapes, lines, arcs, icons, text, images, shadows and glass.
-- `ui.ctx.animate` and `animate_vec2` follow a target with a spring. The window sleeps again by
-  itself once they arrive.
+- `ui.ctx.animate` follows a target with a spring, see [Motion](#motion). The window sleeps again by
+  itself once it arrives.
 - `ui.ctx.set(id, value)` and `ui.ctx.get(id)` keep state between frames.
 - `ui.focusable(&r)` and `ui.describe(…)` open the widget to the keyboard and to screen readers.
 

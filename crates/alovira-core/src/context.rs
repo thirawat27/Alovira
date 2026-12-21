@@ -20,6 +20,7 @@ use crate::paint::{DrawList, ImageId};
 use crate::spring::{Motion, Spring, SpringRect, SpringVec2};
 use crate::text::TextEngine;
 use crate::theme::Theme;
+use crate::track::{Blend, Track};
 
 #[cfg(feature = "dialogs")]
 pub use self::files::{FileChoice, FileDialog};
@@ -38,6 +39,18 @@ pub enum Order {
     Popup,
     Toast,
     Tooltip,
+}
+
+/// Where a [`Track`] is.
+#[derive(Clone, Copy)]
+struct Playing {
+    seconds: f64,
+    /// Time and number of the frame that showed it last.
+    time: f64,
+    frame: u64,
+    /// No frame was asked for right after that one.
+    asleep: bool,
+    running: bool,
 }
 
 /// What a widget reacts to.
@@ -954,9 +967,9 @@ impl Context {
 
     // ---- Motion ----
 
-    /// The motion to use, which is calm when the theme asks for reduced motion.
+    /// The motion to use instead of this one, see [`Theme::motion`].
     pub fn motion(&self, m: Motion) -> Motion {
-        if self.theme.reduce_motion { m.calm() } else { m }
+        self.theme.motion(m)
     }
 
     /// A number that follows `target`. It starts at the target the first time.
@@ -982,6 +995,85 @@ impl Context {
         }
         self.set(id, s);
         s.value()
+    }
+
+    /// A rectangle that follows `target`.
+    pub fn animate_rect(&mut self, id: Id, target: Rect, motion: Motion) -> Rect {
+        let center = self.animate_vec2(id.with("center"), target.center(), motion);
+        let size = self.animate_vec2(id.with("size"), target.size(), motion);
+        Rect::from_center_size(center, size.max(Vec2::ZERO))
+    }
+
+    /// A color that follows `target`.
+    pub fn animate_color(&mut self, id: Id, target: Color, motion: Motion) -> Color {
+        // Opacity weighs the colors, so something transparent adds no tint on the way.
+        let k = target.a;
+        let goal = [target.r * k, target.g * k, target.b * k, k];
+        let mut parts = self.try_get(id).unwrap_or(goal.map(Spring::new));
+        let (motion, dt) = (self.motion(motion), self.dt);
+        let mut moving = false;
+        for (part, goal) in parts.iter_mut().zip(goal) {
+            moving |= part.step(goal, motion, dt);
+        }
+        self.set(id, parts);
+        if !moving {
+            return target;
+        }
+        self.request_repaint();
+        let [r, g, b, a] = parts.map(|s| s.value);
+        let part = |v: f32| if a > 0.0 { (v / a).clamp(0.0, 1.0) } else { 0.0 };
+        Color::rgba(part(r), part(g), part(b), a.clamp(0.0, 1.0))
+    }
+
+    /// Plays a track and returns its value for this frame. It starts when it is shown for the first
+    /// time, and again when it comes back after a frame without it.
+    ///
+    /// With [`Theme::reduce_motion`] it is over at once. Use [`Track::at`] with
+    /// [`Context::time`] for what has to move even then.
+    pub fn play<T: Blend>(&mut self, id: Id, track: &Track<T>) -> T {
+        let before = self.try_get::<Playing>(id).filter(|p| p.frame + 1 >= self.frame);
+        let mut p = before.unwrap_or(Playing {
+            seconds: 0.0,
+            time: self.time,
+            frame: self.frame,
+            asleep: false,
+            running: true,
+        });
+        if p.frame != self.frame {
+            let passed = if p.asleep { self.time - p.time } else { f64::from(self.dt) };
+            p.seconds += passed.max(0.0) * f64::from(self.theme.speed());
+        }
+        if self.theme.reduce_motion {
+            p.seconds = track.total().unwrap_or(p.seconds);
+        }
+        let (mut value, still) = track.look(p.seconds);
+        p.running = still != f64::INFINITY && !self.theme.reduce_motion;
+        if self.theme.reduce_motion {
+            value = track.end();
+        }
+        // Nothing has to be drawn while it waits.
+        p.asleep = p.running && still > 0.1;
+        if p.asleep {
+            let wait = still / f64::from(self.theme.speed());
+            // Something that long is not worth waking up for precisely.
+            self.request_repaint_after(Duration::from_secs_f64(wait.min(3600.0)));
+        } else if p.running {
+            self.request_repaint();
+        }
+        (p.frame, p.time) = (self.frame, self.time);
+        self.set(id, p);
+        value
+    }
+
+    /// Lets a track start again.
+    pub fn replay(&mut self, id: Id) {
+        self.take::<Playing>(id);
+        self.request_repaint();
+    }
+
+    /// Whether a track has not come to its end.
+    pub fn is_playing(&mut self, id: Id) -> bool {
+        self.try_get::<Playing>(id).is_some_and(|p| p.running && p.frame + 1 >= self.frame)
     }
 
     /// Moves something from the view that showed it to the view that shows it now, such as a

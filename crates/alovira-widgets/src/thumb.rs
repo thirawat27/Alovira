@@ -5,10 +5,12 @@
 //! acceleration, so a thumb at constant speed has its normal shape.
 
 use alovira_core::spring::Spring;
-use alovira_core::{Color, Context, Glass, Id, Material, Motion, Rect, Response, Ui, Vec2, vec2};
+use alovira_core::{
+    Color, Context, Glass, Id, Material, Motion, Rect, Response, Theme, Ui, Vec2, vec2,
+};
 
 use crate::press::rubber;
-use crate::util::{glass, mix};
+use crate::util::{by_hand, glass, mix};
 
 /// How a thumb deforms.
 #[derive(Clone, Copy)]
@@ -163,15 +165,16 @@ impl Thumb {
         Some(inside + rubber(x - inside, limit))
     }
 
-    pub fn step(&mut self, g: &Goal, calm: bool, dt: f32) {
+    pub fn step(&mut self, g: &Goal, theme: &Theme, dt: f32) {
         self.target = g.target;
-        let motion = |m: Motion| if calm { m.calm() } else { m };
-        let mut moving = self.position.step_within(g.target, motion(g.follow), dt, 0.01);
+        let calm = theme.reduce_motion;
+        let follow = if g.raised { by_hand(theme, g.follow) } else { theme.motion(g.follow) };
+        let mut moving = self.position.step_within(g.target, follow, dt, 0.01);
         let far = (self.position.value - g.target).abs() > 0.18 * g.rest.x;
         let up = g.raised || (far && self.lift.value > Self::FLIES);
         let (target, tuning) =
             if up { (1.0, Motion::new(0.27, 0.72)) } else { (0.0, g.flex.settle) };
-        moving |= self.lift.step(target, motion(tuning), dt);
+        moving |= self.lift.step(target, theme.motion(tuning), dt);
 
         self.base = g.rest.lerp(g.lifted, self.lift.value.max(0.0));
         // Motion left that would change the size by less than a hundredth of a point.
@@ -254,12 +257,32 @@ mod tests {
     }
 
     #[test]
+    fn a_held_thumb_stays_with_the_pointer_in_a_slow_window() {
+        let goal = |target, raised| Goal {
+            target,
+            follow: Motion::new(0.14, 0.9),
+            raised,
+            rest: vec2(36.0, 23.0),
+            lifted: vec2(52.0, 35.0),
+            flex: Flex::thumb(23.0),
+        };
+        let slow = Theme { motion_speed: 0.2, ..Theme::default() };
+        let after = |theme: &Theme, raised| {
+            let mut t = Thumb::new(0.0);
+            (0..5).for_each(|_| t.step(&goal(100.0, raised), theme, 1.0 / 60.0));
+            t.position()
+        };
+        assert_eq!(after(&slow, true), after(&Theme::default(), true));
+        assert!(after(&slow, false) < 0.5 * after(&Theme::default(), false));
+    }
+
+    #[test]
     fn a_lifted_thumb_keeps_its_area_and_bounds() {
         let mut t = Thumb::new(200.0);
         let (mut widest, mut narrowest) = (0.0f32, 1e9f32);
         for i in 0..240 {
             let x = 200.0 + 120.0 * (6.0 * i as f32 * DT).sin();
-            t.step(&goal(x, true), false, DT);
+            t.step(&goal(x, true), &Theme::default(), DT);
             if i > 60 {
                 let area = t.size.x * t.size.y;
                 assert!((area / (50.0 * 34.0) - 1.0).abs() < 0.02, "area {area}");
@@ -285,7 +308,7 @@ mod tests {
         let (mut widest, mut narrowest) = (0.0f32, 1e9f32);
         for i in 0..120 {
             g.target = 200.0 + 150.0 * (6.0 * i as f32 * DT).sin();
-            t.step(&g, false, DT);
+            t.step(&g, &Theme::default(), DT);
             if i > 40 {
                 let area = t.size.x * t.size.y;
                 assert!((area / (lifted.x * lifted.y) - 1.0).abs() < 0.02);
@@ -297,7 +320,7 @@ mod tests {
         assert!(widest - narrowest > 10.0, "{narrowest} to {widest}");
         let off = |t: &Thumb| (t.size - lifted).abs();
         let settled = (0..24).any(|_| {
-            t.step(&g, false, DT);
+            t.step(&g, &Theme::default(), DT);
             off(&t).x.max(off(&t).y) < 1.0
         });
         assert!(settled, "still off by {:?}", off(&t));
@@ -308,7 +331,7 @@ mod tests {
         let mut t = Thumb::new(0.0);
         let g = Goal { flex: Flex::thumb(24.0).liquid(0.0), ..goal(300.0, true) };
         for i in 0..60 {
-            t.step(&g, false, DT);
+            t.step(&g, &Theme::default(), DT);
             assert_eq!(t.size, t.base, "frame {i}");
         }
     }

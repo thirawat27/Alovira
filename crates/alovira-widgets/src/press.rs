@@ -4,6 +4,8 @@
 use alovira_core::spring::{Spring, SpringVec2};
 use alovira_core::{Glass, Motion, Rect, Response, Ui, Vec2, vec2};
 
+use crate::util::by_hand;
+
 /// Look of a pressed surface in this frame.
 #[derive(Clone, Copy, Debug)]
 pub struct Press {
@@ -68,12 +70,15 @@ pub fn press(ui: &mut Ui, r: &Response, strength: f32) -> Press {
     let limit = (0.42 * rest.height()).clamp(8.0, 18.0);
     let (pull, motion) = if r.held {
         let d = pointer - ui.ctx.input.press_origin;
-        (vec2(rubber(d.x, limit), rubber(d.y, limit)), Motion::new(0.16, 0.62))
+        (
+            vec2(rubber(d.x, limit), rubber(d.y, limit)),
+            by_hand(&ui.ctx.theme, Motion::new(0.16, 0.62)),
+        )
     } else {
-        (Vec2::ZERO, Motion::new(0.42, 0.62))
+        (Vec2::ZERO, ui.ctx.motion(Motion::new(0.42, 0.62)))
     };
-    moving |= s.pull.step(pull, ui.ctx.motion(motion), dt);
-    moving |= s.hover.step(if r.hovered { 1.0 } else { 0.0 }, Motion::SNAP, dt);
+    moving |= s.pull.step(pull, motion, dt);
+    moving |= s.hover.step(if r.hovered { 1.0 } else { 0.0 }, ui.ctx.motion(Motion::SNAP), dt);
 
     let (light, response) = if r.held { (1.0, 0.16) } else { (0.0, 0.55) };
     if r.pressed || s.glow.value < 0.05 {
