@@ -4,17 +4,18 @@ use alovira::paint::{Mask, Outline};
 use alovira::prelude::*;
 use alovira::{Context, Spring};
 
-use crate::apps::{files, glass, messages, music, photos, settings, tasks, weather};
+use crate::apps::{files, glass, messages, music, nursery, photos, settings, tasks, weather};
 use crate::art;
 
 /// The apps, in the order of the dock.
-pub const PAGES: [(Icon, &str); 8] = [
+pub const PAGES: [(Icon, &str); 9] = [
     (Icon::Music, "Music"),
     (Icon::Chat, "Messages"),
     (Icon::Cloud, "Weather"),
     (Icon::Photo, "Photos"),
     (Icon::Check, "Tasks"),
     (Icon::Folder, "Files"),
+    (Icon::Leaf, "Nursery"),
     (Icon::Gear, "Settings"),
     (Icon::Drop, "Glass"),
 ];
@@ -53,6 +54,8 @@ pub struct Showcase {
     photos: photos::Photos,
     tasks: tasks::Tasks,
     files: files::Files,
+    /// The shop for plants.
+    pub nursery: nursery::Nursery,
     settings: settings::Settings,
     /// Whether the commands are shown.
     pub commands: bool,
@@ -174,7 +177,8 @@ impl Showcase {
                 3 => sheet(ui, |ui| self.photos.ui(ui, covers)),
                 4 => sheet(ui, |ui| self.tasks.ui(ui)),
                 5 => sheet(ui, |ui| self.files.ui(ui)),
-                6 => self.settings.ui(ui),
+                6 => sheet(ui, |ui| self.nursery.ui(ui)),
+                7 => self.settings.ui(ui),
                 _ => self.glass.ui(ui, self.mark),
             })
         });

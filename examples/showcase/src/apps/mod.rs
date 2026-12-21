@@ -5,6 +5,7 @@ pub mod focus;
 pub mod glass;
 pub mod messages;
 pub mod music;
+pub mod nursery;
 pub mod photos;
 pub mod settings;
 pub mod tasks;

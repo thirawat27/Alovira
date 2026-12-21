@@ -7,8 +7,8 @@ use std::time::Duration;
 use alovira_core::access::{AccessNode, AccessRequest, Role};
 use alovira_core::input::{Event, Key};
 use alovira_core::{
-    Color, Corners, Cursor, Icon, Motion, Rect, Response, Sense, Surface, TextLayout, TextStyle,
-    Ui, Vec2, Widget, rect, vec2,
+    Color, Corners, Cursor, Icon, Id, Motion, Rect, Response, Sense, Surface, TextLayout,
+    TextStyle, Ui, Vec2, Widget, rect, vec2,
 };
 
 use crate::editor::{Editor, Step};
@@ -208,6 +208,14 @@ impl<'a> TextField<'a> {
     fn replace_all(&mut self, s: &mut State, new: &str, time: f64) {
         let all = 0..self.text.len();
         s.editor.replace(self.text, all, new, time);
+    }
+
+    /// Replaces the whole text of the field with an id, as if it was typed.
+    pub(crate) fn rewrite(mut self, ui: &mut Ui, id: Id, new: &str) {
+        let mut s: State = ui.ctx.take(id).unwrap_or_default();
+        self.replace_all(&mut s, new, ui.ctx.time());
+        s.active = ui.ctx.time();
+        ui.ctx.set(id, s);
     }
 
     /// Takes what was typed and pasted. Keys belong to the input method while it composes.

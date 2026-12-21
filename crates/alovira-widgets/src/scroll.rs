@@ -134,6 +134,13 @@ impl Scroll {
         ui.ctx.get::<State>(ui.id().with(self.id)).target
     }
 
+    /// How far the content is drawn from its start, also while it still glides to its place.
+    pub(crate) fn shown(&self, ui: &mut Ui) -> Vec2 {
+        let v = ui.ctx.get::<State>(ui.id().with(self.id)).shown.value();
+        let ppp = ui.ctx.pixels_per_point();
+        vec2((v.x * ppp).round() / ppp, (v.y * ppp).round() / ppp)
+    }
+
     /// Scrolls at once. Call it before the area is shown.
     pub fn scroll_to(&self, ui: &mut Ui, offset: Vec2) {
         let id = ui.id().with(self.id);
@@ -164,13 +171,18 @@ impl Scroll {
         rows: impl FnOnce(&mut Ui, Range<usize>) -> R,
     ) -> R {
         let stride = (row_height + ui.spacing).max(1.0);
+        let total = (count as f32 * stride - ui.spacing).max(0.0);
         let inset = self.insets.top;
+        // The size is known before the rows are shown, so `scroll_to` also reaches new ones.
+        let id = ui.id().with(self.id);
+        let mut s: State = ui.ctx.get(id);
+        s.content.y = total + inset + self.insets.bottom;
+        ui.ctx.set(id, s);
         self.show_view(ui, |ui, view| {
             let first = ((view.min.y - inset).max(0.0) / stride).floor() as usize;
             let first = first.min(count);
             let last = (first + (view.height() / stride).ceil() as usize + 2).min(count);
             let start = ui.cursor();
-            let total = (count as f32 * stride - ui.spacing).max(0.0);
             ui.advance_to(start + vec2(0.0, first as f32 * stride), start);
             let result = rows(ui, first..last);
             ui.reserve(vec2(0.0, start.y - ui.area().min.y + total));

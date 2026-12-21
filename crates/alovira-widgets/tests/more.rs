@@ -1,43 +1,16 @@
 //! Uses popovers, split views, islands, wheels, swipe rows and charts like a person would.
 
 mod common;
+mod person;
 
-use alovira_core::access::{AccessNode, AccessRequest};
+use alovira_core::access::AccessRequest;
 use alovira_core::context::Repaint;
 use alovira_core::input::{Event, Key};
-use alovira_core::{Color, Context, Icon, Id, Rect, Ui, rect, vec2};
+use alovira_core::{Color, Icon, Id, Rect, Ui, rect, vec2};
 use alovira_widgets::{
     Chart, Island, Pane, ResponseExt, Slider, Split, Stage, Swipe, Time, TimePicker, Wheel, Widgets,
 };
 use common::Sim;
-
-impl<S> Sim<S> {
-    fn new(state: S, page: fn(&mut Ui, &mut S)) -> Self {
-        let mut ctx = Context::default();
-        ctx.set_accessibility(true);
-        // Long enough for everything that opens or closes.
-        Self::start(ctx, 60, state, page)
-    }
-
-    fn key(&mut self, key: Key) {
-        self.frame([Event::Key(key)]);
-        self.idle(60);
-    }
-
-    fn find(&self, name: &str) -> Option<&AccessNode> {
-        self.out.access.as_ref().expect("it is on").iter().find(|n| n.name == name)
-    }
-
-    fn rect(&self, name: &str) -> Rect {
-        self.find(name).unwrap_or_else(|| panic!("no {name:?}")).rect
-    }
-
-    /// Nothing moves any more, so the window may sleep.
-    fn rests(&mut self) {
-        self.idle(180);
-        assert_eq!(self.out.repaint, Repaint::Wait);
-    }
-}
 
 // ---- Popover ----
 

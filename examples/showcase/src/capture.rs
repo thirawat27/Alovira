@@ -8,6 +8,7 @@ use alovira::input::{Event, Key};
 use alovira::prelude::*;
 use alovira::{AccessNode, Headless, Role};
 
+use crate::apps::nursery::Nursery;
 use crate::shell::{PAGES, Showcase};
 
 pub type Result<T = ()> = std::result::Result<T, Box<dyn Error>>;
@@ -16,7 +17,7 @@ pub const FRAME: f64 = 1.0 / 60.0;
 
 /// Every page, with the wallpaper that it is shown on.
 pub fn pages() -> impl Iterator<Item = (&'static str, usize)> {
-    PAGES.iter().map(|p| p.1).zip([0, 1, 3, 2, 5, 0, 2, 0])
+    PAGES.iter().map(|p| p.1).zip([0, 1, 3, 2, 5, 0, 4, 2, 0])
 }
 
 /// Name of a file for a page.
@@ -134,6 +135,7 @@ pub fn run(folder: &Path) -> Result {
     weather_and_photos(&mut s)?;
     moving_tasks(&mut s)?;
     popups(&mut s)?;
+    nursery(&mut s)?;
     every_finish(&mut s)?;
     small_window(&mut s)?;
     std::fs::write(folder.join("report.txt"), &report)?;
@@ -240,6 +242,46 @@ fn popups(s: &mut Studio<'_>) -> Result {
     Ok(())
 }
 
+/// Every view of the shop for plants, and what opens in it.
+fn nursery(s: &mut Studio<'_>) -> Result {
+    s.app.noting = false;
+    for (look, name) in [(1, "light"), (2, "dark")] {
+        s.app.appearance = look;
+        for (view, part) in [(1, "order"), (2, "status"), (3, "desk")] {
+            s.app.nursery.view = view;
+            s.open("Nursery", 4)?;
+            s.save(&format!("nursery-{part}-{name}"))?;
+        }
+    }
+    s.app.nursery.view = 1;
+    s.open("Nursery", 4)?;
+    s.click_on("Where to")?;
+    s.frames(60);
+    s.send([Event::Text("chi".into())]);
+    s.save_after(60, "still-combo-box")?;
+    s.key(Key::Escape);
+    s.frames(60);
+    s.click_on("Days that suit you")?;
+    s.save_after(60, "still-date-range")?;
+    s.key(Key::Escape);
+    s.frames(60);
+    s.click_on("Such as in the evening")?;
+    s.send([Event::Text("in".into())]);
+    s.save_after(60, "still-autocomplete")?;
+    s.key(Key::Escape);
+
+    s.app.nursery.view = 3;
+    s.open("Nursery", 4)?;
+    let (from, to) = (s.find("Sales")?, s.place("Greenhouse")?.center());
+    s.pull(from, to + vec2(40.0, 210.0));
+    s.save_after(30, "still-dock")?;
+    s.send([Event::PointerUp]);
+    s.save_after(60, "still-docked")?;
+    s.app.nursery = Nursery::default();
+    s.app.appearance = 0;
+    Ok(())
+}
+
 /// The settings made of everything but glass, which is on the other pictures.
 fn every_finish(s: &mut Studio<'_>) -> Result {
     for (name, finish) in Finish::ALL.iter().skip(1) {
@@ -260,6 +302,11 @@ fn small_window(s: &mut Studio<'_>) -> Result {
     for (page, _) in pages() {
         s.open(page, 0)?;
         s.save(&format!("small-{}", file_name(page)))?;
+    }
+    for (view, part) in [(1, "order"), (2, "status"), (3, "desk")] {
+        s.app.nursery.view = view;
+        s.open("Nursery", 4)?;
+        s.save(&format!("small-nursery-{part}"))?;
     }
     s.app.commands = true;
     s.save_after(60, "small-commands")

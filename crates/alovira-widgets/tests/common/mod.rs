@@ -18,6 +18,8 @@ pub struct Sim<S> {
     rest: usize,
 }
 
+// Not every test uses all of it.
+#[allow(dead_code)]
 impl<S> Sim<S> {
     pub fn start(mut ctx: Context, rest: usize, state: S, page: fn(&mut Ui, &mut S)) -> Self {
         let out = ctx.run(VIEWPORT, 0.0, [], |_| {});

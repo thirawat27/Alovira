@@ -10,12 +10,25 @@ Added:
 - `Event::Touch` hands in what a finger does, for windows that are not made by winit.
 - `Input::touch`, `Context::has_finger`, `Context::drag_sense` and `Context::may_lift` help own
   widgets that are dragged to work inside of what scrolls.
+- `DataGrid`, a table for any number of rows, with sorting, columns to resize, and cells to select,
+  copy and write into. `Tree` for things that lie in each other.
+- `DockArea` shows panes with tabs that the user drags to other places.
+- `ComboBox` finds one of many options by typing, and `Autocomplete` suggests how a text goes on.
+- `DateRangePicker` and `RangeSlider` for a first and a last value.
+- `Chip`, `TagField`, `Rating`, `Badge`, `Avatar` and `Banner`.
+- `breadcrumbs`, `pagination`, `steps`, `skeleton`, `chip`, `badge` and `flow`, which places widgets
+  in lines that wrap, for every `Ui`.
+- The showcase has a new page, Nursery, with all of these.
 
 Changed:
 
 - Code that lists every `Event` in a `match` needs an arm for `Event::Touch`.
 - `Sense::Press` reacts to a finger when it is lifted, because it may be about to scroll.
 - `arboard` is only used on desktops. Elsewhere, text that was copied stays inside of the program.
+
+Fixed:
+
+- `Scroll::scroll_to` had no effect on `show_rows` in the frame in which the rows appear.
 
 ## 0.2.2
 

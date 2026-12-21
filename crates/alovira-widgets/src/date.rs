@@ -4,7 +4,7 @@ use std::ops::RangeInclusive;
 
 use alovira_core::access::{AccessNode, Role};
 use alovira_core::input::Key;
-use alovira_core::{Color, Corners, Cursor, Icon, Id, Rect, Sense, Ui, Vec2, vec2};
+use alovira_core::{Color, Corners, Cursor, Icon, Id, Rect, Response, Sense, Ui, Vec2, vec2};
 
 use crate::popup::{MenuButton, close_shown};
 use crate::util::{Text, fade, medium, semibold};
@@ -228,10 +228,24 @@ impl CalendarNames {
 pub struct DatePicker<'a> {
     name: Text<'a>,
     date: &'a mut Date,
+    calendar: Calendar,
+}
+
+/// What a calendar shows, without what is picked.
+#[derive(Clone, Debug)]
+struct Calendar {
     range: RangeInclusive<Date>,
     today: Option<Date>,
     names: CalendarNames,
     from_sunday: bool,
+}
+
+/// How a day looks.
+#[derive(Clone, Copy, Default)]
+struct Look {
+    chosen: bool,
+    /// Whether the days before and after it lie in the same range.
+    joined: [bool; 2],
 }
 
 /// Size of a day in the calendar.
@@ -265,48 +279,42 @@ struct Page {
 impl<'a> DatePicker<'a> {
     /// A picker for a date. The name is for screen readers.
     pub fn new(name: impl Into<Text<'a>>, date: &'a mut Date) -> Self {
-        Self {
-            name: name.into(),
-            date,
-            range: Date::MIN..=Date::MAX,
-            today: None,
-            names: CalendarNames::ENGLISH,
-            from_sunday: false,
-        }
+        Self { name: name.into(), date, calendar: Calendar::new() }
     }
 
     /// Days that can be picked.
     pub fn range(mut self, range: RangeInclusive<Date>) -> Self {
-        self.range = range;
+        self.calendar.range = range;
         self
     }
 
     /// Marks a day as today.
     pub fn today(mut self, today: Date) -> Self {
-        self.today = Some(today);
+        self.calendar.today = Some(today);
         self
     }
 
     /// Shows it in another language.
     pub fn names(mut self, names: CalendarNames) -> Self {
-        self.names = names;
+        self.calendar.names = names;
         self
     }
 
     /// Starts the week on Sunday.
     pub fn from_sunday(mut self) -> Self {
-        self.from_sunday = true;
+        self.calendar.from_sunday = true;
         self
     }
 
     /// Shows the button. Returns whether another day was picked.
     pub fn show(self, ui: &mut Ui) -> bool {
         let before = *self.date;
-        let label = self.names.say(before, &self.names.short_months);
+        let names = &self.calendar.names;
+        let label = names.say(before, &names.short_months);
         let button =
             MenuButton::new(label).name(&*self.name).icon(Icon::Calendar).menu_width(292.0);
         let id = ui.name(("date", &*self.name));
-        let picked = button.show(ui, |ui| self.calendar(ui, id, before)).flatten();
+        let picked = button.show(ui, |ui| self.pick(ui, id, before)).flatten();
         if let Some(d) = picked {
             *self.date = d;
             ui.ctx.request_repaint();
@@ -314,37 +322,62 @@ impl<'a> DatePicker<'a> {
         *self.date != before
     }
 
-    fn calendar(&self, ui: &mut Ui, id: Id, date: Date) -> Option<Date> {
-        let frame = ui.ctx.frame();
-        let page = ui.ctx.try_get::<Page>(id).filter(|p| p.seen + 1 >= frame);
-        let mut month = page.map_or(date.first_of_month(), |p| p.month);
-
+    fn pick(&self, ui: &mut Ui, id: Id, date: Date) -> Option<Date> {
         let moved = moved_by_keys(ui, date);
-        let now = if moved == date { date } else { self.fit(moved) };
-        if moved != date {
-            month = now.first_of_month();
-        }
+        let now = if moved == date { date } else { self.calendar.fit(moved) };
         if ui.ctx.input.take_key(Key::Enter) {
             close_shown(ui);
         }
+        let look = |d| Look { chosen: d == now, ..Look::default() };
+        let clicked = self.calendar.show(ui, id, now, moved != date, look).0;
+        if clicked.is_some() {
+            close_shown(ui);
+        }
+        clicked.or((now != date).then_some(now))
+    }
+}
+
+impl Calendar {
+    fn new() -> Self {
+        Self {
+            range: Date::MIN..=Date::MAX,
+            today: None,
+            names: CalendarNames::ENGLISH,
+            from_sunday: false,
+        }
+    }
+
+    /// Shows a month, at first the one of `date`, and again when that was moved by the keys.
+    /// Returns the days that were clicked and hovered.
+    fn show(
+        &self,
+        ui: &mut Ui,
+        id: Id,
+        date: Date,
+        moved: bool,
+        look: impl Fn(Date) -> Look,
+    ) -> (Option<Date>, Option<Date>) {
+        let frame = ui.ctx.frame();
+        let page = ui.ctx.try_get::<Page>(id).filter(|p| p.seen + 1 >= frame && !moved);
+        let mut month = page.map_or(date.first_of_month(), |p| p.month);
 
         self.draw_head(ui, id, &mut month);
         let left = ui.cursor().x + (ui.available_width() - 7.0 * CELL.x) * 0.5;
         self.draw_weekdays(ui, left);
         let area = ui.allocate(vec2(ui.available_width(), 6.0 * CELL.y));
         let blank = (i64::from(month.weekday()) + i64::from(self.from_sunday)) % 7;
-        let mut picked = (now != date).then_some(now);
+        let (mut clicked, mut hovered) = (None, None);
         for n in 0..i64::from(days_in(month.year, month.month)) {
             let d = Date { day: n as u8 + 1, ..month };
             let (column, line) = ((n + blank) % 7, (n + blank) / 7);
             let min = vec2(left + column as f32 * CELL.x, area.min.y + line as f32 * CELL.y);
-            if self.day(ui, id, d, Rect::from_min_size(min, CELL), d == now) {
-                picked = Some(d);
-                close_shown(ui);
-            }
+            let r = self.day(ui, id, d, Rect::from_min_size(min, CELL), look(d));
+            let allowed = self.range.contains(&d);
+            clicked = clicked.or((r.clicked && allowed).then_some(d));
+            hovered = hovered.or((r.hovered && allowed).then_some(d));
         }
         ui.ctx.set(id, Page { month, seen: frame });
-        picked
+        (clicked, hovered)
     }
 
     /// The name of the month between two buttons that turn the page.
@@ -380,8 +413,8 @@ impl<'a> DatePicker<'a> {
         }
     }
 
-    /// Shows one day. Returns whether it was clicked.
-    fn day(&self, ui: &mut Ui, id: Id, d: Date, cell: Rect, chosen: bool) -> bool {
+    fn day(&self, ui: &mut Ui, id: Id, d: Date, cell: Rect, look: Look) -> Response {
+        let Look { chosen, joined } = look;
         let id = id.with(("day", d));
         let allowed = self.range.contains(&d);
         let r = ui.interact(id, cell, if allowed { Sense::Click } else { Sense::Hover });
@@ -399,6 +432,17 @@ impl<'a> DatePicker<'a> {
         let accent = ui.ctx.theme.accent;
         let fill = if chosen { accent } else { ui.surface.fill().fade(hover) };
         let mut painter = ui.painter();
+        // The band of a range goes from the middle of its first day to that of its last one.
+        for (side, joined) in joined.into_iter().enumerate() {
+            let half = match side {
+                0 => Rect::from_min_max(cell.min, vec2(cell.center().x, cell.max.y)),
+                _ => Rect::from_min_max(vec2(cell.center().x, cell.min.y), cell.max),
+            };
+            if joined {
+                let band = half.expand2(vec2(0.0, 0.5 * (disc.height() - cell.height())));
+                painter.fill(band, Corners::Sharp, accent.alpha(0.2));
+            }
+        }
         painter.fill(disc, Corners::Capsule, fill);
         if self.today == Some(d) && !chosen {
             painter.stroke(disc.shrink(1.0), Corners::Capsule, 1.5, accent);
@@ -406,13 +450,144 @@ impl<'a> DatePicker<'a> {
         painter.text_centered(disc, &number, color, 1.0);
         ui.describe(|| {
             let name = self.names.say(d, &self.names.months);
-            AccessNode::new(id, Role::Button, cell, name).selected(chosen)
+            let within = joined != [false; 2];
+            AccessNode::new(id, Role::Button, cell, name).selected(chosen || within)
         });
-        r.clicked
+        r
     }
 
     fn fit(&self, d: Date) -> Date {
         d.min(*self.range.end()).max(*self.range.start())
+    }
+}
+
+/// A button with two dates that opens a calendar. The first click picks where the range begins,
+/// the second one where it ends.
+///
+/// The arrow keys move while it is open, and Enter picks.
+///
+/// ```
+/// use alovira_core::Ui;
+/// use alovira_widgets::{Date, DateRangePicker};
+///
+/// fn stay(ui: &mut Ui, stay: &mut (Date, Date)) {
+///     let today = Date::today(420);
+///     DateRangePicker::new("Stay", stay).range(today..=Date::MAX).today(today).show(ui);
+/// }
+/// ```
+#[derive(Debug)]
+#[must_use = "a date picker only appears with `show`"]
+pub struct DateRangePicker<'a> {
+    name: Text<'a>,
+    dates: &'a mut (Date, Date),
+    calendar: Calendar,
+}
+
+/// A range that is being picked.
+#[derive(Clone, Copy)]
+struct Picking {
+    /// The day that the keys are on.
+    at: Date,
+    /// The first of both, once it was picked.
+    first: Option<Date>,
+    /// The day under the pointer.
+    hovered: Option<Date>,
+    seen: u64,
+}
+
+impl<'a> DateRangePicker<'a> {
+    /// A picker for the first and the last day of something. The name is for screen readers.
+    pub fn new(name: impl Into<Text<'a>>, dates: &'a mut (Date, Date)) -> Self {
+        Self { name: name.into(), dates, calendar: Calendar::new() }
+    }
+
+    /// Days that can be picked.
+    pub fn range(mut self, range: RangeInclusive<Date>) -> Self {
+        self.calendar.range = range;
+        self
+    }
+
+    /// Marks a day as today.
+    pub fn today(mut self, today: Date) -> Self {
+        self.calendar.today = Some(today);
+        self
+    }
+
+    /// Shows it in another language.
+    pub fn names(mut self, names: CalendarNames) -> Self {
+        self.calendar.names = names;
+        self
+    }
+
+    /// Starts the week on Sunday.
+    pub fn from_sunday(mut self) -> Self {
+        self.calendar.from_sunday = true;
+        self
+    }
+
+    /// Shows the button. Returns whether another range was picked.
+    pub fn show(self, ui: &mut Ui) -> bool {
+        let before = *self.dates;
+        let names = &self.calendar.names;
+        let say = |d| names.say(d, &names.short_months);
+        let label = format!("{} – {}", say(before.0), say(before.1));
+        let button =
+            MenuButton::new(label).name(&*self.name).icon(Icon::Calendar).menu_width(292.0);
+        let id = ui.name(("date range", &*self.name));
+        let picked = button.show(ui, |ui| self.pick(ui, id, before)).flatten();
+        if let Some(dates) = picked {
+            *self.dates = dates;
+            ui.ctx.request_repaint();
+        }
+        *self.dates != before
+    }
+
+    fn pick(&self, ui: &mut Ui, id: Id, dates: (Date, Date)) -> Option<(Date, Date)> {
+        let frame = ui.ctx.frame();
+        let kept = ui.ctx.try_get::<Picking>(id).filter(|p| p.seen + 1 >= frame);
+        let fresh = Picking { at: dates.0, first: None, hovered: None, seen: frame };
+        let mut p = kept.unwrap_or(fresh);
+        p.seen = frame;
+        let moved = moved_by_keys(ui, p.at);
+        let by_keys = moved != p.at;
+        if by_keys {
+            (p.at, p.hovered) = (self.calendar.fit(moved), None);
+        }
+        let entered = ui.ctx.input.take_key(Key::Enter);
+
+        let other = p.hovered.unwrap_or(p.at);
+        let (from, to) = p.first.map_or(dates, |f| (f.min(other), f.max(other)));
+        let keys = by_keys || ui.ctx.focus().is_some_and(|f| ui.ctx.shows_focus(f));
+        let look = |d: Date| {
+            let within = (from..=to).contains(&d);
+            Look {
+                chosen: d == from || d == to || (keys && d == p.at),
+                joined: [within && d != from, within && d != to],
+            }
+        };
+        let (clicked, hovered) = self.calendar.show(ui, id.with("page"), p.at, by_keys, look);
+        if ui.ctx.input.pointer_delta != Vec2::ZERO && hovered != p.hovered {
+            p.hovered = hovered;
+            ui.ctx.request_repaint();
+        }
+        let mut done = None;
+        if let Some(d) = clicked.or(entered.then_some(p.at)) {
+            p.at = d;
+            match p.first.take() {
+                Some(f) => {
+                    done = Some((f.min(d), f.max(d)));
+                    close_shown(ui);
+                }
+                None => p.first = Some(d),
+            }
+            ui.ctx.request_repaint();
+        }
+        if done.is_some() {
+            // The bubble closes for a moment, and shows what was picked until then.
+            p = Picking { first: None, hovered: None, ..p };
+        }
+        ui.ctx.set(id, p);
+        done
     }
 }
 

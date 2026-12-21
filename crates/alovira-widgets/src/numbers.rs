@@ -277,6 +277,150 @@ impl<T: Number> Widget for Slider<'_, T> {
     }
 }
 
+/// Chooses the lowest and the highest number of a range by dragging two thumbs, which never pass
+/// each other.
+///
+/// ```
+/// use alovira_core::Ui;
+/// use alovira_widgets::RangeSlider;
+///
+/// fn price(ui: &mut Ui, price: &mut (u32, u32)) {
+///     ui.add(RangeSlider::new("Price", price, 0..=5000).step(100));
+/// }
+/// ```
+#[must_use = "a slider only appears with `ui.add`"]
+pub struct RangeSlider<'a, T> {
+    name: Text<'a>,
+    value: &'a mut (T, T),
+    range: RangeInclusive<T>,
+    step: Option<T>,
+    width: Option<f32>,
+    tint: Option<Color>,
+    ends: [Text<'a>; 2],
+}
+
+impl<'a, T: Number> RangeSlider<'a, T> {
+    /// A slider for the lowest and the highest number. The name is not drawn, but screen readers
+    /// say it.
+    pub fn new(name: impl Into<Text<'a>>, value: &'a mut (T, T), range: RangeInclusive<T>) -> Self {
+        let ends = ["from".into(), "to".into()];
+        Self { name: name.into(), value, range, step: None, width: None, tint: None, ends }
+    }
+
+    /// Only allows values this far apart.
+    pub fn step(mut self, step: T) -> Self {
+        self.step = Some(step);
+        self
+    }
+
+    /// Width in points. Otherwise it fills the space, up to 420.
+    pub fn width(mut self, width: f32) -> Self {
+        self.width = Some(width);
+        self
+    }
+
+    /// Color between the thumbs.
+    pub fn tint(mut self, color: Color) -> Self {
+        self.tint = Some(color);
+        self
+    }
+
+    /// What screen readers call the two thumbs, after the name.
+    pub fn ends(mut self, from: impl Into<Text<'a>>, to: impl Into<Text<'a>>) -> Self {
+        self.ends = [from.into(), to.into()];
+        self
+    }
+}
+
+impl<T: Number> Widget for RangeSlider<'_, T> {
+    fn show(self, ui: &mut Ui) -> Response {
+        let id = ui.name(("range slider", &*self.name));
+        let width = self.width.unwrap_or(ui.available_width().clamp(100.0, 420.0));
+        let height = ui.ctx.theme.control_height.min(32.0);
+        let (rest, lifted) = (vec2(30.0, 24.0), vec2(42.0, 34.6));
+        let mut all = ui.allocate_response(id, vec2(width, height), Sense::Hover);
+        let area = all.rect;
+        let step = self.step.map(T::to_f64).filter(|s| *s > 0.0);
+        let scale = Scale {
+            ends: limits(&self.range),
+            track: (rest.x * 0.5, (width - rest.x * 0.5).max(rest.x * 0.5)),
+            step: step.or(T::WHOLE.then_some(1.0)),
+        };
+        let before = *self.value;
+        let mut now = [before.0.to_f64(), before.1.to_f64()].map(|v| scale.clamp(v));
+        now[1] = now[1].max(now[0]);
+        let start = now;
+
+        // Each thumb owns the track up to the middle between them.
+        let middle = area.min.x + 0.5 * (scale.position(now[0]) + scale.position(now[1]));
+        let middle = middle.clamp(area.min.x + 1.0, area.max.x - 1.0);
+        let mut thumbs = [0, 1].map(|i| {
+            let part = id.with(i);
+            let half = match i {
+                0 => Rect::from_min_max(area.min, vec2(middle, area.max.y)),
+                _ => Rect::from_min_max(vec2(middle, area.min.y), area.max),
+            };
+            let r = Response { rect: area, ..ui.interact(part, half, Sense::Drag) };
+            ui.focusable(&r);
+            if r.hovered || r.held {
+                ui.ctx.set_cursor(Cursor::Grab);
+            }
+            let mut t = Thumb::load(ui.ctx, part, scale.position(now[i]));
+            let mut v = T::from_f64(now[i]);
+            let mut slider =
+                Slider::new("", &mut v, self.range.start().to_owned()..=*self.range.end());
+            let over = slider.drag(&mut t, &r, &scale, 0.24 * lifted.x);
+            slider.use_keys(ui, &r, &scale);
+            let v = v.to_f64();
+            now[i] = if i == 0 { v.min(now[1]) } else { v.max(now[0]) };
+            all.held |= r.held;
+            all.pressed |= r.pressed;
+            all.released |= r.released;
+            all.focused |= r.focused;
+            (r, t, over)
+        });
+        if now != start {
+            *self.value = (T::from_f64(now[0]), T::from_f64(now[1]));
+        }
+        all.changed = *self.value != before;
+
+        let flex = Flex::thumb(rest.y).liquid(ui.ctx.theme.lens.liquidity);
+        for (i, (r, t, over)) in thumbs.iter_mut().enumerate() {
+            let free = scale.position(now[i]);
+            let stopped = now[0] == now[1];
+            let target = if stopped { free } else { free + *over };
+            if !r.held && !r.released && !all.changed {
+                t.nudge(target);
+            }
+            let follow = Motion::new(if r.held { 0.12 } else { 0.30 }, 0.88);
+            let goal = Goal { target, follow, raised: r.held, rest, lifted, flex };
+            t.step(&goal, ui.ctx.theme.reduce_motion, ui.ctx.dt());
+        }
+
+        let (line, y) = (7.2, area.center().y);
+        let track = rect(area.min.x, y - line * 0.5, width, line);
+        let at = [0, 1].map(|i: usize| area.min.x + thumbs[i].1.position());
+        let filled = rect(at[0], track.min.y, (at[1] - at[0]).max(0.0), line);
+        let (empty, tint) = (ui.surface.strong_fill(), self.tint.unwrap_or(ui.ctx.theme.accent));
+        ui.painter().fill(track, Corners::Capsule, empty);
+        ui.painter().fill(filled, Corners::Sharp, tint);
+        for (i, (r, t, _)) in thumbs.into_iter().enumerate() {
+            let thumb = t.rect(area.min.x, y, ui.ctx.pixels_per_point());
+            let g = thumb_glass(ui, &t, thumb, 1.0, ui.surface.thumb());
+            ui.painter().glass(g);
+            ui.focus_ring(r.id, thumb, Corners::Capsule);
+            t.save(ui.ctx, r.id);
+            let (lo, hi) = if i == 0 { (scale.ends.0, now[1]) } else { (now[0], scale.ends.1) };
+            ui.describe(|| {
+                let name = format!("{} {}", self.name, self.ends[i]);
+                let node = AccessNode::new(r.id, Role::Slider, thumb, name.trim());
+                node.number(now[i], lo, hi, scale.key_step())
+            });
+        }
+        all
+    }
+}
+
 /// Shows minus and plus buttons that change a whole number by one.
 pub(crate) fn stepper<T: Number>(
     ui: &mut Ui,

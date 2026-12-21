@@ -1,13 +1,14 @@
 //! Uses many widgets at once like somebody who hits everything without looking.
 
-// Clicks and drags of the others are too tidy for this.
-#[allow(dead_code)]
 mod common;
 
 use alovira_core::context::Repaint;
 use alovira_core::input::{Event, Key, Modifiers, Touch};
-use alovira_core::{Context, Ui, Vec2, vec2};
-use alovira_widgets::{ResponseExt, TextField, Widgets};
+use alovira_core::{Context, Icon, Id, Ui, Vec2, rect, vec2};
+use alovira_widgets::{
+    Autocomplete, Column, ComboBox, DataGrid, Dock, DockArea, GridCell, GridEvent, RangeSlider,
+    Rating, ResponseExt, Sort, TagField, TextField, Tree, Widgets,
+};
 use common::{Sim, VIEWPORT};
 
 /// Numbers that look random and are the same in every run.
@@ -100,6 +101,16 @@ struct Everything {
     part: f32,
     choice: usize,
     sheet: bool,
+    rows: usize,
+    sort: Option<Sort>,
+    cell: Option<GridCell>,
+    leaf: Option<u32>,
+    tags: Vec<String>,
+    town: String,
+    price: (u32, u32),
+    stars: u32,
+    page: usize,
+    dock: Dock<u32>,
 }
 
 fn everything(ui: &mut Ui, s: &mut Everything) {
@@ -117,9 +128,31 @@ fn everything(ui: &mut Ui, s: &mut Everything) {
         ui.text_field("Line", &mut s.line);
         ui.add(TextField::new("Text", &mut s.text).rows(4));
         ui.menu("More", |ui| s.on |= ui.item("Turn on"));
-        for i in 0..20 {
-            ui.label(format!("Row {i}"));
+        ComboBox::new("City", &mut s.page, &["Oslo", "Bangkok", "Berlin"]).show(ui);
+        ui.add(Autocomplete::new("Town", &mut s.town, &["ab", "abc", "ก็ได้"]));
+        ui.add(TagField::new("Tag", &mut s.tags));
+        ui.add(RangeSlider::new("Price", &mut s.price, 0..=10));
+        ui.add(Rating::new("Stars", &mut s.stars));
+        ui.pagination(&mut s.page, 12);
+        let columns = [Column::new("A").sortable().editable(), Column::new("B").editable()];
+        let grid = DataGrid::new("Grid", &columns).sort(s.sort).selected(&mut s.cell).by_cell();
+        // Rows come and go while they are used.
+        match grid.height(200.0).show(ui, s.rows, |c| c.row.to_string().into()) {
+            Some(GridEvent::Sorted(sort)) => (s.sort, s.rows) = (Some(sort), 3),
+            Some(GridEvent::Edited(..)) => s.rows += 7,
+            Some(GridEvent::Opened(row)) => s.rows = row,
+            None => {}
         }
+        Tree::new("Tree").height(120.0).show(ui, &mut s.leaf, |t| {
+            t.branch(0, Icon::Folder, "a", |t| {
+                t.branch(1, Icon::Folder, "b", |t| t.leaf(2, Icon::Code, "c"));
+            });
+        });
+    });
+    let area = rect(420.0, 0.0, 380.0, 300.0);
+    ui.at(Id::new("dock"), area, |ui| {
+        let title = |t: &u32| t.to_string().into();
+        DockArea::new("dock").show(ui, &mut s.dock, title, |ui, t| _ = ui.label(t.to_string()));
     });
     ui.sheet("sheet", &mut s.sheet, vec2(300.0, 200.0), |ui| {
         ui.label("Over everything");
@@ -139,12 +172,19 @@ fn a_random_finger_breaks_nothing_and_comes_to_rest() {
 fn hit_everything(event: fn(&mut Dice) -> Event) {
     for seed in 1..=6_u64 {
         let mut dice = Dice(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15));
-        let mut s = Sim::start(Context::default(), 0, Everything::default(), everything);
+        let dock = Dock::beside(0.5, Dock::tabs([0, 1]), Dock::tabs([2, 3]));
+        let start = Everything { rows: 40, dock, ..Everything::default() };
+        let mut s = Sim::start(Context::default(), 0, start, everything);
         for _ in 0..1500 {
             let events: Vec<_> = (0..dice.below(4)).map(|_| event(&mut dice)).collect();
             s.frame(events);
             let part = s.state.part;
             assert!((0.0..=1.0).contains(&part) && s.state.choice < 3, "seed {seed}");
+            let (low, high) = s.state.price;
+            assert!(low <= high && high <= 10 && s.state.stars <= 5, "seed {seed}");
+            let mut tabs: Vec<_> = s.state.dock.iter().copied().collect();
+            tabs.sort_unstable();
+            assert_eq!(tabs, [0, 1, 2, 3], "seed {seed}");
         }
         s.frame([Event::Touch(Touch::Canceled, Vec2::ZERO)]);
         s.frame([Event::PointerUp, Event::PointerLeft, Event::Focus(false)]);

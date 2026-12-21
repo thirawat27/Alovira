@@ -236,6 +236,7 @@ the screen turns into pixels.
 | `ui.centered(max_width, …)` | A column in the middle that does not get too wide |
 | `ui.at(id, rect, …)` | Any rectangle of the window |
 | `ui.scroll(…)` | What does not fit scrolls |
+| `ui.flow(count, …)` | Side by side, and on in the next line where there is no more room. The code runs once per item |
 | `ui.space(8.0)` | More space before the next widget |
 | `ui.spacing = 14.0` | The gap between widgets, until the region ends |
 | `ui.available_width()` | What is left, to build layouts that follow the window |
@@ -272,8 +273,17 @@ Every widget has a short method. Where you need more options, build it and pass 
 | `toggle` `checkbox` `radio` | `Toggle::new("Wi-Fi", &mut on).tint(Color::BLUE).hide_label()` |
 | `segmented` | `Segmented::new(&mut index, &["Day", "Week"]).fit()` |
 | `combo` `combo_sized` `color_picker` | |
+| | `ComboBox::new("City", &mut index, &cities).show(ui)`, a long list that is searched by typing |
+| | `Autocomplete::new("City", &mut text, &cities)`, a field that suggests how to go on |
+| | `RangeSlider::new("Price", &mut (low, high), 0..=100).step(5)` |
+| `chip` | `Chip::new("Travel").icon(Icon::Heart).selected(on).removable()` |
+| | `TagField::new("Add a tag", &mut tags)`, `Rating::new("Taste", &mut stars)` |
 | `text_field` `search_field` | `TextField::new("Password", &mut text).password()`, `.rows(4)`, `.icon(…)` |
 | `nav_list` `tab_bar` | `TabBar::new(&mut index, &tabs).center(point).show(ui)` |
+| `breadcrumbs` `pagination` `steps` | |
+| `badge` `skeleton` | `Badge::new("Late").icon(Icon::Clock).tint(Color::RED).solid()` |
+| | `Avatar::new("Ada Lovelace").image(photo).status(Color::GREEN)` |
+| | `Banner::warning("You are offline").text("…").action("Try again").show(ui)` |
 | `progress` `gauge` `spinner` | `Progress::new("Copying", 0.4).height(6.0)`, `Gauge::new("54%", 0.54).diameter(90.0)` |
 | `card` `section` `glass_card` `separator` | |
 | `setting` | `Setting::new("Wi-Fi").icon(Icon::Wifi, Color::BLUE).show(ui, …)` |
@@ -281,6 +291,9 @@ Every widget has a short method. Where you need more options, build it and pass 
 | | `DatePicker::new("Due", &mut date).range(today..=last).show(ui)` |
 | | `TimePicker::new("Alarm", &mut time).step(5).show(ui)`, `Wheel::new("Size", &mut index, &sizes)` |
 | | `Chart::new("Week").line("High", &high).labels(&days).unit("°")`, also `.area(…)` and `.bars(…)` |
+| | `DateRangePicker::new("Stay", &mut (from, to)).show(ui)` |
+| | `DataGrid::new("Parts", &columns)` and `Tree::new("Files")`, see [Large data](#large-data) |
+| | `DockArea::new("tools").show(ui, &mut dock, …)`, panes that are arranged by dragging their tabs |
 | | `Split::new("main", &mut width).open(&mut shown).show(ui, …)`, two panes with a line to drag |
 | | `Swipe::new(key).action(Icon::Trash, "Delete", Color::RED).show(ui, …)`, a row to pull aside |
 | `scroll` | `Scroll::vertical().height(300.0).fade(16.0, 16.0).show(ui, …)` |
@@ -350,6 +363,68 @@ A chart moves to new values by itself. For numbers that come in all the time, ad
 
 `submitted` is true when the user pressed Enter in the field. `ui.enabled(false, …)` dims
 widgets and takes away their input.
+
+### Large data
+
+A `DataGrid` only asks for the cells that are visible, so a million rows cost as much as twenty. The
+program keeps the rows, and sorts and changes them when the grid tells it to:
+
+```rust
+use alovira::prelude::*;
+
+struct Part {
+    name: String,
+    price: f64,
+}
+
+fn parts(ui: &mut Ui, parts: &mut [Part], sort: &mut Option<Sort>, at: &mut Option<GridCell>) {
+    let columns = [
+        Column::new("Name").fill().sortable().editable(),
+        Column::new("Price").width(90.0).at_end().sortable(),
+    ];
+    let grid = DataGrid::new("Parts", &columns).sort(*sort).selected(at).by_cell();
+    let event = grid.show(ui, parts.len(), |c| match c.column {
+        0 => parts[c.row].name.as_str().into(),
+        _ => format!("{:.2}", parts[c.row].price).into(),
+    });
+    match event {
+        Some(GridEvent::Sorted(s)) => {
+            parts.sort_by(|a, b| match s.column {
+                0 => a.name.cmp(&b.name),
+                _ => a.price.total_cmp(&b.price),
+            });
+            if s.descending {
+                parts.reverse();
+            }
+            *sort = Some(s);
+        }
+        Some(GridEvent::Edited(c, text)) => parts[c.row].name = text,
+        _ => {}
+    }
+}
+```
+
+With `by_cell` it works like a spreadsheet: the arrow keys go from cell to cell, typing writes into
+one, `Enter` keeps it and `Escape` does not. Without it, whole rows are selected. `Ctrl`+`C` copies.
+`draw` puts widgets into cells.
+
+A `Tree` shows things that lie in each other. What is closed is not asked for:
+
+```rust
+use alovira::prelude::*;
+
+fn files(ui: &mut Ui, selected: &mut Option<&'static str>) {
+    let opened = Tree::new("Files").show(ui, selected, |t| {
+        t.branch("src", Icon::Folder, "src", |t| {
+            t.leaf("src/main.rs", Icon::Code, "main.rs");
+        });
+        t.leaf("README.md", Icon::Document, "README.md");
+    });
+    if let Some(path) = opened {
+        ui.toast(path);
+    }
+}
+```
 
 ## Dialogs and menus
 
@@ -870,8 +945,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## Showcase
 
-Eight small apps in one window: music, messages, weather, photos, tasks, files, settings and a
-studio to play with the glass. [Their code](https://github.com/thirawat27/Alovira/tree/main/examples/showcase/src/apps) is a good place to copy
+Nine small apps in one window: music, messages, weather, photos, tasks, files, a
+plant nursery, settings and a studio to play with the glass. [Their code](https://github.com/thirawat27/Alovira/tree/main/examples/showcase/src/apps) is a good place to copy
 from.
 
 ```sh

@@ -55,6 +55,17 @@ pub fn popup<R>(
     popup_at(ui, id, anchor, width, false, content)
 }
 
+/// Like [`popup`], for a bubble that stays clear of the anchor, below or above it.
+pub(crate) fn popup_beside<R>(
+    ui: &mut Ui,
+    id: Id,
+    anchor: Rect,
+    width: f32,
+    content: impl FnOnce(&mut Ui) -> R,
+) -> Option<R> {
+    popup_at(ui, id, anchor, width, true, content)
+}
+
 /// Opens a bubble next to a widget when that is clicked, and closes it with the next click.
 pub(crate) fn popover<R>(
     ui: &mut Ui,

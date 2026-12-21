@@ -11,9 +11,9 @@ use alovira_core::{
 
 use crate::util::semibold;
 use crate::{
-    Button, Gauge, MenuButton, MenuItem, Number, Progress, Scroll, Segmented, Setting, Slider,
-    TabBar, Text, TextField, Toggle, button, card, choice, dialog, drag, field, float, numbers,
-    popup, show, toast, tooltip,
+    Badge, Button, Chip, Gauge, MenuButton, MenuItem, Number, Progress, Scroll, Segmented, Setting,
+    Slider, TabBar, Text, TextField, Toggle, button, card, choice, dialog, drag, field, float,
+    navigate, numbers, popup, show, status, toast, tooltip,
 };
 
 /// Runs a program for one frame and draws the messages it wants to show.
@@ -119,6 +119,8 @@ pub trait Widgets {
     fn color_picker<'t>(&mut self, name: impl Into<Text<'t>>, color: &mut Color) -> Response;
     /// A line of text. See [`TextField`] for more.
     fn text_field<'t>(&mut self, hint: impl Into<Text<'t>>, text: &mut String) -> Response;
+    /// A small label that is switched on and off. See [`Chip`] for more.
+    fn chip<'t>(&mut self, label: impl Into<Text<'t>>, on: &mut bool) -> Response;
     /// A field to search with.
     fn search_field<'t>(&mut self, hint: impl Into<Text<'t>>, text: &mut String) -> Response;
 
@@ -143,8 +145,20 @@ pub trait Widgets {
     /// A floating bar of tabs at the bottom of the region. Returns whether it changed.
     fn tab_bar<S: AsRef<str>>(&mut self, selected: &mut usize, tabs: &[(Icon, S)]) -> bool;
 
+    /// The way to a page, by the names of the ones above it. The last one is the page itself.
+    /// Returns the index of the one that was clicked.
+    fn breadcrumbs<S: AsRef<str>>(&mut self, names: &[S]) -> Option<usize>;
+    /// Buttons for the pages of something long. `page` starts at 0. Returns whether it changed.
+    fn pagination(&mut self, page: &mut usize, count: usize) -> bool;
+    /// How far one got through some steps. All are done when `current` is past the last one.
+    fn steps<S: AsRef<str>>(&mut self, labels: &[S], current: usize) -> Response;
+
     // ---- Feedback ----
 
+    /// A short word or number on a small plate. See [`Badge`] for more.
+    fn badge<'t>(&mut self, text: impl Into<Text<'t>>) -> Response;
+    /// Holds the place of something that is still loading.
+    fn skeleton(&mut self, size: impl Into<Vec2>, corners: impl Into<Corners>) -> Response;
     /// A bar that fills from 0 to 1.
     fn progress(&mut self, value: f32) -> Response;
     /// A ring that fills from 0 to 1 around a label.
@@ -158,6 +172,9 @@ pub trait Widgets {
 
     // ---- Groups ----
 
+    /// Places widgets side by side, and goes on in the next line where there is no more room. The
+    /// code runs once for each of them.
+    fn flow(&mut self, count: usize, content: impl FnMut(&mut Ui, usize)) -> Rect;
     /// A line between things.
     fn separator(&mut self);
     /// Groups content on a surface.
@@ -393,6 +410,15 @@ impl Widgets for Ui<'_> {
         self.add(TextField::new(hint.into(), text))
     }
 
+    fn chip<'t>(&mut self, label: impl Into<Text<'t>>, on: &mut bool) -> Response {
+        let mut r = self.add(Chip::new(label).selected(*on));
+        if r.clicked {
+            *on = !*on;
+            r.changed = true;
+        }
+        r
+    }
+
     fn search_field<'t>(&mut self, hint: impl Into<Text<'t>>, text: &mut String) -> Response {
         self.add(TextField::new(hint.into(), text).search())
     }
@@ -421,6 +447,26 @@ impl Widgets for Ui<'_> {
         TabBar::new(selected, tabs).show(self).changed
     }
 
+    fn breadcrumbs<S: AsRef<str>>(&mut self, names: &[S]) -> Option<usize> {
+        navigate::breadcrumbs(self, names)
+    }
+
+    fn pagination(&mut self, page: &mut usize, count: usize) -> bool {
+        navigate::pagination(self, page, count)
+    }
+
+    fn steps<S: AsRef<str>>(&mut self, labels: &[S], current: usize) -> Response {
+        navigate::steps(self, labels, current)
+    }
+
+    fn badge<'t>(&mut self, text: impl Into<Text<'t>>) -> Response {
+        self.add(Badge::new(text))
+    }
+
+    fn skeleton(&mut self, size: impl Into<Vec2>, corners: impl Into<Corners>) -> Response {
+        status::skeleton(self, size.into(), corners.into())
+    }
+
     fn progress(&mut self, value: f32) -> Response {
         self.add(Progress::new("Progress", value))
     }
@@ -439,6 +485,10 @@ impl Widgets for Ui<'_> {
 
     fn toast_with(&mut self, icon: Icon, text: impl Into<String>) {
         toast::toast(self.ctx, Some(icon), text);
+    }
+
+    fn flow(&mut self, count: usize, content: impl FnMut(&mut Ui, usize)) -> Rect {
+        navigate::flow(self, count, content)
     }
 
     fn separator(&mut self) {

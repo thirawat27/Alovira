@@ -1,0 +1,520 @@
+//! Uses grids, trees, searchable choices, ranges and docks like a person would.
+
+mod common;
+mod person;
+
+use alovira_core::access::AccessRequest;
+use alovira_core::context::Command;
+use alovira_core::input::{Event, Key, Modifiers};
+use alovira_core::{Icon, Id, Ui, Vec2, rect, vec2};
+use alovira_widgets::{
+    Autocomplete, Column, ComboBox, DataGrid, Date, DateRangePicker, Dock, DockArea, GridCell,
+    GridEvent, RangeSlider, Sort, TextField, Tree, Widgets,
+};
+use common::Sim;
+
+impl<S> Sim<S> {
+    fn double_click(&mut self, at: Vec2) {
+        self.frame([Event::PointerMoved(at)]);
+        for e in [Event::PointerDown, Event::PointerUp, Event::PointerDown, Event::PointerUp] {
+            self.frame([e]);
+        }
+        self.idle(5);
+    }
+
+    fn click_on(&mut self, name: &str) {
+        let at = self.rect(name).center();
+        self.click(at);
+    }
+
+    fn write(&mut self, text: &str) {
+        self.frame([Event::Text(text.into())]);
+        self.idle(5);
+    }
+}
+
+// ---- Grid ----
+
+struct Sheet {
+    rows: Vec<[String; 2]>,
+    at: Option<GridCell>,
+    sort: Option<Sort>,
+    events: Vec<GridEvent>,
+    by_cell: bool,
+    /// Rows that were asked for in the last frame.
+    asked: usize,
+}
+
+fn sheet(count: usize, by_cell: bool) -> Sim<Sheet> {
+    let rows = (0..count).map(|i| [format!("Row {i}"), format!("{}", i * i)]).collect();
+    let (at, sort, events) = (None, None, Vec::new());
+    Sim::new(Sheet { rows, at, sort, events, by_cell, asked: 0 }, show_sheet)
+}
+
+/// Rows begin at 32 and are 34 high. The first column ends at 200.
+fn show_sheet(ui: &mut Ui, s: &mut Sheet) {
+    let columns = [
+        Column::new("Name").width(200.0).sortable().editable(),
+        Column::new("Number").at_end().sortable(),
+    ];
+    let mut grid = DataGrid::new("Sheet", &columns).sort(s.sort).selected(&mut s.at).height(400.0);
+    if s.by_cell {
+        grid = grid.by_cell();
+    }
+    let asked = std::cell::Cell::new(0);
+    let event = grid.show(ui, s.rows.len(), |c| {
+        asked.set(asked.get() + 1);
+        s.rows[c.row][c.column].as_str().into()
+    });
+    s.asked = asked.get();
+    if let Some(GridEvent::Edited(c, text)) = &event {
+        s.rows[c.row][c.column].clone_from(text);
+    }
+    if let Some(GridEvent::Sorted(sort)) = event {
+        s.sort = Some(sort);
+    }
+    s.events.extend(event);
+    ui.text_field("Other", &mut String::new());
+}
+
+fn cell(row: usize, column: usize) -> Option<GridCell> {
+    Some(GridCell { row, column })
+}
+
+/// Middle of a cell in the first column.
+fn first(row: usize) -> Vec2 {
+    vec2(100.0, 32.0 + 34.0 * (row as f32 + 0.5))
+}
+
+#[test]
+fn a_grid_only_asks_for_visible_rows() {
+    let mut s = sheet(1_000_000, true);
+    assert!(s.state.asked < 200, "{}", s.state.asked);
+    s.click(first(0));
+    s.frame([Event::Modifiers(Modifiers { command: true, ..Modifiers::default() })]);
+    s.key(Key::End);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    assert_eq!(s.state.at, cell(999_999, 0));
+    assert!(s.find("Row 999999, 999998000001").is_some(), "it scrolled there");
+    assert!(s.state.asked < 200, "{}", s.state.asked);
+    s.rests();
+}
+
+#[test]
+fn a_grid_is_used_with_the_keys() {
+    let mut s = sheet(50, true);
+    s.click(first(2));
+    assert_eq!(s.state.at, cell(2, 0));
+    for (key, at) in [
+        (Key::Down, cell(3, 0)),
+        (Key::Right, cell(3, 1)),
+        (Key::Right, cell(3, 1)),
+        (Key::Up, cell(2, 1)),
+        (Key::Home, cell(2, 0)),
+        (Key::Up, cell(1, 0)),
+        (Key::PageDown, cell(11, 0)),
+        (Key::PageUp, cell(1, 0)),
+    ] {
+        s.key(key);
+        assert_eq!(s.state.at, at, "{key:?}");
+    }
+    // The second column cannot be written into, so Enter opens the row.
+    s.key(Key::Right);
+    s.key(Key::Enter);
+    assert_eq!(s.state.events, [GridEvent::Opened(1)]);
+    s.write("x");
+    assert_eq!(s.state.rows[1][1], "1");
+}
+
+#[test]
+fn cells_are_written_into() {
+    let mut s = sheet(5, true);
+    // Typing replaces the text, and Enter keeps it.
+    s.click(first(1));
+    s.write("A");
+    s.write("da");
+    s.key(Key::Enter);
+    assert_eq!(s.state.rows[1][0], "Ada");
+    // The keys work on the grid again.
+    s.key(Key::Down);
+    assert_eq!(s.state.at, cell(2, 0));
+
+    // Enter goes on with the text, and Escape forgets what was written.
+    s.key(Key::Enter);
+    s.write("!");
+    s.key(Key::Enter);
+    assert_eq!(s.state.rows[2][0], "Row 2!");
+    s.key(Key::Enter);
+    s.write("?");
+    s.key(Key::Escape);
+    assert_eq!(s.state.rows[2][0], "Row 2!");
+
+    // A double click starts too, and a click elsewhere keeps the text.
+    s.double_click(first(3));
+    s.write("+");
+    s.click(first(0));
+    assert_eq!(s.state.rows[3][0], "Row 3+");
+    assert_eq!(s.state.at, cell(0, 0));
+
+    s.key(Key::Delete);
+    assert_eq!(s.state.rows[0][0], "");
+    s.rests();
+}
+
+#[test]
+fn a_title_sorts_also_while_a_cell_is_written_into() {
+    let mut s = sheet(5, true);
+    let title = s.rect("Number").center();
+    s.click(title);
+    s.click(title);
+    let down = |descending| GridEvent::Sorted(Sort { column: 1, descending });
+    assert_eq!(s.state.events, [down(false), down(true)]);
+    assert_eq!(s.find("Number").and_then(|n| n.value.as_deref()), Some("descending"));
+
+    s.state.events.clear();
+    s.click(first(1));
+    s.write("Ada");
+    s.click(title);
+    let edited = GridEvent::Edited(GridCell { row: 1, column: 0 }, "Ada".into());
+    assert_eq!(s.state.events, [edited, down(false)]);
+}
+
+#[test]
+fn columns_change_their_width_and_get_it_back() {
+    let mut s = sheet(5, false);
+    let edge = vec2(200.0, 16.0);
+    s.drag(edge, edge + vec2(80.0, 0.0));
+    assert_eq!(s.rect("Name").max.x, 280.0);
+    s.drag(vec2(280.0, 16.0), vec2(-300.0, 16.0));
+    assert_eq!(s.rect("Name").max.x, 44.0, "it never vanishes");
+    s.double_click(vec2(44.0, 16.0));
+    assert_eq!(s.rect("Name").max.x, 200.0);
+    assert!(s.state.events.is_empty(), "the edge does not sort");
+}
+
+#[test]
+fn rows_are_copied_opened_and_chosen_by_screen_readers() {
+    let mut s = sheet(5, false);
+    s.double_click(first(2));
+    assert_eq!(s.state.events, [GridEvent::Opened(2)]);
+    s.frame([Event::Modifiers(Modifiers { command: true, ..Modifiers::default() })]);
+    s.frame([Event::Key(Key::Char('c'))]);
+    assert!(s.out.commands.contains(&Command::Copy("Row 2\t4".into())));
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    let id = s.find("Row 4, 16").expect("a row").id;
+    s.ctx.access_request(id, AccessRequest::Click);
+    s.idle(3);
+    assert_eq!(s.state.at.map(|c| c.row), Some(4));
+    assert_eq!(s.find("Row 4, 16").and_then(|n| n.selected), Some(true));
+}
+
+#[test]
+fn a_grid_survives_rows_that_vanish() {
+    let mut s = sheet(50, true);
+    s.click(first(8));
+    s.key(Key::Enter);
+    s.state.rows.truncate(3);
+    s.idle(5);
+    assert_eq!(s.state.at, None);
+    s.state.rows.clear();
+    s.key(Key::Down);
+    s.key(Key::Enter);
+    s.click(first(0));
+    assert_eq!(s.state.at, None);
+    s.rests();
+}
+
+// ---- Tree ----
+
+#[derive(Default)]
+struct Files {
+    selected: Option<&'static str>,
+    opened: Vec<&'static str>,
+}
+
+fn files(ui: &mut Ui, s: &mut Files) {
+    let opened = Tree::new("Files").show(ui, &mut s.selected, |t| {
+        t.branch("src", Icon::Folder, "src", |t| {
+            t.branch("apps", Icon::Folder, "apps", |t| t.leaf("music", Icon::Code, "music.rs"));
+            t.leaf("main", Icon::Code, "main.rs");
+        });
+        t.leaf("readme", Icon::Document, "README.md");
+    });
+    s.opened.extend(opened);
+}
+
+#[test]
+fn a_tree_opens_with_the_pointer() {
+    let mut s = Sim::new(Files::default(), files);
+    assert!(s.find("main.rs").is_none());
+    // One click only selects, except on the arrow.
+    s.click_on("src");
+    assert_eq!(s.state.selected, Some("src"));
+    assert!(s.find("main.rs").is_none());
+    let row = s.rect("src");
+    s.click(vec2(row.min.x + 16.0, row.center().y));
+    s.double_click(s.rect("apps").center());
+    assert!(s.find("music.rs").is_some());
+    s.double_click(s.rect("music.rs").center());
+    assert_eq!(s.state.opened, ["music"]);
+    // What is in it is still open when it opens again.
+    s.click(vec2(row.min.x + 16.0, row.center().y));
+    assert!(s.find("apps").is_none());
+    s.click(vec2(row.min.x + 16.0, row.center().y));
+    assert!(s.find("music.rs").is_some());
+    s.rests();
+}
+
+#[test]
+fn a_tree_opens_with_the_keys() {
+    let mut s = Sim::new(Files::default(), files);
+    s.click_on("src");
+    for (key, at) in [
+        (Key::Right, "src"),
+        (Key::Right, "apps"),
+        (Key::Right, "apps"),
+        (Key::Down, "music"),
+        (Key::Left, "apps"),
+        (Key::Left, "apps"),
+        (Key::Left, "src"),
+        (Key::End, "readme"),
+        (Key::Up, "main"),
+    ] {
+        s.key(key);
+        assert_eq!(s.state.selected, Some(at), "{key:?}");
+    }
+    assert!(s.find("music.rs").is_none(), "it was closed");
+    s.key(Key::Enter);
+    assert_eq!(s.state.opened, ["main"]);
+}
+
+// ---- Choices ----
+
+struct Form {
+    city: usize,
+    text: String,
+    cities: Vec<String>,
+}
+
+fn form(ui: &mut Ui, s: &mut Form) {
+    ComboBox::new("City", &mut s.city, &s.cities).show(ui);
+    ui.add(Autocomplete::new("Town", &mut s.text, &s.cities));
+}
+
+fn cities() -> Sim<Form> {
+    let mut cities: Vec<String> = (0..500).map(|i| format!("Town {i}")).collect();
+    cities.extend(["Bangkok".into(), "เชียงใหม่".into()]);
+    Sim::new(Form { city: 0, text: String::new(), cities }, form)
+}
+
+#[test]
+fn an_option_is_found_by_typing() {
+    let mut s = cities();
+    s.click_on("City");
+    s.write("เชียง");
+    s.key(Key::Enter);
+    assert_eq!(s.state.city, 501);
+    assert!(s.find("Bangkok").is_none(), "it closed");
+
+    // It opens at what is chosen, and Escape changes nothing.
+    s.click_on("City");
+    assert!(s.find("Bangkok").is_some());
+    s.key(Key::Up);
+    s.key(Key::Escape);
+    assert_eq!(s.state.city, 501);
+    s.click_on("City");
+    s.click_on("Bangkok");
+    assert_eq!(s.state.city, 500);
+
+    s.click_on("City");
+    s.write("nowhere");
+    s.key(Key::Enter);
+    assert_eq!(s.state.city, 500);
+    s.key(Key::Escape);
+}
+
+#[test]
+fn a_field_suggests_how_to_go_on() {
+    let mut s = cities();
+    s.click_on("Town");
+    assert!(s.find("Bangkok").is_none(), "nothing to go on from");
+    s.write("bang");
+    s.click_on("Bangkok");
+    assert_eq!(s.state.text, "Bangkok");
+    assert!(s.find("Bangkok").is_none_or(|n| n.layer.0 != alovira_core::Order::Popup));
+
+    // The field still has the focus, and takes any other text.
+    s.write(" old");
+    assert_eq!(s.state.text, "Bangkok old");
+    for _ in 0..20 {
+        s.frame([Event::Key(Key::Backspace)]);
+    }
+    s.write("town 49");
+    s.key(Key::Down);
+    s.key(Key::Enter);
+    assert_eq!(s.state.text, "Town 490");
+}
+
+// ---- Ranges ----
+
+struct Ranges {
+    days: (Date, Date),
+    price: (u32, u32),
+}
+
+fn ranges(ui: &mut Ui, s: &mut Ranges) {
+    DateRangePicker::new("Stay", &mut s.days).show(ui);
+    ui.add(RangeSlider::new("Price", &mut s.price, 0..=100).step(5).width(330.0));
+}
+
+fn march(d: u8) -> Date {
+    Date::new(2027, 3, d).expect("a day")
+}
+
+fn both() -> Sim<Ranges> {
+    Sim::new(Ranges { days: (march(8), march(12)), price: (20, 60) }, ranges)
+}
+
+#[test]
+fn two_clicks_pick_a_range_in_any_order() {
+    let mut s = both();
+    s.click_on("Stay");
+    let day = |s: &Sim<Ranges>, d: u8| {
+        let nodes = s.out.access.as_ref().expect("it is on");
+        let name = format!("{d} March 2027");
+        nodes.iter().find(|n| n.name.contains(&name)).expect("a day").rect.center()
+    };
+    let (late, early) = (day(&s, 24), day(&s, 17));
+    s.click(late);
+    assert_eq!(s.state.days, (march(8), march(12)), "one day is no range");
+    s.click(early);
+    assert_eq!(s.state.days, (march(17), march(24)));
+
+    s.click_on("Stay");
+    for key in [Key::Right, Key::Enter, Key::Down, Key::Enter] {
+        s.key(key);
+    }
+    assert_eq!(s.state.days, (march(18), march(25)));
+    // Half a range is forgotten.
+    s.click_on("Stay");
+    s.key(Key::Enter);
+    s.key(Key::Escape);
+    assert_eq!(s.state.days, (march(18), march(25)));
+    s.rests();
+}
+
+#[test]
+fn the_ends_of_a_range_never_pass_each_other() {
+    let mut s = both();
+    let y = s.rect("Price from").center();
+    s.drag(y, vec2(700.0, y.y));
+    assert_eq!(s.state.price, (60, 60));
+    // Both lie on each other now. Each side pulls its own.
+    s.drag(s.rect("Price to").center() + vec2(4.0, 0.0), vec2(700.0, y.y));
+    assert_eq!(s.state.price, (60, 100));
+    s.drag(s.rect("Price from").center(), vec2(-50.0, y.y));
+    assert_eq!(s.state.price, (0, 100));
+
+    let id = s.find("Price to").expect("a thumb").id;
+    s.ctx.access_request(id, AccessRequest::Decrement);
+    s.idle(3);
+    assert_eq!(s.state.price, (0, 95));
+    s.rests();
+}
+
+// ---- Dock ----
+
+struct Desk {
+    dock: Dock<char>,
+    text: String,
+    closed: Vec<char>,
+}
+
+fn desk(ui: &mut Ui, s: &mut Desk) {
+    ui.at(Id::new("desk"), rect(0.0, 0.0, 800.0, 600.0), |ui| {
+        let title = |t: &char| format!("Tab {t}").into();
+        let closed = DockArea::new("desk").closable().show(ui, &mut s.dock, title, |ui, t| {
+            if *t == 'b' {
+                ui.add(TextField::new("Text", &mut s.text));
+            } else {
+                ui.label(format!("Inside {t}"));
+            }
+        });
+        s.closed.extend(closed);
+    });
+}
+
+fn docked() -> Sim<Desk> {
+    let dock = Dock::beside(0.5, Dock::tabs(['a', 'b']), Dock::tabs(['c']));
+    Sim::new(Desk { dock, text: String::new(), closed: Vec::new() }, desk)
+}
+
+#[test]
+fn tabs_are_shown_and_closed() {
+    let mut s = docked();
+    assert!(s.find("Inside a").is_some() && s.find("Inside c").is_some());
+    s.click_on("Tab b");
+    assert!(s.find("Inside a").is_none());
+    s.click_on("Text");
+    s.write("kept");
+    s.click_on("Close Tab c");
+    assert_eq!(s.state.closed, ['c']);
+    assert_eq!(s.state.dock, Dock::Tabs { tabs: vec!['a', 'b'], active: 1 });
+    assert_eq!(s.state.text, "kept");
+    s.click_on("Close Tab b");
+    s.click_on("Close Tab a");
+    assert_eq!(s.state.dock, Dock::default());
+    s.rests();
+}
+
+#[test]
+fn a_tab_is_dragged_to_another_place() {
+    let mut s = docked();
+    let from = s.rect("Tab a").center();
+    // Near the lower edge of the right pane.
+    s.drag(from, vec2(600.0, 580.0));
+    let right = Dock::stacked(0.5, Dock::tabs(['c']), Dock::tabs(['a']));
+    assert_eq!(s.state.dock, Dock::beside(0.5, Dock::tabs(['b']), right.clone()));
+    // Into the middle of the left one.
+    s.drag(s.rect("Tab a").center(), vec2(200.0, 300.0));
+    let left = Dock::Tabs { tabs: vec!['b', 'a'], active: 1 };
+    assert_eq!(s.state.dock, Dock::beside(0.5, left, Dock::tabs(['c'])));
+    s.rests();
+}
+
+#[test]
+fn a_drag_that_ends_nowhere_changes_nothing() {
+    let mut s = docked();
+    let before = s.state.dock.clone();
+    let (a, c) = (s.rect("Tab a").center(), s.rect("Tab c").center());
+    s.pull(a, vec2(600.0, 580.0));
+    s.frame([Event::Key(Key::Escape)]);
+    s.frame([Event::PointerUp]);
+    s.idle(60);
+    assert_eq!(s.state.dock, before);
+    // The only tab of a pane cannot leave it for itself.
+    s.drag(c, vec2(790.0, 300.0));
+    assert_eq!(s.state.dock, before);
+    s.rests();
+}
+
+#[test]
+fn the_line_between_panes_is_pulled() {
+    let mut s = docked();
+    let part = |s: &Sim<Desk>| match s.state.dock {
+        Dock::Split { part, .. } => part * 792.0,
+        Dock::Tabs { .. } => panic!("it was divided"),
+    };
+    let line = s.rect("Divider").center();
+    s.drag(line, line + vec2(100.0, 0.0));
+    assert!((part(&s) - 496.0).abs() < 1.0, "{}", part(&s));
+    let line = s.rect("Divider").center();
+    s.drag(line, vec2(-200.0, 300.0));
+    assert!((part(&s) - 120.0).abs() < 1.0, "a pane keeps some space: {}", part(&s));
+    let id = s.find("Divider").expect("a line").id;
+    s.ctx.access_request(id, AccessRequest::Focus);
+    s.idle(3);
+    s.key(Key::Right);
+    assert!((part(&s) - 136.0).abs() < 1.0, "{}", part(&s));
+    s.rests();
+}

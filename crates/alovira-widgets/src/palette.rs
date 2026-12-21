@@ -51,7 +51,7 @@ impl<'a> PaletteItem<'a> {
     }
 }
 
-fn rank(word: &str, label: &str, more: &str) -> Option<usize> {
+pub(crate) fn rank(word: &str, label: &str, more: &str) -> Option<usize> {
     if label.starts_with(word) {
         return Some(0);
     }
