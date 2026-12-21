@@ -796,6 +796,45 @@ impl TextEngine {
         style: &TextStyle,
         width: Option<f32>,
     ) -> TextLayout {
+        if style.max_lines < 2 {
+            return self.shape_lines(text, parts, style, width);
+        }
+        // The shaper starts the last line that it may use with the space at which the text wraps.
+        // So it only shortens that line, and does not see what comes before it.
+        let all = self.shape_lines(text, parts, &style.max_lines(0), width);
+        // A line break at the end does not open another line, as with a limit of one.
+        let ends_open = text.ends_with('\n') && all.lines.len() > 1;
+        let lines = all.lines.len() - usize::from(ends_open);
+        if lines <= style.max_lines && !ends_open {
+            return all;
+        }
+        let whole = lines.min(style.max_lines) - usize::from(lines > style.max_lines);
+        let mut out = TextLayout::empty(text);
+        out.add_lines(&all, 0..whole, |i| i);
+        if lines > whole {
+            let start = all.lines[whole].start;
+            let rest = parts.iter().filter(|p| p.range.end > start);
+            let rest: Vec<Span> = rest
+                .map(|p| Span {
+                    range: p.range.start.max(start) - start..p.range.end - start,
+                    ..p.clone()
+                })
+                .collect();
+            let last = self.shape_lines(&text[start..], &rest, &style.max_lines(1), width);
+            out.add_lines(&last, 0..last.lines.len().min(1), |i| i + start);
+        }
+        let size = if style.size.is_finite() { style.size.clamp(0.5, 2000.0) } else { 14.0 };
+        out.decorate(parts, size);
+        out
+    }
+
+    fn shape_lines(
+        &mut self,
+        text: &str,
+        parts: &[Span],
+        style: &TextStyle,
+        width: Option<f32>,
+    ) -> TextLayout {
         // The shaper does not accept a size of zero.
         let size = if style.size.is_finite() { style.size.clamp(0.5, 2000.0) } else { 14.0 };
         let metrics = self.metrics(size, style);
@@ -946,6 +985,45 @@ mod tests {
         assert_eq!(t.layout("a\n\n", &BODY, None).lines.len(), 3);
         assert_eq!(t.layout("", &BODY, None).lines.len(), 1);
         assert_eq!(t.layout("a\r\nb", &BODY, None).lines[1].start, 3);
+    }
+
+    #[test]
+    fn limited_lines_look_like_all_lines() {
+        let mut t = TextEngine::new();
+        let english = "Google Chrome slows your computer down and it goes on";
+        let thai = "Google Chrome ยังเปิดอยู่ อาจกำลังถามเรื่องบันทึกงาน หรือย่อไปอยู่ข้างนาฬิกา";
+        let bold = Mark { weight: Some(Weight::Bold), underline: true, ..Mark::default() };
+        let marks = [Span { range: 7..english.len(), mark: bold }];
+        let texts: [(&str, &[Span]); 4] = [
+            (english, &[]),
+            (english, &marks),
+            (thai, &[]),
+            ("one two\nthree four five\nsix", &[]),
+        ];
+        for (text, marks) in texts {
+            for width in (60..400).step_by(7).map(|w| w as f32) {
+                let all = t.layout_marked(text, marks, &BODY, Some(width));
+                for max in 2..5 {
+                    let l = t.layout_marked(text, marks, &BODY.max_lines(max), Some(width));
+                    let at = format!("{text:?}, {width} wide, {max} lines");
+                    assert_eq!(l.lines.len(), all.lines.len().min(max), "{at}");
+                    assert!(l.size.x <= width + 0.5, "{at}: {:?}", l.size);
+                    // All but the last one, which may be shortened.
+                    let same = if all.lines.len() <= max { max } else { max - 1 };
+                    for (a, b) in all.lines.iter().zip(&l.lines).take(same) {
+                        assert_eq!((a.start, a.end, a.rect), (b.start, b.end, b.rect), "{at}");
+                        assert_eq!(all.glyphs[a.glyphs.clone()], l.glyphs[b.glyphs.clone()]);
+                    }
+                    let last = l.lines.last().unwrap();
+                    assert!(!text[last.start..].starts_with(' '), "{at}: starts with a space");
+                    assert_eq!(last.start, all.lines[l.lines.len() - 1].start, "{at}");
+                }
+            }
+        }
+        // A line break at the end does not count.
+        assert_eq!(t.layout("one\ntwo\n", &BODY.max_lines(2), None).lines.len(), 2);
+        assert_eq!(t.layout("one\ntwo\n", &BODY.max_lines(3), None).lines.len(), 2);
+        assert_eq!(t.layout("", &BODY.max_lines(3), Some(50.0)).lines.len(), 1);
     }
 
     #[test]
