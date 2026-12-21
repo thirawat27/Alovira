@@ -18,15 +18,21 @@
 
 Alovira is a library you add to a Rust project. It draws everything on the graphics card. Its
 glass refracts, blurs and tints what lies behind it, live, at the frame rate of your screen. You
-describe the window in one function, and Alovira takes care of layout, motion, text, dialogs,
-dragging and screen readers.
+describe the window in one function, and Alovira takes care of layout, motion, text, tables, forms,
+dialogs, dragging, touch and screen readers.
 
 - **Real glass.** Refraction, color fringes, blur, light on the rim, and a shadow that follows
   the backdrop. Small glass turns light or dark with what is behind it.
 - **Other materials too.** Paper, rubber, acrylic, hologram foil, ceramic and fabric, for every
   widget, in light and dark.
+- **Made for work.** Tables for any number of rows with cells to write into, trees, charts,
+  calendars, fields that suggest words, and panes that are arranged by dragging their tabs.
+- **Text with styles.** A field with bold, italic and code, and pages made with Markdown.
 - **It floats.** Windows inside of the window that resize and snap, and small pieces that float
   on the desktop.
+- **At home on the desktop.** Several windows, and if you ask for them, the file dialogs, tray icon
+  and messages of the system.
+- **Touch.** A finger scrolls, throws, drags and opens menus.
 - **Fits into your game.** Draw it inside of a program that has its own wgpu, and its glass
   bends the picture of that program.
 - **Springs everywhere.** Every motion can be interrupted and keeps its speed.
