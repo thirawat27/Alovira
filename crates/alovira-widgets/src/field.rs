@@ -1,5 +1,6 @@
 //! Text fields.
 
+use std::borrow::Cow;
 use std::ops::Range;
 use std::sync::Arc;
 use std::time::Duration;
@@ -7,22 +8,61 @@ use std::time::Duration;
 use alovira_core::access::{AccessNode, AccessRequest, Role};
 use alovira_core::input::{Event, Key};
 use alovira_core::{
-    Color, Corners, Cursor, Icon, Id, Motion, Rect, Response, Sense, Surface, TextLayout,
-    TextStyle, Ui, Vec2, Widget, rect, vec2,
+    Color, Corners, Cursor, Icon, Id, Mark, Motion, Rect, Response, Sense, Span, Surface,
+    TextLayout, TextStyle, Ui, Vec2, Widget, rect, vec2,
 };
 
 use crate::editor::{Editor, Step};
+use crate::rich::written;
+use crate::styled::StyledText;
 use crate::util::{Text, fade, glass};
 
 const BULLET: char = '\u{2022}';
+/// Height of the row with the styles, in points.
+const TOOLS: f32 = 36.0;
 /// Seconds the caret is visible, and of one blink.
 const BLINK: (f64, f64) = (0.56, 1.06);
+
+/// A button above a text with styles.
+struct Tool {
+    name: &'static str,
+    sign: &'static str,
+    mark: Mark,
+}
+
+const ALL_TOOLS: [Tool; 5] = [
+    Tool { name: "Bold", sign: "B", mark: Mark::BOLD },
+    Tool { name: "Italic", sign: "I", mark: Mark::ITALIC },
+    Tool { name: "Underline", sign: "U", mark: Mark::UNDERLINE },
+    Tool { name: "Strikethrough", sign: "S", mark: Mark::STRIKE },
+    Tool { name: "Code", sign: "</>", mark: Mark::MONOSPACE },
+];
+
+/// Lays out text with marks.
+fn lay_out_marked(
+    ui: &mut Ui,
+    text: &str,
+    marks: &[Span],
+    style: &TextStyle,
+    wrap: Option<f32>,
+) -> Arc<TextLayout> {
+    if marks.is_empty() {
+        return ui.layout_text(text, style, wrap);
+    }
+    let surface = ui.surface;
+    let dressed = |s: &Span| Span::new(s.range.clone(), written(s.mark, surface));
+    let marks: Vec<Span> = marks.iter().map(dressed).collect();
+    ui.layout_marked(text, &marks, style, wrap)
+}
 
 /// A field to type text into.
 #[must_use = "a text field only appears with `ui.add`"]
 pub struct TextField<'a> {
     hint: Text<'a>,
     text: &'a mut String,
+    /// How parts of the text look, when the user can change that.
+    marks: Option<&'a mut Vec<Span>>,
+    tools: bool,
     icon: Option<Icon>,
     password: bool,
     search: bool,
@@ -38,6 +78,8 @@ struct State {
     active: f64,
     /// The finger that is on the field tapped it just before.
     tapped: bool,
+    /// What was copied here last with its marks, which the clipboard does not keep.
+    copied: (String, Vec<Span>),
 }
 
 impl State {
@@ -61,12 +103,40 @@ impl<'a> TextField<'a> {
         Self {
             hint: hint.into(),
             text,
+            marks: None,
+            tools: false,
             icon: None,
             password: false,
             search: false,
             rows: 1,
             width: None,
         }
+    }
+
+    /// A field in which the user can make parts of the text bold and so on: with the row of
+    /// buttons above the text, which is there with more than one of [`TextField::rows`], and with
+    /// the usual shortcuts.
+    ///
+    /// ```
+    /// use alovira_core::Ui;
+    /// use alovira_widgets::{RichText, StyledText, TextField};
+    ///
+    /// fn page(ui: &mut Ui, note: &mut StyledText) {
+    ///     ui.add(TextField::styled("Note", note).rows(6));
+    ///     // The same without a field.
+    ///     ui.add(RichText::from(&*note));
+    /// }
+    /// ```
+    pub fn styled(hint: impl Into<Text<'a>>, text: &'a mut StyledText) -> Self {
+        let mut new = Self::new(hint, &mut text.text);
+        (new.marks, new.tools) = (Some(&mut text.marks), true);
+        new
+    }
+
+    /// Leaves out the buttons of [`TextField::styled`]. The shortcuts stay.
+    pub fn without_tools(mut self) -> Self {
+        self.tools = false;
+        self
     }
 
     /// Puts an icon at the start.
@@ -142,7 +212,7 @@ impl<'a> TextField<'a> {
                 Key::Down if !many => e.go(self.text.len(), m.shift),
                 Key::Up | Key::Down => {
                     let style = ui.ctx.theme.body();
-                    let layout = ui.layout_text(self.text, &style, wrap);
+                    let layout = lay_out_marked(ui, self.text, &e.marks, &style, wrap);
                     let (row, x) = (layout.line_of(e.caret), layout.caret(e.caret).min.x);
                     let to = match key {
                         Key::Up if row == 0 => 0,
@@ -168,11 +238,16 @@ impl<'a> TextField<'a> {
                     'z' => _ = e.travel(self.text, m.shift),
                     'y' if !cfg!(target_os = "macos") => _ = e.travel(self.text, true),
                     'c' | 'x' if !self.password && !chosen.is_empty() => {
-                        ui.ctx.copy_text(&self.text[chosen]);
+                        let copy = &self.text[chosen.clone()];
+                        ui.ctx.copy_text(copy);
+                        s.copied = (copy.into(), e.marks_in(&chosen));
                         if c == 'x' {
                             e.insert(self.text, "", time);
                         }
                     }
+                    'b' if self.marks.is_some() => e.toggle_mark(self.text, Mark::BOLD),
+                    'i' if self.marks.is_some() => e.toggle_mark(self.text, Mark::ITALIC),
+                    'u' if self.marks.is_some() => e.toggle_mark(self.text, Mark::UNDERLINE),
                     // Not for a text field, maybe a shortcut of the program.
                     _ => ui.ctx.input.apply(&Event::Key(key), time),
                 },
@@ -207,6 +282,7 @@ impl<'a> TextField<'a> {
 
     fn replace_all(&mut self, s: &mut State, new: &str, time: f64) {
         let all = 0..self.text.len();
+        s.editor.type_plain();
         s.editor.replace(self.text, all, new, time);
     }
 
@@ -225,13 +301,23 @@ impl<'a> TextField<'a> {
             s.active = time;
         }
         let pasted = ui.ctx.input.paste.take().unwrap_or_default();
-        let typed: String = std::mem::take(&mut ui.ctx.input.text)
+        let typed = std::mem::take(&mut ui.ctx.input.text);
+        // The clipboard may have something else by now, and typing the same is no paste.
+        let own = self.marks.is_some() && typed.is_empty() && !pasted.is_empty();
+        let typed: String = typed
             .chars()
             .chain(pasted.replace("\r\n", "\n").chars())
             .filter(|c| !c.is_control() || (many && *c == '\n'))
             .collect();
         if !typed.is_empty() {
-            s.editor.insert(self.text, &typed, time);
+            if own && typed == s.copied.0 {
+                let at = s.editor.selection().start;
+                s.editor.type_plain();
+                s.editor.insert(self.text, &typed, time);
+                s.editor.restyle(self.text, at, &s.copied.1);
+            } else {
+                s.editor.insert(self.text, &typed, time);
+            }
             s.active = time;
         }
     }
@@ -239,7 +325,7 @@ impl<'a> TextField<'a> {
     /// Puts the caret where the pointer is, or selects up to there.
     fn point(&self, ui: &mut Ui, s: &mut State, r: &Response, form: &Form) {
         let time = ui.ctx.time();
-        let layout = ui.layout_text(&self.shown(), &form.style, form.wrap);
+        let layout = lay_out_marked(ui, &self.shown(), &s.editor.marks, &form.style, form.wrap);
         let pointer = r.pointer.unwrap_or(form.inner.min);
         let at = self.to_text(layout.index_at(pointer - form.inner.min + s.scroll));
         if r.double_clicked && !self.password {
@@ -261,11 +347,15 @@ impl<'a> TextField<'a> {
         let mut shown = self.shown();
         let chosen = s.editor.selection();
         let mut composed = 0..0;
+        let mut marks = Cow::Borrowed(&s.editor.marks);
         let caret = if composition.is_empty() {
             self.to_shown(s.editor.caret)
         } else {
             shown.replace_range(chosen.clone(), composition);
             composed = chosen.start..chosen.start + composition.len();
+            if !marks.is_empty() {
+                marks = Cow::Owned(s.editor.marks_with(&shown, &chosen, composition.len()));
+            }
             let at = ui.ctx.input.composition_caret.unwrap_or(composition.len());
             let mut at = at.min(composition.len());
             while !composition.is_char_boundary(at) {
@@ -277,7 +367,7 @@ impl<'a> TextField<'a> {
             true => self.to_shown(chosen.start)..self.to_shown(chosen.end),
             false => 0..0,
         };
-        let layout = ui.layout_text(&shown, &form.style, form.wrap);
+        let layout = lay_out_marked(ui, &shown, &marks, &form.style, form.wrap);
         Content { caret: layout.caret(caret), layout, chosen, composed }
     }
 
@@ -311,6 +401,74 @@ impl<'a> TextField<'a> {
             painter.icon(disc.center(), 12.0, Icon::Close, ink);
         }
         surface
+    }
+
+    /// The buttons above the text, each with its place.
+    fn tools(area: Rect) -> impl Iterator<Item = (Rect, &'static Tool)> {
+        let size = vec2(30.0, 26.0);
+        let place = move |i: usize| {
+            let left = area.min.x + 9.0 + i as f32 * (size.x + 3.0);
+            Rect::from_min_size(vec2(left, area.min.y + 0.5 * (TOOLS - size.y)), size)
+        };
+        // A narrow field has room for the first ones only.
+        let fits = move |r: &Rect| r.max.x <= area.max.x - 9.0;
+        ALL_TOOLS
+            .iter()
+            .enumerate()
+            .map(move |(i, t)| (place(i), t))
+            .take_while(move |t| fits(&t.0))
+    }
+
+    /// Lets the user press the buttons above the text. Returns the one the pointer is on.
+    fn use_tools(&self, ui: &mut Ui, s: &mut State, field: &mut Response) -> Option<&'static str> {
+        let mut hovered = None;
+        for (place, tool) in Self::tools(field.rect) {
+            let id = field.id.with(tool.name);
+            let r = ui.interact(id, place, Sense::Click);
+            ui.focusable(&r);
+            if r.hovered {
+                hovered = Some(tool.name);
+                ui.ctx.set_cursor(Cursor::Arrow);
+            }
+            let on = s.editor.has_mark(self.text, tool.mark);
+            ui.describe(|| AccessNode::new(id, Role::Button, place, tool.name).selected(on));
+            if r.clicked {
+                s.editor.toggle_mark(self.text, tool.mark);
+                s.active = ui.ctx.time();
+            }
+            // The user goes on writing.
+            if r.pressed || r.clicked {
+                ui.ctx.set_focus(Some(field.id));
+                field.focused = true;
+            }
+        }
+        hovered
+    }
+
+    fn draw_tools(
+        &self,
+        ui: &mut Ui,
+        e: &Editor,
+        field: &Response,
+        hovered: Option<&str>,
+        surface: Surface,
+    ) {
+        let (id, area) = (field.id, field.rect);
+        for (place, tool) in Self::tools(area) {
+            let on = e.has_mark(self.text, tool.mark);
+            if on || hovered == Some(tool.name) {
+                let fill = if on { surface.strong_fill() } else { surface.fill() };
+                ui.painter().fill(place, Corners::Round(8.0), fill);
+            }
+            let style = ui.ctx.theme.body();
+            let all = [Span::new(0..tool.sign.len(), tool.mark)];
+            let sign = ui.layout_marked(tool.sign, &all, &style, None);
+            let ink = if on { surface.text() } else { surface.secondary() };
+            ui.painter().text_centered(place, &sign, ink, 1.0);
+            ui.focus_ring(id.with(tool.name), place, Corners::Round(8.0));
+        }
+        let line = rect(area.min.x + 1.0, area.min.y + TOOLS, area.width() - 2.0, 1.0);
+        ui.painter().fill(line, Corners::Sharp, surface.separator());
     }
 
     /// Draws the hint or the text, with the selection and what the input method composes.
@@ -386,7 +544,9 @@ impl Widget for TextField<'_> {
         let many = self.rows > 1;
         let style = ui.ctx.theme.body();
         let row = (1.28 * style.size).ceil();
-        let height = if many { row * self.rows as f32 + 22.0 } else { ui.ctx.theme.control_height };
+        let tools = if self.tools && many { TOOLS } else { 0.0 };
+        let height =
+            if many { row * self.rows as f32 + 22.0 + tools } else { ui.ctx.theme.control_height };
         let width = self.width.unwrap_or(ui.available_width().clamp(80.0, 420.0));
         let sense = ui.ctx.drag_sense();
         let mut r = ui.allocate_response(id, vec2(width, height), sense);
@@ -394,7 +554,7 @@ impl Widget for TextField<'_> {
         let area = r.rect;
         let before = self.text.clone();
         let mut s: State = ui.ctx.take(id).unwrap_or_default();
-        s.editor.sync(self.text);
+        s.editor.sync(self.text, self.marks.as_deref().map_or(&[], |m| m));
 
         // A finger that lands may be about to scroll, so it counts when it is lifted.
         let finger = ui.ctx.has_finger();
@@ -410,12 +570,13 @@ impl Widget for TextField<'_> {
             ui.ctx.set_cursor(Cursor::Text);
         }
         let clear = self.clear_button(ui, &mut s, &mut r).is_some();
+        let tool = if tools > 0.0 { self.use_tools(ui, &mut s, &mut r) } else { None };
 
         let left = if self.icon.is_some() { 36.0 } else { 14.0 };
         let right = if clear && !self.text.is_empty() { 34.0 } else { 14.0 };
         let top = if many { 11.0 } else { ((height - row) * 0.5).max(0.0) };
         let inner = Rect::from_min_max(
-            area.min + vec2(left, top),
+            area.min + vec2(left, top + tools),
             vec2((area.max.x - right).max(area.min.x + left), area.max.y - top),
         );
         let form = Form {
@@ -423,7 +584,7 @@ impl Widget for TextField<'_> {
             corners: if many { Corners::Smooth(16.0) } else { Corners::Capsule },
             inner,
             wrap: many.then(|| inner.width().max(10.0)),
-            icon_y: if many { area.min.y + 11.0 + row * 0.5 } else { area.center().y },
+            icon_y: if many { inner.min.y + row * 0.5 } else { area.center().y },
         };
 
         let composition = if r.focused && !self.password {
@@ -453,13 +614,20 @@ impl Widget for TextField<'_> {
         let f = ui.ctx.animate(id.with("focus"), if focused { 1.0 } else { 0.0 }, Motion::SMOOTH);
         let f = f.clamp(0.0, 1.0);
         let surface = self.draw_frame(ui, &r, &form, f, clear && !self.text.is_empty());
+        if tools > 0.0 {
+            self.draw_tools(ui, &s.editor, &r, tool, surface);
+        }
         self.draw_text(ui, &content, &form, surface, origin, f);
         if focused {
             let since = ui.ctx.time() - s.active;
             draw_caret(ui, content.caret.translate(origin), inner, since, composing);
         }
 
-        r.changed = *self.text != before;
+        if let Some(marks) = &mut self.marks {
+            r.changed = **marks != s.editor.marks;
+            marks.clone_from(&s.editor.marks);
+        }
+        r.changed |= *self.text != before;
         ui.ctx.set(id, s);
         ui.describe(|| {
             AccessNode::new(id, self.role(), area, self.hint.clone()).value(self.shown())

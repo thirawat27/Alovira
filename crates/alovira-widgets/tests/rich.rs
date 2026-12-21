@@ -4,9 +4,10 @@ mod common;
 mod person;
 
 use alovira_core::access::Role;
-use alovira_core::input::Key;
-use alovira_core::{Id, Material, Order, Surface, Ui, vec2};
-use alovira_widgets::{Markdown, RichText, Widgets};
+use alovira_core::context::Command;
+use alovira_core::input::{Event, Key, Modifiers};
+use alovira_core::{Id, Mark, Material, Order, Span, Surface, Ui, vec2};
+use alovira_widgets::{Markdown, RichText, StyledText, TextField, Widgets};
 use common::Sim;
 
 const NOTES: &str = "# Title\n\nSee **the** [guide](page:1) or [the shop](page:2).\n\n- one\n\
@@ -128,4 +129,152 @@ fn more_contrast_reaches_every_layer() {
     sim.ctx.theme.increase_contrast = true;
     sim.idle(1);
     assert_eq!(sim.state, [true; 4]);
+}
+
+// ---- A field with styles ----
+
+#[derive(Default)]
+struct Note {
+    text: StyledText,
+    changes: usize,
+}
+
+fn write_note(ui: &mut Ui, n: &mut Note) {
+    n.changes += usize::from(ui.add(TextField::styled("Note", &mut n.text).rows(4)).changed);
+}
+
+fn note(text: StyledText) -> Sim<Note> {
+    let mut sim = Sim::new(Note { text, changes: 0 }, write_note);
+    sim.key(Key::Tab);
+    sim
+}
+
+impl Sim<Note> {
+    fn shortcut(&mut self, key: char) {
+        let command = Modifiers { command: true, ctrl: true, ..Modifiers::default() };
+        self.frame([Event::Modifiers(command), Event::Key(Key::Char(key))]);
+        self.frame([Event::Modifiers(Modifiers::default())]);
+    }
+
+    fn write(&mut self, text: &str) {
+        self.frame([Event::Text(text.into())]);
+        self.idle(2);
+    }
+
+    fn press(&mut self, name: &str) {
+        let at = self.rect(name).center();
+        self.click(at);
+    }
+
+    fn is_on(&self, name: &str) -> bool {
+        self.find(name).expect("a button").selected == Some(true)
+    }
+
+    fn marks(&self) -> Vec<(usize, usize, Mark)> {
+        let parts = self.state.text.spans().iter();
+        parts.map(|s| (s.range.start, s.range.end, s.mark)).collect()
+    }
+}
+
+#[test]
+fn styles_are_chosen_with_buttons_while_writing() {
+    let mut sim = note(StyledText::default());
+    sim.write("a ");
+    sim.press("Bold");
+    assert!(sim.is_on("Bold"));
+    // The field kept the focus.
+    sim.write("ที่นี่");
+    sim.press("Bold");
+    sim.write(" b");
+    assert_eq!(sim.state.text.text(), "a ที่นี่ b");
+    assert_eq!(sim.marks(), [(2, 2 + "ที่นี่".len(), Mark::BOLD)]);
+    assert!(!sim.is_on("Bold"));
+}
+
+#[test]
+fn a_selection_is_marked_and_undone() {
+    let mut sim = note(StyledText::new("one two"));
+    sim.shortcut('a');
+    let before = sim.state.changes;
+    sim.shortcut('b');
+    sim.press("Italic");
+    assert_eq!(sim.marks(), [(0, 7, Mark::BOLD.and(Mark::ITALIC))]);
+    assert_eq!(sim.state.changes, before + 2, "a mark is a change");
+    sim.shortcut('b');
+    assert_eq!(sim.marks(), [(0, 7, Mark::ITALIC)]);
+    sim.shortcut('z');
+    sim.shortcut('z');
+    assert_eq!(sim.marks(), [(0, 7, Mark::BOLD)]);
+    sim.shortcut('z');
+    assert!(sim.marks().is_empty());
+    assert_eq!(sim.state.text.text(), "one two");
+}
+
+#[test]
+fn marks_are_copied_within_the_field() {
+    let mut sim = note(StyledText::with_spans("ab", &[Span::new(1..2, Mark::BOLD)]));
+    sim.shortcut('a');
+    let command = Modifiers { command: true, ..Modifiers::default() };
+    sim.frame([Event::Modifiers(command), Event::Key(Key::Char('c'))]);
+    assert!(sim.out.commands.contains(&Command::Copy("ab".into())));
+    sim.frame([Event::Modifiers(Modifiers::default())]);
+    sim.key(Key::End);
+    sim.frame([Event::Paste("ab".into())]);
+    assert_eq!(sim.marks(), [(1, 2, Mark::BOLD), (3, 4, Mark::BOLD)]);
+    // What comes from elsewhere looks like the letter before it.
+    sim.frame([Event::Paste("xyz".into())]);
+    assert_eq!(sim.marks(), [(1, 2, Mark::BOLD), (3, 7, Mark::BOLD)]);
+    assert_eq!(sim.state.text.text(), "ababxyz");
+}
+
+#[test]
+fn the_program_and_the_input_method_change_marked_text() {
+    let mut sim = note(StyledText::with_spans("bold", &[Span::new(0..4, Mark::BOLD)]));
+    sim.key(Key::End);
+    sim.frame([Event::Compose("日本".into(), None)]);
+    assert_eq!(sim.state.text.text(), "bold", "not before it is done");
+    sim.frame([Event::Compose(String::new(), None), Event::Text("日本".into())]);
+    assert_eq!(sim.marks(), [(0, 10, Mark::BOLD)]);
+    // Shorter than the marks were.
+    sim.state.text = StyledText::new("x");
+    sim.idle(3);
+    sim.write("y");
+    assert!(sim.marks().is_empty());
+    assert_eq!(sim.state.text.text(), "xy");
+}
+
+#[test]
+fn a_plain_field_has_no_styles() {
+    let mut sim = Sim::new(String::from("plain"), |ui: &mut Ui, s: &mut String| {
+        ui.add(TextField::new("Plain", s).rows(3));
+    });
+    sim.key(Key::Tab);
+    let command = Modifiers { command: true, ..Modifiers::default() };
+    sim.frame([Event::Modifiers(command), Event::Key(Key::Char('b'))]);
+    assert!(sim.find("Bold").is_none());
+    assert_eq!(sim.state, "plain");
+}
+
+#[test]
+fn buttons_stay_inside_a_narrow_field() {
+    let mut sim = Sim::new(StyledText::default(), |ui: &mut Ui, s: &mut StyledText| {
+        ui.add(TextField::styled("Note", s).rows(3).width(120.0));
+    });
+    sim.idle(2);
+    let field = sim.rect("Note");
+    assert!(sim.rect("Bold").max.x < field.max.x && sim.rect("Italic").max.x < field.max.x);
+    assert!(sim.find("Code").is_none());
+}
+
+#[test]
+fn typing_what_was_copied_is_no_paste() {
+    let mut sim = note(StyledText::with_spans("a b", &[Span::new(0..1, Mark::BOLD)]));
+    let shift = Modifiers { shift: true, ..Modifiers::default() };
+    sim.key(Key::Home);
+    sim.frame([Event::Modifiers(shift), Event::Key(Key::Right)]);
+    sim.shortcut('c');
+    sim.key(Key::End);
+    sim.write("a");
+    assert_eq!(sim.state.text.text(), "a ba");
+    assert_eq!(sim.marks(), [(0, 1, Mark::BOLD)]);
 }

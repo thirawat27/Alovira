@@ -45,8 +45,8 @@ pub mod prelude {
         ComboBox, CommandPalette, DataGrid, Date, DatePicker, DateRangePicker, Dock, DockArea,
         DragValue, Gauge, GridCell, GridEvent, Island, Markdown, MenuButton, MenuItem, PaletteItem,
         Pane, Panel, Progress, RangeSlider, Rating, ResponseExt, RichText, Scroll, Segmented,
-        Setting, Slider, Sort, Split, Stage, Swipe, TabBar, TagField, TextField, Time, TimePicker,
-        TitleBar, Toggle, Tree, Wheel, Widgets, Window,
+        Setting, Slider, Sort, Split, Stage, StyledText, Swipe, TabBar, TagField, TextField, Time,
+        TimePicker, TitleBar, Toggle, Tree, Wheel, Widgets, Window,
     };
 }
 

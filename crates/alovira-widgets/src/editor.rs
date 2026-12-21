@@ -2,7 +2,10 @@
 
 use std::ops::Range;
 
+use alovira_core::{Mark, Span};
 use unicode_segmentation::UnicodeSegmentation;
+
+use crate::styled;
 
 /// How far a key moves the caret.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -22,6 +25,7 @@ enum Edit {
 #[derive(Clone, Debug)]
 struct Snapshot {
     text: String,
+    marks: Vec<Span>,
     caret: usize,
     anchor: usize,
 }
@@ -32,6 +36,10 @@ pub(crate) struct Editor {
     pub caret: usize,
     /// Byte of the other end of the selection.
     pub anchor: usize,
+    /// How parts of the text look. Nothing for plain text.
+    pub marks: Vec<Span>,
+    /// How the next letter looks, when that was chosen without a selection.
+    typing: Option<Mark>,
     /// Text as this editor left it, to notice changes by the program.
     known: String,
     undo: Vec<Snapshot>,
@@ -50,15 +58,17 @@ impl Editor {
     /// Moves the caret. The selection grows when `extend` is set and is dropped otherwise.
     pub fn go(&mut self, to: usize, extend: bool) {
         self.caret = to;
+        self.typing = None;
         if !extend {
             self.anchor = to;
         }
     }
 
     /// Fits caret and history to a text that the program may have changed.
-    pub fn sync(&mut self, text: &str) {
-        if self.known != text {
+    pub fn sync(&mut self, text: &str, marks: &[Span]) {
+        if self.known != text || self.marks != marks {
             self.known = text.into();
+            self.marks = marks.into();
             self.undo.clear();
             self.redo.clear();
             self.last = None;
@@ -108,6 +118,79 @@ impl Editor {
         (self.anchor, self.caret) = (range.start, range.end);
     }
 
+    /// How the next letter will look: like the one before it, unless something else was chosen.
+    /// What replaces a selection looks like the beginning of that.
+    fn next_mark(&self, part: &Range<usize>) -> Mark {
+        self.typing.unwrap_or_else(|| match part.start {
+            _ if self.marks.is_empty() => Mark::PLAIN,
+            start if !part.is_empty() => styled::mark_at(&self.marks, start),
+            0 => Mark::PLAIN,
+            start => styled::mark_at(&self.marks, start - 1),
+        })
+    }
+
+    /// Whether the selection has a mark, or the next letter when nothing is selected.
+    pub fn has_mark(&self, text: &str, mark: Mark) -> bool {
+        let part = self.selection();
+        if part.is_empty() {
+            styled::has(self.next_mark(&part), mark)
+        } else {
+            styled::all_have(text, &self.marks, &part, mark)
+        }
+    }
+
+    /// Gives the selection a mark or takes it away. Without a selection that counts for what is
+    /// typed next.
+    pub fn toggle_mark(&mut self, text: &str, mark: Mark) {
+        let part = self.selection();
+        if part.is_empty() {
+            self.typing = Some(styled::toggled(self.next_mark(&part), mark));
+            return;
+        }
+        self.remember(text);
+        styled::toggle(text, &mut self.marks, part, mark);
+        self.last = None;
+    }
+
+    /// Gives a part of the text these marks, which belong to a copy of it.
+    pub fn restyle(&mut self, text: &str, at: usize, marks: &[Span]) {
+        let moved = marks.iter().map(|s| Span::new(s.range.start + at..s.range.end + at, s.mark));
+        let all: Vec<Span> = self.marks.drain(..).chain(moved).collect();
+        self.marks = Span::separate(text, &all);
+        self.marks.retain(|s| s.mark != Mark::PLAIN);
+        self.typing = None;
+    }
+
+    /// The marks of a part of the text, for a copy of it.
+    pub fn marks_in(&self, part: &Range<usize>) -> Vec<Span> {
+        let inside = |s: &Span| {
+            let (from, to) = (s.range.start.max(part.start), s.range.end.min(part.end));
+            (from < to).then(|| Span::new(from - part.start..to - part.start, s.mark))
+        };
+        self.marks.iter().filter_map(inside).collect()
+    }
+
+    /// Makes the next letters plain, whatever is around them.
+    pub fn type_plain(&mut self) {
+        self.typing = Some(Mark::PLAIN);
+    }
+
+    /// The marks of the text with something else in place of a part.
+    pub fn marks_with(&self, new: &str, part: &Range<usize>, len: usize) -> Vec<Span> {
+        let mut marks = self.marks.clone();
+        styled::replaced(new, &mut marks, part, len, self.next_mark(part));
+        marks
+    }
+
+    /// Keeps the text as it is, to come back to it.
+    fn remember(&mut self, text: &str) {
+        if self.undo.len() == Self::MOST_STEPS {
+            self.undo.remove(0);
+        }
+        self.undo.push(self.snapshot(text));
+        self.redo.clear();
+    }
+
     /// Replaces a part of the text.
     pub fn replace(&mut self, text: &mut String, part: Range<usize>, with: &str, time: f64) {
         if part.is_empty() && with.is_empty() {
@@ -126,14 +209,15 @@ impl Editor {
                 kind == edit && time - at < Self::PAUSE && caret == self.caret
             });
         if !merges {
-            if self.undo.len() == Self::MOST_STEPS {
-                self.undo.remove(0);
-            }
-            self.undo.push(self.snapshot(text));
+            self.remember(text);
         }
         self.redo.clear();
         let caret = part.start + with.len();
-        text.replace_range(part, with);
+        let mark = self.next_mark(&part);
+        text.replace_range(part.clone(), with);
+        if !self.marks.is_empty() || mark != Mark::PLAIN {
+            styled::replaced(text, &mut self.marks, &part, with.len(), mark);
+        }
         self.go(caret, false);
         self.known.clone_from(text);
         // A space ends the word, so undo takes back one word at a time.
@@ -160,7 +244,12 @@ impl Editor {
     }
 
     fn snapshot(&self, text: &str) -> Snapshot {
-        Snapshot { text: text.into(), caret: self.caret, anchor: self.anchor }
+        Snapshot {
+            text: text.into(),
+            marks: self.marks.clone(),
+            caret: self.caret,
+            anchor: self.anchor,
+        }
     }
 
     /// Takes back an edit, or repeats one that was taken back. Returns whether there was one.
@@ -174,6 +263,7 @@ impl Editor {
         let Some(s) = from.pop() else { return false };
         to.push(now);
         (self.caret, self.anchor) = (s.caret, s.anchor);
+        (self.marks, self.typing) = (s.marks, None);
         self.known.clone_from(&s.text);
         *text = s.text;
         self.last = None;
@@ -204,7 +294,7 @@ mod tests {
     fn replaces_the_selection() {
         let mut text = "hello world".to_owned();
         let mut e = Editor { caret: 5, ..at(0) };
-        e.sync(&text);
+        e.sync(&text, &[]);
         e.insert(&mut text, "bye", 0.0);
         assert_eq!((text.as_str(), e.caret), ("bye world", 3));
     }
@@ -212,17 +302,17 @@ mod tests {
     #[test]
     fn the_caret_stays_inside_and_between_letters() {
         let mut e = at(99);
-        e.sync("abc");
+        e.sync("abc", &[]);
         assert_eq!(e.caret, 3);
         e.caret = 2;
-        e.sync("aé");
+        e.sync("aé", &[]);
         assert_eq!(e.caret, 1);
     }
 
     #[test]
     fn typing_is_undone_in_runs() {
         let (mut text, mut e) = (String::new(), at(0));
-        e.sync("");
+        e.sync("", &[]);
         for (c, t) in [("a", 0.0), ("b", 0.1), ("c", 5.0)] {
             e.insert(&mut text, c, t);
         }
@@ -248,7 +338,7 @@ mod tests {
     #[test]
     fn the_history_has_an_end_and_starts_over() {
         let (mut text, mut e) = (String::new(), at(0));
-        e.sync("");
+        e.sync("", &[]);
         for i in 0..250 {
             e.insert(&mut text, "ab", i as f64);
         }
@@ -257,7 +347,39 @@ mod tests {
             steps += 1;
         }
         assert_eq!(steps, 200);
-        e.sync("from the program");
+        e.sync("from the program", &[]);
         assert!(!e.travel(&mut text, true), "the program replaced the text");
+    }
+
+    #[test]
+    fn typing_goes_on_in_the_same_style_until_another_is_chosen() {
+        let (mut text, mut e) = ("ab".to_owned(), at(2));
+        e.sync(&text, &[Span::new(0..2, Mark::BOLD)]);
+        e.sync(&text, &[Span::new(0..2, Mark::BOLD)]);
+        e.insert(&mut text, "c", 0.0);
+        assert_eq!(e.marks, [Span::new(0..3, Mark::BOLD)]);
+        e.toggle_mark(&text, Mark::BOLD);
+        assert!(!e.has_mark(&text, Mark::BOLD));
+        e.insert(&mut text, "d", 0.1);
+        e.insert(&mut text, "e", 0.2);
+        assert_eq!((text.as_str(), &e.marks[..]), ("abcde", &[Span::new(0..3, Mark::BOLD)][..]));
+        // Moving away forgets what was chosen.
+        e.toggle_mark(&text, Mark::ITALIC);
+        e.go(1, false);
+        assert!(e.has_mark(&text, Mark::BOLD) && !e.has_mark(&text, Mark::ITALIC));
+    }
+
+    #[test]
+    fn marks_are_undone_like_text() {
+        let (mut text, mut e) = ("one two".to_owned(), Editor { anchor: 0, ..at(3) });
+        e.sync(&text, &[]);
+        e.toggle_mark(&text, Mark::BOLD);
+        e.go(3, false);
+        e.delete(&mut text, false, Step::Word, 0.0);
+        assert_eq!((text.as_str(), e.marks.len()), (" two", 0));
+        assert!(e.travel(&mut text, false));
+        assert_eq!((text.as_str(), &e.marks[..]), ("one two", &[Span::new(0..3, Mark::BOLD)][..]));
+        assert!(e.travel(&mut text, false) && e.marks.is_empty());
+        assert!(e.travel(&mut text, true) && e.marks.len() == 1);
     }
 }

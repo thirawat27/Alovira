@@ -3,13 +3,17 @@
 use std::ops::Range;
 
 use alovira_core::access::{AccessNode, Role};
-use alovira_core::{Cursor, Mark, Response, Sense, Span, TextStyle, Ui, Widget};
+use alovira_core::{Cursor, Mark, Response, Sense, Span, Surface, TextStyle, Ui, Widget};
+
+use crate::styled::StyledText;
 
 /// What a part of a [`RichText`] is.
 #[derive(Clone, Debug, PartialEq)]
 enum Part {
     Marked(Mark),
     Code,
+    /// It was written in a field, and looks like there.
+    Written(Mark),
     /// An address, and how its text looks apart from being a link.
     Link(String, Mark),
 }
@@ -114,15 +118,14 @@ impl RichText {
         let spans = self.parts.iter().enumerate().map(|(i, (range, part))| {
             let mark = match part {
                 Part::Marked(m) => *m,
+                Part::Written(m) => written(*m, s),
                 Part::Code => {
                     Mark { background: Some(s.fill()), ..Mark::MONOSPACE }.and(Mark::scale(0.92))
                 }
                 Part::Link(_, m) => {
-                    Mark {
-                        color: Some(accent), // Not by the color alone, for those who cannot tell it apart.
-                        underline: m.underline || s.contrast || hovered == Some(i),
-                        ..*m
-                    }
+                    // Not by the color alone, for those who cannot tell it apart.
+                    let underline = m.underline || s.contrast || hovered == Some(i);
+                    Mark { color: Some(accent), underline, ..*m }
                 }
             };
             Span::new(range.clone(), mark)
@@ -171,6 +174,19 @@ impl RichText {
         let mut r = Response::idle(id, place);
         r.clicked = clicked.is_some();
         (r, clicked)
+    }
+}
+
+/// How a mark of a [`StyledText`] looks: code gets a color behind it.
+pub(crate) fn written(mark: Mark, surface: Surface) -> Mark {
+    if mark.monospace { Mark::background(surface.fill()).and(mark) } else { mark }
+}
+
+impl From<&StyledText> for RichText {
+    /// Shows what was written in a [`TextField::styled`](crate::TextField::styled).
+    fn from(t: &StyledText) -> Self {
+        let parts = t.spans().iter().map(|s| (s.range.clone(), Part::Written(s.mark))).collect();
+        Self { text: t.text().into(), parts, ..Self::default() }
     }
 }
 

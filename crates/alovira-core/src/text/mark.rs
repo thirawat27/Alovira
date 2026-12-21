@@ -118,6 +118,21 @@ impl Span {
     pub const fn new(range: Range<usize>, mark: Mark) -> Self {
         Self { range, mark }
     }
+
+    /// Divides a text into parts that look alike all the way, in order and without overlaps.
+    /// Spans may overlap, and the later one wins. They may also reach out of the text. Returns
+    /// nothing when no part differs.
+    ///
+    /// ```
+    /// use alovira_core::{Mark, Span};
+    ///
+    /// let spans = [Span::new(0..5, Mark::BOLD), Span::new(3..9, Mark::ITALIC)];
+    /// let parts = Span::separate("some text", &spans);
+    /// assert_eq!(parts[1], Span::new(3..5, Mark::BOLD.and(Mark::ITALIC)));
+    /// ```
+    pub fn separate(text: &str, spans: &[Self]) -> Vec<Self> {
+        parts(text, spans)
+    }
 }
 
 /// Divides a text into parts that look alike all the way. Spans may overlap and may reach out of
