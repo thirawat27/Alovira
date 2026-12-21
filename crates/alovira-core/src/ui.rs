@@ -302,7 +302,10 @@ impl<'a> Ui<'a> {
             Direction::Down => 0.0,
             Direction::Right => ((self.row_height - before.y) * 0.5).max(0.0),
         };
-        let area = Rect::from_min_max(self.cursor + vec2(offset, y), self.available().max);
+        // The contents may take all of the width, wherever the row starts. With only what is right
+        // of its start, something that adapts to its space would stay as small as it was at first.
+        let end = self.available().max + vec2(offset, 0.0);
+        let area = Rect::from_min_max(self.cursor + vec2(offset, y), end);
         let (inner, size) = self.nested(id, area, Direction::Right, before.y, f);
         self.remember(id, size);
         let (old_align, spacing) = (self.align, self.spacing);
@@ -658,6 +661,30 @@ mod tests {
         assert_eq!(got[2], rect(40.0, 30.0, 30.0, 40.0));
         assert_eq!(got[3], rect(0.0, 80.0, 50.0, 20.0));
         assert_eq!(got[4], rect(350.0, 110.0, 50.0, 20.0));
+    }
+
+    #[test]
+    fn rows_on_the_right_and_in_the_middle_leave_room_to_their_contents() {
+        for (align, left) in [(Align::Start, 60.0), (Align::Center, 130.0), (Align::End, 200.0)] {
+            let mut b = Bench::new();
+            let mut got = Vec::new();
+            for _ in 0..3 {
+                b.run(&[], |ui| {
+                    got.clear();
+                    ui.row(|ui| {
+                        boxed(ui, "title", 50.0, 20.0);
+                        ui.row_aligned(align, |ui| {
+                            let room = ui.available_width();
+                            got.push(boxed(ui, "as wide as it can be", room.min(150.0), 20.0).rect);
+                            let room = ui.available_width();
+                            got.push(boxed(ui, "the next", room.min(40.0), 20.0).rect);
+                        });
+                    });
+                });
+                assert_eq!(got[0], rect(left, 0.0, 150.0, 20.0), "{align:?}");
+                assert_eq!(got[1], rect(left + 160.0, 0.0, 40.0, 20.0), "{align:?}");
+            }
+        }
     }
 
     #[test]
