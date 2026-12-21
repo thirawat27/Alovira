@@ -538,6 +538,11 @@ impl<P: Program> Host<P> {
             (self.picture, self.reopen_at) = (None, Some(Instant::now()));
         }
         let Some(picture) = &mut self.picture else { return };
+        // Five times, which is what `.github/window.py` waits for.
+        #[cfg(alovira_lose_card)]
+        if self.ctx.frame() <= 100 && self.ctx.frame().is_multiple_of(20) {
+            picture.lose_card();
+        }
         picture.fit(size);
         picture.renderer.take_measurements(|id, m| _ = self.ctx.set_measurement(id, m));
         let window = open.window.clone();

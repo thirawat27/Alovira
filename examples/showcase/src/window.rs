@@ -1,10 +1,10 @@
-//! A window that minimizes itself, for `.github/window.py`, which watches it and brings it back.
+//! A window that uses itself, for `.github/window.py`, which watches it.
 
 use std::time::{Duration, Instant};
 
-use alovira::App;
-use alovira::context::Command;
+use alovira::context::{Command, Performance};
 use alovira::prelude::*;
+use alovira::{App, Context};
 
 /// Title that the window is found by.
 const TITLE: &str = "Alovira window check";
@@ -12,8 +12,15 @@ const TITLE: &str = "Alovira window check";
 const OPEN: Duration = Duration::from_secs(2);
 /// Without a frame for this long, the window was away.
 const AWAY: Duration = Duration::from_secs(1);
+/// Slow graphics cards are not ready with the first frames.
+const FRAMES: u64 = 10;
 
 struct Check {
+    /// How often the graphics card is still going to be lost.
+    losses: u32,
+    /// Whether to minimize the window.
+    minimizes: bool,
+    image: Option<ImageId>,
     /// When the window opened or came back.
     since: Instant,
     last: Instant,
@@ -22,6 +29,20 @@ struct Check {
 }
 
 impl Program for Check {
+    fn setup(&mut self, ctx: &mut Context) {
+        self.image = Some(ctx.new_image());
+        self.paint(ctx);
+    }
+
+    fn images_lost(&mut self, ctx: &mut Context) {
+        println!("card is back");
+        self.losses = self.losses.saturating_sub(1);
+        self.since = Instant::now();
+        // What is measured from now on comes from the new card.
+        ctx.performance = Performance::default();
+        self.paint(ctx);
+    }
+
     fn ui(&mut self, ui: &mut Ui) {
         let now = Instant::now();
         if self.minimized && !self.back && now - self.last > AWAY {
@@ -32,26 +53,46 @@ impl Program for Check {
         // Something always moves, so a window that can be seen never rests.
         ui.heading("Alovira");
         ui.progress((now - self.since).as_secs_f32() / OPEN.as_secs_f32());
+        if let Some(image) = self.image {
+            ui.image(image, vec2(64.0, 64.0), 8.0);
+        }
         ui.ctx.request_repaint();
 
-        // Slow graphics cards are not ready with the first frames.
-        if now - self.since < OPEN || ui.ctx.frame() < 10 {
+        if self.losses > 0 || now - self.since < OPEN || ui.ctx.frame() < FRAMES {
             return;
         }
-        if self.back {
+        let passes = ui.ctx.performance.passes;
+        if self.back || !self.minimizes {
+            println!("closes with {passes} passes");
             ui.ctx.command(Command::Close);
         } else if !self.minimized {
-            let p = ui.ctx.performance;
-            println!("minimizes after {} frames with {} passes", ui.ctx.frame(), p.passes);
+            println!("minimizes after {} frames with {passes} passes", ui.ctx.frame());
             self.minimized = true;
             ui.ctx.command(Command::Minimize);
         }
     }
 }
 
-pub fn run() -> Result<(), Box<dyn std::error::Error>> {
+impl Check {
+    fn paint(&self, ctx: &mut Context) {
+        if let Some(image) = self.image {
+            ctx.update_image(image, 1, 1, vec![15, 154, 108, 255]);
+        }
+    }
+}
+
+/// `losses` is how often the graphics card is lost.
+pub fn run(losses: u32, minimizes: bool) -> Result<(), Box<dyn std::error::Error>> {
     let now = Instant::now();
-    let check = Check { since: now, last: now, minimized: false, back: false };
+    let check = Check {
+        losses,
+        minimizes,
+        image: None,
+        since: now,
+        last: now,
+        minimized: false,
+        back: false,
+    };
     App::new(TITLE).size(600.0, 400.0).run_program(check)?;
     println!("closed");
     Ok(())

@@ -61,14 +61,29 @@ jobs:
       - if: runner.os == 'Linux'
         run: echo "RUST_TEST_THREADS=1" >> "$GITHUB_ENV"
       - run: cargo test --workspace --locked
-      # Opens a real window, minimizes it, brings it back and closes it.
+      # Opens a real window, minimizes it, brings it back and closes it. The second program also
+      # loses its graphics card some times.
       - run: cargo build -p showcase --locked
+      - run: cargo build -p showcase --locked --target-dir target/lose
+        env:
+          RUSTFLAGS: --cfg alovira_lose_card
       - if: runner.os == 'Linux'
-        run: xvfb-run -s "-screen 0 1280x800x24" sh -c "openbox & sleep 1; python3 .github/window.py target/debug/showcase"
+        run: |
+          cat > check.sh <<'END'
+          openbox & sleep 1
+          python3 .github/window.py target/debug/showcase
+          python3 .github/window.py target/lose/debug/showcase --lose-card
+          END
+          xvfb-run -s "-screen 0 1280x800x24" bash -e check.sh
       - if: runner.os == 'macOS'
-        run: python3 .github/window.py target/debug/showcase
+        run: |
+          python3 .github/window.py target/debug/showcase
+          python3 .github/window.py target/lose/debug/showcase --lose-card
       - if: runner.os == 'Windows'
-        run: python .github/window.py target/debug/showcase.exe
+        shell: bash
+        run: |
+          python .github/window.py target/debug/showcase.exe
+          python .github/window.py target/lose/debug/showcase.exe --lose-card
 
   oldest:
     name: Oldest supported Rust

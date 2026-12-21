@@ -39,7 +39,10 @@ fn main() {
             let size = if large { (3840, 2160, 2.0) } else { (1770, 1200, 1.5) };
             bench::run(file.as_ref(), size)
         }
-        Some("--window") => window::run(),
+        Some("--window") => {
+            let losses = args.next().and_then(|n| n.parse().ok()).unwrap_or(0);
+            window::run(losses, args.next().as_deref() != Some("stay"))
+        }
         Some(other) => {
             let known = "--float, --capture DIR, --film DIR, --bench FILE or --window";
             Err(format!("unknown option {other}; use {known}").into())

@@ -33,6 +33,8 @@ alovira-widgets = { path = "crates/alovira-widgets", version = "0.2.1" }
 [workspace.lints.rust]
 unsafe_code = "forbid"
 missing_docs = "warn"
+# Set by `.github/window.py --lose-card`.
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(alovira_lose_card)"] }
 
 [profile.dev]
 opt-level = 1

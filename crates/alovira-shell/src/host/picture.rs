@@ -72,6 +72,12 @@ impl Picture {
         });
     }
 
+    /// Takes the graphics card away, to test what happens then.
+    #[cfg(alovira_lose_card)]
+    pub fn lose_card(&self) {
+        self.gpu.device.destroy();
+    }
+
     /// Whether nothing can be drawn any more, until the graphics card is opened again.
     pub fn is_lost(&self) -> bool {
         /// A surface that is lost may come back with a new size or mode.

@@ -1,6 +1,11 @@
 """Checks a real window: it opens, rests while it is minimized, comes back and closes.
 
-window.py PROGRAM    PROGRAM is the built showcase. Linux needs `xdotool` and a window manager.
+window.py PROGRAM [--lose-card] [--stay]
+
+PROGRAM is the built showcase. Linux needs `xdotool` and a window manager.
+--lose-card  The graphics card is lost some times. PROGRAM has to be built for that, with
+             RUSTFLAGS="--cfg alovira_lose_card".
+--stay       The window is not minimized. Nobody can bring one back under Wayland.
 """
 
 import ctypes
@@ -15,6 +20,7 @@ TITLE = "Alovira window check"
 # Share of one processor that a minimized window may use. It should be close to nothing.
 MOST = 0.15
 WATCH = 3.0
+LOSSES = 5
 
 
 def processor_time(process):
@@ -56,8 +62,9 @@ def restore(process):
     subprocess.run(command, check=True, timeout=30)
 
 
-def check(program):
-    process = subprocess.Popen([program, "--window"], stdout=subprocess.PIPE, text=True)
+def check(program, losses, stay):
+    command = [program, "--window", str(losses), "stay" if stay else "minimize"]
+    process = subprocess.Popen(command, stdout=subprocess.PIPE, text=True)
     lines = queue.Queue()
 
     def read():
@@ -74,9 +81,12 @@ def check(program):
             raise RuntimeError(f"expected {start!r} and got {line!r}")
         return line
 
-    try:
-        if expect("minimizes").endswith(" 0 passes"):
+    def expect_drawn(start):
+        if expect(start).endswith(" 0 passes"):
             raise RuntimeError("nothing was drawn")
+
+    def rest_and_return():
+        expect_drawn("minimizes")
         # The animation of the system has to end first.
         time.sleep(1.5)
         before, begin = processor_time(process), time.monotonic()
@@ -87,6 +97,13 @@ def check(program):
             raise RuntimeError("a minimized window has to rest")
         restore(process)
         expect("back")
+
+    try:
+        for _ in range(losses):
+            expect("card is back")
+        if not stay:
+            rest_and_return()
+        expect_drawn("closes")
         expect("closed")
         code = process.wait(timeout=30)
         if code != 0:
@@ -96,9 +113,10 @@ def check(program):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2:
+    program, *flags = sys.argv[1:] or [""]
+    if not program or not {"--lose-card", "--stay"}.issuperset(flags):
         sys.exit(__doc__)
     try:
-        check(sys.argv[1])
+        check(program, LOSSES if "--lose-card" in flags else 0, "--stay" in flags)
     except (RuntimeError, OSError, subprocess.SubprocessError, queue.Empty) as e:
         sys.exit(f"failed: {e!r}")
