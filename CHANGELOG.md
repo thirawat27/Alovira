@@ -11,8 +11,9 @@ Added:
   with the keyboard.
 - `DataGrid::keys` tells rows apart, so that what is written into a cell goes to the right row when
   others are added, removed or sorted in the meantime.
-- `App::menu_bar` adds menus to the top of the screen of macOS, and `Context::menu_item_clicked` tells
-  when one of their items was chosen.
+- `App::menu_bar` adds menus with shortcuts: to the top of the screen on macOS, and as a bar at the top
+  of the window on Windows and Linux. `Context::menu_item_clicked` tells when one of their items was
+  chosen.
 
 Changed:
 

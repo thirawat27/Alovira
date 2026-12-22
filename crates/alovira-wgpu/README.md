@@ -42,6 +42,8 @@ fn paint(
 ```
 
 - `Renderer::prepare` tells whether the picture has changed. When it has not, skip `Renderer::draw`.
+- `Renderer::take_measurements` tells what lies below glass, for `Context::set_measurement`. Draw again when
+  `Renderer::needs_another_frame` says that the card was too busy to measure it.
 - `Renderer::see_through` is for windows and pictures that are transparent where nothing is drawn.
 - `Renderer::set_texture` shows a texture of your own, such as the scene of a game.
 - `Quality` says how much work glass may be, and `Stats` what a frame took.

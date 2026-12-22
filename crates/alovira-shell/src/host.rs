@@ -206,8 +206,9 @@ impl App {
         self
     }
 
-    /// Adds menus at the top of the screen of macOS, next to the one with the name of the program.
-    /// Other systems show nothing.
+    /// Adds menus: at the top of the screen on macOS, next to the one with the name of the program,
+    /// and as a bar at the top of the first window on other systems. The program has the space below
+    /// that bar, which is [`Ui::area`], while [`Context::screen`] is still the whole window.
     pub fn menu_bar(mut self, menus: crate::MenuBar) -> Self {
         self.0.menu_bar = Some(menus);
         self

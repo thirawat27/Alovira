@@ -923,12 +923,12 @@ impl Context {
         self.commands.push(Command::Notify { title: title.into(), body: body.into() });
     }
 
-    /// Whether the user just chose this item of the menus at the top of the screen of macOS.
+    /// Whether the user just chose this item of the menus of the program.
     pub fn menu_item_clicked(&self, name: &str) -> bool {
         self.pass == 0 && self.menu_clicks.iter().any(|n| n == name)
     }
 
-    /// Chooses an item of the menus at the top of the screen, for the next frame. Windows do this,
+    /// Chooses an item of the menus of the program, for the next frame. Windows do this,
     /// and tests that play the user.
     pub fn click_menu_item(&mut self, name: impl Into<String>) {
         self.menu_clicks.push(name.into());

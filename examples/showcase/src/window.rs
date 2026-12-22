@@ -73,6 +73,8 @@ impl Program for Check {
             let title = format!("{TITLE}, {SECOND}");
             ui.ctx.open_window(NewWindow::new(SECOND).title(title).size(300.0, 200.0));
         }
+        // Only macOS has another place for the menus.
+        assert_eq!(ui.area().min.y > 0.0, !cfg!(target_os = "macos"), "the bar of the menus");
         if ui.ctx.menu_item_clicked("ping") {
             println!("an item of the menu");
         }

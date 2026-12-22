@@ -105,8 +105,9 @@ Cards that move between lists, and a timer that opens from a bubble:
 cargo add alovira
 ```
 
-If crates.io does not have it yet, or to follow the development, put this into your
-`Cargo.toml` instead:
+To follow the development, put this into your `Cargo.toml` instead. The
+[changelog](https://github.com/thirawat27/Alovira/blob/main/CHANGELOG.md) tells what is new there, and
+what to change when you update:
 
 ```toml
 [dependencies]
@@ -117,7 +118,7 @@ alovira = { git = "https://github.com/thirawat27/Alovira" }
 |---|---|
 | Rust | 1.90 or newer |
 | Windows | Windows 11, where Alovira is developed and used |
-| macOS and Linux | Alovira compiles for both, but nobody has used it there yet |
+| macOS and Linux | Machines test every change on both, also with a real window, but nobody has used it there yet |
 | Graphics | A card with Vulkan, Metal or DirectX 12 |
 
 Debug builds of the graphics and text libraries are slow. These lines in your `Cargo.toml` make
@@ -1130,8 +1131,8 @@ fn draw(ui: &mut Embedded, game: &wgpu::TextureView, screen: &wgpu::TextureView)
 
 ## Keyboard
 
-Tab moves between widgets, and fields know the usual shortcuts. React to your own like this.
-Control is the Command key on macOS:
+Tab moves between widgets, and stays in a dialog while one is open. Fields know the usual shortcuts.
+React to your own like this. Control is the Command key on macOS:
 
 ```rust
 use alovira::input::Key;
@@ -1238,6 +1239,8 @@ fn dots(ui: &mut Ui) {
   itself once it arrives.
 - `ui.ctx.set(id, value)` and `ui.ctx.get(id)` keep state between frames.
 - `ui.focusable(&r)` and `ui.describe(…)` open the widget to the keyboard and to screen readers.
+- `ui.ctx.hold_focus()` keeps the keyboard in a dialog of your own. Call it in every frame in which the
+  dialog is open.
 
 ## Window and icon
 
@@ -1300,10 +1303,11 @@ fn main() -> Result<(), Error> {
 They share the theme, the fonts and the images, and close with the first one. `Embedded` and
 `Headless` have one window, and hand `Command::OpenWindow` to the program around them.
 
-### Menus of macOS
+### Menus
 
-Programs on macOS have menus at the top of the screen. The one with the name of your program is there
-by itself. Add others with items that have a name, and ask for it like for a button:
+`App::menu_bar` gives a program menus. On Windows and Linux they are a bar at the top of the window, and
+on macOS they are at the top of the screen, next to the one with the name of the program. Items have a
+name, and you ask for it like for a button:
 
 ```rust,no_run
 use alovira::prelude::*;
@@ -1313,17 +1317,22 @@ fn main() -> Result<(), Error> {
     let menus = MenuBar::new("File")
         .item("open", "Open…")
         .shortcut('o')
+        .separator()
+        .item("export", "Export")
         .menu("Help")
         .item("about", "What's New");
 
     App::new("Editor").menu_bar(menus).run(|ui| {
-        // The first is for macOS, and the second for the other systems, which have no such menus.
-        if ui.ctx.menu_item_clicked("open") || ui.ctx.input.take_shortcut('o') {
+        // Chosen with the mouse, or with Ctrl+O, which is Command+O on macOS.
+        if ui.ctx.menu_item_clicked("open") {
             ui.toast("Open");
         }
     })
 }
 ```
+
+The program gets the space below the bar, which is `ui.area()`. `ui.ctx.screen()` is still the whole
+window. Only the first window has the menus.
 
 ### Files, tray and messages
 

@@ -46,8 +46,13 @@ impl Shown {
             self.ctx.theme.clone_from(&c.theme.0);
         }
         let program = &mut c.program;
+        // macOS has a place of its own for them.
+        let menus = self.options.menu_bar.as_ref().filter(|_| !cfg!(target_os = "macos"));
         let out = self.ctx.run(viewport, time, input.into_iter().map(|e| e.0), |ctx| {
-            alovira_widgets::run(ctx, |ui| program.ui(ui));
+            alovira_widgets::run(ctx, |ui| match menus {
+                Some(menus) => menus.show(ui, |ui| program.ui(ui)),
+                None => program.ui(ui),
+            });
         });
         if self.ctx.theme != c.theme.0 {
             c.theme = (self.ctx.theme.clone(), c.theme.1 + 1);

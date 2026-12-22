@@ -110,8 +110,7 @@ pub(crate) struct Options {
     pub in_task_bar: bool,
     pub icon: Option<(u32, u32, Vec<u8>)>,
     pub title_bar: Option<TitleBarColors>,
-    /// Only the first window has one. Only macOS shows it.
-    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    /// Only the first window has one.
     pub menu_bar: Option<MenuBar>,
     /// Only the first window has one.
     #[cfg(feature = "tray")]

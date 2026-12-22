@@ -17,7 +17,8 @@ cargo run --release -p showcase
 cargo run --release -p alovira --example table
 ```
 
-The other examples are `form`, `dock`, `greenhouse`, `island`, `live_image`, `motion` and `embed`.
+The other examples are `form`, `dock`, `greenhouse`, `island`, `live_image`, `motion` and `embed`, and
+`desktop`, which needs `--all-features`.
 
 ## Where things are
 
@@ -26,7 +27,7 @@ The other examples are `form`, `dock`, `greenhouse`, `island`, `live_image`, `mo
 | `crates/alovira-core` | Layout, input, text, motion and the list of things to draw. It knows nothing about windows or graphics cards |
 | `crates/alovira-widgets` | The widgets. Most changes happen here |
 | `crates/alovira-wgpu` | Draws the list on the graphics card |
-| `crates/alovira-shell` | Opens the window, or runs without one |
+| `crates/alovira-shell` | Opens the window, draws into the one of another program, or runs without one |
 | `crates/alovira-icons` | More icons. The SVG files are in `svg`, and `convert.py` turns them into code |
 | `crates/alovira` | What programs depend on, with the small examples |
 | `examples/showcase` | Small apps that use everything |
@@ -70,6 +71,12 @@ If you changed how windows open, close or draw, this checks a real one. It needs
 ```sh
 cargo build -p showcase
 python .github/window.py target/debug/showcase
+```
+
+On Windows, this checks that links reach the browser. It opens a page in yours:
+
+```sh
+cargo test -p alovira-shell --all-features --locked -- --ignored an_address_reaches_the_browser
 ```
 
 ## Rules
