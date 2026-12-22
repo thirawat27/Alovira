@@ -86,6 +86,9 @@ jobs:
         run: |
           python .github/window.py target/debug/showcase.exe
           python .github/window.py target/lose/debug/showcase.exe --lose-card
+      # Opens an address in the browser, which asks the test for it.
+      - if: runner.os == 'Windows'
+        run: cargo test -p alovira-shell --all-features --locked -- --ignored an_address_reaches_the_browser
 
   oldest:
     name: Oldest supported Rust

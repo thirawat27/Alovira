@@ -1639,6 +1639,33 @@ mod tests {
         }
     }
 
+    /// Whatever fonts the system has, a word shows a box only when one of its letters does alone.
+    #[test]
+    fn thai_and_lao_vowels_are_whole_with_the_fonts_of_the_system() {
+        let mut t = TextEngine::new();
+        for word in [
+            "\u{e01}\u{e33}\u{e25}\u{e31}\u{e07}",
+            "\u{e19}\u{e49}\u{e33}",
+            "\u{e99}\u{ec9}\u{eb3}",
+        ] {
+            for weight in [Weight::Regular, Weight::Semibold] {
+                let style = TextStyle { weight, ..BODY };
+                let mut boxes = |text: &str| {
+                    let l = t.layout(text, &style, None);
+                    l.glyphs.iter().filter(|g| g.index == 0).count()
+                };
+                // Marks and the vowel stand on a letter.
+                let mut letters = word.chars().filter(|c| c.is_alphabetic());
+                if letters.all(|c| boxes(&c.to_string()) == 0) {
+                    assert_eq!(boxes(word), 0, "a letter is missing in {word}");
+                    assert_eq!(boxes(&format!("abc {word} abc")), 0, "one is missing in {word}");
+                } else {
+                    println!("no font for {word}");
+                }
+            }
+        }
+    }
+
     /// The fonts of macOS shape Thai in their own way, and the main one has no Thai. These two are
     /// like that, with boxes for letters.
     #[test]

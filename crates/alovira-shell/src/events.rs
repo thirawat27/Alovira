@@ -290,6 +290,38 @@ mod tests {
         }
     }
 
+    /// `ci.yml` runs it on Windows.
+    #[test]
+    #[ignore = "opens a browser"]
+    fn an_address_reaches_the_browser() {
+        use std::io::{BufRead, BufReader, Write};
+        use std::time::{Duration, Instant};
+
+        let page = std::net::TcpListener::bind("127.0.0.1:0").expect("a free port");
+        page.set_nonblocking(true).expect("a listener that does not wait");
+        let path = "/a,b=c?d=e,f&g=%20h";
+        open_url(&format!("http://{}{path}", page.local_addr().expect("an address")));
+        let (begin, mut asked) = (Instant::now(), Vec::new());
+        while begin.elapsed() < Duration::from_secs(90) {
+            let Ok((mut browser, _)) = page.accept() else {
+                std::thread::sleep(Duration::from_millis(50));
+                continue;
+            };
+            // A browser may also connect without asking for anything.
+            _ = browser.set_nonblocking(false);
+            _ = browser.set_read_timeout(Some(Duration::from_secs(2)));
+            let mut line = String::new();
+            _ = BufReader::new(&browser).read_line(&mut line);
+            _ = browser
+                .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+            if line.starts_with(&format!("GET {path} ")) {
+                return;
+            }
+            asked.push(line);
+        }
+        panic!("the browser did not ask for the page, only for {asked:?}");
+    }
+
     #[test]
     fn an_address_stays_one_argument() {
         let plain = "https://a.b/c?d=e,f&g=%20h#i";
