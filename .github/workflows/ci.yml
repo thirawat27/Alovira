@@ -59,8 +59,9 @@ jobs:
           mesa-vulkan-drivers xvfb xauth openbox xdotool
           libx11-xcb1 libxcursor1 libxi6 libxkbcommon-x11-0
       # One after the other: with many at once on the card made of software, the tests that draw
-      # have crashed now and then.
-      - if: runner.os == 'Linux'
+      # have crashed now and then. For Windows see https://github.com/gfx-rs/wgpu/issues/11159.
+      - if: runner.os != 'macOS'
+        shell: bash
         run: echo "RUST_TEST_THREADS=1" >> "$GITHUB_ENV"
       - run: cargo test --workspace --all-features --locked
       # Opens a real window, minimizes it, brings it back and closes it. The second program also
