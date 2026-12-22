@@ -1,5 +1,7 @@
 //! Tables for a lot of data, which can be sorted, selected and edited.
 
+use std::hash::Hash;
+
 use alovira_core::access::{AccessNode, AccessRequest, Role};
 use alovira_core::input::{Event, Key};
 use alovira_core::{Corners, Cursor, Icon, Id, Rect, Response, Sense, Ui, Vec2, rect, vec2};
@@ -175,6 +177,7 @@ pub struct DataGrid<'a> {
     empty: Option<Text<'a>>,
     draw: Option<Draw<'a>>,
     nested: Option<Box<dyn Fn(usize) -> Nesting + 'a>>,
+    keys: Option<Box<dyn Fn(usize) -> Id + 'a>>,
 }
 
 #[derive(Clone, Default)]
@@ -194,6 +197,8 @@ struct State {
 #[derive(Clone)]
 struct Edit {
     cell: GridCell,
+    /// Stays with the row when that moves.
+    key: Option<Id>,
     text: String,
     /// Frames since it began.
     age: u32,
@@ -236,6 +241,14 @@ impl Places {
     }
 }
 
+/// Where the first row that is shown begins. Far down in a long table, the way from the first of
+/// all rows is no precise number.
+#[derive(Clone, Copy)]
+struct Origin {
+    row: usize,
+    at: Vec2,
+}
+
 /// What the keys and the pointer work on.
 struct Table<'f, 't> {
     rows: usize,
@@ -263,6 +276,7 @@ impl<'a> DataGrid<'a> {
             empty: None,
             draw: None,
             nested: None,
+            keys: None,
         }
     }
 
@@ -359,6 +373,32 @@ impl<'a> DataGrid<'a> {
         self
     }
 
+    /// Tells rows apart, for a table whose rows may move or go while the user writes into a cell,
+    /// such as one that is filled by another thread. The key of a row stays the same when its index
+    /// changes. What is written then goes to the row where it began, and is dropped when that is
+    /// gone. Without keys it goes to the row that has the index by then.
+    ///
+    /// ```
+    /// use alovira_core::Ui;
+    /// use alovira_widgets::{Column, DataGrid, GridCell, GridEvent};
+    ///
+    /// struct Order { number: u64, note: String }
+    ///
+    /// fn orders(ui: &mut Ui, orders: &mut [Order], at: &mut Option<GridCell>) {
+    ///     let columns = [Column::new("Note").editable()];
+    ///     let grid = DataGrid::new("Orders", &columns).selected(at).by_cell();
+    ///     let grid = grid.keys(|row| orders[row].number);
+    ///     let event = grid.show(ui, orders.len(), |c| orders[c.row].note.as_str().into());
+    ///     if let Some(GridEvent::Edited(c, text)) = event {
+    ///         orders[c.row].note = text;
+    ///     }
+    /// }
+    /// ```
+    pub fn keys<K: Hash>(mut self, key: impl Fn(usize) -> K + 'a) -> Self {
+        self.keys = Some(Box::new(move |row| Id::new(key(row))));
+        self
+    }
+
     /// Shows a number of rows. `text` tells what is in a cell, which is also what screen readers
     /// say and what is copied.
     pub fn show<'t>(
@@ -409,10 +449,18 @@ impl<'a> DataGrid<'a> {
         let r = ui.interact(id, body, Sense::Click);
         let before = self.selected.as_deref().copied().flatten();
         let mut at = before.filter(|c| c.row < rows && c.column < self.columns.len());
+        if let Some((from, to)) = self.follow_row(&mut s, rows) {
+            if from == before {
+                at = to;
+            }
+            if to.is_none() {
+                ui.ctx.set_focus(Some(id));
+            }
+        }
         let mut event = None;
         let selects = self.selected.is_some();
         if selects || self.nested.is_some() {
-            event = self.use_pointer(ui, &mut s, &r, body.min - shown, &table, &mut at);
+            event = self.use_pointer(ui, &mut s, &r, (body.min, shown), &table, &mut at);
         }
         if selects {
             ui.focusable(&r);
@@ -429,7 +477,7 @@ impl<'a> DataGrid<'a> {
 
         ui.advance_to(body.min, body.min);
         let edited = scroll.clone().show_rows(ui, self.row_height, rows, |ui, visible| {
-            let origin = ui.area().min;
+            let origin = Origin { row: visible.start, at: vec2(ui.area().min.x, ui.cursor().y) };
             ui.reserve(vec2(table.places.width(), 0.0));
             for row in visible {
                 let row_id = id.with(("row", row));
@@ -473,6 +521,31 @@ impl<'a> DataGrid<'a> {
         edited.or(sorted.map(GridEvent::Sorted)).or(event)
     }
 
+    /// Finds the row that is written into after it moved. Returns the cell before and after that.
+    fn follow_row(
+        &self,
+        s: &mut State,
+        rows: usize,
+    ) -> Option<(Option<GridCell>, Option<GridCell>)> {
+        let edit = s.edit.as_mut()?;
+        let (keys, key) = (self.keys.as_ref()?, edit.key?);
+        let before = edit.cell;
+        if before.row < rows && keys(before.row) == key {
+            return None;
+        }
+        let Some(row) = (0..rows).find(|row| keys(*row) == key) else {
+            s.edit = None;
+            return Some((Some(before), None));
+        };
+        edit.cell.row = row;
+        Some((Some(before), Some(edit.cell)))
+    }
+
+    fn start_edit(&self, s: &mut State, cell: GridCell, text: String) {
+        let key = self.keys.as_ref().map(|key| key(cell.row));
+        s.edit = Some(Edit { cell, key, text, age: 0 });
+    }
+
     fn nesting(&self, row: usize) -> Nesting {
         self.nested.as_ref().map_or(Nesting::default(), |n| n(row))
     }
@@ -498,6 +571,7 @@ impl<'a> DataGrid<'a> {
         shown: f32,
     ) -> Option<Sort> {
         let mut asked = None;
+        let words = ui.ctx.theme.words;
         ui.clipped(head, |ui| {
             for (i, c) in self.columns.iter().enumerate() {
                 let place = Self::title_place(head, places.span(i), shown);
@@ -518,8 +592,8 @@ impl<'a> DataGrid<'a> {
                     let role = if c.sortable { Role::Button } else { Role::Label };
                     let node = AccessNode::new(title, role, place, &*c.title);
                     match sorted {
-                        Some(s) if s.descending => node.value("descending"),
-                        Some(_) => node.value("ascending"),
+                        Some(s) if s.descending => node.value(words.descending),
+                        Some(_) => node.value(words.ascending),
                         None => node,
                     }
                 });
@@ -578,21 +652,23 @@ impl<'a> DataGrid<'a> {
         ui.painter().fill(rule, Corners::Sharp, surface.separator());
     }
 
-    /// Selects what is clicked. `origin` is where the first cell is.
+    /// Selects what is clicked in the area at `corner`, which is scrolled by `shown`.
     fn use_pointer(
         &self,
         ui: &mut Ui,
         s: &mut State,
         r: &Response,
-        origin: Vec2,
+        (corner, shown): (Vec2, Vec2),
         table: &Table,
         at: &mut Option<GridCell>,
     ) -> Option<GridEvent> {
         if r.pressed {
             s.double = r.double_clicked;
         }
-        let p = r.pointer.filter(|_| r.clicked && r.released)? - origin;
-        let row = (p.y.max(0.0) / self.row_height) as usize;
+        let p = r.pointer.filter(|_| r.clicked && r.released)? - corner;
+        let down = f64::from(p.y) + f64::from(shown.y);
+        let row = (down.max(0.0) / f64::from(self.row_height)) as usize;
+        let p = p + vec2(shown.x, 0.0);
         if row >= table.rows || p.x >= table.places.width() {
             return None;
         }
@@ -700,7 +776,7 @@ impl<'a> DataGrid<'a> {
         let input = &mut ui.ctx.input;
         if self.writes(*at) && (!input.text.is_empty() || !input.composition.is_empty()) {
             let text = std::mem::take(&mut input.text);
-            s.edit = Some(Edit { cell, text, age: 0 });
+            self.start_edit(s, cell, text);
             return None;
         }
         if entered { self.enter(ui, s, cell, table) } else { None }
@@ -720,7 +796,7 @@ impl<'a> DataGrid<'a> {
         table: &Table,
     ) -> Option<GridEvent> {
         if self.writes(Some(cell)) {
-            s.edit = Some(Edit { cell, text: (table.text)(cell).into_owned(), age: 0 });
+            self.start_edit(s, cell, (table.text)(cell).into_owned());
             ui.ctx.request_repaint();
             return None;
         }
@@ -743,10 +819,14 @@ impl<'a> DataGrid<'a> {
         }
     }
 
-    fn cell_place(&self, origin: Vec2, places: &Places, c: GridCell) -> Rect {
+    fn row_top(&self, origin: Origin, row: usize) -> f32 {
+        origin.at.y + (row as f64 - origin.row as f64) as f32 * self.row_height
+    }
+
+    fn cell_place(&self, origin: Origin, places: &Places, c: GridCell) -> Rect {
         let (from, to) = places.span(c.column);
-        let y = origin.y + c.row as f32 * self.row_height;
-        rect(origin.x + from, y, to - from, self.row_height)
+        let y = self.row_top(origin, c.row);
+        rect(origin.at.x + from, y, to - from, self.row_height)
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -755,14 +835,14 @@ impl<'a> DataGrid<'a> {
         ui: &mut Ui,
         id: Id,
         body: &Response,
-        origin: Vec2,
+        origin: Origin,
         row: usize,
         at: Option<GridCell>,
         table: &Table,
     ) {
         let (s, accent) = (ui.surface, ui.ctx.theme.accent);
-        let y = origin.y + row as f32 * self.row_height;
-        let place = rect(origin.x, y, table.places.width(), self.row_height);
+        let y = self.row_top(origin, row);
+        let place = rect(origin.at.x, y, table.places.width(), self.row_height);
         let chosen = at.filter(|c| c.row == row);
         let hovered = body.hovered && body.pointer.is_some_and(|p| place.contains(p));
         let hover = fade(ui.ctx, id, hovered);
@@ -842,7 +922,7 @@ impl<'a> DataGrid<'a> {
         ui: &mut Ui,
         id: Id,
         s: &mut State,
-        origin: Vec2,
+        origin: Origin,
         table: &Table,
     ) -> Option<GridEvent> {
         let edit = s.edit.as_mut()?;

@@ -9,9 +9,26 @@ Added:
   too busy to measure what lies below glass.
 - The buttons of windows, title bars and calendars, the tabs of a `DockArea` and a `Bubble` can be used
   with the keyboard.
+- `DataGrid::keys` tells rows apart, so that what is written into a cell goes to the right row when
+  others are added, removed or sorted in the meantime.
+
+Changed:
+
+- `Words` has names for what is done or not done, for sorted columns and for the ends of a range, which
+  screen readers said in English before. If you list all fields of it without `..Words::ENGLISH`, add
+  the new ones.
+- The number on a `Bubble` follows the color `Theme::danger`.
+- On Windows, `Context::open_url` hands addresses to the system instead of `explorer`, whose own options
+  have commas between them.
 
 Fixed:
 
+- Thai and Lao words with ำ or ຳ, such as กำลัง, showed an empty box and a letter in the wrong place
+  with the fonts of macOS.
+- Rows of a table or a list lie at even distances and are clicked where they are, also behind the first
+  half a million.
+- Text that is pasted keeps its tabs in a field with several lines. In others they become spaces instead
+  of joining the words.
 - Keys went to the page below a dialog or a sheet, where Enter could press the same button again. Now
   Tab stays in the dialog, and the focus goes back when it closes.
 - Images that change while the window is not drawn no longer fill the memory.

@@ -142,17 +142,36 @@ pub fn open_url(url: &str) {
     if !is_web(url) {
         return;
     }
-    let opener = if cfg!(windows) {
-        "explorer"
-    } else if cfg!(target_os = "macos") {
-        "open"
-    } else {
-        "xdg-open"
-    };
     // The address is one argument and never seen by a shell.
-    if let Ok(mut child) = std::process::Command::new(opener).arg(url).spawn() {
+    if let Ok(mut child) = opener(&as_argument(url)).spawn() {
         std::thread::spawn(move || child.wait());
     }
+}
+
+/// The program of the system that opens an address in the browser.
+fn opener(url: &str) -> std::process::Command {
+    use std::process::Command;
+    if cfg!(windows) {
+        // Not `explorer`, whose own options have commas between them, as an address may.
+        let mut c = Command::new("rundll32");
+        c.args(["url.dll,FileProtocolHandler", url]);
+        return c;
+    }
+    let mut c = Command::new(if cfg!(target_os = "macos") { "open" } else { "xdg-open" });
+    c.arg(url);
+    c
+}
+
+/// Spells out what has no place in an address, and could end the argument of a program that reads
+/// its command line on its own.
+fn as_argument(url: &str) -> String {
+    let odd = |c: char| c.is_control() || c.is_whitespace() || c == '"';
+    let spell = |c: char| {
+        let mut bytes = [0; 4];
+        let bytes = c.encode_utf8(&mut bytes).bytes();
+        bytes.map(|b| format!("%{b:02X}")).collect::<String>()
+    };
+    url.chars().map(|c| if odd(c) { spell(c) } else { c.into() }).collect()
 }
 
 /// Whether an address starts with `http` or `https`, for which capitals do not matter.
@@ -269,5 +288,14 @@ mod tests {
         for url in ["file:///c:/a.exe", "a.exe", "", "https:a", "-https://a", "calc://"] {
             assert!(!is_web(url), "{url}");
         }
+    }
+
+    #[test]
+    fn an_address_stays_one_argument() {
+        let plain = "https://a.b/c?d=e,f&g=%20h#i";
+        assert_eq!(as_argument(plain), plain);
+        assert_eq!(as_argument("https://a.b/ c\"\n"), "https://a.b/%20c%22%0A");
+        let c = opener(plain);
+        assert_eq!(c.get_args().last().and_then(|a| a.to_str()), Some(plain));
     }
 }

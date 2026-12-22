@@ -4,12 +4,13 @@ mod mark;
 
 use std::collections::HashSet;
 use std::hash::Hasher;
-use std::ops::Range;
+use std::ops::{Range, RangeInclusive};
 use std::sync::{Arc, Weak};
 
 use cosmic_text::{
     Attrs, Buffer, CacheKey, CacheKeyFlags, Ellipsize, EllipsizeHeightLimit, Family, FontSystem,
-    LayoutRun, Metrics, Shaping, Style, SwashCache, SwashContent, Wrap, fontdb, skrifa,
+    LayoutGlyph, LayoutRun, Metrics, Shaping, Style, SwashCache, SwashContent, Wrap, fontdb,
+    skrifa,
 };
 
 pub use self::mark::{Mark, Span};
@@ -215,6 +216,9 @@ pub struct TextLayout {
     pub glyphs: Vec<Glyph>,
     pub(crate) decorations: Vec<Decoration>,
     text: String,
+    /// No line starts or ends before the one above it. The shaper breaks that rule when it takes
+    /// the letters of a word from several fonts and the word does not fit into a line.
+    ordered: bool,
 }
 
 impl TextLayout {
@@ -225,7 +229,27 @@ impl TextLayout {
             glyphs: Vec::new(),
             decorations: Vec::new(),
             text: text.to_owned(),
+            ordered: true,
         }
+    }
+
+    fn push_line(&mut self, line: TextLine) {
+        let after = |l: &TextLine| l.start <= line.start && l.end <= line.end;
+        self.ordered &= self.lines.last().is_none_or(after);
+        self.lines.push(line);
+    }
+
+    /// The lines that end at `from` or later and start before `to`.
+    fn lines_between(&self, from: usize, to: usize) -> impl Iterator<Item = &TextLine> {
+        // Looking at all lines for each of many marks would take the square of the length.
+        let all = if self.ordered {
+            self.lines.partition_point(|l| l.end < from)
+                ..self.lines.partition_point(|l| l.start < to)
+        } else {
+            0..self.lines.len()
+        };
+        let lines = self.lines.get(all).unwrap_or_default();
+        lines.iter().filter(move |l| l.end >= from && l.start < to)
     }
 
     /// Adds the backgrounds and lines of marked parts.
@@ -236,11 +260,8 @@ impl TextLayout {
             }
             let size = size * mark.scale.unwrap_or(1.0);
             let thick = (size * 0.075).max(1.0);
-            for line in self.lines.partition_point(|l| l.end <= range.start)..self.lines.len() {
-                let l = &self.lines[line];
-                if l.start >= range.end {
-                    break;
-                }
+            let mut new = Vec::new();
+            for l in self.lines_between(range.start + 1, range.end) {
                 let glyphs = &self.glyphs[l.glyphs.clone()];
                 let Some(base) = glyphs.first().map(|g| g.position.y) else { continue };
                 let (from, to) = (range.start.max(l.start), range.end.min(l.end));
@@ -249,17 +270,18 @@ impl TextLayout {
                     if let Some(color) = mark.background {
                         let area = across(base - 0.95 * size, 1.25 * size).expand2(vec2(2.5, 0.0));
                         let color = Some(color);
-                        self.decorations.push(Decoration { area, color, behind: true });
+                        new.push(Decoration { area, color, behind: true });
                     }
                     for (on, y) in [(mark.underline, 0.12), (mark.strike, -0.3)] {
                         if on {
                             let area = across(base + y * size, thick);
                             let color = mark.color;
-                            self.decorations.push(Decoration { area, color, behind: false });
+                            new.push(Decoration { area, color, behind: false });
                         }
                     }
                 }
             }
+            self.decorations.append(&mut new);
         }
     }
 
@@ -305,7 +327,7 @@ impl TextLayout {
             // Most texts have one line, and a list makes room for four on its own.
             self.lines.reserve_exact(1);
         }
-        self.lines.push(TextLine {
+        self.push_line(TextLine {
             start: base + start as usize,
             end: base + end as usize,
             rect: rect(0.0, run.line_top, run.line_w, run.line_height),
@@ -327,7 +349,7 @@ impl TextLayout {
             }
             let area = rect(0.0, top, l.rect.width(), l.rect.height());
             self.size = self.size.max(area.max);
-            self.lines.push(TextLine {
+            self.push_line(TextLine {
                 start: moved(l.start),
                 end: moved(l.end),
                 rect: area,
@@ -394,8 +416,7 @@ impl TextLayout {
     pub fn selection(&self, from: usize, to: usize) -> Vec<Rect> {
         let (from, to) = (from.min(to), from.max(to));
         let mut areas: Vec<Rect> = Vec::new();
-        let begin = self.lines.partition_point(|l| l.end < from);
-        for line in self.lines[begin..].iter().take_while(|l| l.start < to) {
+        for line in self.lines_between(from, to) {
             let first = areas.len();
             for c in &*line.clusters {
                 let (start, end) = (line.start + c.start as usize, line.start + c.end as usize);
@@ -493,12 +514,59 @@ impl Cached {
 /// The weight that is closest to the wanted one. Of two, text gets the lighter one, and what stands
 /// out gets the bolder one.
 fn near_weight(there: &Option<Vec<(f32, f32)>>, wanted: Weight) -> fontdb::Weight {
-    let w = f32::from(wanted.number());
-    let closest = there.iter().flatten().map(|(low, high)| w.clamp(*low, *high)).min_by(|a, b| {
+    nearest(there.as_deref().unwrap_or_default(), f32::from(wanted.number()))
+}
+
+fn nearest(there: &[(f32, f32)], w: f32) -> fontdb::Weight {
+    let closest = there.iter().map(|(low, high)| w.clamp(*low, *high)).min_by(|a, b| {
         let bolder = if w > 500.0 { b.total_cmp(a) } else { a.total_cmp(b) };
         (a - w).abs().total_cmp(&(b - w).abs()).then(bolder)
     });
     fontdb::Weight(closest.unwrap_or(w) as u16)
+}
+
+/// The lightest and the boldest weight of a font.
+fn weights_of(db: &fontdb::Database, face: &fontdb::FaceInfo) -> (f32, f32) {
+    use skrifa::MetadataProvider;
+    let variable = db.with_face_data(face.id, |data, index| {
+        let font = skrifa::FontRef::from_index(data, index).ok()?;
+        let axis = font.axes().get_by_tag(skrifa::Tag::new(b"wght"))?;
+        Some((axis.min_value(), axis.max_value()))
+    });
+    variable.flatten().unwrap_or((f32::from(face.weight.0), f32::from(face.weight.0)))
+}
+
+/// Letters of Thai and of Lao, each with the vowel that consists of two parts.
+const SPLIT_VOWELS: [(RangeInclusive<char>, char); 2] =
+    [('\u{e00}'..='\u{e7f}', '\u{e33}'), ('\u{e80}'..='\u{eff}', '\u{eb3}')];
+
+/// The letters of a script, and the family and its weights that they need.
+type Torn = (RangeInclusive<char>, String, Vec<(f32, f32)>);
+
+/// Finds letters that the shaper tore apart, and returns which ones need which font.
+///
+/// It first tries the main font. When that has no Thai, the letter before such a vowel and the
+/// vowel become one. Fonts for macOS leave them apart, so what they have for the letter does not
+/// match that, and goes to the end of the word, while an empty box stays in its place.
+fn torn_letters(buffer: &Buffer, db: &fontdb::Database) -> Vec<Torn> {
+    let glyphs = || buffer.layout_runs().flat_map(|r| r.glyphs.iter().map(move |g| (r.line_i, g)));
+    let torn = |(letters, vowel): &(RangeInclusive<char>, char)| {
+        let face = buffer.layout_runs().find_map(|run| {
+            let boxes = run.glyphs.iter().filter(|g| g.glyph_id == 0);
+            let mut boxes = boxes.filter(|g| run.text[g.start..g.end].contains(*vowel));
+            boxes.find_map(|b| {
+                let same = |&(line, g): &(usize, &LayoutGlyph)| {
+                    line == run.line_i && g.start == b.start && g.glyph_id != 0
+                };
+                db.face(glyphs().find(same)?.1.font_id)
+            })
+        })?;
+        let family = face.families.first()?.0.clone();
+        let same = |f: &&fontdb::FaceInfo| f.families.iter().any(|(name, _)| *name == family);
+        let weights = db.faces().filter(same).map(|f| weights_of(db, f)).collect();
+        Some((letters.clone(), family, weights))
+    };
+    SPLIT_VOWELS.iter().filter_map(torn).collect()
 }
 
 /// Finds fonts, shapes text and remembers the result.
@@ -1019,7 +1087,7 @@ impl TextEngine {
             let end = text.len();
             let area = rect(0.0, y, 0.0, row);
             let glyphs = out.glyphs.len()..out.glyphs.len();
-            out.lines.push(TextLine {
+            out.push_line(TextLine {
                 start: end,
                 end,
                 rect: area,
@@ -1041,7 +1109,6 @@ impl TextEngine {
     /// Finds out which weights the fonts have, so that a weight they do not have is not taken from
     /// another font.
     fn find_weights(&mut self) {
-        use skrifa::MetadataProvider;
         let db = self.fonts.db();
         for (weights, family) in self.weights.iter_mut().zip([&self.family, &self.mono_family]) {
             if weights.is_some() {
@@ -1049,15 +1116,7 @@ impl TextEngine {
             }
             let is =
                 |f: &&fontdb::FaceInfo| f.families.iter().any(|(n, _)| Some(n) == family.as_ref());
-            let range = |f: &fontdb::FaceInfo| {
-                let variable = db.with_face_data(f.id, |data, index| {
-                    let font = skrifa::FontRef::from_index(data, index).ok()?;
-                    let axis = font.axes().get_by_tag(skrifa::Tag::new(b"wght"))?;
-                    Some((axis.min_value(), axis.max_value()))
-                });
-                variable.flatten().unwrap_or((f32::from(f.weight.0), f32::from(f.weight.0)))
-            };
-            *weights = Some(db.faces().filter(is).map(range).collect());
+            *weights = Some(db.faces().filter(is).map(|f| weights_of(db, f)).collect());
         }
     }
 
@@ -1094,7 +1153,7 @@ impl TextEngine {
                 let size = (metrics.font_size * k).clamp(0.5, 2000.0);
                 a = a.metrics(self.metrics(size, style));
             }
-            (&text[p.range.clone()], a)
+            (p.range.clone(), a)
         });
         let marked: Vec<_> = marked.collect();
         let mut buffer = self.buffer.take().unwrap_or_else(|| Buffer::new_empty(metrics));
@@ -1108,9 +1167,36 @@ impl TextEngine {
         if marked.is_empty() {
             buffer.set_text(text, &attrs, Shaping::Advanced, None);
         } else {
+            let marked = marked.iter().map(|(range, a)| (&text[range.clone()], a.clone()));
             buffer.set_rich_text(marked, &attrs, Shaping::Advanced, None);
         }
         buffer.shape_until_scroll(&mut self.fonts, false);
+        if !SPLIT_VOWELS.iter().any(|(_, vowel)| text.contains(*vowel)) {
+            return buffer;
+        }
+        let torn = torn_letters(&buffer, self.fonts.db());
+        if !torn.is_empty() {
+            // Asked for their font by its name, they come out as one piece.
+            let all = if marked.is_empty() { vec![(0..text.len(), attrs.clone())] } else { marked };
+            let font_of = |c: char| torn.iter().position(|(letters, ..)| letters.contains(&c));
+            let mut split: Vec<(&str, Attrs<'_>)> = Vec::new();
+            for (range, attrs) in &all {
+                let mut rest = &text[range.clone()];
+                while let Some(first) = rest.chars().next() {
+                    let font = font_of(first);
+                    let end = rest.find(|c| font_of(c) != font).unwrap_or(rest.len());
+                    let mut a = attrs.clone();
+                    if let Some((_, family, weights)) = font.map(|i| &torn[i]) {
+                        let weight = nearest(weights, f32::from(a.weight.0));
+                        a = a.family(Family::Name(family)).weight(weight);
+                    }
+                    split.push((&rest[..end], a));
+                    rest = &rest[end..];
+                }
+            }
+            buffer.set_rich_text(split, &attrs, Shaping::Advanced, None);
+            buffer.shape_until_scroll(&mut self.fonts, false);
+        }
         buffer
     }
 
@@ -1549,16 +1635,84 @@ mod tests {
                     assert!(stops.all(|i| accent(i) || far(found) <= far(i)), "{row} {x}");
                 }
             }
-            for from in 0..text.len() {
-                for to in from + 1..=text.len() {
-                    let rows = l.selection(from, to);
-                    let shown = |line: &TextLine| rows.iter().any(|r| r.min.y == line.rect.min.y);
-                    for line in &l.lines {
-                        let touched = line.end > from && line.start < to;
-                        let ends = from <= line.end && to > line.end;
-                        assert_eq!(shown(line), touched || ends, "{from}..{to} {line:?}");
-                    }
+            all_that_is_selected_shows(&l);
+        }
+    }
+
+    /// The fonts of macOS shape Thai in their own way, and the main one has no Thai. These two are
+    /// like that, with boxes for letters.
+    #[test]
+    fn thai_vowels_survive_fonts_of_macos() {
+        let latin = include_bytes!("../tests/fonts/latin.ttf").to_vec();
+        let thai = include_bytes!("../tests/fonts/thai-apple.ttf").to_vec();
+        let mut t = TextEngine::from_fonts([latin, thai]);
+        t.set_family("Alovira Test Latin");
+        let word = "\u{e01}\u{e33}\u{e25}\u{e31}\u{e07}";
+        let water = "\u{e19}\u{e49}\u{e33}";
+        for (text, marked) in [
+            (word.to_owned(), false),
+            (format!("abc {water} {word}\n{word} abc"), false),
+            (format!("abc{word}abc"), true),
+        ] {
+            let marks = [Span::new(0..6, Mark::UNDERLINE)];
+            let marks = if marked { &marks[..] } else { &[] };
+            for (width, weight) in [(None, Weight::Regular), (Some(40.0), Weight::Semibold)] {
+                let style = TextStyle { weight, ..BODY };
+                let l = t.layout_marked(&text, marks, &style, width);
+                assert!(l.glyphs.iter().all(|g| g.index != 0), "a letter is missing in {text}");
+                let letters = l.text.chars().filter(|c| !matches!(c, '\n' | ' ')).count();
+                let drawn = l.glyphs.len() - l.text.matches(' ').count();
+                assert!(width.is_some() || drawn == letters, "{drawn} for {letters} in {text}");
+                assert!(l.ordered, "the letters are not in order in {text}");
+                assert_eq!(l.decorations.is_empty(), !marked);
+            }
+        }
+    }
+
+    /// Compares what is selected with a look at every letter of every line.
+    fn all_that_is_selected_shows(l: &TextLayout) {
+        for from in 0..l.text.len() {
+            for to in from + 1..=l.text.len() {
+                let rows = l.selection(from, to);
+                for line in &l.lines {
+                    let shown = rows.iter().any(|r| r.min.y == line.rect.min.y);
+                    let at = |i: u32| line.start + i as usize;
+                    let letter = line.clusters.iter().any(|c| at(c.start) < to && at(c.end) > from);
+                    let ends = from <= line.end && to > line.end;
+                    assert_eq!(shown, letter || ends, "{from}..{to} {line:?}");
                 }
+            }
+        }
+    }
+
+    /// Where a font has only some letters of a word, the shaper may put one at its end that
+    /// belongs to its start. When the word breaks, the lines are not in the order of the text.
+    #[test]
+    fn lines_out_of_order_are_selected_and_marked() {
+        let mut t = TextEngine::new();
+        let mut l = TextLayout::clone(&t.layout("ab\ncd\nef\ngh", &BODY, None));
+        let (first, last) = (l.lines[0].clone(), l.lines.len() - 1);
+        for row in [1, last] {
+            // The first letter stands here as well.
+            let moved = l.lines[row].start as u32;
+            let mut clusters = if row == last { l.lines[row].clusters.to_vec() } else { vec![] };
+            clusters.iter_mut().for_each(|c| (c.start, c.end) = (c.start + moved, c.end + moved));
+            clusters.push(first.clusters[0]);
+            let end = clusters.iter().map(|c| c.end as usize).max().unwrap_or(0);
+            let line = &mut l.lines[row];
+            (line.start, line.end, line.clusters) = (0, end, clusters.into());
+        }
+        std::mem::take(&mut l.lines).into_iter().for_each(|line| l.push_line(line));
+        all_that_is_selected_shows(&l);
+        for from in 0..l.text.len() {
+            l.decorations.clear();
+            l.decorate(&[Span::new(from..from + 1, Mark::UNDERLINE)], 14.0);
+            for line in &l.lines {
+                let at = |i: u32| line.start + i as usize;
+                let letter = line.clusters.iter().any(|c| at(c.start) <= from && at(c.end) > from);
+                let mut lines = l.decorations.iter().map(|d| d.area.min.y);
+                let marked = lines.any(|y| y > line.rect.min.y && y < line.rect.max.y);
+                assert!(marked || !letter, "{from} {line:?}");
             }
         }
     }

@@ -63,6 +63,18 @@ pub struct Words {
     pub minute: &'static str,
     /// A bar that shows how far something is.
     pub progress: &'static str,
+    /// A task or a step that is behind the user.
+    pub done: &'static str,
+    /// A task that is still open.
+    pub not_done: &'static str,
+    /// A column whose smallest value comes first.
+    pub ascending: &'static str,
+    /// A column whose largest value comes first.
+    pub descending: &'static str,
+    /// The lower end of a range. It follows the name of the slider.
+    pub from: &'static str,
+    /// The upper end of a range. It follows the name of the slider.
+    pub to: &'static str,
 }
 
 impl Words {
@@ -93,6 +105,12 @@ impl Words {
         hour: "Hour",
         minute: "Minute",
         progress: "Progress",
+        done: "done",
+        not_done: "not done",
+        ascending: "ascending",
+        descending: "descending",
+        from: "from",
+        to: "to",
     };
 
     /// Thai, with years of the Buddhist Era.
@@ -122,6 +140,12 @@ impl Words {
         hour: "ชั่วโมง",
         minute: "นาที",
         progress: "ความคืบหน้า",
+        done: "เสร็จแล้ว",
+        not_done: "ยังไม่เสร็จ",
+        ascending: "เรียงจากน้อยไปมาก",
+        descending: "เรียงจากมากไปน้อย",
+        from: "ตั้งแต่",
+        to: "ถึง",
     };
 }
 

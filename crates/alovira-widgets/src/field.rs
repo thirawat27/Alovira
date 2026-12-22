@@ -309,11 +309,11 @@ impl<'a> TextField<'a> {
         let typed = std::mem::take(&mut ui.ctx.input.text);
         // The clipboard may have something else by now, and typing the same is no paste.
         let own = self.marks.is_some() && typed.is_empty() && !pasted.is_empty();
-        let typed: String = typed
-            .chars()
-            .chain(pasted.replace("\r\n", "\n").chars())
-            .filter(|c| !c.is_control() || (many && *c == '\n'))
-            .collect();
+        // A tab parts words and the columns of a table, so it must not just go.
+        let pasted = pasted.replace("\r\n", "\n").replace('\t', if many { "\t" } else { " " });
+        let allowed = |c: &char| !c.is_control() || (many && *c == '\n');
+        let pasted = pasted.chars().filter(|c| allowed(c) || *c == '\t');
+        let typed: String = typed.chars().filter(allowed).chain(pasted).collect();
         if !typed.is_empty() {
             if own && typed == s.copied.0 {
                 let at = s.editor.selection().start;

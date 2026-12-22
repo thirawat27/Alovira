@@ -216,35 +216,42 @@ struct Page {
     seen: u64,
 }
 
+/// What both pickers let the program choose about their calendar.
+macro_rules! calendar_options {
+    () => {
+        /// Days that can be picked.
+        pub fn range(mut self, range: RangeInclusive<Date>) -> Self {
+            self.calendar.range = range;
+            self
+        }
+
+        /// Marks a day as today.
+        pub fn today(mut self, today: Date) -> Self {
+            self.calendar.today = Some(today);
+            self
+        }
+
+        /// Shows it in another language.
+        pub fn names(mut self, names: CalendarNames) -> Self {
+            self.calendar.names = Some(names);
+            self
+        }
+
+        /// Starts the week on Sunday.
+        pub fn from_sunday(mut self) -> Self {
+            self.calendar.from_sunday = true;
+            self
+        }
+    };
+}
+
 impl<'a> DatePicker<'a> {
     /// A picker for a date. The name is for screen readers.
     pub fn new(name: impl Into<Text<'a>>, date: &'a mut Date) -> Self {
         Self { name: name.into(), date, calendar: Calendar::new() }
     }
 
-    /// Days that can be picked.
-    pub fn range(mut self, range: RangeInclusive<Date>) -> Self {
-        self.calendar.range = range;
-        self
-    }
-
-    /// Marks a day as today.
-    pub fn today(mut self, today: Date) -> Self {
-        self.calendar.today = Some(today);
-        self
-    }
-
-    /// Shows it in another language.
-    pub fn names(mut self, names: CalendarNames) -> Self {
-        self.calendar.names = Some(names);
-        self
-    }
-
-    /// Starts the week on Sunday.
-    pub fn from_sunday(mut self) -> Self {
-        self.calendar.from_sunday = true;
-        self
-    }
+    calendar_options!();
 
     /// Shows the button. Returns whether another day was picked.
     pub fn show(self, ui: &mut Ui) -> bool {
@@ -447,29 +454,7 @@ impl<'a> DateRangePicker<'a> {
         Self { name: name.into(), dates, calendar: Calendar::new() }
     }
 
-    /// Days that can be picked.
-    pub fn range(mut self, range: RangeInclusive<Date>) -> Self {
-        self.calendar.range = range;
-        self
-    }
-
-    /// Marks a day as today.
-    pub fn today(mut self, today: Date) -> Self {
-        self.calendar.today = Some(today);
-        self
-    }
-
-    /// Shows it in another language.
-    pub fn names(mut self, names: CalendarNames) -> Self {
-        self.calendar.names = Some(names);
-        self
-    }
-
-    /// Starts the week on Sunday.
-    pub fn from_sunday(mut self) -> Self {
-        self.calendar.from_sunday = true;
-        self
-    }
+    calendar_options!();
 
     /// Shows the button. Returns whether another range was picked.
     pub fn show(self, ui: &mut Ui) -> bool {

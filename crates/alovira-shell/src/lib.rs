@@ -45,6 +45,9 @@ pub trait Program {
 
     /// The user wants to close a window. Return `false` to keep it open. [`Context::window`]
     /// tells which one it is.
+    ///
+    /// On macOS the system ends a program itself when the user quits it from its menu or with
+    /// Cmd+Q, and nothing asks for this. Save what must not be lost before that.
     fn close_requested(&mut self, _ctx: &mut Context) -> bool {
         true
     }

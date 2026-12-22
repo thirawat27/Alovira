@@ -590,9 +590,13 @@ mod tests {
         renderer.colored = Atlas::new(&gpu.device, format, 64, 1024);
         let mut ctx = Context::default();
         let view = Viewport { size: vec2(640.0, 640.0), pixels_per_point: 1.0 };
+        let smile = ctx.text.layout("\u{1F600}", &TextStyle::new(120.0), None);
+        let smile = smile.glyphs.first().and_then(|g| ctx.text.rasterize(g.key(1.0)));
+        // Without a font for them, only the letters are tested.
+        let count = if smile.is_some_and(|image| image.colored) { 30_u32 } else { 0 };
         let out = ctx.run(view, 0.1, [], |ctx| {
             let letters = ctx.text.layout("QWMGHKRS", &TextStyle::new(60.0), None);
-            let emoji = (0..30_u32).filter_map(|i| char::from_u32(0x1F600 + i));
+            let emoji = (0..count).filter_map(|i| char::from_u32(0x1F600 + i));
             let emoji: Vec<_> = emoji
                 .map(|c| ctx.text.layout(&c.to_string(), &TextStyle::new(120.0), None))
                 .collect();
@@ -605,7 +609,8 @@ mod tests {
         });
         let texture = target.create_view(&wgpu::TextureViewDescriptor::default());
         renderer.render(&texture, view, &out, &mut ctx.text);
-        assert_eq!((renderer.letters.size, renderer.colored.size), (256, 1024), "much room");
+        assert_eq!(renderer.letters.size, 256, "much room for letters");
+        assert_eq!(renderer.colored.size, if count > 0 { 1024 } else { 64 }, "much room for emoji");
         let pixels = read_pixels(&gpu.device, &gpu.queue, &target).expect("pixels");
         let last = &pixels[(620 * 640 + 620) * 4..][..3];
         assert!(last[1] > 100 && last[1] > last[0], "the last shape is missing: {last:?}");

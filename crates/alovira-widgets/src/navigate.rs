@@ -203,6 +203,7 @@ pub(crate) fn steps<S: AsRef<str>>(ui: &mut Ui, labels: &[S], current: usize) ->
     let tallest = texts.iter().fold(0.0f32, |h, t| h.max(t.size.y));
     let r = ui.allocate_response(id, vec2(width, DISC + 6.0 + tallest), Sense::Hover);
     let (s, accent) = (ui.surface, ui.ctx.theme.accent);
+    let words = ui.ctx.theme.words;
     let y = r.rect.min.y + 0.5 * DISC;
     let middle = |i: usize| r.rect.min.x + each * (i as f32 + 0.5);
     for (i, text) in texts.iter().enumerate() {
@@ -229,7 +230,7 @@ pub(crate) fn steps<S: AsRef<str>>(ui: &mut Ui, labels: &[S], current: usize) ->
             let place = rect(x - 0.5 * each, r.rect.min.y, each, r.rect.height());
             let node = AccessNode::new(id.with(i), Role::ListItem, place, labels[i].as_ref());
             let node = node.selected(i == current);
-            if i < current { node.value("done") } else { node }
+            if i < current { node.value(words.done) } else { node }
         });
     }
     r

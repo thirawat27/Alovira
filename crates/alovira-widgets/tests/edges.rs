@@ -9,9 +9,9 @@ use alovira_core::context::Repaint;
 use alovira_core::input::{Event, Key};
 use alovira_core::{Icon, Id, Rect, rect, vec2};
 use alovira_widgets::{
-    Bubble, ComboBox, CommandPalette, DataGrid, Date, DatePicker, DateRangePicker, Dock, DockArea,
-    DragValue, Island, PaletteItem, RangeSlider, ResponseExt, Scroll, Slider, Split, Stage,
-    TextField, Toggle, Widgets, Window,
+    Bubble, Column, ComboBox, CommandPalette, DataGrid, Date, DatePicker, DateRangePicker, Dock,
+    DockArea, DragValue, GridCell, GridEvent, Island, PaletteItem, RangeSlider, ResponseExt,
+    Scroll, Slider, Sort, Split, Stage, TextField, Toggle, Widgets, Window,
 };
 use common::Sim;
 
@@ -495,4 +495,86 @@ fn tabs_that_are_gone_do_not_change_which_one_is_in_front() {
     let known = |name: &str| (name > "b").then(|| name.to_owned());
     let dock = Dock::from_text("tabs 4 2\na\nb\nc\nd", known).expect("a dock");
     assert_eq!(dock, Dock::Tabs { tabs: vec!["c".into(), "d".into()], active: 0 });
+}
+
+#[test]
+fn pasted_tabs_do_not_join_words() {
+    let mut s = Sim::new((String::new(), String::new()), |ui, s| {
+        ui.add(TextField::new("Line", &mut s.0));
+        ui.add(TextField::new("Lines", &mut s.1).rows(4));
+    });
+    for name in ["Line", "Lines"] {
+        s.click_on(name);
+        s.frame([Event::Paste("a\tb\r\n\tc\u{7}".into())]);
+        s.idle(2);
+    }
+    assert_eq!(s.state.0, "a b c");
+    assert_eq!(s.state.1, "a\tb\n\tc");
+}
+
+struct Orders {
+    rows: Vec<(u32, String)>,
+    at: Option<GridCell>,
+}
+
+fn show_orders(ui: &mut alovira_core::Ui, s: &mut Orders) {
+    let columns = [Column::new("Note").editable()];
+    let grid = DataGrid::new("Orders", &columns).selected(&mut s.at).by_cell().height(300.0);
+    let event =
+        grid.keys(|row| s.rows[row].0).show(ui, s.rows.len(), |c| s.rows[c.row].1.as_str().into());
+    if let Some(GridEvent::Edited(c, text)) = event {
+        s.rows[c.row].1 = text;
+    }
+}
+
+#[test]
+fn what_is_written_into_a_cell_follows_its_row() {
+    let rows = (0..4).map(|i| (i, format!("Order {i}"))).collect();
+    let mut s = Sim::new(Orders { rows, at: None }, show_orders);
+    let write = |s: &mut Sim<Orders>| {
+        s.click_on("Order 1");
+        s.key(Key::Enter);
+        s.frame([Event::Text("!".into())]);
+        s.idle(2);
+    };
+    write(&mut s);
+    // Another one comes in at the top.
+    s.state.rows.insert(0, (9, "New".into()));
+    s.idle(2);
+    assert_eq!(s.state.at, Some(GridCell { row: 2, column: 0 }));
+    s.key(Key::Enter);
+    let notes = |s: &Sim<Orders>| s.state.rows.iter().map(|r| r.1.clone()).collect::<Vec<_>>();
+    assert_eq!(notes(&s), ["New", "Order 0", "Order 1!", "Order 2", "Order 3"]);
+
+    // The row goes while it is written into, and no other one gets the text.
+    s.state.rows[2].1 = "Order 1".into();
+    s.idle(1);
+    write(&mut s);
+    s.state.rows.remove(2);
+    s.idle(2);
+    assert_eq!(s.state.at, None);
+    // The keys work on the grid again.
+    s.key(Key::Down);
+    assert_eq!(s.state.at, Some(GridCell { row: 0, column: 0 }));
+    assert_eq!(notes(&s), ["New", "Order 0", "Order 2", "Order 3"]);
+}
+
+#[test]
+fn screen_readers_hear_the_language_of_the_theme() {
+    let mut s = Sim::new((2u32, 5u32), |ui, s| {
+        ui.ctx.theme.words = &alovira_core::Words::THAI;
+        ui.add(RangeSlider::new("ราคา", s, 0..=9));
+        ui.markdown("- [x] a\n- [ ] b");
+        ui.steps(&["หนึ่ง", "สอง"], 1);
+        let columns = [Column::new("ชื่อ").sortable()];
+        let sort = Some(Sort { column: 0, descending: true });
+        DataGrid::new("ตาราง", &columns).sort(sort).show(ui, 0, |_| "".into());
+    });
+    for name in ["ราคา ตั้งแต่", "ราคา ถึง", "เสร็จแล้ว", "ยังไม่เสร็จ"]
+    {
+        assert!(s.find(name).is_some(), "{name}");
+    }
+    let value = |s: &mut Sim<_>, name: &str| s.find(name).and_then(|n| n.value.clone());
+    assert_eq!(value(&mut s, "หนึ่ง").as_deref(), Some("เสร็จแล้ว"));
+    assert_eq!(value(&mut s, "ชื่อ").as_deref(), Some("เรียงจากมากไปน้อย"));
 }

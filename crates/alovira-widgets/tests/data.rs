@@ -707,3 +707,32 @@ fn the_line_between_panes_is_pulled() {
     assert!((part(&s) - 136.0).abs() < 1.0, "{}", part(&s));
     s.rests();
 }
+
+#[test]
+fn rows_far_down_lie_one_below_the_other() {
+    let mut s = sheet(2_000_000, true);
+    s.click(first(0));
+    s.frame([Event::Modifiers(Modifiers { command: true, ..Modifiers::default() })]);
+    s.key(Key::End);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    for _ in 0..3 {
+        // The rows are an uneven number of points from the start.
+        s.idle(60);
+        let nodes = s.out.access.as_deref().unwrap_or_default();
+        let rows = nodes.iter().filter(|n| n.name.starts_with("Row "));
+        let rows: Vec<_> = rows.map(|n| (n.name.clone(), n.rect)).collect();
+        assert!(rows.len() > 8);
+        for pair in rows.windows(2) {
+            assert_eq!(pair[1].1.min.y - pair[0].1.min.y, 34.0, "{pair:?}");
+        }
+        // Each click selects what is under the pointer, also close to an edge.
+        for (name, r) in rows.iter().filter(|(_, r)| r.min.y > 32.0 && r.max.y < 390.0).take(4) {
+            for y in [r.min.y + 0.5, r.max.y - 0.5] {
+                s.click(vec2(100.0, y));
+                let row = s.state.at.expect("a cell").row;
+                assert!(name.starts_with(&format!("Row {row},")), "{row} instead of {name}");
+            }
+        }
+        s.frame([Event::PointerMoved(vec2(100.0, 200.0)), Event::Scroll(vec2(0.0, 51.0))]);
+    }
+}

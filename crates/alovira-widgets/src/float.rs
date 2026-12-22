@@ -215,8 +215,10 @@ impl Bubble<'_> {
         let label = ui.layout_text(&text, &semibold(11.0), None);
         let size = vec2((label.size.x + 10.0).max(19.0), 19.0);
         let place = Rect::from_center_size(vec2(body.max.x - 7.0, body.min.y + 7.0), size);
+        // A little darker, so that the small white number stands out.
+        let danger = ui.ctx.theme.danger.lerp(Color::BLACK, 0.14);
         let mut painter = ui.painter().faded(opacity);
-        painter.fill(place, Corners::Capsule, Color::hex(0xE0242B));
+        painter.fill(place, Corners::Capsule, danger);
         painter.text_centered(place, &label, Color::WHITE, 1.0);
     }
 }

@@ -312,15 +312,14 @@ pub struct RangeSlider<'a, T> {
     step: Option<T>,
     width: Option<f32>,
     tint: Option<Color>,
-    ends: [Text<'a>; 2],
+    ends: Option<[Text<'a>; 2]>,
 }
 
 impl<'a, T: Number> RangeSlider<'a, T> {
     /// A slider for the lowest and the highest number. The name is not drawn, but screen readers
     /// say it.
     pub fn new(name: impl Into<Text<'a>>, value: &'a mut (T, T), range: RangeInclusive<T>) -> Self {
-        let ends = ["from".into(), "to".into()];
-        Self { name: name.into(), value, range, step: None, width: None, tint: None, ends }
+        Self { name: name.into(), value, range, step: None, width: None, tint: None, ends: None }
     }
 
     /// Only allows values this far apart.
@@ -343,7 +342,7 @@ impl<'a, T: Number> RangeSlider<'a, T> {
 
     /// What screen readers call the two thumbs, after the name.
     pub fn ends(mut self, from: impl Into<Text<'a>>, to: impl Into<Text<'a>>) -> Self {
-        self.ends = [from.into(), to.into()];
+        self.ends = Some([from.into(), to.into()]);
         self
     }
 }
@@ -362,6 +361,7 @@ impl<T: Number> Widget for RangeSlider<'_, T> {
             track: (rest.x * 0.5, (width - rest.x * 0.5).max(rest.x * 0.5)),
             step: step.or(T::WHOLE.then_some(1.0)),
         };
+        let words = [ui.ctx.theme.words.from, ui.ctx.theme.words.to];
         let before = *self.value;
         mend(&mut self.value.0, scale.ends);
         mend(&mut self.value.1, scale.ends);
@@ -429,7 +429,8 @@ impl<T: Number> Widget for RangeSlider<'_, T> {
             t.save(ui.ctx, r.id);
             let (lo, hi) = if i == 0 { (scale.ends.0, now[1]) } else { (now[0], scale.ends.1) };
             ui.describe(|| {
-                let name = format!("{} {}", self.name, self.ends[i]);
+                let end = self.ends.as_ref().map_or(words[i], |ends| &ends[i]);
+                let name = format!("{} {end}", self.name);
                 let node = AccessNode::new(r.id, Role::Slider, thumb, name.trim());
                 node.number(now[i], lo, hi, scale.key_step())
             });

@@ -476,7 +476,8 @@ With `by_cell` it works like a spreadsheet: the arrow keys go from cell to cell,
 one, `Enter` keeps it and `Escape` does not. Without it, whole rows are selected. `Ctrl`+`C` copies.
 `draw` puts widgets into cells.
 `.widths(&mut widths)` keeps how wide the user made the columns, and `Column::largest_first` sorts
-the largest to the top with the first click.
+the largest to the top with the first click. When rows can move or go while the user writes, give each
+a key, such as `.keys(|row| parts[row].number)`, so that the text goes to the right one.
 
 Rows can lie in others. Tell how each does with `nested`, and leave out what is closed:
 
@@ -1262,7 +1263,8 @@ fn main() -> Result<(), Error> {
 - The icon of the `.exe` file itself is a resource of Windows.
   [The showcase](https://github.com/thirawat27/Alovira/blob/main/examples/showcase/build.rs) shows how to link one.
 - `Program::close_requested` may return `false` to keep the window open, for example to ask
-  about unsaved work.
+  about unsaved work. On macOS, quitting from the menu or with Cmd+Q ends the program without
+  asking.
 - When the graphics card goes away, for example while its driver is updated, the window opens it
   again by itself. Images lost their pixels then. Give them back with `Context::update_image` in
   `Program::images_lost`, or their places stay empty.

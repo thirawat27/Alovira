@@ -160,7 +160,8 @@ fn show_bullet(ui: &mut Ui, bullet: &Bullet, place: Rect) {
                 painter.stroke(mark, 4.0, 1.2, s.tertiary());
             }
             let id = ui.name("task");
-            let name = if *done { "done" } else { "not done" };
+            let words = ui.ctx.theme.words;
+            let name = if *done { words.done } else { words.not_done };
             ui.describe(|| AccessNode::new(id, Role::Label, mark, name));
         }
     }

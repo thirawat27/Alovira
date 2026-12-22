@@ -200,7 +200,9 @@ impl Scroll {
             let first = first.min(count);
             let last = (first + (view.height() / stride).ceil() as usize + 2).min(count);
             let start = ui.cursor();
-            ui.advance_to(start + vec2(0.0, first as f32 * stride), start);
+            // Far down in a long list, only the way from the edge of the area is a precise number.
+            let hidden = f64::from(offset.y - inset) - first as f64 * f64::from(stride);
+            ui.advance_to(vec2(start.x, view.min.y - hidden as f32), start);
             let result = rows(ui, first..last);
             ui.reserve(vec2(0.0, start.y - ui.area().min.y + total));
             (result, 0.0)
