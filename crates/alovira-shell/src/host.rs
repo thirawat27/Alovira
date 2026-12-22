@@ -1,6 +1,7 @@
 //! Runs a program in a window.
 
 mod kept;
+mod pace;
 mod picture;
 mod shown;
 mod spare;
@@ -329,7 +330,7 @@ impl<P: Program> Host<P> {
             if let Some(p) = &mut w.picture {
                 images.iter().for_each(|c| p.renderer.apply(c));
             }
-            w.dirty |= news || !images.is_empty();
+            w.pace.need_if(news || !images.is_empty());
         }
         self.open_and_close(events);
     }
@@ -394,7 +395,7 @@ impl<P: Program> ApplicationHandler<Message> for Host<P> {
 
     fn user_event(&mut self, events: &ActiveEventLoop, m: Message) {
         match m {
-            Message::Wake => self.windows.iter_mut().for_each(|w| w.dirty = true),
+            Message::Wake => self.windows.iter_mut().for_each(|w| w.pace.need()),
             #[cfg(feature = "dialogs")]
             Message::Files(id, name, files) => {
                 let mut all = self.windows.iter_mut();
@@ -462,7 +463,7 @@ impl<P: Program> ApplicationHandler<Message> for Host<P> {
         self.share(usize::MAX, events);
         let next = self.windows.iter_mut().filter_map(Shown::wait).min();
         if cfg!(windows) && self.windows[0].has_shown() {
-            let rests = self.windows.iter().all(|w| !w.dirty);
+            let rests = self.windows.iter().all(|w| !w.pace.is_needed());
             let hidden = self.windows.iter().all(Shown::is_hidden);
             if self.spare.look(now, rests, hidden) {
                 display::give_memory_back();
@@ -496,12 +497,12 @@ mod tests {
         assert!(w.ctx.theme.dark && w.ctx.system_dark == Some(true));
         // What the program chose stays until the system changes.
         w.ctx.theme.dark = false;
-        w.dirty = false;
+        w.pace.describe();
         w.system_theme(Some(true));
-        assert!(!w.ctx.theme.dark && !w.dirty);
+        assert!(!w.ctx.theme.dark && !w.pace.is_needed());
         w.system_theme(Some(false));
         w.system_theme(Some(true));
-        assert!(w.ctx.theme.dark && w.dirty);
+        assert!(w.ctx.theme.dark && w.pace.is_needed());
 
         let mut w = shown(App::new("Does not"));
         w.system_theme(Some(true));

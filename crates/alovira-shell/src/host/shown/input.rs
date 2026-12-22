@@ -68,7 +68,7 @@ impl Shown {
         match e {
             WindowEvent::RedrawRequested => self.draw(c),
             WindowEvent::CloseRequested => {
-                self.dirty = true;
+                self.pace.need();
                 self.close(c);
             }
             WindowEvent::Resized(_) | WindowEvent::ScaleFactorChanged { .. } => {
@@ -76,15 +76,15 @@ impl Shown {
                     // It has no edges to pull now, and the pointer may not have moved.
                     open.edge = None;
                 }
-                self.dirty = true;
+                self.pace.need();
                 self.expose();
             }
             WindowEvent::Occluded(hidden) => {
                 open.occluded = hidden;
-                self.dirty |= !hidden;
+                self.pace.need_if(!hidden);
                 self.expose();
             }
-            WindowEvent::ThemeChanged(_) => self.dirty = true,
+            WindowEvent::ThemeChanged(_) => self.pace.need(),
             WindowEvent::CursorMoved { position, .. } => {
                 let free = self.options.frameless && self.options.resizable;
                 let edge = || edge_at(position, open.window.inner_size(), Self::EDGE * scale);
@@ -107,7 +107,7 @@ impl Shown {
                 }
                 let (mut new, now) = (Vec::new(), Instant::now());
                 let pasted = open.translator.translate(&e, scale, |e| new.push((e, now)));
-                self.dirty |= !new.is_empty();
+                self.pace.need_if(!new.is_empty());
                 self.events.append(&mut new);
                 if pasted {
                     self.paste(c);
@@ -120,7 +120,7 @@ impl Shown {
     }
 
     pub fn access(&mut self, e: AccessEvent) {
-        self.dirty = true;
+        self.pace.need();
         match e {
             AccessEvent::InitialTreeRequested => self.ctx.set_accessibility(true),
             AccessEvent::AccessibilityDeactivated => self.ctx.set_accessibility(false),

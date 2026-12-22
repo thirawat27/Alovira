@@ -23,6 +23,7 @@ use winit::window::{ResizeDirection, Window};
 use self::frames::Frame;
 use super::Message;
 use super::kept::Kept;
+use super::pace::Pace;
 use super::picture::Picture;
 use super::window::{set_title_bar, viewport_of};
 use crate::clipboard::Clipboard;
@@ -84,10 +85,8 @@ pub struct Shown {
     pub reopen_at: Option<Instant>,
     open: Option<Open>,
     start: Instant,
-    /// A frame is needed.
-    pub dirty: bool,
-    /// The system was asked for a chance to draw, and has not given one yet.
-    waits: bool,
+    /// When it draws.
+    pub pace: Pace,
     /// Someone used the window in a way that is not an event.
     touched: bool,
     /// Dialogs of the system that are open for it.
@@ -101,10 +100,6 @@ pub struct Shown {
     viewport: Option<Viewport>,
     /// Which change of the theme it has.
     theme: u64,
-    wake_at: Option<Instant>,
-    /// No frame before this. Frames that are not shown do not wait for the screen, and would
-    /// follow each other as fast as the processor can.
-    rest_until: Option<Instant>,
     /// It goes away as soon as nothing works with it any more.
     pub closing: bool,
 }
@@ -124,8 +119,7 @@ impl Shown {
             reopen_at: None,
             open: None,
             start: Instant::now(),
-            dirty: true,
-            waits: false,
+            pace: Pace::new(),
             touched: false,
             #[cfg(feature = "dialogs")]
             dialogs: Vec::new(),
@@ -134,8 +128,6 @@ impl Shown {
             #[cfg(feature = "tray")]
             viewport: None,
             theme: 0,
-            wake_at: None,
-            rest_until: None,
             closing: false,
         }
     }
@@ -162,12 +154,13 @@ impl Shown {
         if let Some(open) = &mut self.open {
             // The system may have given the title bar its own look.
             open.dark = None;
-            self.dirty = true;
+            self.pace.need();
         }
         if dark == self.ctx.system_dark {
             return;
         }
-        (self.ctx.system_dark, self.dirty) = (dark, true);
+        self.ctx.system_dark = dark;
+        self.pace.need();
         if let Some(dark) = dark.filter(|_| self.options.follow_system) {
             self.ctx.theme.dark = dark;
         }
@@ -175,15 +168,12 @@ impl Shown {
 
     fn push(&mut self, e: Event) {
         self.events.push((e, Instant::now()));
-        self.dirty = true;
+        self.pace.need();
     }
 
     /// Some time has passed.
     pub fn tick(&mut self) {
-        if self.wake_at.is_some_and(|t| t <= Instant::now()) {
-            // Once is enough, even when nothing can be drawn for a while.
-            (self.dirty, self.wake_at) = (true, None);
-        }
+        self.pace.tick(Instant::now());
     }
 
     /// Whether it had a picture already.
@@ -205,24 +195,27 @@ impl Shown {
         if let Some(kept) = &mut self.kept {
             kept.look(&open.window);
         }
+        let now = Instant::now();
+        let measuring = |p: &&mut Picture| p.renderer.is_measuring();
         let mut poll = None;
-        if let Some(p) = self.picture.as_mut().filter(|p| !self.dirty && p.renderer.is_measuring())
+        if !self.pace.is_needed()
+            && let Some(p) = self.picture.as_mut().filter(measuring)
         {
-            p.renderer.take_measurements(|id, m| self.dirty |= self.ctx.set_measurement(id, m));
-            self.dirty |= p.renderer.needs_another_frame();
-            if !self.dirty && p.renderer.is_measuring() {
-                poll = Some(Instant::now() + Self::POLL);
+            p.renderer.take_measurements(|id, m| {
+                self.pace.need_if(self.ctx.set_measurement(id, m));
+            });
+            self.pace.need_if(p.renderer.needs_another_frame());
+            if !self.pace.is_needed() && p.renderer.is_measuring() {
+                poll = Some(now + Self::POLL);
             }
         }
-        let rest = self.rest_until.filter(|t| self.dirty && *t > Instant::now());
-        // A minimized window has no size. Asking for its frames would never end.
+        // A minimized window has no size.
         let seen = !open.occluded && viewport_of(&open.window).is_some();
-        if self.dirty && seen && rest.is_none() && self.picture.is_some() {
+        if self.pace.ask(now, seen && self.picture.is_some()) {
             open.window.request_redraw();
-            self.waits = true;
         }
-        let gap = open.in_gap.then(|| Instant::now() + Self::WATCH);
-        [poll, self.wake_at, rest, gap, self.reopen_at].into_iter().flatten().min()
+        let gap = open.in_gap.then(|| now + Self::WATCH);
+        [poll, self.pace.next_look(now), gap, self.reopen_at].into_iter().flatten().min()
     }
 }
 

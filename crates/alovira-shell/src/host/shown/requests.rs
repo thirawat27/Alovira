@@ -87,7 +87,7 @@ impl Shown {
         open.window.set_visible(true);
         open.window.set_minimized(false);
         open.window.focus_window();
-        self.dirty = true;
+        self.pace.need();
     }
 
     pub(super) fn paste(&mut self, c: &mut Common<impl Program>) {
@@ -120,7 +120,8 @@ impl Shown {
     pub fn answer_dialog(&mut self, name: String, files: Vec<std::path::PathBuf>) {
         self.dialogs.retain(|n| *n != name);
         self.ctx.give_files(name, files);
-        (self.dirty, self.touched) = (true, true);
+        self.pace.need();
+        self.touched = true;
     }
 
     /// Does what the user wants of the tray.

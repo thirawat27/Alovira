@@ -95,7 +95,7 @@ impl Shown {
         new.draw(c);
         window.set_visible(true);
         window.focus_window();
-        new.dirty = true;
+        new.pace.need();
         Ok(new)
     }
 
@@ -161,7 +161,7 @@ impl Shown {
         for e in std::mem::take(&mut self.early) {
             self.window_event(c, e);
         }
-        self.dirty = true;
+        self.pace.need();
         Ok(())
     }
 
@@ -191,7 +191,8 @@ impl Shown {
         let picture = first.picture.as_ref().zip(self.open.as_ref());
         let new = picture.and_then(|(p, open)| p.beside(&open.window, &self.options).ok());
         self.reopen_at = new.is_none().then(|| Instant::now() + Self::RETRY);
-        (self.picture, self.dirty) = (new, true);
+        self.picture = new;
+        self.pace.need();
     }
 
     /// Opens a graphics card again after the last one was lost. A driver that is being replaced is
@@ -203,7 +204,8 @@ impl Shown {
             Ok(picture) => {
                 self.remark(c, "opened the graphics card again");
                 self.keep(c, picture);
-                (self.reopen_at, self.dirty) = (None, true);
+                self.reopen_at = None;
+                self.pace.need();
                 c.program.images_lost(&mut self.ctx);
             }
             Err(e) => {

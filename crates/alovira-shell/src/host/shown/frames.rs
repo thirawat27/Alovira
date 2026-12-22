@@ -37,9 +37,7 @@ impl Shown {
             self.viewport
         };
         let viewport = viewport?;
-        self.dirty = false;
-        self.wake_at = None;
-        self.rest_until = None;
+        self.pace.describe();
         let time = (begin - self.start).as_secs_f64();
         let input = std::mem::take(&mut self.events);
         let cause = input.first().map(|(e, t)| (name_of(e), *t));
@@ -77,13 +75,13 @@ impl Shown {
 
     /// Draws if the window still waits for its turn.
     pub fn draw_if_waiting(&mut self, c: &mut Common<impl Program>) {
-        if self.waits {
+        if self.pace.waits() {
             self.draw(c);
         }
     }
 
     pub(super) fn draw(&mut self, c: &mut Common<impl Program>) {
-        self.waits = false;
+        self.pace.take_turn();
         self.notice_loss();
         let Some(open) = &mut self.open else { return };
         let size = open.window.inner_size();
@@ -114,11 +112,7 @@ impl Shown {
         }
         open.sync_title_bar(self.ctx.theme.dark, self.options.title_bar);
         open.last_frame = (out.repaint == Repaint::Now).then_some(begin);
-        match out.repaint {
-            Repaint::Now => self.dirty = true,
-            Repaint::After(wait) => self.wake_at = Some(begin + wait),
-            Repaint::Wait => {}
-        }
+        self.pace.follow(out.repaint, begin);
         for command in out.commands {
             self.command(c, command);
         }
@@ -139,18 +133,18 @@ impl Shown {
 
         // The window keeps its picture, so one that looks the same is not sent again.
         if !picture.renderer.prepare(*viewport, out, &mut self.ctx.text) && !picture.expose {
-            self.rest_until = Some(*begin + open.frame_time());
+            self.pace.rest(*begin, open.frame_time());
             return;
         }
         let texture = match picture.texture() {
             Ok(t) => t,
             Err(Missed::Stale) => {
-                self.dirty = true;
+                self.pace.need();
                 return;
             }
             Err(Missed::Unseen) => {
-                self.dirty = !open.occluded && open.window.is_minimized() != Some(true);
-                self.rest_until = Some(*begin + open.frame_time());
+                self.pace.need_if(!open.occluded && open.window.is_minimized() != Some(true));
+                self.pace.rest(*begin, open.frame_time());
                 return;
             }
         };
@@ -174,7 +168,7 @@ impl Shown {
             }
             self.command(c, command);
         }
-        self.dirty = true;
+        self.pace.need();
     }
 
     /// Shows the next frame even if it looks like the last one.
