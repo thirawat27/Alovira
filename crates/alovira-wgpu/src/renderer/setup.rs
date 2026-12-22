@@ -120,39 +120,86 @@ impl Pipelines {
         let shape_group = pipeline_layout(&[Some(&layouts.shape), Some(&layouts.picture)]);
         let glass_group = pipeline_layout(&[Some(&layouts.glass), Some(&layouts.picture)]);
         let over = Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING);
-        let on_glass = |label, code, entries, format, blend| {
-            render_pipeline(device, label, &glass_group, code, entries, (format, blend))
+        let on_glass = |label, code, entries, format, blend| Recipe {
+            label,
+            layout: &glass_group,
+            code,
+            entries,
+            output: (format, blend),
         };
         let glass =
             |label, entry| on_glass(label, &glass_code, ("glass_vertex", entry), scene, over);
         let screen = |label, entry, format| {
             on_glass(label, &screen_code, ("screen_vertex", entry), format, None)
         };
-        Self {
-            shape: render_pipeline(
-                device,
-                "alovira shape",
-                &shape_group,
-                &shape_code,
-                ("shape_vertex", "shape_fragment"),
-                (scene, over),
-            ),
-            glass: glass("alovira glass", "glass_fragment"),
-            coated: glass("alovira coated glass", "coated_fragment"),
-            solid: glass("alovira solid", "solid_fragment"),
-            halve: screen("alovira blur", "halve_fragment", scene),
-            wipe: screen("alovira wipe", "wipe_fragment", scene),
-            present: screen("alovira present", "present_fragment", target),
-            measure: device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
-                label: Some("alovira measure"),
-                layout: Some(&pipeline_layout(&[Some(&layouts.measure)])),
-                module: &measure_code,
-                entry_point: Some("measure"),
-                compilation_options: Default::default(),
-                cache: None,
-            }),
-        }
+        let recipes = [
+            Recipe {
+                label: "alovira shape",
+                layout: &shape_group,
+                code: &shape_code,
+                entries: ("shape_vertex", "shape_fragment"),
+                output: (scene, over),
+            },
+            glass("alovira glass", "glass_fragment"),
+            glass("alovira coated glass", "coated_fragment"),
+            glass("alovira solid", "solid_fragment"),
+            screen("alovira blur", "halve_fragment", scene),
+            screen("alovira wipe", "wipe_fragment", scene),
+            screen("alovira present", "present_fragment", target),
+        ];
+        let [shape, glass, coated, solid, halve, wipe, present] = make_all(device, recipes);
+        let measure = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+            label: Some("alovira measure"),
+            layout: Some(&pipeline_layout(&[Some(&layouts.measure)])),
+            module: &measure_code,
+            entry_point: Some("measure"),
+            compilation_options: Default::default(),
+            cache: None,
+        });
+        Self { shape, glass, coated, solid, halve, wipe, present, measure }
     }
+}
+
+/// What [`render_pipeline`] needs for one pipeline.
+struct Recipe<'a> {
+    label: &'static str,
+    layout: &'a wgpu::PipelineLayout,
+    code: &'a wgpu::ShaderModule,
+    entries: (&'static str, &'static str),
+    output: (wgpu::TextureFormat, Option<wgpu::BlendState>),
+}
+
+impl Recipe<'_> {
+    fn make(self, device: &wgpu::Device) -> wgpu::RenderPipeline {
+        render_pipeline(device, self.label, self.layout, self.code, self.entries, self.output)
+    }
+}
+
+/// Makes the pipelines on a thread each. A driver takes most of a second to compile them for a
+/// program that it does not know yet.
+#[cfg(not(target_family = "wasm"))]
+fn make_all<const N: usize>(
+    device: &wgpu::Device,
+    recipes: [Recipe<'_>; N],
+) -> [wgpu::RenderPipeline; N] {
+    // Only one thread at a time can use OpenGL, and wgpu gives up when another has to wait long.
+    if device.adapter_info().backend == wgpu::Backend::Gl {
+        return recipes.map(|r| r.make(device));
+    }
+    std::thread::scope(|s| {
+        let threads = recipes.map(|r| s.spawn(|| r.make(device)));
+        // What went wrong there goes wrong here, as without the threads.
+        threads.map(|t| t.join().unwrap_or_else(|e| std::panic::resume_unwind(e)))
+    })
+}
+
+/// Makes the pipelines one after the other, because there are no threads.
+#[cfg(target_family = "wasm")]
+fn make_all<const N: usize>(
+    device: &wgpu::Device,
+    recipes: [Recipe<'_>; N],
+) -> [wgpu::RenderPipeline; N] {
+    recipes.map(|r| r.make(device))
 }
 
 /// A pipeline that draws strips of triangles, with the names of its shaders.
