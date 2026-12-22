@@ -1,4 +1,5 @@
 """Checks a real window: it opens, opens a second one, rests while it is minimized, comes back and closes.
+On macOS it is quit from its menu and with Cmd+Q, and refuses the first time.
 
 window.py PROGRAM [--lose-card] [--stay]
 
@@ -62,6 +63,18 @@ def restore(process):
     subprocess.run(command, check=True, timeout=30)
 
 
+def quit_mac(process, how):
+    script = f"""
+        tell application "System Events"
+            set checked to first process whose unix id is {process.pid}
+            set frontmost of checked to true
+            delay 1
+            if not frontmost of checked then error "the window is not in front"
+            {how}
+        end tell"""
+    subprocess.run(["osascript", "-e", script], check=True, timeout=30)
+
+
 def check(program, losses, stay):
     command = [program, "--window", str(losses), "stay" if stay else "minimize"]
     process = subprocess.Popen(command, stdout=subprocess.PIPE, text=True)
@@ -104,7 +117,16 @@ def check(program, losses, stay):
         expect_drawn("the second window closes")
         if not stay:
             rest_and_return()
-        expect_drawn("closes")
+        if sys.platform == "darwin":
+            expect_drawn("waits to be quit")
+            # The first menu belongs to the system.
+            menu = "menu 1 of menu bar item 2 of menu bar 1 of checked"
+            quit_mac(process, f"click last menu item of {menu}")
+            expect("refuses to quit")
+            quit_mac(process, 'keystroke "q" using command down')
+            expect("quits")
+        else:
+            expect_drawn("closes")
         expect("closed")
         code = process.wait(timeout=30)
         if code != 0:

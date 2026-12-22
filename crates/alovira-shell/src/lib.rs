@@ -9,6 +9,8 @@ mod embedded;
 mod events;
 mod headless;
 mod host;
+#[cfg(target_os = "macos")]
+mod menu;
 mod performance;
 #[cfg(feature = "tray")]
 mod tray;
@@ -46,13 +48,16 @@ pub trait Program {
     /// The user wants to close a window. Return `false` to keep it open. [`Context::window`]
     /// tells which one it is.
     ///
-    /// On macOS the system ends a program itself when the user quits it from its menu or with
-    /// Cmd+Q, and nothing asks for this. Save what must not be lost before that.
+    /// On macOS this also asks the first window when the user quits the program from its menu or
+    /// with Cmd+Q. Nothing asks when they quit it from the Dock or log out, so save what must not
+    /// be lost before that.
     fn close_requested(&mut self, _ctx: &mut Context) -> bool {
         true
     }
 
     /// A window exists and is still hidden, for calls that only the system offers.
+    ///
+    /// On macOS the menu of the program is there too. One of your own takes its place.
     fn window_created(&mut self, _window: &winit::window::Window) {}
 }
 

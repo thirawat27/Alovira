@@ -97,6 +97,11 @@ impl Tray {
     }
 
     fn wish(&self, id: &str) -> Option<Wish> {
+        // The menu of the program tells the same handler.
+        #[cfg(target_os = "macos")]
+        if id == crate::menu::QUIT {
+            return Some(Wish::Quit);
+        }
         Some(match self.entries.get(id.parse::<usize>().ok()?)? {
             Entry::Item { name, .. } => Wish::Item(name.clone()),
             Entry::Show(_) => Wish::Show,

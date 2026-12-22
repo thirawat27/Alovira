@@ -29,6 +29,9 @@ struct Check {
     minimized: bool,
     back: bool,
     closes: bool,
+    /// The user has to quit, which the first time only asks. On macOS the menu does that.
+    quits: bool,
+    refused: bool,
     /// How many losses the second window has seen, and its frames since the last one.
     second: (u32, u64),
     /// The second window is done.
@@ -48,6 +51,18 @@ impl Program for Check {
         // What is measured from now on comes from the new card.
         ctx.performance = Performance::default();
         self.paint(ctx);
+    }
+
+    fn close_requested(&mut self, _: &mut Context) -> bool {
+        if self.quits && !self.refused {
+            println!("refuses to quit");
+            self.refused = true;
+            return false;
+        }
+        if self.quits {
+            println!("quits");
+        }
+        true
     }
 
     fn ui(&mut self, ui: &mut Ui) {
@@ -74,6 +89,7 @@ impl Program for Check {
 
         // macOS may still ask for a frame after the window was closed.
         if self.closes
+            || self.quits
             || !self.second_closed
             || self.losses > 0
             || now - self.since < OPEN
@@ -82,7 +98,10 @@ impl Program for Check {
             return;
         }
         let passes = ui.ctx.performance.passes;
-        if self.back || !self.minimizes {
+        if (self.back || !self.minimizes) && cfg!(target_os = "macos") {
+            println!("waits to be quit with {passes} passes");
+            self.quits = true;
+        } else if self.back || !self.minimizes {
             println!("closes with {passes} passes");
             self.closes = true;
             ui.ctx.command(Command::Close);
@@ -133,6 +152,8 @@ pub fn run(losses: u32, minimizes: bool) -> Result<(), Box<dyn std::error::Error
         minimized: false,
         back: false,
         closes: false,
+        quits: false,
+        refused: false,
         second: (losses, 0),
         second_closed: false,
     };

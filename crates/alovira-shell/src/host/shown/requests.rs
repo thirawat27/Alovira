@@ -116,6 +116,17 @@ impl Shown {
         self.touched = true;
     }
 
+    /// The user wants to end the program, also when the window would only hide.
+    #[cfg(any(feature = "tray", target_os = "macos"))]
+    pub fn quit(&mut self, c: &mut Common<impl Program>) {
+        self.closing |= c.program.close_requested(&mut self.ctx);
+        self.touched = true;
+        if !self.closing {
+            // It has something to ask, which nobody could see otherwise.
+            self.come_forward();
+        }
+    }
+
     #[cfg(feature = "dialogs")]
     pub fn answer_dialog(&mut self, name: String, files: Vec<std::path::PathBuf>) {
         self.dialogs.retain(|n| *n != name);
@@ -130,14 +141,7 @@ impl Shown {
         use crate::tray::Wish;
         match wish {
             Wish::Show => self.come_forward(),
-            Wish::Quit => {
-                self.closing |= c.program.close_requested(&mut self.ctx);
-                self.touched = true;
-                if !self.closing {
-                    // It has something to ask, which nobody could see otherwise.
-                    self.come_forward();
-                }
-            }
+            Wish::Quit => self.quit(c),
             Wish::Item(name) => {
                 self.ctx.click_tray_item(name);
                 self.touched = true;

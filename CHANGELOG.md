@@ -23,6 +23,9 @@ Changed:
 
 Fixed:
 
+- Quitting from the menu of the program or with Cmd+Q on macOS asks `Program::close_requested` first, and
+  `App::run` returns after it. A program that makes menus of its own with `muda` has to handle their
+  events with `MenuEvent::set_event_handler`, and to do so in `Program::window_created`.
 - Thai and Lao words with ำ or ຳ, such as กำลัง, showed an empty box and a letter in the wrong place
   with the fonts of macOS.
 - Rows of a table or a list lie at even distances and are clicked where they are, also behind the first

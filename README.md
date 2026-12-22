@@ -1263,8 +1263,8 @@ fn main() -> Result<(), Error> {
 - The icon of the `.exe` file itself is a resource of Windows.
   [The showcase](https://github.com/thirawat27/Alovira/blob/main/examples/showcase/build.rs) shows how to link one.
 - `Program::close_requested` may return `false` to keep the window open, for example to ask
-  about unsaved work. On macOS, quitting from the menu or with Cmd+Q ends the program without
-  asking.
+  about unsaved work. On macOS it is also asked when the user quits from the menu or with
+  Cmd+Q, but not from the Dock or when they log out.
 - When the graphics card goes away, for example while its driver is updated, the window opens it
   again by itself. Images lost their pixels then. Give them back with `Context::update_image` in
   `Program::images_lost`, or their places stay empty.

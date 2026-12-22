@@ -28,6 +28,10 @@ tray-icon = { workspace = true, optional = true }
 [target.'cfg(windows)'.dependencies]
 winsafe.workspace = true
 
+# Has the item that quits, which asks the program first.
+[target.'cfg(target_os = "macos")'.dependencies]
+muda.workspace = true
+
 [features]
 # See the features of `alovira`.
 dialogs = ["dep:rfd", "alovira-core/dialogs"]

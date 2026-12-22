@@ -265,6 +265,8 @@ impl App {
             spare: Spare::default(),
             #[cfg(feature = "tray")]
             tray: None,
+            #[cfg(target_os = "macos")]
+            _menu: None,
             failed: None,
         };
         events.run_app(&mut host).map_err(|e| error("the window system stopped", e))?;
@@ -282,6 +284,9 @@ enum Message {
     Files(WindowId, String, Vec<PathBuf>),
     #[cfg(feature = "tray")]
     Tray(crate::tray::Wish),
+    /// The user ends the program from its menu.
+    #[cfg(target_os = "macos")]
+    Quit,
 }
 
 impl From<accesskit_winit::Event> for Message {
@@ -301,6 +306,9 @@ struct Host<P> {
     spare: Spare,
     #[cfg(feature = "tray")]
     tray: Option<tray_icon::TrayIcon>,
+    /// Its items work as long as it is here.
+    #[cfg(target_os = "macos")]
+    _menu: Option<muda::Menu>,
     failed: Option<Error>,
 }
 
@@ -383,10 +391,21 @@ impl<P: Program> ApplicationHandler<Message> for Host<P> {
             return;
         }
         let loading = self.loading.take();
+        // Before the program could put its own there. Without this one, that of winit stays.
+        #[cfg(target_os = "macos")]
+        {
+            self._menu = crate::menu::install().ok();
+        }
         match self.windows[0].create(&mut self.common, events, loading) {
             Ok(()) => {
                 #[cfg(feature = "tray")]
                 self.put_into_tray();
+                #[cfg(target_os = "macos")]
+                {
+                    let proxy = self.common.proxy.clone();
+                    // It can only fail when the program is ending anyway.
+                    crate::menu::on_quit(move || _ = proxy.send_event(Message::Quit));
+                }
                 self.share(0, events);
             }
             Err(e) => self.fail(events, e),
@@ -406,6 +425,11 @@ impl<P: Program> ApplicationHandler<Message> for Host<P> {
             #[cfg(feature = "tray")]
             Message::Tray(wish) => {
                 self.windows[0].fulfil(&mut self.common, wish);
+                self.share(0, events);
+            }
+            #[cfg(target_os = "macos")]
+            Message::Quit => {
+                self.windows[0].quit(&mut self.common);
                 self.share(0, events);
             }
             Message::Access(e) => {
@@ -473,7 +497,7 @@ impl<P: Program> ApplicationHandler<Message> for Host<P> {
         events.set_control_flow(next.map_or(ControlFlow::Wait, ControlFlow::WaitUntil));
     }
 
-    /// macOS ends the program after this when the user quits it from the menu, and `run` never
+    /// macOS ends the program after this when the user quits it from the Dock, and `run` never
     /// returns.
     fn exiting(&mut self, _: &ActiveEventLoop) {
         if let Some(kept) = &self.windows[0].kept {

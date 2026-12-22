@@ -190,6 +190,7 @@ dependencies = [
  "alovira-wgpu",
  "alovira-widgets",
  "arboard",
+ "muda",
  "notify-rust",
  "pollster 1.0.3",
  "rfd",

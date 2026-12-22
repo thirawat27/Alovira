@@ -30,6 +30,8 @@ accesskit_winit = "0.34.3"
 rfd = "0.17"
 tray-icon = { version = "0.26", default-features = false, features = ["ksni"] }
 notify-rust = "4"
+# The menu of a program on macOS. The same version as the one of `tray-icon`.
+muda = { version = "0.21", default-features = false }
 arboard = { version = "3.7", default-features = false, features = ["wayland-data-control"] }
 alovira-wgpu = { path = "crates/alovira-wgpu", version = "0.5.0" }
 alovira-shell = { path = "crates/alovira-shell", version = "0.5.0" }
