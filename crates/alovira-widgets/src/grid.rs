@@ -708,7 +708,7 @@ impl<'a> DataGrid<'a> {
 
     /// Whether the selected cell can be written into.
     fn writes(&self, at: Option<GridCell>) -> bool {
-        self.by_cell && at.is_some_and(|c| self.columns[c.column].editable)
+        self.by_cell && at.and_then(|c| self.columns.get(c.column)).is_some_and(|c| c.editable)
     }
 
     /// Opens a row, or starts to write into a cell.

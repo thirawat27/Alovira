@@ -34,12 +34,16 @@ pub(super) struct Jobs {
     /// Offset and number of the jobs of each pass.
     passes: Vec<(u64, u32)>,
     ids: Vec<Id>,
+    /// There was something to measure, and no place for the results.
+    missed: bool,
 }
 
 /// Keeps what was measured until it has come back from the GPU.
 pub(super) struct Meter {
     results: wgpu::Buffer,
     arriving: Readback<Vec<Id>>,
+    /// The last frame should have measured something and could not.
+    missed: bool,
 }
 
 impl Meter {
@@ -51,7 +55,7 @@ impl Meter {
             usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC,
             mapped_at_creation: false,
         });
-        Self { results, arriving: Readback::new(device, label, size, 3) }
+        Self { results, arriving: Readback::new(device, label, size, 3), missed: false }
     }
 
     /// Finds the glass that looks at its backdrop again, unless all results are still on their way.
@@ -63,7 +67,14 @@ impl Meter {
         scene: &Scene,
     ) -> Jobs {
         let mut jobs = Jobs { passes: vec![(0, 0); plan.passes.len()], ..Jobs::default() };
-        if encoded.measures.is_empty() || self.arriving.free().is_none() {
+        let mut again = encoded.measures.iter().map(|m| plan.rereads[m.item as usize]);
+        if !again.any(|again| again) {
+            // What is on its way or was missed still counts.
+            jobs.missed = self.missed;
+            return jobs;
+        }
+        if self.arriving.free().is_none() {
+            jobs.missed = true;
             return jobs;
         }
         let align = device.limits().min_storage_buffer_offset_alignment as usize;
@@ -133,6 +144,7 @@ impl Meter {
 
     /// Fetches the results after the last pass.
     pub fn finish(&mut self, encoder: &mut wgpu::CommandEncoder, jobs: Jobs) {
+        self.missed = jobs.missed;
         if let (Some(slot), false) = (self.arriving.free(), jobs.ids.is_empty()) {
             let bytes = jobs.ids.len() as u64 * RESULT;
             self.arriving.copy(slot, encoder, &self.results, bytes, jobs.ids);
@@ -146,6 +158,11 @@ impl Meter {
 
     pub fn is_waiting(&self) -> bool {
         self.arriving.is_waiting()
+    }
+
+    /// Whether something was missed that can be measured now.
+    pub fn can_catch_up(&self) -> bool {
+        self.missed && self.arriving.free().is_some()
     }
 
     /// Hands out what has arrived.

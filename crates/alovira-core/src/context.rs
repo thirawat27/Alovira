@@ -448,7 +448,12 @@ pub struct Context {
 
     focus: Option<Id>,
     focus_visible: bool,
-    focus_order: Vec<Id>,
+    /// What the Tab key goes through, each with its layer.
+    focus_order: Vec<(Id, (Order, Id))>,
+    /// Layers of this frame that keep the keyboard for themselves and what is above them.
+    holds_focus: Vec<(Order, Id)>,
+    /// What had the focus when such a layer took it, the latest last.
+    lost_focus: Vec<Id>,
     /// Got the focus in this frame, maybe before it was placed.
     kept_focus: Id,
     reveal: Option<Id>,
@@ -551,6 +556,8 @@ impl Context {
             focus: None,
             focus_visible: false,
             focus_order: Vec::new(),
+            holds_focus: Vec::new(),
+            lost_focus: Vec::new(),
             kept_focus: Id::new("none"),
             reveal: None,
             reveal_rect: None,
@@ -667,6 +674,7 @@ impl Context {
         });
         self.layer_order.clear();
         self.focus_order.clear();
+        self.holds_focus.clear();
         self.access_nodes.clear();
         self.cursor = Cursor::Arrow;
         self.text_caret = None;
@@ -675,8 +683,9 @@ impl Context {
 
     fn end(&mut self) -> FrameOutput {
         self.sort_layers();
+        self.settle_focus();
         if !self.access_nodes.is_empty() {
-            let focusable: HashSet<Id> = self.focus_order.iter().copied().collect();
+            let focusable: HashSet<Id> = self.focus_order.iter().map(|f| f.0).collect();
             for n in &mut self.access_nodes {
                 n.focusable = focusable.contains(&n.id);
             }
@@ -713,9 +722,6 @@ impl Context {
         {
             self.active = None;
         }
-        if self.focus.is_some_and(|f| f != self.kept_focus && !self.focus_order.contains(&f)) {
-            self.focus = None;
-        }
         let frame = self.frame;
         self.morphs.retain(|_, m| m.frame == frame);
         self.forget();
@@ -736,6 +742,36 @@ impl Context {
             text_caret: self.text_caret,
             access: self.access_on.then(|| std::mem::take(&mut self.access_nodes)),
             focus: self.focus,
+        }
+    }
+
+    /// Takes the focus from widgets that are gone or lie below a layer that holds it, and gives it
+    /// back once they can have it again.
+    fn settle_focus(&mut self) {
+        let raised = &self.raised;
+        let holder = self.holds_focus.iter().map(|l| Self::rank(raised, *l)).max();
+        let is_below = |l: &(Order, Id)| holder.is_some_and(|h| Self::rank(raised, *l) < h);
+        if let Some(f) = self.focus {
+            let place = self.focus_order.iter().find(|p| p.0 == f);
+            if place.is_some_and(|p| is_below(&p.1)) {
+                self.lost_focus.retain(|i| *i != f);
+                self.lost_focus.push(f);
+                self.focus = None;
+            } else if place.is_none() && f != self.kept_focus {
+                self.focus = None;
+            }
+        }
+        self.focus_order.retain(|p| !is_below(&p.1));
+        if self.focus.is_none() {
+            let can_have = |i: &Id| self.focus_order.iter().any(|p| p.0 == *i);
+            if let Some(at) = self.lost_focus.iter().rposition(can_have) {
+                self.focus = Some(self.lost_focus[at]);
+                self.lost_focus.truncate(at);
+                self.request_repaint();
+            }
+        }
+        if holder.is_none() {
+            self.lost_focus.clear();
         }
     }
 
@@ -795,7 +831,7 @@ impl Context {
         }
         if self.input.composition.is_empty() && self.input.take_key(Key::Tab) {
             let (n, back) = (self.focus_order.len(), self.input.modifiers.shift);
-            let at = self.focus.and_then(|f| self.focus_order.iter().position(|i| *i == f));
+            let at = self.focus.and_then(|f| self.focus_order.iter().position(|i| i.0 == f));
             let next = match at {
                 _ if n == 0 => None,
                 Some(i) if back => Some((i + n - 1) % n),
@@ -804,7 +840,7 @@ impl Context {
                 None => Some(0),
             };
             if let Some(i) = next {
-                self.focus_from_keyboard(self.focus_order[i]);
+                self.focus_from_keyboard(self.focus_order[i].0);
             }
         }
         let asked = self.access_requests.iter().rev().find_map(|(id, r)| {
@@ -1335,10 +1371,19 @@ impl Context {
         if self.hidden > 0 {
             return;
         }
-        self.focus_order.push(id);
+        self.focus_order.push((id, self.current));
         if self.reveal == Some(id) {
             self.reveal = None;
             self.reveal_rect = Some(rect);
+        }
+    }
+
+    /// Keeps the keyboard in the current layer and those above it for this frame. Widgets below it
+    /// lose the focus and are left out by the Tab key. The one that had the focus gets it back when
+    /// no layer asks for this any more. For what has to be dealt with first, such as a dialog.
+    pub fn hold_focus(&mut self) {
+        if self.hidden == 0 {
+            self.holds_focus.push(self.current);
         }
     }
 

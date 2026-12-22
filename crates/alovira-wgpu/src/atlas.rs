@@ -7,6 +7,7 @@ use alovira_core::Icon;
 use alovira_core::text::GlyphKey;
 
 use crate::plan::mix;
+use crate::renderer::setup::make_texture;
 
 /// What an image in the atlas shows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -112,19 +113,16 @@ impl Atlas {
     }
 
     fn texture(device: &wgpu::Device, format: wgpu::TextureFormat, size: u32) -> wgpu::Texture {
-        device.create_texture(&wgpu::TextureDescriptor {
-            label: Some("alovira atlas"),
-            size: wgpu::Extent3d { width: size, height: size, depth_or_array_layers: 1 },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
+        make_texture(
+            device,
+            "alovira atlas",
+            (size, size),
+            1,
             format,
-            usage: wgpu::TextureUsages::TEXTURE_BINDING
+            wgpu::TextureUsages::TEXTURE_BINDING
                 | wgpu::TextureUsages::COPY_DST
                 | wgpu::TextureUsages::COPY_SRC,
-            view_formats: &[],
-            texture_binding_view_dimension: None,
-        })
+        )
     }
 
     pub fn get(&self, key: &Key) -> Option<Option<Slot>> {

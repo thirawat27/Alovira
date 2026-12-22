@@ -59,6 +59,7 @@ struct State {
     height: f32,
     /// When the pointer was last on it.
     seen: f64,
+    was_open: bool,
 }
 
 impl<'a> Island<'a> {
@@ -134,7 +135,12 @@ impl<'a> Island<'a> {
             t: Spring::new(if *open { 1.0 } else { 0.0 }),
             height: 0.0,
             seen: now,
+            was_open: *open,
         });
+        if *open && !s.was_open {
+            // The program opened it, and the pointer had no time to get there.
+            s.seen = now;
+        }
         let before = *open;
         let place = |size: Vec2| {
             let min = vec2(screen.center().x - size.x * 0.5, self.top);
@@ -204,6 +210,7 @@ impl<'a> Island<'a> {
         if *open != before {
             ui.ctx.request_repaint();
         }
+        s.was_open = *open;
         ui.ctx.set(id, s);
         result.inner
     }
@@ -225,7 +232,7 @@ impl<'a> Island<'a> {
             if away || left.is_some_and(|l| l <= 0.0) || ui.ctx.input.take_key(Key::Escape) {
                 *open = false;
             } else if let Some(left) = left.filter(|_| !over) {
-                ui.ctx.request_repaint_after(Duration::from_secs_f64(left));
+                ui.ctx.request_repaint_after(Duration::from_secs_f64(left.min(3600.0)));
             }
         }
     }

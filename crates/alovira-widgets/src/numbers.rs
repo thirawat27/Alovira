@@ -119,6 +119,13 @@ impl<'a, T: Number> Slider<'a, T> {
     }
 }
 
+/// Replaces what is no number, which would never be equal to itself.
+fn mend<T: Number>(value: &mut T, (lo, hi): (f64, f64)) {
+    if value.to_f64().is_nan() {
+        *value = T::from_f64(0.0_f64.clamp(lo, hi));
+    }
+}
+
 /// Where the values of a slider are along its track.
 #[derive(Clone, Copy)]
 struct Scale {
@@ -131,7 +138,8 @@ struct Scale {
 
 impl Scale {
     fn span(&self) -> f64 {
-        (self.ends.1 - self.ends.0).max(1e-6)
+        let span = self.ends.1 - self.ends.0;
+        if span > 0.0 { span } else { 1.0 }
     }
 
     fn position(&self, v: f64) -> f32 {
@@ -154,29 +162,29 @@ impl Scale {
         v.clamp(self.ends.0, self.ends.1)
     }
 
-    /// How far a key moves the value.
-    fn key_step(&self) -> f64 {
-        self.step.unwrap_or(self.span() / 40.0)
-    }
-}
-
-impl<T: Number> Slider<'_, T> {
     /// Moves the value with the pointer. Grabbing the thumb keeps it in place, pressing the track
-    /// moves it there. Returns how far the thumb is pulled past an end.
-    fn drag(&mut self, t: &mut Thumb, r: &Response, scale: &Scale, reach: f32) -> f32 {
-        let (left, (x0, x1)) = (r.rect.min.x, scale.track);
-        let Some(x) = t.drag(r, left, scale.track, reach) else { return 0.0 };
-        let new = T::from_f64(scale.value(x));
-        let way = scale.position(new.to_f64()) - scale.position(self.value.to_f64());
+    /// moves it there. `reach` is how far the thumb goes past an end, and `k` is its scale. Returns
+    /// how far it is pulled past an end.
+    fn drag<T: Number>(
+        &self,
+        value: &mut T,
+        t: &mut Thumb,
+        r: &Response,
+        (reach, k): (f32, f32),
+    ) -> f32 {
+        let (left, (x0, x1)) = (r.rect.min.x, self.track);
+        let Some(x) = t.drag(r, left, self.track, reach) else { return 0.0 };
+        let new = T::from_f64(self.value(x));
+        let way = self.position(new.to_f64()) - self.position(value.to_f64());
         if (r.pressed || r.delta.x != 0.0) && way.abs() > 1e-3 {
-            *self.value = new;
+            *value = new;
         }
         let pointer = r.pointer.map_or(0.0, |p| p.x - left) - t.grab();
-        rubber(pointer - pointer.clamp(x0, x1), 10.0 * self.scale)
+        rubber(pointer - pointer.clamp(x0, x1), 10.0 * k)
     }
 
     /// Moves the value with the keys, and for a screen reader.
-    fn use_keys(&mut self, ui: &mut Ui, r: &Response, scale: &Scale) {
+    fn use_keys<T: Number>(&self, ui: &mut Ui, value: &mut T, r: &Response) {
         if r.focused {
             let mut by = 0.0;
             for (key, d) in
@@ -192,15 +200,22 @@ impl<T: Number> Slider<'_, T> {
                 }
             }
             if by != 0.0 {
-                let v = self.value.to_f64() + by * scale.key_step();
-                *self.value = T::from_f64(scale.clamp(v));
+                let v = value.to_f64() + by * self.key_step();
+                *value = T::from_f64(self.clamp(v));
             }
         }
         if let Some(v) = requested(ui, r.id) {
-            *self.value = T::from_f64(scale.clamp(v));
+            *value = T::from_f64(self.clamp(v));
         }
     }
 
+    /// How far a key moves the value.
+    fn key_step(&self) -> f64 {
+        self.step.unwrap_or(self.span() / 40.0)
+    }
+}
+
+impl<T: Number> Slider<'_, T> {
     /// Draws the track, filled up to `at`, with dots for a few steps.
     fn draw_track(&self, ui: &mut Ui, r: Rect, at: f32, scale: &Scale) {
         let (k, y, left) = (self.scale, r.center().y, r.min.x);
@@ -225,7 +240,7 @@ impl<T: Number> Slider<'_, T> {
 }
 
 impl<T: Number> Widget for Slider<'_, T> {
-    fn show(mut self, ui: &mut Ui) -> Response {
+    fn show(self, ui: &mut Ui) -> Response {
         let k = self.scale;
         let id = ui.name(("slider", &*self.name));
         let width = self.width.unwrap_or(ui.available_width().clamp(80.0, 420.0));
@@ -243,9 +258,10 @@ impl<T: Number> Widget for Slider<'_, T> {
             step: self.step,
         };
         let before = *self.value;
-        let mut t = Thumb::load(ui.ctx, id, scale.position(before.to_f64()));
-        let over = self.drag(&mut t, &r, &scale, 0.24 * lifted.x);
-        self.use_keys(ui, &r, &scale);
+        mend(self.value, scale.ends);
+        let mut t = Thumb::load(ui.ctx, id, scale.position(self.value.to_f64()));
+        let over = scale.drag(self.value, &mut t, &r, (0.24 * lifted.x, k));
+        scale.use_keys(ui, self.value, &r);
         r.changed = *self.value != before;
 
         let target = scale.position(self.value.to_f64()) + over;
@@ -347,13 +363,16 @@ impl<T: Number> Widget for RangeSlider<'_, T> {
             step: step.or(T::WHOLE.then_some(1.0)),
         };
         let before = *self.value;
-        let mut now = [before.0.to_f64(), before.1.to_f64()].map(|v| scale.clamp(v));
+        mend(&mut self.value.0, scale.ends);
+        mend(&mut self.value.1, scale.ends);
+        let mut now = [self.value.0.to_f64(), self.value.1.to_f64()].map(|v| scale.clamp(v));
         now[1] = now[1].max(now[0]);
         let start = now;
 
         // Each thumb owns the track up to the middle between them.
         let middle = area.min.x + 0.5 * (scale.position(now[0]) + scale.position(now[1]));
-        let middle = middle.clamp(area.min.x + 1.0, area.max.x - 1.0);
+        let first = area.min.x + 1.0;
+        let middle = middle.clamp(first, (area.max.x - 1.0).max(first));
         let mut thumbs = [0, 1].map(|i| {
             let part = id.with(i);
             let half = match i {
@@ -367,10 +386,8 @@ impl<T: Number> Widget for RangeSlider<'_, T> {
             }
             let mut t = Thumb::load(ui.ctx, part, scale.position(now[i]));
             let mut v = T::from_f64(now[i]);
-            let mut slider =
-                Slider::new("", &mut v, self.range.start().to_owned()..=*self.range.end());
-            let over = slider.drag(&mut t, &r, &scale, 0.24 * lifted.x);
-            slider.use_keys(ui, &r, &scale);
+            let over = scale.drag(&mut v, &mut t, &r, (0.24 * lifted.x, 1.0));
+            scale.use_keys(ui, &mut v, &r);
             let v = v.to_f64();
             now[i] = if i == 0 { v.min(now[1]) } else { v.max(now[0]) };
             all.held |= r.held;
@@ -432,7 +449,8 @@ pub(crate) fn stepper<T: Number>(
     let mut r = ui.allocate_response(id, vec2(92.0, 32.0), Sense::Hover);
     let (lo, hi) = limits(&range);
     let before = *value;
-    let mut now = before.to_f64();
+    mend(value, (lo, hi));
+    let mut now = value.to_f64();
     ui.describe(|| AccessNode::new(id, Role::SpinButton, r.rect, name).number(now, lo, hi, 1.0));
 
     let words = ui.ctx.theme.words;
@@ -455,7 +473,7 @@ pub(crate) fn stepper<T: Number>(
     if let Some(v) = requested(ui, id) {
         now = v.round();
     }
-    if now != before.to_f64() {
+    if now != value.to_f64() {
         *value = T::from_f64(now.clamp(lo, hi));
     }
     r.changed = *value != before;
@@ -541,7 +559,9 @@ impl<T: Number> Widget for DragValue<'_, T> {
         let style = medium(ui.ctx.theme.body_size);
         let show = |v: T| format!("{:.*}{}", self.decimals, v.to_f64(), self.suffix);
         let before = *self.value;
-        let wide = ui.layout_text(&show(before), &style, None).size.x;
+        mend(self.value, self.range);
+        let held = *self.value;
+        let wide = ui.layout_text(&show(held), &style, None).size.x;
         let size = vec2((wide + 26.0).max(64.0), 30.0);
         let mut r = ui.allocate_response(id, size, Sense::Drag);
         ui.focusable(&r);
@@ -552,11 +572,11 @@ impl<T: Number> Widget for DragValue<'_, T> {
         let (lo, hi) = self.range;
         // Keeps the fractions of a slow drag, which whole numbers would lose.
         let exact = id.with("exact");
-        let mut now = before.to_f64();
+        let mut now = held.to_f64();
         if r.held {
             if !r.pressed {
                 let kept = ui.ctx.try_get::<f64>(exact).unwrap_or(now);
-                now = if T::from_f64(kept) == before { kept } else { now };
+                now = if T::from_f64(kept) == held { kept } else { now };
             }
             now = (now + r.delta.x as f64 * self.speed).clamp(lo, hi);
             ui.ctx.set(exact, now);
@@ -575,7 +595,7 @@ impl<T: Number> Widget for DragValue<'_, T> {
             now += by as f64 * step;
         }
         now = requested(ui, id).unwrap_or(now);
-        if now != before.to_f64() {
+        if now != held.to_f64() {
             *self.value = T::from_f64(now.clamp(lo, hi));
         }
         r.changed = *self.value != before;

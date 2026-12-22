@@ -657,7 +657,11 @@ impl Shown {
     fn close(&mut self, c: &mut Common<impl Program>) {
         #[cfg(feature = "tray")]
         if self.hides {
-            let Some(open) = &self.open else { return };
+            let Some(open) = &self.open else {
+                // Nothing can bring it back before its first frame, so it hides after that.
+                self.early.push(WindowEvent::CloseRequested);
+                return;
+            };
             if cfg!(any(windows, target_os = "macos")) {
                 open.window.set_visible(false);
             } else {
@@ -756,6 +760,10 @@ impl Shown {
                 self.close(c);
             }
             WindowEvent::Resized(_) | WindowEvent::ScaleFactorChanged { .. } => {
+                if open.window.is_maximized() {
+                    // It has no edges to pull now, and the pointer may not have moved.
+                    open.edge = None;
+                }
                 self.dirty = true;
                 self.expose();
             }
@@ -767,9 +775,8 @@ impl Shown {
             WindowEvent::ThemeChanged(_) => self.dirty = true,
             WindowEvent::CursorMoved { position, .. } => {
                 let free = self.options.frameless && self.options.resizable;
-                if free && !open.window.is_maximized() {
-                    open.edge = edge_at(position, open.window.inner_size(), Self::EDGE * scale);
-                }
+                let edge = || edge_at(position, open.window.inner_size(), Self::EDGE * scale);
+                open.edge = if free && !open.window.is_maximized() { edge() } else { None };
                 self.push(Event::PointerMoved(at(position, scale)));
             }
             WindowEvent::MouseInput {
@@ -783,6 +790,9 @@ impl Shown {
                 }
             }
             e => {
+                if matches!(e, WindowEvent::CursorLeft { .. }) {
+                    open.edge = None;
+                }
                 let (mut new, now) = (Vec::new(), Instant::now());
                 let pasted = open.translator.translate(&e, scale, |e| new.push((e, now)));
                 self.dirty |= !new.is_empty();
@@ -820,6 +830,7 @@ impl Shown {
         if let Some(p) = self.picture.as_mut().filter(|p| !self.dirty && p.renderer.is_measuring())
         {
             p.renderer.take_measurements(|id, m| self.dirty |= self.ctx.set_measurement(id, m));
+            self.dirty |= p.renderer.needs_another_frame();
             if !self.dirty && p.renderer.is_measuring() {
                 poll = Some(Instant::now() + Self::POLL);
             }

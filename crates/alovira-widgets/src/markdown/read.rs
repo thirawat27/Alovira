@@ -248,6 +248,8 @@ struct Dead {
     signs: [bool; SIGNS.len()],
     code: Vec<usize>,
     link: bool,
+    /// Where the next text of a link ends, once it was looked for.
+    middle: usize,
 }
 
 /// A link or a picture, which only leaves its text.
@@ -257,17 +259,23 @@ fn link_at<'a>(text: &'a str, at: usize, dead: &mut Dead) -> Option<Found<'a>> {
         return None;
     }
     let start = at + if picture { 2 } else { 1 };
-    let middle = text[start..].find("](").map(|i| start + i);
-    let end = middle.and_then(|m| Some((m, m + 2 + text[m + 2..].find(')')?)));
-    let Some((m, end)) = end else {
-        dead.link = true;
-        return None;
-    };
+    if dead.middle < start {
+        let Some(i) = text[start..].find("](") else {
+            dead.link = true;
+            return None;
+        };
+        dead.middle = start + i;
+    }
+    let m = dead.middle;
     let inside = &text[start..m];
     // Then another one begins before this one ends.
     if inside.contains('[') {
         return None;
     }
+    let Some(end) = text[m + 2..].find(')').map(|i| m + 2 + i) else {
+        dead.link = true;
+        return None;
+    };
     let address = text[m + 2..end].split_whitespace().next().unwrap_or("");
     let address = address.trim_matches(['<', '>']);
     let link = (!picture && !address.is_empty()).then_some(address);
@@ -402,6 +410,17 @@ mod tests {
         assert_eq!(inline("**a *b* c**").text(), "a b c");
         assert_eq!(inline("~~old~~"), rich("").marked("old", Mark::STRIKE));
         assert_eq!(inline("`a*b*` ``c`d``"), rich("").code("a*b*").push(" ").code("c`d"));
+    }
+
+    #[test]
+    fn brackets_that_are_no_links_do_not_take_long() {
+        let n = 300_000;
+        let start = std::time::Instant::now();
+        for text in ["[".repeat(n) + "](x)", "![".repeat(n) + "](x)", "[[](".repeat(n)] {
+            let left = inline(&text).text().len();
+            assert!(left + 1 >= n, "{left} of {}", text.len());
+        }
+        assert!(start.elapsed().as_secs() < 5, "{:?}", start.elapsed());
     }
 
     #[test]

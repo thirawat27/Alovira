@@ -9,7 +9,7 @@ use alovira_core::{
     Corners, Cursor, Icon, Id, Motion, Order, Rect, Sense, Surface, Ui, Vec2, rect, vec2,
 };
 
-use crate::util::{Text, fade, glass, medium};
+use crate::util::{Text, entered, fade, glass, medium};
 
 /// An arrangement of tabs in panes. [`DockArea`] shows it.
 #[derive(Clone, Debug, PartialEq)]
@@ -125,7 +125,8 @@ impl<T> Dock<T> {
         let kind = words.next()?;
         if kind == "tabs" {
             let count: usize = words.next()?.parse().ok()?;
-            let mut active: usize = words.next()?.parse().ok()?;
+            let wanted: usize = words.next()?.parse().ok()?;
+            let mut active = wanted;
             let mut tabs = Vec::new();
             for i in 0..count {
                 let name = lines.next()?.trim_end_matches('\r');
@@ -140,7 +141,7 @@ impl<T> Dock<T> {
                 match find(&plain) {
                     Some(tab) => tabs.push(tab),
                     // Those behind it move up.
-                    None if i < active => active = active.saturating_sub(1),
+                    None if i < wanted => active -= 1,
                     None => {}
                 }
             }
@@ -189,6 +190,17 @@ impl<T> Dock<T> {
             at = &mut panes[(path >> step & 1) as usize];
         }
         Some(at)
+    }
+
+    /// Where the first tab is that is wanted, below the pane at `path`.
+    fn find(&self, path: u64, wanted: &dyn Fn(&T) -> bool) -> Option<(u64, usize)> {
+        match self {
+            Self::Tabs { tabs, .. } => Some((path, tabs.iter().position(wanted)?)),
+            Self::Split { panes, .. } => {
+                let [a, b] = &**panes;
+                a.find(2 * path, wanted).or_else(|| b.find(2 * path + 1, wanted))
+            }
+        }
     }
 
     fn take(&mut self, path: u64, index: usize) -> Option<T> {
@@ -283,8 +295,8 @@ pub struct DockArea {
 /// The tab that is dragged.
 struct Carried {
     area: Id,
-    path: u64,
-    index: usize,
+    /// The program may move it meanwhile, so its place is not enough.
+    tab: Id,
     title: String,
 }
 
@@ -388,7 +400,8 @@ impl DockArea {
         let most = head.width() / tabs.len().max(1) as f32;
         let (mut x, mut middles) = (head.min.x, Vec::new());
         for (i, tab) in tabs.iter().enumerate() {
-            let tab_id = id.with(("tab", Id::new(tab)));
+            let key = Id::new(tab);
+            let tab_id = id.with(("tab", key));
             let name = title(tab);
             let wide = ui.layout_text(&name, &style, None).size.x + 24.0 + cross;
             let space = rect(x, head.min.y, wide.min(most), head.height());
@@ -398,14 +411,14 @@ impl DockArea {
 
             let r = ui.interact(tab_id, pill, Sense::Drag);
             ui.focusable(&r);
-            if (r.pressed && !ui.ctx.has_finger()) || r.clicked {
+            if (r.pressed && !ui.ctx.has_finger()) || r.clicked || entered(ui, &r) {
                 *active = i;
                 ui.ctx.request_repaint();
             }
             let far = ui.ctx.input.press_origin.distance(r.pointer.unwrap_or(Vec2::ZERO)) > 6.0;
             if r.held && far && ui.ctx.drag_source().is_none() {
                 let (area, title) = (id, name.to_string());
-                ui.ctx.start_drag(tab_id, Carried { area, path, index: i, title });
+                ui.ctx.start_drag(tab_id, Carried { area, tab: key, title });
             }
 
             let on = i == *active;
@@ -428,6 +441,8 @@ impl DockArea {
                     let place = Rect::from_center_size(center, Vec2::splat(20.0));
                     ui.interact(tab_id.with("close"), place, Sense::Click)
                 };
+                ui.focusable(&r);
+                ui.focus_ring(r.id, r.rect, Corners::Capsule);
                 let hover = fade(ui.ctx, r.id, r.hovered);
                 let mut painter = ui.painter();
                 painter.fill(r.rect, Corners::Capsule, s.fill().fade(hover));
@@ -451,17 +466,18 @@ impl DockArea {
     }
 
     /// Shows where the dragged tab would go, and puts it there once it is let go.
-    fn carry<T>(&self, ui: &mut Ui, id: Id, dock: &mut Dock<T>, area: Rect, shown: &[Shown]) {
+    fn carry<T: Hash>(&self, ui: &mut Ui, id: Id, dock: &mut Dock<T>, area: Rect, shown: &[Shown]) {
         let mark = id.with("mark");
         let own = ui.ctx.dragged::<Carried>().filter(|c| c.area == id);
-        let Some((from, title)) = own.map(|c| ((c.path, c.index), c.title.clone())) else {
+        let Some((from, title)) = own.map(|c| (c.tab, c.title.clone())) else {
             ui.ctx.take::<SpringRect>(mark);
             return;
         };
-        if ui.ctx.input.take_key(Key::Escape) {
+        let from = dock.find(1, &|t| Id::new(t) == from);
+        let Some(from) = from.filter(|_| !ui.ctx.input.take_key(Key::Escape)) else {
             ui.ctx.cancel_drag();
             return;
-        }
+        };
         let pointer = ui.ctx.input.pointer.unwrap_or(Vec2::ZERO);
         let target = shown.iter().find(|s| s.place.contains(pointer)).and_then(|s| {
             let (spot, place) = Self::spot(s, pointer);

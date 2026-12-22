@@ -2,10 +2,11 @@
 
 use std::borrow::Cow;
 
+use alovira_core::input::Key;
 use alovira_core::spring::Spring;
 use alovira_core::{
-    Color, Context, Corners, Glass, Id, Material, Motion, Outline, Painter, Rect, TextStyle, Theme,
-    Vec2, Weight, vec2,
+    Color, Context, Corners, Glass, Id, Material, Motion, Outline, Painter, Rect, Response,
+    TextStyle, Theme, Ui, Vec2, Weight, vec2,
 };
 
 /// Text of a widget: `"text"`, a `String` or a `&String`.
@@ -33,6 +34,13 @@ pub(crate) fn fade(ctx: &mut Context, id: Id, on: bool) -> f32 {
     let target = if on { 1.0 } else { 0.0 };
     let motion = ctx.motion(Motion::SNAP);
     follow(ctx, id, target, target, motion, Spring::PRECISION).clamp(0.0, 1.0)
+}
+
+/// Whether Enter or Space was pressed on a widget that is dragged, which does not get them as a
+/// click.
+pub(crate) fn entered(ui: &mut Ui, r: &Response) -> bool {
+    let keys = &[Key::Enter, Key::Space];
+    ui.ctx.shows_focus(r.id) && r.focused && keys.iter().any(|k| ui.ctx.input.take_key(*k))
 }
 
 /// The motion of what the user holds. The speed of the theme would let it fall behind the pointer.

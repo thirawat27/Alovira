@@ -4,7 +4,7 @@ mod brush;
 mod measure;
 mod pace;
 mod scene;
-mod setup;
+pub(crate) mod setup;
 
 use alovira_core::backdrop::Measurement;
 use alovira_core::context::{Command, FrameOutput, Viewport};
@@ -208,6 +208,12 @@ impl Renderer {
         self.meter.is_waiting()
     }
 
+    /// Whether the graphics card was too busy to measure something, which the next frame can make
+    /// up for.
+    pub fn needs_another_frame(&self) -> bool {
+        self.meter.can_catch_up()
+    }
+
     /// Draws a frame into `target`, which has the size of the viewport in physical pixels.
     pub fn render(
         &mut self,
@@ -229,8 +235,16 @@ impl Renderer {
         output: &FrameOutput,
         text: &mut TextEngine,
     ) -> bool {
-        if self.ready.take().is_some_and(|(plan, _)| !plan.redraw.is_empty()) {
-            // The changes of the last frame never arrived in the picture.
+        if let Some((plan, _)) = self.ready.take() {
+            // Nobody drew the last frame.
+            self.pictures.flush();
+            if !plan.redraw.is_empty() {
+                // Its changes never arrived in the picture.
+                self.planner.invalidate();
+            }
+        }
+        if self.meter.can_catch_up() {
+            // Glass only looks again at what is drawn again.
             self.planner.invalidate();
         }
         let scale = viewport.pixels_per_point;
@@ -301,8 +315,9 @@ impl Renderer {
 
     /// Encodes the frame, and makes room for its letters.
     fn encode(&mut self, output: &FrameOutput, text: &mut TextEngine, scale: f32, thrift: u32) {
-        /// How often an atlas may grow or be emptied for one frame.
-        const ATTEMPTS: usize = 5;
+        /// How often an atlas may grow or be emptied for one frame. One grows twice and the other
+        /// one four times until they are as large as they get, and each may be emptied then.
+        const ATTEMPTS: usize = 8;
         for attempt in 0.. {
             let mut env = Surroundings {
                 queue: &self.queue,
@@ -546,6 +561,54 @@ mod tests {
         }
         show("\u{1F680}", 0.2);
         assert!(show("\u{1F600}", 0.3) == first, "the emoji is gone");
+    }
+
+    /// Both atlases have to grow several times for one frame, and nothing is missing in it.
+    #[test]
+    fn a_frame_full_of_new_letters_is_drawn_to_its_end() {
+        use alovira_core::paint::{Limits, Painter};
+        use alovira_core::{Color, Context, TextStyle, rect, vec2};
+
+        use crate::{Gpu, Power, read_pixels};
+
+        let Ok(gpu) = pollster::block_on(Gpu::open(&Gpu::instance(), None, Power::Low)) else {
+            eprintln!("skipped, there is no graphics card");
+            return;
+        };
+        let format = wgpu::TextureFormat::Rgba8Unorm;
+        let target = setup::make_texture(
+            &gpu.device,
+            "target",
+            (640, 640),
+            1,
+            format,
+            wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+        );
+        let mut renderer = Renderer::new(&gpu.device, &gpu.queue, format);
+        // They grow as often as the usual ones, and need less for it.
+        renderer.letters = Atlas::new(&gpu.device, wgpu::TextureFormat::R8Unorm, 64, 256);
+        renderer.colored = Atlas::new(&gpu.device, format, 64, 1024);
+        let mut ctx = Context::default();
+        let view = Viewport { size: vec2(640.0, 640.0), pixels_per_point: 1.0 };
+        let out = ctx.run(view, 0.1, [], |ctx| {
+            let letters = ctx.text.layout("QWMGHKRS", &TextStyle::new(60.0), None);
+            let emoji = (0..30_u32).filter_map(|i| char::from_u32(0x1F600 + i));
+            let emoji: Vec<_> = emoji
+                .map(|c| ctx.text.layout(&c.to_string(), &TextStyle::new(120.0), None))
+                .collect();
+            let mut painter = Painter::new(ctx.draw_list(), Limits::default());
+            painter.text(vec2(0.0, 0.0), &letters, Color::WHITE);
+            for (i, e) in emoji.iter().enumerate() {
+                painter.text(vec2(i as f32 * 20.0, 100.0), e, Color::WHITE);
+            }
+            painter.fill(rect(600.0, 600.0, 40.0, 40.0), 0.0, Color::GREEN);
+        });
+        let texture = target.create_view(&wgpu::TextureViewDescriptor::default());
+        renderer.render(&texture, view, &out, &mut ctx.text);
+        assert_eq!((renderer.letters.size, renderer.colored.size), (256, 1024), "much room");
+        let pixels = read_pixels(&gpu.device, &gpu.queue, &target).expect("pixels");
+        let last = &pixels[(620 * 640 + 620) * 4..][..3];
+        assert!(last[1] > 100 && last[1] > last[0], "the last shape is missing: {last:?}");
     }
 
     /// A second window shows the images that the first one got, and keeps them on its own.

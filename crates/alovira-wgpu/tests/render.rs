@@ -1,7 +1,7 @@
 //! Draws with a real graphics card. The tests pass without one, and say that they did nothing.
 
 use alovira_core::backdrop::Measurement;
-use alovira_core::context::{FrameOutput, Viewport};
+use alovira_core::context::{Command, FrameOutput, Viewport};
 use alovira_core::paint::{DrawList, Limits, Mask, Outline, Painter};
 use alovira_core::{
     Color, Context, Corners, Finish, Glass, Icon, Id, Insets, Material, Paint, Rect, TextEngine,
@@ -524,4 +524,100 @@ fn scaled_icons_show_nothing_of_what_was_in_their_place() {
     let (used, fresh) = (b.pixels(), fresh.pixels());
     let most = used.iter().zip(&fresh).map(|(a, b)| a.abs_diff(*b)).max();
     assert!(most <= Some(1), "old letters shine through by {most:?}");
+}
+
+/// Pixels that nobody draws do not pile up, as when a film plays in a part that is out of sight.
+#[test]
+fn images_that_are_not_drawn_do_not_fill_the_memory() {
+    let Some(mut b) = Bench::new(64, 64, 1.0) else { return };
+    let Some(before) = b.gpu.device.generate_allocator_report() else {
+        eprintln!("skipped, this driver does not tell how much memory is in use");
+        return;
+    };
+    let id = b.ctx.new_image();
+    let pixels = [120, 80, 40, 255].repeat(512 * 512);
+    for _ in 0..60 {
+        let out = b.output(|_| {});
+        b.renderer.apply(&Command::UploadImage {
+            id,
+            width: 512,
+            height: 512,
+            rgba: pixels.clone(),
+        });
+        if b.renderer.prepare(b.view, &out, &mut b.ctx.text) {
+            let view = b.target.create_view(&wgpu::TextureViewDescriptor::default());
+            b.renderer.draw(&view);
+        }
+        b.renderer.take_measurements(|_, _| {});
+        _ = b.gpu.device.poll(wgpu::PollType::wait_indefinitely());
+    }
+    let after = b.gpu.device.generate_allocator_report().expect("a report");
+    let grown = after.total_allocated_bytes.saturating_sub(before.total_allocated_bytes) >> 20;
+    assert!(grown < 16, "{grown} MB are in use after 60 pictures of 1 MB");
+}
+
+/// A piece of glass much larger than the part of it that can be seen.
+fn strip(ctx: &mut Context, below: Color, measure: Option<Id>) {
+    let mut p = painter(ctx.draw_list());
+    p.fill(rect(0.0, 0.0, 256.0, 256.0), 0.0, below);
+    let mut p = p.clipped(rect(0.0, 120.0, 256.0, 10.0));
+    let mut glass =
+        Glass::new(Outline::new(rect(28.0, 28.0, 200.0, 200.0), 40.0), Material::REGULAR);
+    glass.measure = measure;
+    p.glass(glass);
+}
+
+#[test]
+fn only_the_visible_part_of_glass_is_measured() {
+    let Some(mut b) = Bench::new(64, 2048, 1.0) else { return };
+    let id = Id::new("tall");
+    b.show(|ctx| {
+        let mut p = painter(ctx.draw_list());
+        p.fill(rect(0.0, 0.0, 64.0, 2048.0), 0.0, Color::BLACK);
+        p.fill(rect(0.0, 0.0, 64.0, 300.0), 0.0, Color::WHITE);
+        let outline = Outline::new(rect(4.0, 4.0, 56.0, 2040.0), 8.0);
+        let mut glass = Glass::new(outline, Material::REGULAR);
+        glass.measure = Some(id);
+        p.clipped(rect(0.0, 0.0, 64.0, 200.0)).glass(glass);
+    });
+    _ = b.gpu.device.poll(wgpu::PollType::wait_indefinitely());
+    let mut means = Vec::new();
+    b.renderer.take_measurements(|_, m| means.push(m.mean));
+    assert!(means.len() == 1 && means[0] > 0.95, "all that can be seen is white: {means:?}");
+}
+
+/// What was measured last is what glass lies on in the end, also when the card falls behind.
+#[test]
+fn no_measurement_is_lost_while_the_card_is_busy() {
+    let Some(mut b) = Bench::new(256, 256, 1.0) else { return };
+    let id = Id::new("strip");
+    for i in 0..8 {
+        let below = if i == 7 { Color::WHITE } else { Color::gray(0.1 * i as f32) };
+        b.show(|ctx| strip(ctx, below, Some(id)));
+    }
+    let mut last = None;
+    for _ in 0..10 {
+        _ = b.gpu.device.poll(wgpu::PollType::wait_indefinitely());
+        b.renderer.take_measurements(|_, m| last = Some(m.mean));
+        b.show(|ctx| strip(ctx, Color::WHITE, Some(id)));
+    }
+    assert!(last.is_some_and(|m| m > 0.95), "{last:?}");
+}
+
+#[test]
+fn clipped_glass_looks_like_a_part_of_the_whole() {
+    let Some(mut b) = Bench::new(256, 256, 1.0) else { return };
+    let mut whole = b.beside();
+    let warm = Color::rgb(0.9, 0.5, 0.2);
+    b.show(|ctx| strip(ctx, warm, None));
+    whole.show(|ctx| {
+        let mut p = painter(ctx.draw_list());
+        p.fill(rect(0.0, 0.0, 256.0, 256.0), 0.0, warm);
+        p.glass(Glass::new(Outline::new(rect(28.0, 28.0, 200.0, 200.0), 40.0), Material::REGULAR));
+    });
+    let (a, b_) = (b.pixels(), whole.pixels());
+    for x in 0..256 {
+        let whole = b.at(&b_, x, 125);
+        near(b.at(&a, x, 125), [whole[0], whole[1], whole[2]], 3);
+    }
 }

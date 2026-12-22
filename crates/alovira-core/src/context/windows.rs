@@ -94,7 +94,9 @@ impl Context {
     /// fn program(ui: &mut Ui) {
     ///     match ui.ctx.window() {
     ///         "settings" => { /* what is in the settings */ }
-    ///         _ => ui.ctx.open_window(NewWindow::new("settings")),
+    ///         // Once, because every call brings the window to the front.
+    ///         _ if ui.ctx.frame() == 1 => ui.ctx.open_window(NewWindow::new("settings")),
+    ///         _ => { /* what is in the first window */ }
     ///     }
     /// }
     /// ```

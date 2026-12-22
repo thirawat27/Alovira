@@ -1,5 +1,51 @@
 # Changelog
 
+## Unreleased
+
+Added:
+
+- `Context::hold_focus` keeps the keyboard in a layer and what is above it, for dialogs of your own.
+- `Renderer::needs_another_frame` tells a program with a window of its own that the graphics card was
+  too busy to measure what lies below glass.
+- The buttons of windows, title bars and calendars, the tabs of a `DockArea` and a `Bubble` can be used
+  with the keyboard.
+
+Fixed:
+
+- Keys went to the page below a dialog or a sheet, where Enter could press the same button again. Now
+  Tab stays in the dialog, and the focus goes back when it closes.
+- Images that change while the window is not drawn no longer fill the memory.
+- Glass that is cut off, such as in a scroll area, bends its backdrop as it does when all of it can be
+  seen, and takes its brightness only from the part that is seen. It no longer keeps a wrong one when
+  the graphics card was busy.
+- A frame with very many new letters and emoji is drawn to its end.
+- When the wanted graphics card does not open, another one is used.
+- A click into a long line, many marks in a text and Markdown with thousands of brackets took very long.
+- Shortcuts work with every letter on keyboards with other scripts. Turning off an input method leaves
+  no half written word behind.
+- The place of the window is also remembered when a program on macOS ends from its menu, and one with an
+  icon next to the clock can be closed before its first frame.
+- A drag that the system takes away, such as when another window comes to the front, no longer switches
+  a `Toggle` or a row of segments, or closes a sheet.
+- A double click on the line of a `Split` brings the first size back at any speed.
+- Command palettes, combo boxes and calendars that open again right away start anew, and a calendar that
+  closes takes no more keys.
+- A secondary click elsewhere closes a menu.
+- An `Island` with `close_after` that the program opens no longer closes at once.
+- A `DateRangePicker` no longer picks a day outside of its range with Enter.
+- A tab that moves while it is dragged is still the one that is dropped. `Dock::from_text` keeps the
+  right tab in front when others are gone.
+- A sheet that closed while it was pulled opens in its place, and a screen reader can click a `Bubble`
+  that was dragged.
+- Sliders, `DragValue` and steppers replace what is no number once, and ranges narrower than a millionth
+  use the whole track.
+- `RangeSlider`, `Split`, `DataGrid` and `Island` no longer panic with no room, a range below zero, no
+  columns or an endless time.
+- A spinner out of sight lets the window sleep, and a scroll area whose content fits leaves the wheel to
+  one around it that can scroll.
+- A card in a row is as wide as its content, and `nav_list` shows no highlight for a page that is not in
+  the list.
+
 ## 0.5.0
 
 Added:

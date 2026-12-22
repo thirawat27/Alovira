@@ -160,7 +160,7 @@ fn popup_at<R>(
     });
 
     if open {
-        let outside = ui.ctx.input.pressed
+        let outside = (ui.ctx.input.pressed || ui.ctx.input.secondary_clicked)
             && frame > s.opened + 1
             && !covered
             && ui.ctx.input.pointer.is_none_or(|p| !shape.union(anchor).contains(p));

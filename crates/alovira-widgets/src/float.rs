@@ -11,7 +11,7 @@ use alovira_core::{
 
 use crate::popup::{popup, presence};
 use crate::press::press;
-use crate::util::{Text, by_hand, glass, semibold};
+use crate::util::{Text, by_hand, entered, glass, semibold};
 use crate::window::corner_button;
 
 /// A round button above everything else. The user can drag it anywhere, and it goes to the
@@ -166,9 +166,11 @@ impl<'a> Bubble<'a> {
                 ui.ctx.set_cursor(Cursor::Hand);
             }
             s.follow(ui, &r, room);
-            if r.clicked && !s.dragged {
+            if (r.clicked && !s.dragged) || entered(ui, &r) {
                 ui.ctx.set_open(popup_id, true);
             }
+            // A screen reader may click it later.
+            s.dragged &= r.held;
             let center = s.center.value();
             let now = Response { rect: Rect::from_center_size(center, size), ..r };
             let now = Response { rect: now.rect.snap(ui.ctx.pixels_per_point()), ..now };

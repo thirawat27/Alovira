@@ -267,10 +267,6 @@ impl App {
             failed: None,
         };
         events.run_app(&mut host).map_err(|e| error("the window system stopped", e))?;
-        if let Some(kept) = &host.windows[0].kept {
-            // A full disk must not turn the end of the program into an error.
-            _ = kept.save();
-        }
         host.failed.map_or(Ok(()), Err)
     }
 }
@@ -474,6 +470,15 @@ impl<P: Program> ApplicationHandler<Message> for Host<P> {
         }
         let next = next.into_iter().chain(self.spare.wake_at().filter(|t| *t > now)).min();
         events.set_control_flow(next.map_or(ControlFlow::Wait, ControlFlow::WaitUntil));
+    }
+
+    /// macOS ends the program after this when the user quits it from the menu, and `run` never
+    /// returns.
+    fn exiting(&mut self, _: &ActiveEventLoop) {
+        if let Some(kept) = &self.windows[0].kept {
+            // A full disk must not turn the end of the program into an error.
+            _ = kept.save();
+        }
     }
 }
 

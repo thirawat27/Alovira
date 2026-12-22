@@ -46,6 +46,9 @@ pub(crate) fn modal<R>(
     let usable = *open;
     let result = ui.layer(Order::Dialog, id, screen, Surface::glass(dark), |ui| {
         ui.interact(id.with("dim"), screen, Sense::Click);
+        if usable {
+            ui.ctx.hold_focus();
+        }
         ui.painter().fill(screen.expand(64.0), Corners::Sharp, Color::BLACK.alpha(0.28 * k));
         let panel = scale_about(place, screen.center(), mix(1.16, 1.0, t));
         let mut m = ui.ctx.theme.thick;
@@ -136,10 +139,10 @@ fn pull_down(ui: &mut Ui, id: Id, body: Rect, height: f32, open: &mut bool) -> b
         let d = grip.pointer.map_or(0.0, |p| p.y - ui.ctx.input.press_origin.y);
         pull = if d < 0.0 { rubber(d, 24.0) } else { d };
     }
-    if grip.released {
-        if pull > 0.28 * height {
-            *open = false;
-        }
+    if grip.released && pull > 0.28 * height && !ui.ctx.input.canceled {
+        *open = false;
+    }
+    if !grip.held {
         pull = 0.0;
     }
     ui.ctx.set(pull_id, pull);
@@ -171,6 +174,9 @@ pub(crate) fn sheet<R>(
     let goal = if *open { pull / travel } else { 1.0 };
     let y = follow(ui.ctx, id, 1.0, goal, motion, 0.0005);
     if !*open && y > 0.998 {
+        // It may have been held until it was gone.
+        ui.ctx.take::<f32>(pull_id);
+        ui.ctx.take::<bool>(pull_id);
         return None;
     }
     let k = (1.0 - y).clamp(0.0, 1.0);
@@ -186,6 +192,9 @@ pub(crate) fn sheet<R>(
     let usable = *open;
     let result = ui.layer(Order::Dialog, id, screen, Surface::glass(dark), |ui| {
         let dim = ui.interact(id.with("dim"), screen, Sense::Click);
+        if usable {
+            ui.ctx.hold_focus();
+        }
         ui.painter().fill(screen.expand(64.0), Corners::Sharp, Color::BLACK.alpha(0.22 * k));
         ui.interact(id.with("body"), body, Sense::Hover);
         let held = pull_down(ui, id, body, size.y, open);

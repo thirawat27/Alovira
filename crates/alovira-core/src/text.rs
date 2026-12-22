@@ -143,6 +143,17 @@ struct Cluster {
     rtl: bool,
 }
 
+impl Cluster {
+    /// Where a byte in it is. `None` when it has another one.
+    fn x_of(&self, index: u32) -> Option<f32> {
+        (self.start..self.end).contains(&index).then(|| {
+            // Characters that share a glyph divide its width.
+            let t = (index - self.start) as f32 / (self.end - self.start) as f32;
+            self.x + self.width * if self.rtl { 1.0 - t } else { t }
+        })
+    }
+}
+
 /// One line of a [`TextLayout`].
 #[derive(Clone, Debug, PartialEq)]
 pub struct TextLine {
@@ -160,12 +171,8 @@ pub struct TextLine {
 impl TextLine {
     fn x_of(&self, index: usize) -> f32 {
         let index = index.saturating_sub(self.start) as u32;
-        for c in &*self.clusters {
-            if index >= c.start && index < c.end {
-                // Characters that share a glyph divide its width.
-                let t = (index - c.start) as f32 / (c.end - c.start) as f32;
-                return c.x + c.width * if c.rtl { 1.0 - t } else { t };
-            }
+        if let Some(x) = self.clusters.iter().find_map(|c| c.x_of(index)) {
+            return x;
         }
         match self.clusters.iter().max_by_key(|c| c.end) {
             Some(c) if index >= c.end && !c.rtl => c.x + c.width,
@@ -229,10 +236,10 @@ impl TextLayout {
             }
             let size = size * mark.scale.unwrap_or(1.0);
             let thick = (size * 0.075).max(1.0);
-            for line in 0..self.lines.len() {
+            for line in self.lines.partition_point(|l| l.end <= range.start)..self.lines.len() {
                 let l = &self.lines[line];
-                if l.end <= range.start || l.start >= range.end {
-                    continue;
+                if l.start >= range.end {
+                    break;
                 }
                 let glyphs = &self.glyphs[l.glyphs.clone()];
                 let Some(base) = glyphs.first().map(|g| g.position.y) else { continue };
@@ -365,12 +372,19 @@ impl TextLayout {
         use unicode_segmentation::UnicodeSegmentation;
         let line = &self.lines[row.min(self.lines.len() - 1)];
         let part = &self.text[line.start..line.end];
+        // In the order of the text both go hand in hand. Looking for each stop anew would take
+        // the square of the length, which a long line without an end makes noticeable.
+        let mut clusters = line.clusters.to_vec();
+        clusters.sort_by_key(|c| c.start);
+        let mut clusters = clusters.iter().peekable();
         let mut best = (line.start, f32::INFINITY);
         let stops = part.grapheme_indices(true).map(|(i, _)| i).chain([part.len()]);
-        for i in stops.map(|i| i + line.start) {
-            let d = (line.x_of(i) - x).abs();
+        for i in stops {
+            while clusters.next_if(|c| c.end as usize <= i).is_some() {}
+            let there = clusters.peek().and_then(|c| c.x_of(i as u32));
+            let d = (there.unwrap_or_else(|| line.x_of(line.start + i)) - x).abs();
             if d < best.1 {
-                best = (i, d);
+                best = (line.start + i, d);
             }
         }
         best.0
@@ -380,7 +394,8 @@ impl TextLayout {
     pub fn selection(&self, from: usize, to: usize) -> Vec<Rect> {
         let (from, to) = (from.min(to), from.max(to));
         let mut areas: Vec<Rect> = Vec::new();
-        for line in &self.lines {
+        let begin = self.lines.partition_point(|l| l.end < from);
+        for line in self.lines[begin..].iter().take_while(|l| l.start < to) {
             let first = areas.len();
             for c in &*line.clusters {
                 let (start, end) = (line.start + c.start as usize, line.start + c.end as usize);
@@ -1486,6 +1501,86 @@ mod tests {
         for (d, line) in l.decorations.iter().zip(&l.lines) {
             assert!(line.rect.min.y < d.area.min.y && d.area.max.y < line.rect.max.y);
         }
+    }
+
+    /// How the work grows from a text to one that is `BY` times as long. It takes the best of some
+    /// tries, because other programs run as well. Both take turns, so that a busy moment does not
+    /// fall on only one of them.
+    fn growth(mut work: impl FnMut(usize)) -> f64 {
+        let mut best = [f64::INFINITY; 2];
+        for _ in 0..20 {
+            for (best, n) in best.iter_mut().zip([1, BY]) {
+                let start = std::time::Instant::now();
+                work(n);
+                *best = best.min(start.elapsed().as_secs_f64());
+            }
+        }
+        best[1] / best[0]
+    }
+    const BY: usize = 8;
+
+    #[test]
+    fn a_click_into_a_long_line_does_not_take_long() {
+        let mut t = TextEngine::new();
+        let lines = [1, BY].map(|n| t.layout(&"some words ".repeat(300 * n), &BODY, None));
+        let much = growth(|n| {
+            let l = &lines[usize::from(n == BY)];
+            std::hint::black_box(l.index_in_line(0, l.size.x));
+        });
+        assert!(much < 3.0 * BY as f64, "{BY} times the text took {much:.0} times as long");
+    }
+
+    /// The quick ways find the same as looking at everything.
+    #[test]
+    fn places_in_mixed_text_are_found() {
+        let mut t = TextEngine::new();
+        let text = "one \u{5d0}\u{5d1}\u{5d2} two\n\n\u{e01}\u{e33}\u{e25}\u{e31}\u{e07} fi e\u{301}\nend\n";
+        for width in [None, Some(40.0)] {
+            let l = t.layout(text, &BODY, width);
+            for (row, line) in l.lines.iter().enumerate() {
+                for step in -2..60 {
+                    let x = step as f32 * 3.1;
+                    let far = |i: usize| (line.x_of(i) - x).abs();
+                    let found = l.index_in_line(row, x);
+                    let stops = text.char_indices().map(|(i, _)| i).chain([text.len()]);
+                    let mut stops = stops.filter(|i| (line.start..=line.end).contains(i));
+                    let accent =
+                        |i: usize| text[i..].starts_with(['\u{301}', '\u{e31}', '\u{e33}']);
+                    assert!(stops.all(|i| accent(i) || far(found) <= far(i)), "{row} {x}");
+                }
+            }
+            for from in 0..text.len() {
+                for to in from + 1..=text.len() {
+                    let rows = l.selection(from, to);
+                    let shown = |line: &TextLine| rows.iter().any(|r| r.min.y == line.rect.min.y);
+                    for line in &l.lines {
+                        let touched = line.end > from && line.start < to;
+                        let ends = from <= line.end && to > line.end;
+                        assert_eq!(shown(line), touched || ends, "{from}..{to} {line:?}");
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn many_marks_do_not_take_long() {
+        let mut t = TextEngine::new();
+        let texts = [1, BY].map(|n| "some words\n".repeat(200 * n));
+        let mut layouts = [0, 1].map(|i| {
+            let text = &texts[i];
+            let marks = text.match_indices("words");
+            let marks: Vec<_> =
+                marks.map(|(i, w)| Span::new(i..i + w.len(), Mark::UNDERLINE)).collect();
+            (TextLayout::clone(&t.layout(text, &BODY, None)), mark::parts(text, &marks))
+        });
+        let much = growth(|n| {
+            let (layout, parts) = &mut layouts[usize::from(n == BY)];
+            layout.decorations.clear();
+            layout.decorate(parts, 14.0);
+            assert_eq!(layout.decorations.len(), 200 * n);
+        });
+        assert!(much < 3.0 * BY as f64, "{BY} times the text took {much:.0} times as long");
     }
 
     #[test]

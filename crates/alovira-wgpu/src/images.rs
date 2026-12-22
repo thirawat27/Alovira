@@ -6,6 +6,8 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use crate::renderer::setup::{make_texture, render_pipeline};
+
 /// Frames without a new picture after which a film gives its buffer back.
 const PAUSE: u32 = 60;
 
@@ -56,6 +58,8 @@ pub struct Images {
     pictures: HashMap<u64, Picture>,
     /// Images whose other sizes have to be drawn with the next frame.
     changed: Vec<u64>,
+    /// The queue holds pixels that go to the graphics card with the next commands.
+    queued: bool,
     version: u64,
 }
 
@@ -69,6 +73,7 @@ impl Images {
             smaller: None,
             pictures: HashMap::new(),
             changed: Vec::new(),
+            queued: false,
             version: 0,
         };
         new.upload(0, (1, 1), &[255; 4]);
@@ -110,20 +115,17 @@ impl Images {
     }
 
     fn new_texture(&self, (width, height): (u32, u32)) -> wgpu::Texture {
-        self.device.create_texture(&wgpu::TextureDescriptor {
-            label: Some("alovira image"),
-            size: wgpu::Extent3d { width, height, depth_or_array_layers: 1 },
-            mip_level_count: width.max(height).ilog2() + 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format: FORMAT,
-            usage: wgpu::TextureUsages::TEXTURE_BINDING
+        make_texture(
+            &self.device,
+            "alovira image",
+            (width, height),
+            width.max(height).ilog2() + 1,
+            FORMAT,
+            wgpu::TextureUsages::TEXTURE_BINDING
                 | wgpu::TextureUsages::COPY_DST
                 | wgpu::TextureUsages::COPY_SRC
                 | wgpu::TextureUsages::RENDER_ATTACHMENT,
-            view_formats: &[],
-            texture_binding_view_dimension: None,
-        })
+        )
     }
 
     /// Keeps a texture as an image whose smaller sizes are drawn with the next frame.
@@ -142,8 +144,8 @@ impl Images {
     /// Takes the pixels of an image, row by row.
     pub fn upload(&mut self, id: u64, size: (u32, u32), rgba: &[u8]) {
         let most = self.device.limits().max_texture_dimension_2d;
-        let bytes = u64::from(size.0) * u64::from(size.1) * 4;
-        if bytes == 0 || bytes != rgba.len() as u64 {
+        let bytes = (u64::from(size.0) * u64::from(size.1)).checked_mul(4);
+        if rgba.is_empty() || bytes != Some(rgba.len() as u64) {
             return;
         }
         // Images are multiplied with their alpha, so transparent pixels do not leave a dark or
@@ -172,6 +174,7 @@ impl Images {
             }
             if !p.film.as_mut().is_some_and(|f| f.write(&self.device, t, &pixels)) {
                 write(&self.queue, t, &pixels);
+                self.queued = true;
             }
             let film = p.film.get_or_insert_with(|| Film {
                 steps: steps(&self.device, &self.layout, t),
@@ -185,7 +188,17 @@ impl Images {
 
         let texture = self.new_texture(size);
         write(&self.queue, &texture, &pixels);
+        self.queued = true;
         self.insert(id, texture);
+    }
+
+    /// Sends pixels on their way without a frame. The queue keeps them until there are commands,
+    /// so without this they would pile up while an image changes that nobody sees.
+    pub fn flush(&mut self) {
+        if self.queued {
+            self.queue.submit([]);
+            self.submitted();
+        }
     }
 
     /// Call it once per frame, so that films which have stopped give their memory back.
@@ -218,6 +231,7 @@ impl Images {
 
     /// Call it after the commands of [`Images::finish`] were submitted.
     pub fn submitted(&mut self) {
+        self.queued = false;
         for film in self.pictures.values_mut().filter_map(|p| p.film.as_mut()) {
             if let Some(b) = film.buffer.as_mut().filter(|b| b.used && !film.waits) {
                 b.used = false;
@@ -388,30 +402,8 @@ fn smaller_pipeline(device: &wgpu::Device, layout: &wgpu::BindGroupLayout) -> wg
         bind_group_layouts: &[Some(layout)],
         ..Default::default()
     });
-    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-        label,
-        layout: Some(&layout),
-        vertex: wgpu::VertexState {
-            module: &module,
-            entry_point: Some("smaller_vertex"),
-            compilation_options: Default::default(),
-            buffers: &[],
-        },
-        primitive: wgpu::PrimitiveState {
-            topology: wgpu::PrimitiveTopology::TriangleStrip,
-            ..Default::default()
-        },
-        depth_stencil: None,
-        multisample: Default::default(),
-        fragment: Some(wgpu::FragmentState {
-            module: &module,
-            entry_point: Some("smaller_fragment"),
-            compilation_options: Default::default(),
-            targets: &[Some(FORMAT.into())],
-        }),
-        multiview_mask: None,
-        cache: None,
-    })
+    let entries = ("smaller_vertex", "smaller_fragment");
+    render_pipeline(device, "alovira image", &layout, &module, entries, (FORMAT, None))
 }
 
 /// An image at half its size, each pixel the mean of up to four.

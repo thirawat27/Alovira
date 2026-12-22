@@ -414,6 +414,7 @@ fn resize(ui: &mut Ui, id: Id, s: &mut State, least: Vec2, screen: Rect) -> bool
 pub(crate) fn corner_button(ui: &mut Ui, id: Id, center: Vec2, icon: Icon, name: &str) -> Response {
     let place = Rect::from_center_size(center, Vec2::splat(24.0));
     let r = ui.interact(id, place, Sense::Click);
+    ui.focusable(&r);
     if r.hovered {
         ui.ctx.set_cursor(Cursor::Hand);
     }
@@ -422,6 +423,7 @@ pub(crate) fn corner_button(ui: &mut Ui, id: Id, center: Vec2, icon: Icon, name:
     let mut painter = ui.painter();
     painter.fill(p.rect, Corners::Capsule, s.fill().fade(1.0 + p.hover));
     painter.icon(p.rect.center(), 13.0 * p.scale, icon, s.text());
+    ui.focus_ring(id, place, Corners::Capsule);
     ui.describe(|| AccessNode::new(id, Role::Button, place, name));
     r
 }

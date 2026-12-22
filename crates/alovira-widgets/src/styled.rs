@@ -94,11 +94,19 @@ pub(crate) fn mark_at(marks: &[Span], at: usize) -> Mark {
 /// Whether all of a range has a mark.
 pub(crate) fn all_have(text: &str, marks: &[Span], range: &Range<usize>, mark: Mark) -> bool {
     let mut letters = text.char_indices().skip_while(|(i, _)| *i < range.start).peekable();
+    // Both are in order, so the marks are gone through once.
+    let mut rest = &marks[marks.partition_point(|s| s.range.end <= range.start)..];
+    let mut mark_of = |at: usize| {
+        while rest.first().is_some_and(|s| s.range.end <= at) {
+            rest = &rest[1..];
+        }
+        rest.first().filter(|s| s.range.contains(&at)).map_or(Mark::PLAIN, |s| s.mark)
+    };
     letters.peek().is_some_and(|(i, _)| *i < range.end)
         && letters
             .take_while(|(i, _)| *i < range.end)
             // Nobody sees how the end of a line looks.
-            .all(|(i, c)| c == '\n' || has(mark_at(marks, i), mark))
+            .all(|(i, c)| c == '\n' || has(mark_of(i), mark))
 }
 
 pub(crate) fn toggle(text: &str, marks: &mut Vec<Span>, range: Range<usize>, mark: Mark) {

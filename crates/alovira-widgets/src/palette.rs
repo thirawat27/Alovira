@@ -1,7 +1,7 @@
 //! A field that finds every command of a program.
 
 use alovira_core::access::{AccessNode, Role};
-use alovira_core::input::{Input, Key};
+use alovira_core::input::Key;
 use alovira_core::{Cursor, Icon, Id, Sense, Ui, Vec2, vec2};
 
 use crate::dialog::modal;
@@ -138,14 +138,6 @@ impl<'a> CommandPalette<'a> {
         self
     }
 
-    fn say_empty(&self, ui: &mut Ui, size: Vec2) {
-        let place = ui.allocate(size);
-        let empty = self.empty.as_deref().unwrap_or(ui.ctx.theme.words.nothing_found);
-        let text = ui.layout_text(empty, &medium(ui.ctx.theme.body_size), None);
-        let ink = ui.surface.secondary();
-        ui.painter().text_centered(place, &text, ink, 1.0);
-    }
-
     /// Shows it while `open` is true. Returns the place of the item that was chosen, and
     /// closes then.
     pub fn show(self, ui: &mut Ui, open: &mut bool, items: &[PaletteItem]) -> Option<usize> {
@@ -157,19 +149,17 @@ impl<'a> CommandPalette<'a> {
         let chosen = modal(ui, id, open, width, |ui| {
             let frame = ui.ctx.frame();
             let mut s: State = ui.ctx.take(id).unwrap_or_default();
-            let fresh = s.seen + 1 < frame;
+            // One that closes is on its way out, and starts anew when it opens again.
+            let fresh = usable && s.seen + 1 < frame;
             if fresh {
                 s = State { before: ui.ctx.focus(), ..State::default() };
             }
-            s.seen = frame;
+            if usable {
+                s.seen = frame;
+            }
 
             let mut found = find(items, &s.query);
-            // An input method needs these keys while it composes.
-            let keys = if usable && ui.ctx.input.composition.is_empty() {
-                Keys::take(&mut ui.ctx.input)
-            } else {
-                Keys::default()
-            };
+            let keys = if usable { Keys::take(ui) } else { Keys::default() };
             escaped = keys.escape;
             let width = ui.available_width();
             let field = ui.add(TextField::new(&*self.hint, &mut s.query).search().width(width));
@@ -190,18 +180,14 @@ impl<'a> CommandPalette<'a> {
                 .clamp(Self::ROW, 8.0 * (Self::ROW + Self::SPACING) - Self::SPACING);
             if keys.steps != 0 && n > 0 {
                 s.selected = (s.selected as i64 + keys.steps).rem_euclid(n as i64) as usize;
-                let top = s.selected as f32 * (Self::ROW + Self::SPACING);
-                let at = scroll.offset(ui).y;
-                let to = at.min(top).max(top + Self::ROW - height);
-                if to != at {
-                    scroll.scroll_to(ui, vec2(0.0, to));
-                }
+                scroll_to_row(ui, &scroll, (s.selected, Self::ROW, Self::SPACING), height);
             }
             let entered = (keys.enter && n > 0).then(|| found[s.selected]);
             // The height stays, so the panel does not jump while the user types.
             let scroll = scroll.height(height);
             let chosen = if n == 0 {
-                self.say_empty(ui, vec2(width, height));
+                let empty = self.empty.as_deref().unwrap_or(ui.ctx.theme.words.nothing_found);
+                say_empty(ui, vec2(width, height), empty);
                 None
             } else {
                 show_found(ui, id, scroll, items, &found, &mut s.selected)
@@ -222,17 +208,22 @@ impl<'a> CommandPalette<'a> {
     }
 }
 
-/// Keys that a palette takes from its field.
+/// What the keys ask of a list. They are taken before the field above it sees them.
 #[derive(Default)]
-struct Keys {
+pub(crate) struct Keys {
     /// How far the selection moves down.
-    steps: i64,
-    enter: bool,
-    escape: bool,
+    pub(crate) steps: i64,
+    pub(crate) enter: bool,
+    pub(crate) escape: bool,
 }
 
 impl Keys {
-    fn take(input: &mut Input) -> Self {
+    pub(crate) fn take(ui: &mut Ui) -> Self {
+        let input = &mut ui.ctx.input;
+        // An input method needs these keys while it composes.
+        if !input.composition.is_empty() {
+            return Self::default();
+        }
         let mut steps = 0;
         while input.take_key(Key::Down) {
             steps += 1;
@@ -242,6 +233,31 @@ impl Keys {
         }
         Self { steps, enter: input.take_key(Key::Enter), escape: input.take_key(Key::Escape) }
     }
+}
+
+/// Scrolls just enough to show a row, which has an index, a height and a gap to the next one.
+/// `height` is that of the area.
+pub(crate) fn scroll_to_row(
+    ui: &mut Ui,
+    scroll: &Scroll,
+    (index, row, gap): (usize, f32, f32),
+    height: f32,
+) {
+    let top = index as f32 * (row + gap);
+    let at = scroll.offset(ui).y;
+    let to = at.min(top).max(top + row - height);
+    if to != at {
+        scroll.scroll_to(ui, vec2(0.0, to));
+    }
+}
+
+/// Says that nothing was found, in place of the rows.
+pub(crate) fn say_empty(ui: &mut Ui, size: Vec2, text: &str) {
+    let place = ui.allocate(size);
+    let style = medium(ui.ctx.theme.body_size).max_lines(1);
+    let layout = ui.layout_text(text, &style, Some(place.width()));
+    let ink = ui.surface.secondary();
+    ui.painter().text_centered(place, &layout, ink, 1.0);
 }
 
 /// Shows the items that were found. Returns the place of the one that was clicked.

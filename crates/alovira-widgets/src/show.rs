@@ -202,7 +202,9 @@ pub(crate) fn spinner(ui: &mut Ui, diameter: f32) -> Response {
         let color = ink.fade(0.12 + 0.62 * (1.0 - age).powf(1.8));
         painter.line(c + way * 0.46, c + way * 0.86, 0.1 * diameter, color);
     }
-    ui.ctx.request_repaint();
+    if !r.rect.intersect(ui.clip()).is_empty() {
+        ui.ctx.request_repaint();
+    }
     r
 }
 
@@ -237,17 +239,21 @@ pub(crate) fn nav_list<S: AsRef<str>>(
         ui.ctx.request_relayout();
     }
 
-    let mut y = ui.ctx.try_get::<Spring>(id).unwrap_or(Spring::new(PITCH * before as f32));
-    let motion = ui.ctx.motion(Motion::new(0.34, 0.78));
-    if y.step_within(PITCH * *selected as f32, motion, ui.ctx.dt(), 0.01) {
-        ui.ctx.request_repaint();
-    }
-    ui.ctx.set(id, y);
     let s = ui.surface;
-    let pull = (0.9 * (y.velocity / PITCH).abs()).min(9.0);
-    let light = rect(area.min.x, area.min.y + y.value, area.width(), ROW);
-    let light = light.expand2(vec2(-0.2 * pull, 0.35 * pull));
-    ui.painter().fill(light, Corners::Capsule, s.strong_fill());
+    // A page that is not in the list has no highlight.
+    if *selected < rows.len() {
+        let start = if before < rows.len() { before } else { *selected };
+        let mut y = ui.ctx.try_get::<Spring>(id).unwrap_or(Spring::new(PITCH * start as f32));
+        let motion = ui.ctx.motion(Motion::new(0.34, 0.78));
+        if y.step_within(PITCH * *selected as f32, motion, ui.ctx.dt(), 0.01) {
+            ui.ctx.request_repaint();
+        }
+        ui.ctx.set(id, y);
+        let pull = (0.9 * (y.velocity / PITCH).abs()).min(9.0);
+        let light = rect(area.min.x, area.min.y + y.value, area.width(), ROW);
+        let light = light.expand2(vec2(-0.2 * pull, 0.35 * pull));
+        ui.painter().fill(light, Corners::Capsule, s.strong_fill());
+    }
 
     let accent = ui.ctx.theme.accent.lerp(Color::WHITE, 0.35 * s.darkness);
     let size = ui.ctx.theme.body_size;
@@ -281,6 +287,7 @@ pub(crate) fn table<H: AsRef<str>, C: AsRef<str>, W: AsRef<[C]>>(
     let spacing = std::mem::replace(&mut ui.spacing, 0.0);
     let line = |ui: &mut Ui, height: f32, cells: &[&str], bold: bool, row: usize| {
         let r = ui.allocate(vec2(ui.available_width(), height));
+        let seen = !r.intersect(ui.clip()).is_empty();
         if !bold {
             let hovered = ui.interact(id.with(row), r, Sense::Hover).hovered;
             let hover = fade(ui.ctx, id.with(("hover", row)), hovered);
@@ -292,11 +299,16 @@ pub(crate) fn table<H: AsRef<str>, C: AsRef<str>, W: AsRef<[C]>>(
             if bold { (semibold(12.0), s.secondary()) } else { (ui.ctx.theme.body(), s.text()) };
         for (i, cell) in cells.iter().enumerate() {
             let x = r.min.x + width * i as f32;
+            let cell_id = id.with((row, i, bold));
+            if !seen {
+                let place = rect(x, r.min.y, width, height);
+                ui.describe(|| AccessNode::new(cell_id, Role::Label, place, *cell));
+                continue;
+            }
             // Long text ends in dots instead of running into the next column.
             let layout = ui.layout_text(cell, &style.max_lines(1), Some((width - 8.0).max(10.0)));
             let at = vec2(x, r.center().y - layout.size.y * 0.5);
             ui.painter().text(at, &layout, ink);
-            let cell_id = id.with((row, i, bold));
             let place = Rect::from_min_size(at, layout.size);
             ui.describe(|| AccessNode::new(cell_id, Role::Label, place, *cell));
         }

@@ -170,29 +170,38 @@ impl Gpu {
         power: Power,
         card: Option<Card>,
     ) -> Result<Self, GpuError> {
-        let mut adapter = None;
         if let Some(card) = card {
-            adapter =
-                instance.enumerate_adapters(wgpu::Backends::all()).await.into_iter().find(|a| {
-                    let info = a.get_info();
-                    (info.vendor, info.device) == (card.vendor, card.device)
-                        && surface.is_none_or(|s| a.is_surface_supported(s))
-                });
+            let all = instance.enumerate_adapters(wgpu::Backends::all()).await;
+            let wanted = all.into_iter().find(|a| {
+                let info = a.get_info();
+                (info.vendor, info.device) == (card.vendor, card.device)
+                    && surface.is_none_or(|s| a.is_surface_supported(s))
+            });
+            // Any card that works is better than the right one that does not.
+            if let Some(a) = wanted
+                && let Ok(gpu) = Self::with_adapter(instance, a).await
+            {
+                return Ok(gpu);
+            }
         }
-        let adapter = match adapter {
-            Some(a) => a,
-            None => instance
-                .request_adapter(&wgpu::RequestAdapterOptions {
-                    power_preference: match power {
-                        Power::Screen | Power::Low => wgpu::PowerPreference::LowPower,
-                        Power::High => wgpu::PowerPreference::HighPerformance,
-                    },
-                    compatible_surface: surface,
-                    ..Default::default()
-                })
-                .await
-                .map_err(|e| GpuError::NoAdapter(e.to_string()))?,
-        };
+        let adapter = instance
+            .request_adapter(&wgpu::RequestAdapterOptions {
+                power_preference: match power {
+                    Power::Screen | Power::Low => wgpu::PowerPreference::LowPower,
+                    Power::High => wgpu::PowerPreference::HighPerformance,
+                },
+                compatible_surface: surface,
+                ..Default::default()
+            })
+            .await
+            .map_err(|e| GpuError::NoAdapter(e.to_string()))?;
+        Self::with_adapter(instance, adapter).await
+    }
+
+    async fn with_adapter(
+        instance: &wgpu::Instance,
+        adapter: wgpu::Adapter,
+    ) -> Result<Self, GpuError> {
         let (device, queue) = adapter
             .request_device(&wgpu::DeviceDescriptor {
                 label: Some("alovira"),

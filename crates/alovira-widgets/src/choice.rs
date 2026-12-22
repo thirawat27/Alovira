@@ -29,6 +29,9 @@ pub(crate) enum Release {
 
 /// Whether the user let go of it in this frame, in a way that counts.
 pub(crate) fn let_go(ui: &Ui, r: &Response) -> Option<Release> {
+    if ui.ctx.input.canceled {
+        return None;
+    }
     let far = pulled(ui, r) > TAP;
     (r.released && (far || r.clicked)).then_some(if far { Release::Drag } else { Release::Tap })
 }
@@ -127,7 +130,7 @@ impl Widget for Toggle<'_> {
         let pull = pulled(ui, &r);
         let dragged = t.drag(&r, left, ends, 5.0 * k).filter(|_| pull > 3.0);
         // A press that was dragged off the switch sideways still ends the drag.
-        let now = if r.released && pull > TAP {
+        let now = if r.released && pull > TAP && !ui.ctx.input.canceled {
             t.position() > (ends.0 + ends.1) * 0.5
         } else {
             before ^ r.clicked

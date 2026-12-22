@@ -156,7 +156,7 @@ impl Pipelines {
 }
 
 /// A pipeline that draws strips of triangles, with the names of its shaders.
-fn render_pipeline(
+pub(crate) fn render_pipeline(
     device: &wgpu::Device,
     label: &str,
     layout: &wgpu::PipelineLayout,
@@ -238,7 +238,7 @@ fn texture(binding: u32) -> wgpu::BindGroupLayoutEntry {
     )
 }
 
-pub(super) fn make_texture(
+pub(crate) fn make_texture(
     device: &wgpu::Device,
     label: &str,
     (width, height): (u32, u32),

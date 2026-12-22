@@ -6,7 +6,7 @@ use winit::dpi::PhysicalPosition;
 use winit::event::{
     ElementState, Ime, KeyEvent, MouseButton, MouseScrollDelta, TouchPhase, WindowEvent,
 };
-use winit::keyboard::{Key as WinitKey, NamedKey};
+use winit::keyboard::{Key as WinitKey, KeyCode, NamedKey, PhysicalKey};
 use winit::window::CursorIcon;
 
 /// A place in points.
@@ -78,6 +78,8 @@ impl Translator {
                 push(Event::Compose(String::new(), None));
                 push(Event::Text(text.clone()));
             }
+            // It may end in the middle of a word, which is lost then.
+            WindowEvent::Ime(Ime::Disabled) => push(Event::Compose(String::new(), None)),
             WindowEvent::Focused(on) => push(Event::Focus(*on)),
             WindowEvent::DroppedFile(path) => push(Event::FileDropped(path.clone())),
             _ => {}
@@ -98,7 +100,9 @@ impl Translator {
         // Layouts without Latin letters still have the usual shortcuts, by the place of the
         // key: on a Thai keyboard the C key types another letter.
         let key = match key {
-            Some(Key::Char(c)) if modifiers.command && !c.is_ascii() => latin(e).or(key),
+            Some(Key::Char(c)) if modifiers.command && !c.is_ascii() => {
+                latin(e.physical_key).or(key)
+            }
             other => other,
         };
         if modifiers.command && key == Some(Key::Char('v')) {
@@ -135,7 +139,7 @@ pub fn cursor_icon(cursor: Cursor) -> CursorIcon {
 
 /// Opens web addresses only: the text may come from outside of the program.
 pub fn open_url(url: &str) {
-    if !url.starts_with("https://") && !url.starts_with("http://") {
+    if !is_web(url) {
         return;
     }
     let opener = if cfg!(windows) {
@@ -149,6 +153,12 @@ pub fn open_url(url: &str) {
     if let Ok(mut child) = std::process::Command::new(opener).arg(url).spawn() {
         std::thread::spawn(move || child.wait());
     }
+}
+
+/// Whether an address starts with `http` or `https`, for which capitals do not matter.
+fn is_web(url: &str) -> bool {
+    let scheme = url.split_once("://").map(|(scheme, _)| scheme);
+    scheme.is_some_and(|s| ["http", "https"].iter().any(|web| s.eq_ignore_ascii_case(web)))
 }
 
 fn named(k: NamedKey) -> Option<Key> {
@@ -171,19 +181,31 @@ fn named(k: NamedKey) -> Option<Key> {
     })
 }
 
-fn latin(e: &KeyEvent) -> Option<Key> {
-    use winit::keyboard::{KeyCode, PhysicalKey};
-    let PhysicalKey::Code(code) = e.physical_key else { return None };
+/// The letter at this place of an American keyboard.
+fn latin(key: PhysicalKey) -> Option<Key> {
+    let PhysicalKey::Code(code) = key else { return None };
     let letters = [
         (KeyCode::KeyA, 'a'),
+        (KeyCode::KeyB, 'b'),
         (KeyCode::KeyC, 'c'),
+        (KeyCode::KeyD, 'd'),
+        (KeyCode::KeyE, 'e'),
         (KeyCode::KeyF, 'f'),
+        (KeyCode::KeyG, 'g'),
+        (KeyCode::KeyH, 'h'),
+        (KeyCode::KeyI, 'i'),
+        (KeyCode::KeyJ, 'j'),
+        (KeyCode::KeyK, 'k'),
+        (KeyCode::KeyL, 'l'),
+        (KeyCode::KeyM, 'm'),
         (KeyCode::KeyN, 'n'),
         (KeyCode::KeyO, 'o'),
         (KeyCode::KeyP, 'p'),
         (KeyCode::KeyQ, 'q'),
+        (KeyCode::KeyR, 'r'),
         (KeyCode::KeyS, 's'),
         (KeyCode::KeyT, 't'),
+        (KeyCode::KeyU, 'u'),
         (KeyCode::KeyV, 'v'),
         (KeyCode::KeyW, 'w'),
         (KeyCode::KeyX, 'x'),
@@ -220,5 +242,32 @@ mod tests {
         assert_eq!(touch(9, TouchPhase::Started, 20.0), one(Touch::Down, 10.0));
         assert_eq!(touch(9, TouchPhase::Cancelled, 20.0), one(Touch::Canceled, 10.0));
         assert_eq!(touch(9, TouchPhase::Moved, 20.0), []);
+    }
+
+    #[test]
+    fn every_letter_works_in_shortcuts_of_other_layouts() {
+        let keys = [KeyCode::KeyA, KeyCode::KeyB, KeyCode::KeyI, KeyCode::KeyK, KeyCode::KeyU];
+        for (key, letter) in keys.into_iter().zip("abiku".chars()) {
+            assert_eq!(latin(PhysicalKey::Code(key)), Some(Key::Char(letter)));
+        }
+        assert_eq!(latin(PhysicalKey::Code(KeyCode::Digit1)), None);
+    }
+
+    #[test]
+    fn an_input_method_that_is_turned_off_leaves_nothing_behind() {
+        let mut new = Vec::new();
+        let e = WindowEvent::Ime(Ime::Disabled);
+        Translator::default().translate(&e, 1.0, |e| new.push(e));
+        assert_eq!(new, [Event::Compose(String::new(), None)]);
+    }
+
+    #[test]
+    fn only_addresses_of_the_web_are_opened() {
+        for url in ["https://a.b", "http://a.b", "HTTPS://A.B"] {
+            assert!(is_web(url), "{url}");
+        }
+        for url in ["file:///c:/a.exe", "a.exe", "", "https:a", "-https://a", "calc://"] {
+            assert!(!is_web(url), "{url}");
+        }
     }
 }

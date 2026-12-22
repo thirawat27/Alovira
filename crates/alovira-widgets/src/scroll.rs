@@ -322,11 +322,16 @@ impl Scroll {
 
         // Content behind the area gets the wheel where this one cannot use it.
         let seen = view.intersect(ui.clip());
+        let most = s.most(view);
+        // One whose content fits only gives way like rubber, and leaves the wheel to an area around
+        // it that can go somewhere.
+        let around: Around = ui.ctx.get(around_key());
+        let moves = [0, 1].map(|axis| scrolls[axis] && part(most, axis) > 0.0);
+        let [x, y] = [0, 1].map(|axis| scrolls[axis] && (moves[axis] || !around.0[axis]));
         if ui.is_enabled() {
-            s.target -= ui.ctx.wheel(id, seen, scrolls[0], scrolls[1]);
+            s.target -= ui.ctx.wheel(id, seen, x, y);
         }
         let at_end = self.stick && s.end.is_none_or(|end| s.target.y >= end - 1.0);
-        let most = s.most(view);
         s.glide(ui, id, scrolls, most);
 
         let ppp = ui.ctx.pixels_per_point();
@@ -348,10 +353,12 @@ impl Scroll {
                 }
             })
         };
+        ui.ctx.set(around_key(), Around([0, 1].map(|axis| moves[axis] || around.0[axis])));
         let placed = ui.clipped(clip, |ui| match mask {
             Some(m) => ui.masked(m, inside),
             None => inside(ui),
         });
+        ui.ctx.set(around_key(), around);
 
         let mut content_size = placed.rect.size();
         if scrolls[1] {
@@ -542,6 +549,14 @@ struct Track {
     axis: usize,
     from: f32,
     to: f32,
+}
+
+/// Along which axes an area around the one that is being shown can scroll.
+#[derive(Clone, Copy, Default)]
+struct Around([bool; 2]);
+
+fn around_key() -> Id {
+    Id::new("scroll areas around")
 }
 
 /// The item to go to in the next frame.

@@ -179,10 +179,12 @@ impl Pane<'_> {
         let (blur, spill, dark_edge) = (gpu.view[1], gpu.light[0], gpu.rim[3]);
         let edges = px(g.body(), k);
         let seen = outer(cut(grown(edges, 1.0), clip));
-        let half = 0.5 * seen.width().min(seen.height()).max(0) as f32;
+        // As thick as the shader knows it, which is more than what can be seen of it.
+        let half = 0.5 * (edges[2] - edges[0]).min(edges[3] - edges[1]).max(0.0);
         let longest = seen.width().max(seen.height()) as f32;
         // The softest look at the backdrop decides how many blur levels are needed, and how far
-        // beyond the glass they have to be right.
+        // beyond the glass they have to be right. The numbers are those of `glass.wgsl`: they
+        // have to change together.
         let mut softest = blur;
         if spill > 0.0 {
             softest = softest.max(14.0 * k);
@@ -255,8 +257,11 @@ impl Encoded {
         // Solid glass looks at nothing, so for the planner it is a shape like any other.
         let reads = (!pane.is_solid()).then(|| pane.reads(&gpu));
         if let Some(id) = g.measure.filter(|_| reads.is_some()) {
-            let area = outer(px(g.shapes[0].0.bounds(), k));
-            self.measures.push(Measure { item: self.items.len() as u32, id, area });
+            // Beyond its clip the backdrop is not copied, and may be from an older frame.
+            let area = outer(cut(px(g.shapes[0].0.bounds(), k), pane.clip));
+            if !area.is_empty() {
+                self.measures.push(Measure { item: self.items.len() as u32, id, area });
+            }
         }
         self.sources.push(match reads {
             None => Source::Solid(index),

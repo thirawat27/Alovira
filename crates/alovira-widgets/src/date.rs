@@ -179,6 +179,9 @@ const CELL: Vec2 = vec2(39.0, 36.0);
 
 /// The day that the arrow and page keys lead to.
 fn moved_by_keys(ui: &mut Ui, mut date: Date) -> Date {
+    if !ui.is_enabled() {
+        return date;
+    }
     let keys = [
         (Key::Left, -1, 0),
         (Key::Right, 1, 0),
@@ -193,6 +196,17 @@ fn moved_by_keys(ui: &mut Ui, mut date: Date) -> Date {
         }
     }
     date
+}
+
+/// Whether Enter picks a day, and does not turn the page.
+fn takes_enter(ui: &mut Ui, id: Id) -> bool {
+    let turns = [-1, 1].iter().any(|step| ui.ctx.shows_focus(turn_id(id, *step)));
+    ui.is_enabled() && !turns && ui.ctx.input.take_key(Key::Enter)
+}
+
+/// The button that turns the page by a number of months.
+fn turn_id(id: Id, step: i32) -> Id {
+    id.with(step)
 }
 
 /// The month that is shown, by its first day.
@@ -251,7 +265,7 @@ impl<'a> DatePicker<'a> {
     fn pick(&self, ui: &mut Ui, id: Id, date: Date) -> Option<Date> {
         let moved = moved_by_keys(ui, date);
         let now = if moved == date { date } else { self.calendar.fit(moved) };
-        if ui.ctx.input.take_key(Key::Enter) {
+        if takes_enter(ui, id) {
             close_shown(ui);
         }
         let look = |d| Look { chosen: d == now, ..Look::default() };
@@ -283,7 +297,10 @@ impl Calendar {
         look: impl Fn(Date) -> Look,
     ) -> (Option<Date>, Option<Date>) {
         let frame = ui.ctx.frame();
-        let page = ui.ctx.try_get::<Page>(id).filter(|p| p.seen + 1 >= frame && !moved);
+        // One that closes is on its way out, and starts anew when it opens again.
+        let usable = ui.is_enabled();
+        let kept = ui.ctx.try_get::<Page>(id);
+        let page = kept.filter(|p| (!usable || p.seen + 1 >= frame) && !moved);
         let mut month = page.map_or(date.first_of_month(), |p| p.month);
 
         self.draw_head(ui, id, &mut month);
@@ -301,7 +318,8 @@ impl Calendar {
             clicked = clicked.or((r.clicked && allowed).then_some(d));
             hovered = hovered.or((r.hovered && allowed).then_some(d));
         }
-        ui.ctx.set(id, Page { month, seen: frame });
+        let seen = if usable { frame } else { kept.map_or(0, |p| p.seen) };
+        ui.ctx.set(id, Page { month, seen });
         (clicked, hovered)
     }
 
@@ -320,7 +338,7 @@ impl Calendar {
             (head.max.x - 20.0, Icon::ChevronRight, 1, names.turn[1]),
         ];
         for (x, icon, step, name) in sides {
-            if corner_button(ui, id.with(step), vec2(x, y), icon, name).clicked {
+            if corner_button(ui, turn_id(id, step), vec2(x, y), icon, name).clicked {
                 *month = month.add_months(step).first_of_month();
                 ui.ctx.request_repaint();
             }
@@ -472,16 +490,20 @@ impl<'a> DateRangePicker<'a> {
 
     fn pick(&self, ui: &mut Ui, id: Id, dates: (Date, Date)) -> Option<(Date, Date)> {
         let frame = ui.ctx.frame();
-        let kept = ui.ctx.try_get::<Picking>(id).filter(|p| p.seen + 1 >= frame);
-        let fresh = Picking { at: dates.0, first: None, hovered: None, seen: frame };
+        let usable = ui.is_enabled();
+        let kept = ui.ctx.try_get::<Picking>(id).filter(|p| !usable || p.seen + 1 >= frame);
+        let fresh =
+            Picking { at: self.calendar.fit(dates.0), first: None, hovered: None, seen: frame };
         let mut p = kept.unwrap_or(fresh);
-        p.seen = frame;
+        if usable {
+            p.seen = frame;
+        }
         let moved = moved_by_keys(ui, p.at);
         let by_keys = moved != p.at;
         if by_keys {
             (p.at, p.hovered) = (self.calendar.fit(moved), None);
         }
-        let entered = ui.ctx.input.take_key(Key::Enter);
+        let entered = takes_enter(ui, id.with("page"));
 
         let other = p.hovered.unwrap_or(p.at);
         let (from, to) = p.first.map_or(dates, |f| (f.min(other), f.max(other)));

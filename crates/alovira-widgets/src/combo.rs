@@ -1,13 +1,12 @@
 //! Long lists of options that are found by typing.
 
-use alovira_core::input::Key;
 use alovira_core::{Id, Rect, Response, Ui, Vec2, Widget, vec2};
 
 use crate::field::TextField;
-use crate::palette::rank;
+use crate::palette::{Keys, rank, say_empty, scroll_to_row};
 use crate::popup::{MenuButton, MenuItem, close_shown, popup_beside};
 use crate::scroll::Scroll;
-use crate::util::{Text, medium};
+use crate::util::Text;
 
 const ROW: f32 = 36.0;
 const GAP: f32 = 2.0;
@@ -32,33 +31,6 @@ fn find<S: AsRef<str>>(options: &[S], query: &str) -> Vec<usize> {
     found.into_iter().map(|(_, i)| i).collect()
 }
 
-/// What the keys ask of a list. They are taken before the field sees them.
-#[derive(Default)]
-struct Keys {
-    /// How far the mark moves down.
-    steps: i64,
-    enter: bool,
-    escape: bool,
-}
-
-impl Keys {
-    fn take(ui: &mut Ui) -> Self {
-        let input = &mut ui.ctx.input;
-        // An input method needs these keys while it composes.
-        if !input.composition.is_empty() {
-            return Self::default();
-        }
-        let mut steps = 0;
-        while input.take_key(Key::Down) {
-            steps += 1;
-        }
-        while input.take_key(Key::Up) {
-            steps -= 1;
-        }
-        Self { steps, enter: input.take_key(Key::Enter), escape: input.take_key(Key::Escape) }
-    }
-}
-
 /// Rows of options, of which the arrow keys mark one.
 #[derive(Clone, Copy, Default)]
 struct List {
@@ -78,12 +50,7 @@ impl List {
     fn go_to(&mut self, ui: &mut Ui, row: usize, count: usize) {
         self.active = row.min(count.saturating_sub(1));
         let (scroll, height) = (Self::scroll(), Self::height(count));
-        let top = self.active as f32 * (ROW + GAP);
-        let at = scroll.offset(ui).y;
-        let to = at.min(top).max(top + ROW - height);
-        if to != at {
-            scroll.scroll_to(ui, vec2(0.0, to));
-        }
+        scroll_to_row(ui, &scroll, (self.active, ROW, GAP), height);
     }
 
     fn step(&mut self, ui: &mut Ui, steps: i64, count: usize) {
@@ -128,14 +95,6 @@ impl List {
         ui.spacing = spacing;
         chosen
     }
-}
-
-fn say_empty(ui: &mut Ui, text: &str) {
-    let place = ui.allocate(vec2(ui.available_width(), ROW));
-    let style = medium(ui.ctx.theme.body_size).max_lines(1);
-    let layout = ui.layout_text(text, &style, Some(place.width()));
-    let ink = ui.surface.secondary();
-    ui.painter().text_centered(place, &layout, ink, 1.0);
 }
 
 /// Picks one of many options, which are found by typing.
@@ -212,12 +171,16 @@ impl<'a, S: AsRef<str>> ComboBox<'a, S> {
     fn search(&self, ui: &mut Ui, id: Id, now: Option<usize>) -> Option<usize> {
         let frame = ui.ctx.frame();
         let mut s: Search = ui.ctx.take(id).unwrap_or_default();
-        let fresh = s.seen + 1 < frame;
+        // One that closes is on its way out, and starts anew when it opens again.
+        let usable = ui.is_enabled();
+        let fresh = usable && s.seen + 1 < frame;
         if fresh {
             s = Search::default();
         }
-        s.seen = frame;
-        let keys = if ui.is_enabled() { Keys::take(ui) } else { Keys::default() };
+        if usable {
+            s.seen = frame;
+        }
+        let keys = if usable { Keys::take(ui) } else { Keys::default() };
         let width = ui.available_width();
         let hint = self.hint.as_deref().unwrap_or(ui.ctx.theme.words.search);
         let field = ui.add(TextField::new(hint, &mut s.query).search().width(width));
@@ -236,7 +199,7 @@ impl<'a, S: AsRef<str>> ComboBox<'a, S> {
         let entered = found.get(s.list.active).copied().filter(|_| keys.enter);
         let chosen = if found.is_empty() {
             let empty = self.empty.as_deref().unwrap_or(ui.ctx.theme.words.nothing_found);
-            say_empty(ui, empty);
+            say_empty(ui, vec2(ui.available_width(), ROW), empty);
             None
         } else {
             s.list.show(ui, self.options, &found, now)

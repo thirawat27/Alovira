@@ -103,7 +103,7 @@ impl<'a> Split<'a> {
         let total = frame.along(area.size());
         let (low, high) = (*self.range.start(), *self.range.end());
         // A small window wins over the range.
-        let high = high.min(total - Self::REST).max(low).min(total.max(0.0));
+        let high = high.min(total - Self::REST).max(low).max(0.0).min(total.max(0.0));
         let low = low.clamp(0.0, high);
         let own = if self.size.is_finite() { *self.size } else { low };
         let before = own.clamp(low, high);
@@ -121,7 +121,13 @@ impl<'a> Split<'a> {
             strong = r.hovered || r.held || ui.ctx.shows_focus(line_id);
             let dragged = frame.drag(&mut s, &r, middle).filter(|_| was_open);
             is_open = was_open && (self.open.is_none() || dragged.is_none_or(|w| w > low * 0.5));
-            let wanted = if r.double_clicked { s.first_size } else { dragged.unwrap_or(before) };
+            let wanted = if r.double_clicked {
+                // The line jumps, and the pointer holds it where it is then.
+                s.grab += middle - frame.turn(s.first_size.clamp(low, high));
+                s.first_size
+            } else {
+                dragged.unwrap_or(before)
+            };
             let wanted = frame.use_keys(ui, &r, wanted).clamp(low, high);
             if is_open && (wanted - before).abs() > 0.01 {
                 shown = wanted;

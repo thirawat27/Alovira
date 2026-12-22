@@ -15,20 +15,22 @@ fn backed<R>(
     content: impl FnOnce(&mut Ui) -> R,
 ) -> Placed<R> {
     let id = ui.name(kind);
-    let height = ui.ctx.try_get::<f32>(id).unwrap_or_else(|| {
+    let kept = ui.ctx.try_get::<Vec2>(id).unwrap_or_else(|| {
         ui.ctx.request_relayout();
-        0.0
+        Vec2::ZERO
     });
-    let size = vec2(ui.available_width(), height);
+    // Beside other widgets it is as wide as its content.
+    let in_row = ui.is_horizontal();
+    let size = vec2(if in_row { kept.x } else { ui.available_width() }, kept.y);
     let place = Rect::from_min_size(ui.cursor(), size).snap(ui.ctx.pixels_per_point());
     let surface = ui.surface;
-    if height > 0.0 {
+    if size.y > 0.0 {
         back(ui, id, place);
     }
     let placed = ui.padded(PADDING, content);
     ui.surface = surface;
-    let new = placed.rect.height();
-    if (new - height).abs() > 0.5 {
+    let new = placed.rect.size();
+    if (new.y - kept.y).abs() > 0.5 || (in_row && (new.x - kept.x).abs() > 0.5) {
         ui.ctx.set(id, new);
         ui.ctx.request_relayout();
     }

@@ -424,8 +424,6 @@ impl<'a> Banner<'a> {
             let name = ui.ctx.theme.words.close;
             let close =
                 corner_button(ui, id.with("close"), vec2(r.max.x - 24.0, y), Icon::Close, name);
-            ui.focusable(&close);
-            ui.focus_ring(close.id, close.rect, Corners::Capsule);
             if close.clicked {
                 *shown = false;
             }
