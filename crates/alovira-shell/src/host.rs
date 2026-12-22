@@ -355,7 +355,7 @@ impl<P: Program> Host<P> {
     fn open_and_close(&mut self, events: &ActiveEventLoop) {
         let c = &mut self.common;
         // While the graphics card is gone, new windows wait for it.
-        if self.windows[0].picture.is_some() {
+        if !c.asked.is_empty() && self.windows[0].can_share() {
             for command in std::mem::take(&mut c.asked) {
                 let named = |name: &str, all: &[Shown]| {
                     all.iter().position(|w| !w.closing && w.ctx.window() == name)

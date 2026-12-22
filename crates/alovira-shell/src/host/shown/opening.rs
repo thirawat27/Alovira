@@ -188,7 +188,8 @@ impl Shown {
 
     /// Draws on the graphics card of another window from now on, after the last one was lost.
     pub fn draw_like(&mut self, first: &Self) {
-        let picture = first.picture.as_ref().zip(self.open.as_ref());
+        let picture = first.picture.as_ref().filter(|p| !p.is_lost_by_now());
+        let picture = picture.zip(self.open.as_ref());
         let new = picture.and_then(|(p, open)| p.beside(&open.window, &self.options).ok());
         self.reopen_at = new.is_none().then(|| Instant::now() + Self::RETRY);
         self.picture = new;
@@ -213,6 +214,14 @@ impl Shown {
                 self.reopen_at = Some(Instant::now() + Self::RETRY);
             }
         }
+    }
+
+    /// Whether other windows can be opened on its graphics card.
+    pub fn can_share(&mut self) -> bool {
+        if self.picture.as_ref().is_some_and(Picture::is_lost_by_now) {
+            self.notice_loss();
+        }
+        self.picture.is_some()
     }
 
     /// Takes leave of a graphics card that is gone. The window can only have one surface, so this

@@ -7,6 +7,11 @@ Changed:
 - A program shows its first picture sooner when it runs for the first time on a computer, where the
   driver of the graphics card has to compile the shaders. They are compiled at the same time now.
 
+Fixed:
+
+- A program with several windows could end when the graphics card was lost just before one of them
+  was opened or drawn again.
+
 ## 0.6.0
 
 Added:

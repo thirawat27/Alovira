@@ -2,6 +2,7 @@
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
 
 use alovira_wgpu::{Gpu, Quality, Renderer, Stats, wgpu};
 use winit::dpi::PhysicalSize;
@@ -78,11 +79,7 @@ impl Picture {
 
     /// Calls `wake` when the graphics card is gone, so that a window at rest notices it too.
     pub fn watch(&self, wake: impl Fn() + Send + 'static) {
-        let gone = self.gone.clone();
-        self.gpu.device.set_device_lost_callback(move |_, _| {
-            gone.store(true, Ordering::Release);
-            wake();
-        });
+        watch(&self.gpu.device, self.gone.clone(), wake);
     }
 
     /// Takes the graphics card away, to test what happens then.
@@ -96,6 +93,13 @@ impl Picture {
         /// A surface that is lost may come back with a new size or mode.
         const PATIENCE: u32 = 3;
         self.losses >= PATIENCE || self.gone.load(Ordering::Acquire)
+    }
+
+    /// Like [`Picture::is_lost`], and knows it for sure. Ask this before something new is made on
+    /// the card, because drawing with what is made on one that is gone ends the program.
+    pub fn is_lost_by_now(&self) -> bool {
+        finish(&self.gpu.device);
+        self.is_lost()
     }
 
     /// Makes the surface as large as the window.
@@ -134,5 +138,60 @@ impl Picture {
         window.pre_present_notify();
         self.gpu.queue.present(texture);
         stats
+    }
+}
+
+/// Notes in `gone` when the graphics card is lost, and calls `wake`.
+fn watch(device: &wgpu::Device, gone: Arc<AtomicBool>, wake: impl Fn() + Send + 'static) {
+    device.set_device_lost_callback(move |_, _| {
+        gone.store(true, Ordering::Release);
+        wake();
+    });
+}
+
+/// Waits for what the graphics card still has to do. Before that, it may not tell that it is gone.
+fn finish(device: &wgpu::Device) {
+    // A card that hangs must not take the window with it.
+    let timeout = Some(Duration::from_secs(1));
+    // An error means that it hangs or is lost, and the latter was told by now.
+    _ = device.poll(wgpu::PollType::Wait { submission_index: None, timeout });
+}
+
+#[cfg(test)]
+mod tests {
+    use alovira_wgpu::Power;
+
+    use super::*;
+
+    #[test]
+    fn a_card_that_is_lost_while_it_works_is_noticed() {
+        const SIZE: u64 = 16 << 20;
+        let Ok(gpu) = pollster::block_on(Gpu::without_window(Power::Low)) else {
+            eprintln!("skipped, there is no graphics card");
+            return;
+        };
+        let gone = Arc::new(AtomicBool::new(false));
+        watch(&gpu.device, gone.clone(), || {});
+        finish(&gpu.device);
+        assert!(!gone.load(Ordering::Acquire), "it is still there");
+
+        let buffer = || {
+            gpu.device.create_buffer(&wgpu::BufferDescriptor {
+                label: None,
+                size: SIZE,
+                usage: wgpu::BufferUsages::COPY_SRC | wgpu::BufferUsages::COPY_DST,
+                mapped_at_creation: false,
+            })
+        };
+        let (a, b) = (buffer(), buffer());
+        let mut work = gpu.device.create_command_encoder(&Default::default());
+        for _ in 0..8 {
+            work.copy_buffer_to_buffer(&a, 0, &b, 0, SIZE);
+            work.copy_buffer_to_buffer(&b, 0, &a, 0, SIZE);
+        }
+        gpu.queue.submit([work.finish()]);
+        gpu.device.destroy();
+        finish(&gpu.device);
+        assert!(gone.load(Ordering::Acquire), "it told after its work");
     }
 }
