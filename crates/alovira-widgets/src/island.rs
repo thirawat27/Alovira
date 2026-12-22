@@ -3,7 +3,6 @@
 use std::time::Duration;
 
 use alovira_core::access::{AccessNode, Role};
-use alovira_core::input::Key;
 use alovira_core::spring::{Spring, SpringVec2};
 use alovira_core::{
     Color, Corners, Cursor, Id, Insets, Mask, Material, Motion, Order, Outline, Rect, Response,
@@ -173,24 +172,14 @@ impl<'a> Island<'a> {
             let corners = Corners::Smooth(round);
             let surface = self.draw_body(ui, id, &p, corners, t);
 
-            let stages = [
-                (Stage::Compact, compact, 1.0 - smoothstep(0.0, 0.45, t), vec2(16.0, 0.0)),
-                (Stage::Expanded, expanded, smoothstep(0.40, 0.95, t), Vec2::splat(20.0)),
-            ];
-            for (stage, size, seen, inset) in stages {
-                if seen <= 0.01 {
-                    continue;
-                }
-                let full = Rect::from_center_size(p.rect.center(), size);
-                let mut area = full.inset(Insets::symmetric(inset.x, inset.y));
+            let stages = [(Stage::Compact, compact), (Stage::Expanded, expanded)];
+            for (stage, size) in stages {
                 let small = stage == Stage::Compact;
-                if small {
-                    area.min.y += ((size.y - s.height) * 0.5).max(0.0);
-                }
-                let height = show_stage(ui, id.with(stage), (area, p.rect), seen, |ui| {
+                let shown = show_stage(ui, id, (stage, size), p.rect, (t, s.height), |ui| {
                     ui.surface = surface;
                     content(ui, stage);
                 });
+                let Some(height) = shown else { continue };
                 if small == *open {
                     // What melts away does not react any more.
                     ui.interact(id.with((stage, "cover")), body, Sense::Hover);
@@ -229,7 +218,7 @@ impl<'a> Island<'a> {
             // A menu that was opened from here may reach out of it.
             let away = ui.ctx.input.pressed && !over && !ui.ctx.is_covered();
             let left = self.leave.map(|wait| wait - (now - s.seen));
-            if away || left.is_some_and(|l| l <= 0.0) || ui.ctx.input.take_key(Key::Escape) {
+            if away || left.is_some_and(|l| l <= 0.0) || ui.ctx.take_escape() {
                 *open = false;
             } else if let Some(left) = left.filter(|_| !over) {
                 ui.ctx.request_repaint_after(Duration::from_secs_f64(left.min(3600.0)));
@@ -269,13 +258,29 @@ impl<'a> Island<'a> {
     }
 }
 
-/// Shows what is in a stage, cut off at the edge of the piece. Returns its height.
+/// Shows what is in a stage of a size, cut off at the edge of the `piece`. `t` goes from the
+/// compact to the expanded stage, and `height` is that of what is in the compact one. Returns the
+/// new height, or nothing while the stage cannot be seen.
 fn show_stage(
     ui: &mut Ui,
     id: Id,
-    (area, clip): (Rect, Rect),
-    seen: f32,
+    (stage, size): (Stage, Vec2),
+    piece: Rect,
+    (t, height): (f32, f32),
     content: impl FnOnce(&mut Ui),
-) -> f32 {
-    ui.clipped(clip, |ui| ui.faded(seen, |ui| ui.at(id, area, content))).rect.height()
+) -> Option<f32> {
+    let (seen, inset) = match stage {
+        Stage::Compact => (1.0 - smoothstep(0.0, 0.45, t), vec2(16.0, 0.0)),
+        Stage::Expanded => (smoothstep(0.40, 0.95, t), Vec2::splat(20.0)),
+    };
+    if seen <= 0.01 {
+        return None;
+    }
+    let full = Rect::from_center_size(piece.center(), size);
+    let mut area = full.inset(Insets::symmetric(inset.x, inset.y));
+    if stage == Stage::Compact {
+        area.min.y += ((size.y - height) * 0.5).max(0.0);
+    }
+    let content = |ui: &mut Ui| ui.at(id.with(stage), area, content);
+    Some(ui.clipped(piece, |ui| ui.faded(seen, content)).rect.height())
 }

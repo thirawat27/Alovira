@@ -2,22 +2,18 @@
 
 use std::f32::consts::TAU;
 
-use alovira_core::access::{AccessNode, AccessRequest, Role};
+use alovira_core::access::{AccessNode, Role};
 use alovira_core::input::Key;
 use alovira_core::{
-    Color, Corners, Cursor, Icon, ImageId, Rect, Response, Sense, Theme, Ui, Vec2, Widget, rect,
-    vec2,
+    Color, Corners, Cursor, Icon, Id, ImageId, Rect, Response, Sense, Theme, Ui, Vec2, Widget,
+    rect, vec2,
 };
 
 use crate::button::Button;
+use crate::numbers::{Asked, arrows};
 use crate::press::press;
-use crate::util::{Text, fade, medium, semibold};
+use crate::util::{Text, fade, medium, one_line, readable, room, semibold};
 use crate::window::corner_button;
-
-/// A tint that can be read as text on the surface.
-fn readable(ui: &Ui, tint: Color) -> Color {
-    tint.lerp(ui.surface.text(), if ui.surface.darkness > 0.5 { 0.35 } else { 0.5 })
-}
 
 /// A short word or number on a small plate, such as a state or how many are new.
 #[derive(Clone, Debug)]
@@ -57,8 +53,9 @@ impl<'a> Badge<'a> {
 impl Widget for Badge<'_> {
     fn show(self, ui: &mut Ui) -> Response {
         let id = ui.name(("badge", &*self.text));
-        let text = ui.layout_text(&self.text, &semibold(11.5), None);
         let icon = if self.icon.is_some() { 15.0 } else { 0.0 };
+        let room = room(ui) - icon - 16.0;
+        let text = one_line(ui, &self.text, &semibold(11.5), room);
         let r = ui.allocate_response(
             id,
             vec2((text.size.x + icon + 16.0).max(20.0), 20.0),
@@ -94,6 +91,7 @@ pub struct Chip<'a> {
     icon: Option<Icon>,
     selected: Option<bool>,
     removable: bool,
+    tint: Option<Color>,
 }
 
 impl<'a> Chip<'a> {
@@ -101,7 +99,7 @@ impl<'a> Chip<'a> {
 
     /// A chip with a label.
     pub fn new(label: impl Into<Text<'a>>) -> Self {
-        Self { label: label.into(), icon: None, selected: None, removable: false }
+        Self { label: label.into(), icon: None, selected: None, removable: false, tint: None }
     }
 
     /// Puts an icon before the label.
@@ -122,6 +120,12 @@ impl<'a> Chip<'a> {
         self
     }
 
+    /// Color while it is on, instead of [`Theme::accent`](alovira_core::Theme::accent).
+    pub fn tint(mut self, color: Color) -> Self {
+        self.tint = Some(color);
+        self
+    }
+
     /// Its size, for placing several of them.
     pub(crate) fn size(&self, ui: &mut Ui) -> Vec2 {
         let text = ui.layout_text(&self.label, &medium(13.0), None).size.x;
@@ -135,8 +139,7 @@ impl Widget for Chip<'_> {
     fn show(self, ui: &mut Ui) -> Response {
         let id = ui.name(("chip", &*self.label));
         let size = self.size(ui);
-        // Long text ends in dots instead of leaving the region.
-        let size = size.min(vec2(ui.available_width().max(48.0), size.y));
+        let size = size.min(vec2(room(ui), size.y));
         let mut r = ui.allocate_response(id, size, Sense::Click);
         ui.focusable(&r);
         if r.hovered {
@@ -144,14 +147,14 @@ impl Widget for Chip<'_> {
         }
         let on = fade(ui.ctx, id.with("on"), self.selected == Some(true));
         let p = press(ui, &r, 0.5);
-        let (s, accent) = (ui.surface, ui.ctx.theme.accent);
+        let (s, accent) = (ui.surface, self.tint.unwrap_or(ui.ctx.theme.accent));
         let fill = s.fill().fade(1.0 + 0.7 * p.hover).lerp(accent, on);
         let ink = s.text().lerp(accent.contrasting(), on);
         let (left, y) = (p.rect.min.x + 12.0, p.rect.center().y);
         let icon = if self.icon.is_some() { 20.0 } else { 0.0 };
         let cross = if self.removable { 26.0 } else { 12.0 };
-        let room = (p.rect.width() - 12.0 - icon - cross).max(8.0) + 0.5;
-        let label = ui.layout_text(&self.label, &medium(13.0).max_lines(1), Some(room));
+        let room = p.rect.width() - 12.0 - icon - cross;
+        let label = one_line(ui, &self.label, &medium(13.0), room);
         let mut painter = ui.painter();
         painter.fill(p.rect, Corners::Capsule, fill);
         if let Some(i) = self.icon {
@@ -181,13 +184,14 @@ impl Widget for Chip<'_> {
     }
 }
 
-/// A round picture of a person, or their initials.
+/// A picture of a person, round as long as nothing else is asked for, or their initials.
 #[derive(Clone, Debug)]
 #[must_use = "an avatar only appears with `ui.add`"]
 pub struct Avatar<'a> {
     name: Text<'a>,
     image: Option<ImageId>,
     diameter: f32,
+    corners: Corners,
     tint: Option<Color>,
     status: Option<Color>,
 }
@@ -195,7 +199,14 @@ pub struct Avatar<'a> {
 impl<'a> Avatar<'a> {
     /// The avatar of a person or a group. The color depends on the name.
     pub fn new(name: impl Into<Text<'a>>) -> Self {
-        Self { name: name.into(), image: None, diameter: 36.0, tint: None, status: None }
+        Self {
+            name: name.into(),
+            image: None,
+            diameter: 36.0,
+            corners: Corners::Capsule,
+            tint: None,
+            status: None,
+        }
     }
 
     /// Shows a picture instead of initials.
@@ -207,6 +218,12 @@ impl<'a> Avatar<'a> {
     /// Size in points.
     pub fn diameter(mut self, diameter: f32) -> Self {
         self.diameter = diameter.max(12.0);
+        self
+    }
+
+    /// Corners of a picture that is not round, such as the one of a team.
+    pub fn corners(mut self, corners: impl Into<Corners>) -> Self {
+        self.corners = corners.into();
         self
     }
 
@@ -256,11 +273,11 @@ impl Widget for Avatar<'_> {
         let place =
             Rect::from_center_size(r.rect.center() + Vec2::splat(0.35 * d), vec2(d, d) * 0.3);
         if let Some(image) = self.image {
-            ui.painter().image(r.rect, Corners::Capsule, image);
+            ui.painter().image(r.rect, self.corners, image);
         } else {
             let text = ui.layout_text(&initials(&self.name), &semibold(0.38 * d), None);
             let mut painter = ui.painter();
-            painter.fill(r.rect, Corners::Capsule, tint);
+            painter.fill(r.rect, self.corners, tint);
             painter.text_centered(r.rect, &text, tint.contrasting(), 1.0);
         }
         if let Some(color) = self.status {
@@ -348,6 +365,12 @@ impl<'a> Banner<'a> {
         Self::toned(title, Icon::Warning, Tone::Danger)
     }
 
+    /// Another icon than the usual one.
+    pub fn icon(mut self, icon: Icon) -> Self {
+        self.icon = icon;
+        self
+    }
+
     /// More about it, below the title.
     pub fn text(mut self, text: impl Into<Text<'a>>) -> Self {
         self.text = text.into();
@@ -376,7 +399,8 @@ impl<'a> Banner<'a> {
         let cross = if self.shown.is_some() { 30.0 } else { 0.0 };
         let button = self.action.as_ref().map_or(0.0, |a| {
             // As wide as a small button gets.
-            ui.layout_text(a, &semibold(ui.ctx.theme.body_size), None).size.x + 40.0
+            let natural = ui.layout_text(a, &semibold(ui.ctx.theme.body_size), None).size.x + 40.0;
+            natural.min(width - 50.0)
         });
         // The button goes below the text where there is little room.
         let below = button > 0.0 && width < 260.0 + button;
@@ -457,13 +481,14 @@ pub struct Rating<'a> {
     size: f32,
     icon: Icon,
     tint: Color,
+    read_only: bool,
 }
 
 impl<'a> Rating<'a> {
     /// A rating of up to five stars, where 0 is none. The name is for screen readers.
     pub fn new(name: impl Into<Text<'a>>, value: &'a mut u32) -> Self {
         let (icon, tint) = (Icon::Star, Color::hex(0xF5A800));
-        Self { name: name.into(), value, most: 5, size: 22.0, icon, tint }
+        Self { name: name.into(), value, most: 5, size: 22.0, icon, tint, read_only: false }
     }
 
     /// Number of stars.
@@ -489,6 +514,12 @@ impl<'a> Rating<'a> {
         self.tint = color;
         self
     }
+
+    /// Only shows the rating, such as the one that others gave.
+    pub fn read_only(mut self) -> Self {
+        self.read_only = true;
+        self
+    }
 }
 
 impl Widget for Rating<'_> {
@@ -498,32 +529,23 @@ impl Widget for Rating<'_> {
         let step = self.size * 1.25;
         let size = vec2(step * self.most as f32, self.size.max(28.0));
         // Not a click, or Enter and Space would set it to what is below the pointer.
-        let mut r = ui.allocate_response(id, size, Sense::Drag);
-        ui.focusable(&r);
+        let sense = if self.read_only { Sense::Hover } else { Sense::Drag };
+        let mut r = ui.allocate_response(id, size, sense);
         let before = (*self.value).min(self.most);
+        if self.read_only {
+            self.draw(ui, id, r.rect, (before, None));
+            return r;
+        }
+        ui.focusable(&r);
         let under = r.pointer.map(|p| ((p.x - r.rect.min.x) / step).floor().max(0.0) as u32 + 1);
         let under = under.map(|n| n.min(self.most));
         let mut now = before;
         if let Some(n) = under.filter(|_| r.clicked && r.released) {
             now = if n == before { 0 } else { n };
         }
-        if r.focused {
-            for (key, up) in
-                [(Key::Right, true), (Key::Up, true), (Key::Left, false), (Key::Down, false)]
-            {
-                while ui.ctx.input.take_key(key) {
-                    now = if up { (now + 1).min(self.most) } else { now.saturating_sub(1) };
-                }
-            }
-        }
-        match ui.ctx.take_access(id, |q| !matches!(q, AccessRequest::Focus)) {
-            Some(AccessRequest::Increment) => now = (now + 1).min(self.most),
-            Some(AccessRequest::Decrement) => now = now.saturating_sub(1),
-            Some(AccessRequest::SetNumber(v)) if v.is_finite() => {
-                now = v.round().clamp(0.0, self.most.into()) as u32;
-            }
-            _ => {}
-        }
+        let by = if r.focused { arrows(ui) } else { 0.0 };
+        let wanted = Asked::take(ui, id).apply(f64::from(now) + by, 1.0);
+        now = wanted.round().clamp(0.0, self.most.into()) as u32;
         if now != before {
             *self.value = now;
             r.changed = true;
@@ -533,20 +555,29 @@ impl Widget for Rating<'_> {
         }
         // What a click would give.
         let preview = under.filter(|_| r.hovered && !ui.ctx.input.touch);
+        self.draw(ui, id, r.rect, (now, preview));
+        ui.focus_ring(id, r.rect, 6.0);
+        r
+    }
+}
+
+impl Rating<'_> {
+    /// Draws `now` stars, and lights up those that a click would give.
+    fn draw(self, ui: &mut Ui, id: Id, area: Rect, (now, preview): (u32, Option<u32>)) {
+        let step = area.width() / self.most as f32;
         for i in 0..self.most {
             let lit = fade(ui.ctx, id.with(i), i < now);
             let over = fade(ui.ctx, id.with((i, "over")), preview.is_some_and(|n| i < n));
-            let center = r.rect.min + vec2(step * (i as f32 + 0.5), 0.5 * size.y);
+            let center = vec2(area.min.x + step * (i as f32 + 0.5), area.center().y);
             let off = ui.surface.strong_fill().lerp(self.tint.alpha(0.5), over);
             let grown = self.size * (1.0 + 0.08 * over);
             ui.painter().icon(center, grown, self.icon, off.lerp(self.tint, lit));
         }
-        ui.focus_ring(id, r.rect, 6.0);
         ui.describe(|| {
-            let node = AccessNode::new(id, Role::Slider, r.rect, self.name);
+            let role = if self.read_only { Role::Meter } else { Role::Slider };
+            let node = AccessNode::new(id, role, area, self.name);
             node.number(now.into(), 0.0, self.most.into(), 1.0)
         });
-        r
     }
 }
 

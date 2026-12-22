@@ -4,7 +4,7 @@
 use alovira_core::spring::{Spring, SpringVec2};
 use alovira_core::{Glass, Motion, Rect, Response, Ui, Vec2, vec2};
 
-use crate::util::by_hand;
+use crate::util::{by_hand, catch_up};
 
 /// Look of a pressed surface in this frame.
 #[derive(Clone, Copy, Debug)]
@@ -85,7 +85,7 @@ pub fn press(ui: &mut Ui, r: &Response, strength: f32) -> Press {
         s.glow_at = pointer - rest.center();
     } else if r.held {
         let at = rest.clamp(pointer) - rest.center();
-        s.glow_at = s.glow_at.lerp(at, 0.25);
+        s.glow_at = s.glow_at.lerp(at, catch_up(dt, 0.058));
     }
     moving |= s.glow.step(light, Motion::new(response, 1.0), dt);
     if moving {

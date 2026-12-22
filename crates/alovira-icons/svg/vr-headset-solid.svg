@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>VR headset, filled</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" stroke-width="1.8" d="M7.3 10.7H16.7"/></mask>
+  <g mask="url(#a)">
+    <path fill="currentColor" stroke="none" d="M6 6.8H18Q21 6.8 21 9.8V14.5Q21 17.5 18 17.5H15.8Q14.7 17.5 14 16.4L12.9 14.9Q12 13.8 11.1 14.9L10 16.4Q9.3 17.5 8.2 17.5H6Q3 17.5 3 14.5V9.8Q3 6.8 6 6.8Z"/>
+    <path d="M6 6.8H18Q21 6.8 21 9.8V14.5Q21 17.5 18 17.5H15.8Q14.7 17.5 14 16.4L12.9 14.9Q12 13.8 11.1 14.9L10 16.4Q9.3 17.5 8.2 17.5H6Q3 17.5 3 14.5V9.8Q3 6.8 6 6.8Z"/>
+  </g>
+</svg>

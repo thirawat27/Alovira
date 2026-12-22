@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
   <title>Server, remove</title>
-  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path fill="#000" stroke="none" d="M12.4 18A5.6 5.6 0 1 0 23.6 18A5.6 5.6 0 1 0 12.4 18Z"/></mask>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path fill="#000" stroke="none" d="M12.7 18A5.3 5.3 0 1 0 23.3 18A5.3 5.3 0 1 0 12.7 18Z"/></mask>
   <g mask="url(#a)">
-    <path d="M5.5 4H18.5Q20.5 4 20.5 6V9Q20.5 11 18.5 11H5.5Q3.5 11 3.5 9V6Q3.5 4 5.5 4ZM7 7.5H7.1M11 7.5H17M11.3 13H5.5Q3.5 13 3.5 15V18Q3.5 20 5.5 20H11.3M7 16.5H7.1"/>
+    <path d="M4.18 2.5L15.1 2.5Q16.78 2.5 16.78 4.18L16.78 6.7Q16.78 8.38 15.1 8.38L4.18 8.38Q2.5 8.38 2.5 6.7L2.5 4.18Q2.5 2.5 4.18 2.5ZM4.18 10.06L15.1 10.06Q16.78 10.06 16.78 11.74L16.78 14.26Q16.78 15.94 15.1 15.94L4.18 15.94Q2.5 15.94 2.5 14.26L2.5 11.74Q2.5 10.06 4.18 10.06ZM5.44 5.44L5.52 5.44M5.44 13L5.52 13M8.8 5.44L13.84 5.44M8.8 13L13.84 13"/>
   </g>
   <path d="M14.9 18H21.1"/>
 </svg>

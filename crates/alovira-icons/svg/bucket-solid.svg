@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Bucket, filled</title>
+  <path fill="currentColor" stroke="none" d="M5 8.5H19L17.4 19.2Q17.2 20.7 15.7 20.7H8.3Q6.8 20.7 6.6 19.2Z"/>
+  <path d="M5 8.5H19L17.4 19.2Q17.2 20.7 15.7 20.7H8.3Q6.8 20.7 6.6 19.2Z"/>
+  <path d="M5 8.5Q5 3.4 12 3.4T19 8.5"/>
+</svg>

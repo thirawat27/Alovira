@@ -10,13 +10,17 @@ use alovira_core::{
 };
 
 use crate::press::press;
-use crate::util::{Text, follow, glass, keep_inside, mix, scale_about, semibold, smoothstep};
+use crate::scroll::fitted;
+use crate::util::{
+    Text, follow, glass, keep_inside, mix, one_line, scale_about, semibold, smoothstep,
+};
 
 /// A window inside of the window. It can be dragged by its title and folded, and when asked for
 /// also resized and snapped to others.
 #[must_use = "a window only appears with `show`"]
 pub struct Window<'a> {
     title: Text<'a>,
+    id: Option<Id>,
     position: Vec2,
     width: f32,
     height: Option<f32>,
@@ -53,10 +57,11 @@ impl<'a> Window<'a> {
     const CORNERS: f32 = 26.0;
     const PADDING: f32 = 18.0;
 
-    /// A window. Its title is also its identity.
+    /// A window. Its title is also its identity, as long as it gets no [`Window::id`].
     pub fn new(title: impl Into<Text<'a>>) -> Self {
         Self {
             title: title.into(),
+            id: None,
             position: vec2(80.0, 80.0),
             width: 280.0,
             height: None,
@@ -66,6 +71,13 @@ impl<'a> Window<'a> {
             place: None,
             open: None,
         }
+    }
+
+    /// Tells it apart from others by something else than its title, for one that changes or that
+    /// two windows share.
+    pub fn id(mut self, id: impl Hash) -> Self {
+        self.id = Some(Id::new(("window", Id::new(id))));
+        self
     }
 
     /// Where it appears the first time.
@@ -123,7 +135,7 @@ impl<'a> Window<'a> {
         if ui.ctx.is_hidden() {
             return None;
         }
-        let id = Id::new(("window", &*self.title));
+        let id = self.id.unwrap_or_else(|| Id::new(("window", &*self.title)));
         let closes = self.open.take();
         let kept = self.place.take();
         let open = closes.as_ref().is_none_or(|o| **o);
@@ -141,7 +153,7 @@ impl<'a> Window<'a> {
         let material = self.material.unwrap_or(ui.ctx.theme.thick);
         let surface = ui.ctx.theme.surface_of(&material.finish);
         let result = ui.layer(Order::Window, id, screen, surface, |ui| {
-            let before = Rect::from_min_size(s.min, vec2(s.width, s.visible_height(fold)));
+            let before = Rect::from_min_size(s.min, vec2(s.width, s.visible_height(fold, screen)));
             ui.interact(id.with("body"), before, Sense::Hover);
             let mut pulled = false;
             if let Some(least) = self.least.filter(|_| open && !s.folded && fold < 0.01) {
@@ -165,7 +177,8 @@ impl<'a> Window<'a> {
             let strip = Rect::from_min_size(strip.min, bar_size);
 
             // Everything is placed after the move, so nothing lags behind the window.
-            let full = Rect::from_min_size(strip.min, vec2(s.width, s.visible_height(fold)));
+            let full =
+                Rect::from_min_size(strip.min, vec2(s.width, s.visible_height(fold, screen)));
             let scale = mix(0.82, 1.0, k);
             let scale = if (k - 1.0).abs() < 0.001 { 1.0 } else { scale };
             let body = scale_about(full, full.center(), scale);
@@ -176,20 +189,10 @@ impl<'a> Window<'a> {
                 if fold > 0.995 {
                     return None;
                 }
-                let place = s.content_area(strip, screen);
-                // Content that does not fit ends at the padding, and not at the very edge.
-                let clip = if s.fixed { body.intersect(place.expand(12.0)) } else { body };
-                let placed = ui.faded(1.0 - fold, |ui| {
-                    ui.clipped(clip, |ui| {
-                        ui.enabled(open, |ui| ui.at(id.with("content"), place, content))
-                    })
-                });
-                let new = Self::TITLE + placed.rect.height() + Self::PADDING;
-                if !s.fixed && (new - s.height).abs() > 0.5 {
-                    s.height = new;
-                    ui.ctx.request_relayout();
-                }
-                Some(placed.inner)
+                let content = |ui: &mut Ui| ui.enabled(open, content);
+                Some(
+                    ui.faded(1.0 - fold, |ui| show_content(ui, id, &mut s, (strip, body), content)),
+                )
             });
             if s.folded != (fold > 0.5) || bar.held || pulled {
                 ui.ctx.request_repaint();
@@ -269,17 +272,20 @@ impl<'a> Window<'a> {
         strip: Rect,
         closes: Option<&mut bool>,
     ) {
+        // Distance of the buttons from the sides, and what they take there with some space.
+        const SIDE: f32 = 24.0;
+        const BUTTON: f32 = 42.0;
         let ink = ui.surface.text();
-        let title = ui.layout_text(&self.title, &semibold(14.0), None);
+        let title = one_line(ui, &self.title, &semibold(14.0), strip.width() - 2.0 * BUTTON);
         ui.painter().text_centered(strip, &title, ink, 1.0);
         let y = strip.center().y;
         let icon = if s.folded { Icon::ChevronDown } else { Icon::ChevronUp };
         let words = ui.ctx.theme.words;
         let name = if s.folded { words.unfold } else { words.fold };
-        let at = vec2(strip.max.x - 24.0, y);
+        let at = vec2(strip.max.x - SIDE, y);
         s.folded ^= corner_button(ui, id.with("folder"), at, icon, name).clicked;
         if let Some(open) = closes {
-            let at = vec2(strip.min.x + 24.0, y);
+            let at = vec2(strip.min.x + SIDE, y);
             if corner_button(ui, id.with("closer"), at, Icon::Close, words.close).clicked {
                 *open = false;
                 ui.ctx.request_repaint();
@@ -289,15 +295,20 @@ impl<'a> Window<'a> {
 }
 
 impl State {
+    /// Height when nothing is folded away. What does not fit into the screen scrolls.
+    fn open_height(&self, screen: Rect) -> f32 {
+        self.height.min(screen.height().max(Window::TITLE + 3.0 * Window::PADDING))
+    }
+
     /// Height with what is folded away left out.
-    fn visible_height(&self, fold: f32) -> f32 {
-        mix(self.height, Window::TITLE, fold).max(1.0)
+    fn visible_height(&self, fold: f32, screen: Rect) -> f32 {
+        mix(self.open_height(screen), Window::TITLE, fold).max(1.0)
     }
 
     /// Place below the title bar, as high as it can get.
     fn content_area(&self, strip: Rect, screen: Rect) -> Rect {
         let room = if self.fixed {
-            self.height - Window::TITLE - Window::PADDING
+            self.open_height(screen) - Window::TITLE - Window::PADDING
         } else {
             screen.max.y - strip.max.y
         };
@@ -365,7 +376,7 @@ fn snap(r: Rect, targets: &[(Rect, Targets)]) -> Vec2 {
 fn resize(ui: &mut Ui, id: Id, s: &mut State, least: Vec2, screen: Rect) -> bool {
     const REACH: f32 = 5.0;
     const CORNER: f32 = 16.0;
-    let r = Rect::from_min_size(s.min, vec2(s.width, s.height));
+    let r = Rect::from_min_size(s.min, vec2(s.width, s.open_height(screen)));
     let (a, b) = (r.min, r.max);
     let side = |x0, y0, x1, y1| Rect::from_min_max(vec2(x0, y0), vec2(x1, y1));
     // Which edges move: -1 is the left or upper one, 1 the right or lower one.
@@ -496,6 +507,33 @@ impl Panel {
             content(ui)
         })
     }
+}
+
+/// Shows what is in a window below its title, and takes its height.
+fn show_content<R>(
+    ui: &mut Ui,
+    id: Id,
+    s: &mut State,
+    (title, body): (Rect, Rect),
+    content: impl FnOnce(&mut Ui) -> R,
+) -> R {
+    let screen = ui.ctx.screen();
+    let place = s.content_area(title, screen);
+    let below = s.open_height(screen) - title.height();
+    let panel = rect(title.min.x, title.max.y, s.width, below);
+    // What is too wide ends at the padding, and not at the very edge.
+    let sides = place.expand2(vec2(12.0, 0.0));
+    let clip = Rect::from_min_max(vec2(sides.min.x, body.min.y), vec2(sides.max.x, body.max.y));
+    let clip = if s.fixed { body.intersect(clip) } else { body };
+    let area = (place, Window::PADDING);
+    let content = |ui: &mut Ui| fitted(ui, id.with("content"), panel, area, content);
+    let (inner, needed) = ui.clipped(clip, content);
+    let new = title.height() + needed;
+    if !s.fixed && (new - s.height).abs() > 0.5 {
+        s.height = new;
+        ui.ctx.request_relayout();
+    }
+    inner
 }
 
 #[cfg(test)]

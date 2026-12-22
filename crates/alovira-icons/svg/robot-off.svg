@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
   <title>Robot, off</title>
-  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" stroke-width="5.2" d="M4 4L20 20"/></mask>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" stroke-width="4.5" d="M4 4L20 20"/></mask>
   <g mask="url(#a)">
     <path d="M7 8H17Q19.5 8 19.5 10.5V17Q19.5 19.5 17 19.5H7Q4.5 19.5 4.5 17V10.5Q4.5 8 7 8ZM12 8V4M2.3 12V15.5M21.7 12V15.5M9 12.3H9.1M15 12.3H15.1M9.5 16H14.5"/>
   </g>

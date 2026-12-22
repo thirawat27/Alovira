@@ -10,7 +10,9 @@ use alovira_core::{
 
 use crate::press::{brighter, press};
 use crate::tooltip::tooltip;
-use crate::util::{Text, fade, follow, glass, medium, semibold, smoothstep};
+use crate::util::{
+    Text, fade, follow, glass, medium, one_line, room, semibold, smoothstep, wrap_width,
+};
 
 /// Glass colored like a traffic light behind it.
 pub fn tinted_glass(material: Material, color: Color) -> Material {
@@ -163,11 +165,16 @@ impl Widget for Button<'_> {
             Some(id) => ui.name(id),
             None => ui.name(("button", &*self.label, self.icon)),
         };
-        let label =
-            (!self.label.is_empty()).then(|| ui.layout_text(&self.label, &semibold(font), None));
-        let text_width = label.as_ref().map_or(0.0, |l| l.size.x);
         let icon_width = self.icon.map_or(0.0, |_| icon_size);
-        let gap = if label.is_some() && self.icon.is_some() { 7.0 } else { 0.0 };
+        let gap = if !self.label.is_empty() && self.icon.is_some() { 7.0 } else { 0.0 };
+        // A button of a fixed width uses the space at its sides before its label ends in dots.
+        let room = match self.width {
+            Some(w) => w - 12.0,
+            None => room(ui).max(self.min_width) - 2.0 * padding,
+        };
+        let label = (!self.label.is_empty())
+            .then(|| one_line(ui, &self.label, &semibold(font), room - icon_width - gap));
+        let text_width = label.as_ref().map_or(0.0, |l| l.size.x);
         let content = text_width + gap + icon_width;
         let natural = if label.is_some() { content + 2.0 * padding } else { height };
         let width = self.width.unwrap_or(natural.max(self.min_width));
@@ -197,7 +204,7 @@ impl Widget for Button<'_> {
             let mut painter = ui.painter();
             painter.fill(p.rect, corners, fill);
             painter.fill(p.rect, corners, Color::WHITE.alpha(light));
-            color.map_or(ui.surface.text(), |_| Color::WHITE)
+            color.map_or(ui.surface.text(), Color::contrasting)
         } else {
             let theme = &ui.ctx.theme;
             let m = if self.kind == Kind::Clear { theme.clear } else { theme.regular };
@@ -205,7 +212,7 @@ impl Widget for Button<'_> {
             let mut g = glass(p.rect, corners, m);
             p.apply(&mut g);
             let surface = ui.glass(id, g, true);
-            color.map_or(surface.text(), |_| Color::WHITE)
+            color.map_or(surface.text(), Color::contrasting)
         };
 
         let center = p.rect.center();
@@ -290,6 +297,7 @@ struct Drop {
     /// How far it is on its way, which may go a little too far, and the same between 0 and 1.
     t: f32,
     c: f32,
+    hovered: bool,
     press: crate::Press,
 }
 
@@ -319,7 +327,7 @@ impl Drop {
         if r.hovered {
             ui.ctx.set_cursor(Cursor::Hand);
         }
-        (Self { t, c, press: press(ui, &r, target) }, r.clicked)
+        (Self { t, c, hovered: r.hovered, press: press(ui, &r, target) }, r.clicked)
     }
 }
 
@@ -368,6 +376,10 @@ pub(crate) fn split_button(ui: &mut Ui, icon: Icon, items: &[(Icon, Color)]) -> 
         ui.ctx.set_cursor(Cursor::Hand);
     }
     open ^= main.clicked;
+    if was_open {
+        let over = main.hovered || drops.iter().any(|d| d.hovered);
+        open &= !(ui.ctx.input.pressed && !over || ui.ctx.take_escape());
+    }
     ui.ctx.set(id, open);
     let p = press(ui, &main, 1.0);
 
@@ -388,10 +400,10 @@ pub(crate) fn split_button(ui: &mut Ui, icon: Icon, items: &[(Icon, Color)]) -> 
     let turn = ui.ctx.animate(id.with("turn"), if open { 1.0 } else { 0.0 }, Motion::BOUNCY);
     draw_split_icon(ui, icon, &p, turn, ink);
     let mut painter = ui.painter();
-    for (d, (icon, _)) in drops.iter().zip(items) {
+    for (d, (icon, color)) in drops.iter().zip(items) {
         let q = ((d.t - 0.35) / 0.5).clamp(0.0, 1.0);
         let size = 22.0 * d.press.scale * (0.6 + 0.4 * q);
-        painter.icon(d.press.rect.center(), size, *icon, Color::WHITE.alpha(q));
+        painter.icon(d.press.rect.center(), size, *icon, color.contrasting().alpha(q));
     }
     ui.focus_ring(id, p.rect, Corners::Capsule);
     if was_open {
@@ -405,7 +417,8 @@ pub(crate) fn split_button(ui: &mut Ui, icon: Icon, items: &[(Icon, Color)]) -> 
 /// Shows text that reacts like a link.
 pub(crate) fn link(ui: &mut Ui, label: &str) -> Response {
     let id = ui.name(("link", label));
-    let layout = ui.layout_text(label, &medium(ui.ctx.theme.body_size), None);
+    let wrap = wrap_width(ui, 0.0);
+    let layout = ui.layout_text(label, &medium(ui.ctx.theme.body_size), wrap);
     let r = ui.allocate_response(id, layout.size, Sense::Click);
     ui.focusable(&r);
     if r.hovered {
@@ -415,9 +428,10 @@ pub(crate) fn link(ui: &mut Ui, label: &str) -> Response {
     let u = fade(ui.ctx, id.with("hover"), r.hovered);
     let mut painter = ui.painter();
     painter.text(r.rect.min, &layout, accent);
-    let y = r.rect.max.y - 1.0;
-    let line = rect(r.rect.min.x, y - 0.6, r.rect.width() * u, 1.2);
-    painter.fill(line, Corners::Sharp, accent.fade(u));
+    for line in &layout.lines {
+        let at = r.rect.min + vec2(line.rect.min.x, line.rect.max.y - 1.6);
+        painter.fill(rect(at.x, at.y, line.rect.width() * u, 1.2), Corners::Sharp, accent.fade(u));
+    }
     ui.focus_ring(id, r.rect, 4.0);
     ui.describe(|| AccessNode::new(id, Role::Link, r.rect, label));
     r

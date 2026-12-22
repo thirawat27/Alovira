@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Stove, filled</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" stroke-width="1.8" d="M4 9H20M8 12.7H16V16.7H8ZM8 6.3H8.1M12 6.3H12.1M15.9 6.3H16"/></mask>
+  <g mask="url(#a)">
+    <path fill="currentColor" stroke="none" d="M6.5 3.5H17.5Q20 3.5 20 6V18Q20 20.5 17.5 20.5H6.5Q4 20.5 4 18V6Q4 3.5 6.5 3.5Z"/>
+    <path d="M6.5 3.5H17.5Q20 3.5 20 6V18Q20 20.5 17.5 20.5H6.5Q4 20.5 4 18V6Q4 3.5 6.5 3.5Z"/>
+  </g>
+</svg>

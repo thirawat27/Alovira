@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Print, discard</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path fill="#000" stroke="none" d="M12.7 18A5.3 5.3 0 1 0 23.3 18A5.3 5.3 0 1 0 12.7 18Z"/></mask>
+  <g mask="url(#a)">
+    <path d="M5.86 6.7L5.86 2.5L14.26 2.5L14.26 6.7M5.86 14.26L4.18 14.26Q2.5 14.26 2.5 12.58L2.5 8.38Q2.5 6.7 4.18 6.7L15.94 6.7Q17.62 6.7 17.62 8.38L17.62 12.58Q17.62 14.26 15.94 14.26L14.26 14.26M5.86 11.32L14.26 11.32L14.26 16.78L5.86 16.78ZM14.51 9.05L14.6 9.05"/>
+  </g>
+  <path d="M15.8 15.8L20.2 20.2M20.2 15.8L15.8 20.2"/>
+</svg>

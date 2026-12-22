@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Rupee in a circle</title>
+  <path d="M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12Z"/>
+  <path stroke-width="1.5" d="M8.59 7.04L15.41 7.04M8.59 9.83L15.41 9.83M8.59 7.04L11.07 7.04A2.79 2.79 0 0 1 11.07 12.62L8.59 12.62L13.67 17.15"/>
+</svg>

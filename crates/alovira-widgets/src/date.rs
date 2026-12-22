@@ -5,7 +5,7 @@ use std::ops::RangeInclusive;
 use alovira_core::access::{AccessNode, Role};
 use alovira_core::input::Key;
 use alovira_core::{
-    CalendarNames, Color, Corners, Cursor, Icon, Id, Rect, Response, Sense, Ui, Vec2, vec2,
+    CalendarNames, Corners, Cursor, Icon, Id, Rect, Response, Sense, Ui, Vec2, vec2,
 };
 
 use crate::popup::{MenuButton, close_shown};
@@ -164,6 +164,8 @@ struct Calendar {
     today: Option<Date>,
     names: Option<CalendarNames>,
     from_sunday: bool,
+    /// Width of the button.
+    width: f32,
 }
 
 /// How a day looks.
@@ -242,6 +244,12 @@ macro_rules! calendar_options {
             self.calendar.from_sunday = true;
             self
         }
+
+        /// Makes the button at least this wide, with the date at its start.
+        pub fn width(mut self, width: f32) -> Self {
+            self.calendar.width = width;
+            self
+        }
     };
 }
 
@@ -260,6 +268,7 @@ impl<'a> DatePicker<'a> {
         let label = say(&names, before, &names.short_months);
         let button =
             MenuButton::new(label).name(&*self.name).icon(Icon::Calendar).menu_width(292.0);
+        let button = button.min_width(self.calendar.width);
         let id = ui.name(("date", &*self.name));
         let picked = button.show(ui, |ui| self.pick(ui, id, before)).flatten();
         if let Some(d) = picked {
@@ -290,7 +299,13 @@ impl Calendar {
     }
 
     fn new() -> Self {
-        Self { range: Date::MIN..=Date::MAX, today: None, names: None, from_sunday: false }
+        Self {
+            range: Date::MIN..=Date::MAX,
+            today: None,
+            names: None,
+            from_sunday: false,
+            width: 0.0,
+        }
     }
 
     /// Shows a month, at first the one of `date`, and again when that was moved by the keys.
@@ -376,7 +391,7 @@ impl Calendar {
             ui.ctx.set_cursor(Cursor::Hand);
         }
         let (style, color) = match (chosen, allowed) {
-            (true, _) => (semibold(14.0), Color::WHITE),
+            (true, _) => (semibold(14.0), ui.ctx.theme.accent.contrasting()),
             (_, true) => (medium(14.0), ui.surface.text()),
             (_, false) => (medium(14.0), ui.surface.tertiary()),
         };
@@ -464,6 +479,7 @@ impl<'a> DateRangePicker<'a> {
         let label = format!("{} – {}", say(before.0), say(before.1));
         let button =
             MenuButton::new(label).name(&*self.name).icon(Icon::Calendar).menu_width(292.0);
+        let button = button.min_width(self.calendar.width);
         let id = ui.name(("date range", &*self.name));
         let picked = button.show(ui, |ui| self.pick(ui, id, before)).flatten();
         if let Some(dates) = picked {

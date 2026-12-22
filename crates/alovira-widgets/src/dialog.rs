@@ -2,16 +2,19 @@
 
 use std::hash::Hash;
 
-use alovira_core::input::Key;
 use alovira_core::spring::Spring;
 use alovira_core::{
-    Align, Color, Corners, Cursor, Id, Insets, Motion, Order, Rect, Sense, Surface, TextStyle, Ui,
+    Align, Color, Corners, Cursor, Id, Insets, Motion, Order, Rect, Sense, TextStyle, Ui, Vec2,
     vec2,
 };
 
 use crate::button::Button;
 use crate::press::rubber;
-use crate::util::{follow, glass, mix, scale_about, semibold, smoothstep};
+use crate::scroll::fitted;
+use crate::util::{follow, glass, mix, on_glass, scale_about, semibold, smoothstep};
+
+/// Distance from the edge of the window.
+const MARGIN: f32 = 14.0;
 
 /// Shows a panel in the middle of the window that has to be dealt with first. Returns what
 /// the content returned while it is visible.
@@ -40,11 +43,12 @@ pub(crate) fn modal<R>(
     let screen = ui.ctx.screen();
     let height_id = id.with("height");
     let height: f32 = ui.ctx.try_get(height_id).unwrap_or(80.0);
-    let place = Rect::from_center_size(screen.center(), vec2(width, height));
+    let most = screen.shrink(MARGIN).size().max(Vec2::splat(3.0 * PADDING));
+    let place = Rect::from_center_size(screen.center(), vec2(width, height).min(most));
     let place = place.snap(ui.ctx.pixels_per_point());
-    let dark = if ui.ctx.theme.dark { 1.0 } else { 0.0 };
+    let surface = on_glass(&ui.ctx.theme);
     let usable = *open;
-    let result = ui.layer(Order::Dialog, id, screen, Surface::glass(dark), |ui| {
+    let result = ui.layer(Order::Dialog, id, screen, surface, |ui| {
         ui.interact(id.with("dim"), screen, Sense::Click);
         if usable {
             ui.ctx.hold_focus();
@@ -58,21 +62,20 @@ pub(crate) fn modal<R>(
         let corners = corners.concentric(2.0);
         g.presence = k;
         ui.surface = ui.glass(id, g, false);
-        let placed = ui.faded(seen, |ui| {
-            ui.enabled(usable, |ui| ui.at(id.with("content"), place.shrink(PADDING), content))
-        });
+        let area = (place.shrink(PADDING), PADDING);
+        let content = |ui: &mut Ui| fitted(ui, id.with("content"), place, area, content);
+        let (inner, new) = ui.faded(seen, |ui| ui.enabled(usable, content));
         ui.painter().blur(panel.shrink(2.0), corners, 10.0 * (1.0 - seen), k);
-        let new = placed.rect.height() + 2.0 * PADDING;
         if (new - height).abs() > 0.5 {
             ui.ctx.set(height_id, new);
             ui.ctx.request_relayout();
         }
-        placed.inner
+        if *open && ui.ctx.take_escape() {
+            *open = false;
+            ui.ctx.request_repaint();
+        }
+        inner
     });
-    if *open && ui.ctx.input.take_key(Key::Escape) {
-        *open = false;
-        ui.ctx.request_repaint();
-    }
     Some(result.inner)
 }
 
@@ -92,11 +95,16 @@ pub(crate) fn alert(
         let body = TextStyle::new(ui.ctx.theme.body_size);
         centered_text(ui, message, &body, s.secondary());
         ui.space(8.0);
+        ui.spacing = GAP;
         let n = buttons.len().max(1) as f32;
-        let width = (ui.available_width() - GAP * (n - 1.0)) / n;
+        let whole = ui.available_width();
+        let share = (whole - GAP * (n - 1.0)) / n;
+        // Long answers go below each other, where all of their words can be read.
+        let long = |b: &&str| ui.layout_text(b, &semibold(14.0), None).size.x + 24.0 > share;
+        let stacked = buttons.iter().any(long);
+        let width = if stacked { whole } else { share };
         let mut clicked = None;
-        ui.row(|ui| {
-            ui.spacing = GAP;
+        let mut answers = |ui: &mut Ui| {
             for (i, label) in buttons.iter().enumerate() {
                 let b = Button::new(*label).width(width).id(i);
                 let b = if i + 1 == buttons.len() { b.prominent() } else { b };
@@ -104,7 +112,12 @@ pub(crate) fn alert(
                     clicked = Some(i);
                 }
             }
-        });
+        };
+        if stacked {
+            answers(ui)
+        } else {
+            ui.row(answers).inner
+        }
         clicked
     });
     let clicked = clicked.flatten()?;
@@ -158,13 +171,18 @@ pub(crate) fn sheet<R>(
     ui: &mut Ui,
     key: impl Hash,
     open: &mut bool,
-    size: alovira_core::Vec2,
+    size: Vec2,
     content: impl FnOnce(&mut Ui) -> R,
 ) -> Option<R> {
     const CORNERS: f32 = 34.0;
+    const PADDING: Insets = Insets { left: 24.0, top: 34.0, right: 24.0, bottom: 20.0 };
+    /// Height of the part with the mark that it is held by. Nothing scrolls into it.
+    const HANDLE: f32 = 22.0;
     if ui.ctx.is_hidden() {
         return None;
     }
+    let screen = ui.ctx.screen();
+    let size = size.min(screen.shrink(MARGIN).size()).max(Vec2::splat(80.0));
     let id = Id::new(("sheet", Id::new(key)));
     let pull_id = id.with("pull");
     let (pull, dragging): (f32, bool) = (ui.ctx.get(pull_id), ui.ctx.get(pull_id));
@@ -180,17 +198,14 @@ pub(crate) fn sheet<R>(
         return None;
     }
     let k = (1.0 - y).clamp(0.0, 1.0);
-    let screen = ui.ctx.screen();
-    let width = size.x.min(screen.width() - 28.0);
-    let top = screen.max.y - size.y - 14.0 + y * travel;
-    let left = screen.center().x - width * 0.5;
-    let place = alovira_core::rect(left, top, width, size.y);
+    let top = screen.max.y - size.y - MARGIN + y * travel;
+    let place = Rect::from_min_size(vec2(screen.center().x - size.x * 0.5, top), size);
     // Pulled up, it stretches instead of leaving the edge.
     let body =
         Rect::from_min_max(place.min, vec2(place.max.x, place.max.y - (y * travel).min(0.0)));
-    let dark = if ui.ctx.theme.dark { 1.0 } else { 0.0 };
+    let surface = on_glass(&ui.ctx.theme);
     let usable = *open;
-    let result = ui.layer(Order::Dialog, id, screen, Surface::glass(dark), |ui| {
+    let result = ui.layer(Order::Dialog, id, screen, surface, |ui| {
         let dim = ui.interact(id.with("dim"), screen, Sense::Click);
         if usable {
             ui.ctx.hold_focus();
@@ -210,19 +225,19 @@ pub(crate) fn sheet<R>(
             Rect::from_center_size(vec2(body.center().x, body.min.y + 12.0), vec2(40.0, 5.0));
         let ink = ui.surface.tertiary();
         ui.painter().fill(mark, Corners::Capsule, ink);
-        let area = place.inset(Insets { left: 24.0, top: 34.0, right: 24.0, bottom: 20.0 });
-        let inner = ui.clipped(body, |ui| {
-            ui.reachable(usable, |ui| ui.at(id.with("content"), area, content)).inner
-        });
+        let panel = place.inset(Insets { top: HANDLE, ..Insets::default() });
+        let area = (place.inset(PADDING), PADDING.bottom);
+        let content = |ui: &mut Ui| fitted(ui, id.with("content"), panel, area, content).0;
+        let inner = ui.clipped(body, |ui| ui.reachable(usable, content));
         if !held {
             let soft = 10.0 * (1.0 - smoothstep(0.5, 1.0, k));
             ui.painter().blur(body.shrink(2.0), corners, soft, k);
         }
+        if usable && ui.ctx.take_escape() {
+            *open = false;
+        }
         inner
     });
-    if usable && ui.ctx.input.take_key(Key::Escape) {
-        *open = false;
-    }
     if usable && !*open {
         ui.ctx.request_repaint();
     }

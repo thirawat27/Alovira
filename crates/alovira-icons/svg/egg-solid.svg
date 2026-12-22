@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Egg, filled</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" stroke-width="1.8" d="M8.7 13.8Q8.7 16.9 11.2 17.6"/></mask>
+  <g mask="url(#a)">
+    <path fill="currentColor" stroke="none" d="M12 3.2C8.3 3.2 5.2 9 5.2 13.6C5.2 17.9 8 20.8 12 20.8C16 20.8 18.8 17.9 18.8 13.6C18.8 9 15.7 3.2 12 3.2Z"/>
+    <path d="M12 3.2C8.3 3.2 5.2 9 5.2 13.6C5.2 17.9 8 20.8 12 20.8C16 20.8 18.8 17.9 18.8 13.6C18.8 9 15.7 3.2 12 3.2Z"/>
+  </g>
+</svg>

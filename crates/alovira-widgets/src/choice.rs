@@ -11,7 +11,7 @@ use alovira_core::{
 
 use crate::press::press;
 use crate::thumb::{Flex, Goal, Thumb, thumb_glass};
-use crate::util::{Text, glass, medium, mix, semibold};
+use crate::util::{Text, asked, glass, medium, mix, one_line, semibold, wrap_width};
 
 /// Farthest movement of a press that still counts as a tap.
 const TAP: f32 = 4.0;
@@ -53,9 +53,8 @@ pub(crate) fn choose(
             now = now.saturating_sub(1);
         }
     }
-    let asked =
-        |i: &usize| ui.ctx.take_access(r.id.with(*i), |q| *q == AccessRequest::Click).is_some();
-    now = (0..count).find(asked).unwrap_or(now);
+    let wanted = |i: &usize| asked(ui, r.id.with(*i), |q| *q == AccessRequest::Click).is_some();
+    now = (0..count).find(wanted).unwrap_or(now);
     r.changed = now != before;
     if r.changed {
         thumb.hop();
@@ -100,20 +99,22 @@ impl<'a> Toggle<'a> {
 
 impl Widget for Toggle<'_> {
     fn show(self, ui: &mut Ui) -> Response {
+        const GAP: f32 = 12.0;
         let k = self.scale;
         let id = ui.name(("switch", &*self.label));
-        let label = (self.shows_label && !self.label.is_empty()).then(|| {
-            let style = ui.ctx.theme.body();
-            ui.layout_text(&self.label, &style, None)
-        });
         let (width, height) = (60.0 * k, 27.0 * k);
-        let needed = width + label.as_ref().map_or(0.0, |l| l.size.x + 12.0);
+        let label = (self.shows_label && !self.label.is_empty()).then(|| {
+            let (style, wrap) = (ui.ctx.theme.body(), wrap_width(ui, width + GAP));
+            ui.layout_text(&self.label, &style, wrap)
+        });
+        let needed = width + label.as_ref().map_or(0.0, |l| l.size.x + GAP);
+        let tall = label.as_ref().map_or(0.0, |l| l.size.y).max(height + 4.0);
         let wide = if label.is_some() && !ui.is_horizontal() {
             ui.available_width().max(needed)
         } else {
             needed
         };
-        let mut r = ui.allocate_response(id, vec2(wide, height + 4.0), Sense::Drag);
+        let mut r = ui.allocate_response(id, vec2(wide, tall), Sense::Drag);
         ui.focusable(&r);
         if r.hovered {
             ui.ctx.set_cursor(Cursor::Hand);
@@ -178,11 +179,15 @@ impl Widget for Toggle<'_> {
 /// the well and how far its mark is visible.
 fn marked(ui: &mut Ui, role: Role, label: &str, on: bool) -> (Response, Rect, f32) {
     const SIDE: f32 = 22.0;
+    const GAP: f32 = 9.0;
+    const LINE: f32 = 28.0;
     let radio = role == Role::Radio;
     let id = ui.name((if radio { "radio" } else { "check" }, label));
-    let style = ui.ctx.theme.body();
-    let layout = ui.layout_text(label, &style, None);
-    let r = ui.allocate_response(id, vec2(SIDE + 9.0 + layout.size.x, 28.0), Sense::Click);
+    let (style, wrap) = (ui.ctx.theme.body(), wrap_width(ui, SIDE + GAP));
+    let layout = ui.layout_text(label, &style, wrap);
+    let line = layout.lines.first().map_or(0.0, |l| l.rect.height());
+    let size = vec2(SIDE + GAP + layout.size.x, LINE + layout.size.y - line);
+    let r = ui.allocate_response(id, size, Sense::Click);
     ui.focusable(&r);
     if r.hovered {
         ui.ctx.set_cursor(Cursor::Hand);
@@ -192,7 +197,8 @@ fn marked(ui: &mut Ui, role: Role, label: &str, on: bool) -> (Response, Rect, f3
     let motion = if radio { Motion::new(0.34, 0.55) } else { Motion::new(0.32, 0.62) };
     let t = ui.ctx.animate(id.with("mark"), if on { 1.0 } else { 0.0 }, motion);
 
-    let y = r.rect.center().y;
+    // The mark stands beside the first line.
+    let y = r.rect.min.y + LINE * 0.5;
     let center = vec2(r.rect.min.x + SIDE * 0.5, y);
     let well = Rect::from_center_size(center, Vec2::splat(SIDE * (1.0 + 0.12 * p.amount)));
     let corners = if radio {
@@ -222,7 +228,7 @@ fn marked(ui: &mut Ui, role: Role, label: &str, on: bool) -> (Response, Rect, f3
         ui.glass(id, g, true);
     }
     let ink = ui.surface.text();
-    let origin = vec2(r.rect.min.x + SIDE + 9.0, y - layout.size.y * 0.5);
+    let origin = vec2(r.rect.min.x + SIDE + GAP, y - line * 0.5);
     ui.painter().text(origin, &layout, ink);
     ui.focus_ring(id, well, corners);
     ui.describe(|| AccessNode::new(id, role, r.rect, label).toggled(on));
@@ -238,11 +244,12 @@ pub(crate) fn checkbox(ui: &mut Ui, label: &str, on: &mut bool) -> Response {
     if q > 0.02 {
         let c = well.center();
         let [a, b, d] = [vec2(-5.0, 0.4), vec2(-1.5, 4.0), vec2(5.2, -4.0)].map(|p| c + p);
+        let ink = ui.ctx.theme.accent.contrasting();
         let mut painter = ui.painter();
-        painter.line(a, a.lerp(b, (q / 0.4).min(1.0)), 2.3, Color::WHITE);
+        painter.line(a, a.lerp(b, (q / 0.4).min(1.0)), 2.3, ink);
         let second = ((q - 0.4) / 0.6).clamp(0.0, 1.0);
         if second > 0.0 {
-            painter.line(b, b.lerp(d, second), 2.3, Color::WHITE);
+            painter.line(b, b.lerp(d, second), 2.3, ink);
         }
     }
     r
@@ -252,7 +259,8 @@ pub(crate) fn checkbox(ui: &mut Ui, label: &str, on: &mut bool) -> Response {
 pub(crate) fn radio(ui: &mut Ui, label: &str, selected: bool) -> Response {
     let (r, well, t) = marked(ui, Role::Radio, label, selected);
     let dot = Rect::from_center_size(well.center(), Vec2::splat((8.5 * t).max(0.0)));
-    ui.painter().fill(dot, Corners::Capsule, Color::WHITE.alpha(t.clamp(0.0, 1.0)));
+    let ink = ui.ctx.theme.accent.contrasting();
+    ui.painter().fill(dot, Corners::Capsule, ink.alpha(t.clamp(0.0, 1.0)));
     r
 }
 
@@ -345,11 +353,12 @@ impl Cells {
 }
 
 impl<S: AsRef<str>> Segmented<'_, S> {
-    /// Width of everything, made to fit into `room`, and of each option.
-    fn widths(&self, bold: &[Arc<TextLayout>], n: usize, room: f32) -> (f32, Vec<f32>) {
+    /// Width of everything, made to fit into `room`, and of each option. `labels` are the widths of
+    /// their names.
+    fn widths(&self, labels: &[f32], n: usize, room: f32) -> (f32, Vec<f32>) {
         const PADDING: f32 = 36.0;
         let padding = PADDING * self.scale;
-        let mut widths: Vec<f32> = bold.iter().map(|l| l.size.x + padding).collect();
+        let mut widths: Vec<f32> = labels.iter().map(|w| w + padding).collect();
         widths.resize(n, padding);
         if !self.fit {
             let widest = widths.iter().copied().fold(0.0, f32::max);
@@ -418,10 +427,15 @@ impl<S: AsRef<str>> Widget for Segmented<'_, S> {
         let n = names.len().max(1);
         let id = ui.name(("segments", names.first().copied().unwrap_or_default(), n));
         let font = 12.8 * k;
-        let mut lay =
-            |style| -> Vec<_> { names.iter().map(|l| ui.layout_text(l, &style, None)).collect() };
-        let (plain, bold) = (lay(medium(font)), lay(semibold(font)));
-        let (width, widths) = self.widths(&bold, n, ui.available_width());
+        let natural: Vec<_> =
+            names.iter().map(|l| ui.layout_text(l, &semibold(font), None).size.x).collect();
+        let (width, widths) = self.widths(&natural, n, ui.available_width());
+        // Where there is little room, the names of the options end in dots.
+        let mut fit = |style| -> Vec<_> {
+            let room = |w: &f32| w - 8.0 * k;
+            names.iter().zip(&widths).map(|(l, w)| one_line(ui, l, &style, room(w))).collect()
+        };
+        let (plain, bold) = (fit(medium(font)), fit(semibold(font)));
         let size = vec2(width, 34.0 * k);
         let cells = Cells::new(widths);
 

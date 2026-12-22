@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Radio, off</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" stroke-width="4.5" d="M4 4L20 20"/></mask>
+  <g mask="url(#a)">
+    <path d="M5 8.5H19Q21 8.5 21 10.5V18Q21 20 19 20H5Q3 20 3 18V10.5Q3 8.5 5 8.5ZM6 8.5L17 3.5M5.7 14.2A2.3 2.3 0 1 0 10.3 14.2A2.3 2.3 0 1 0 5.7 14.2ZM14 12.5H17.5M14 16H17.5"/>
+  </g>
+  <path d="M4 4L20 20"/>
+</svg>

@@ -1,7 +1,11 @@
 //! Everything that lives longer than one frame: state of widgets, focus, layers and input.
 
+mod drag;
 #[cfg(feature = "dialogs")]
 mod files;
+mod focus;
+mod motion;
+mod reading;
 mod touch;
 mod windows;
 
@@ -17,14 +21,15 @@ use crate::geometry::{Rect, Vec2, rect, vec2};
 use crate::id::{Id, IdMap};
 use crate::input::{Event, Input, Key};
 use crate::paint::{DrawList, ImageId, Limits};
-use crate::spring::{Motion, Spring, SpringRect, SpringVec2};
+use crate::spring::{Motion, Spring};
 use crate::text::TextEngine;
 use crate::theme::Theme;
-use crate::track::{Blend, Track};
 use crate::transform::Placement;
 
+use self::drag::Dragged;
 #[cfg(feature = "dialogs")]
 pub use self::files::{FileChoice, FileDialog};
+use self::motion::Morph;
 pub use self::windows::NewWindow;
 
 /// Which layers lie above others. Later ones cover earlier ones.
@@ -40,18 +45,6 @@ pub enum Order {
     Popup,
     Toast,
     Tooltip,
-}
-
-/// Where a [`Track`] is.
-#[derive(Clone, Copy)]
-struct Playing {
-    seconds: f64,
-    /// Time and number of the frame that showed it last.
-    time: f64,
-    frame: u64,
-    /// No frame was asked for right after that one.
-    asleep: bool,
-    running: bool,
 }
 
 /// What a widget reacts to.
@@ -234,6 +227,18 @@ pub struct Viewport {
     pub pixels_per_point: f32,
 }
 
+impl Viewport {
+    /// One that can be laid out, also when the window has no size or scale yet.
+    fn usable(self) -> Self {
+        let side = |v: f32| if v.is_finite() { v.max(0.0) } else { 0.0 };
+        let scale = self.pixels_per_point;
+        Self {
+            size: vec2(side(self.size.x), side(self.size.y)),
+            pixels_per_point: if scale.is_finite() && scale > 0.0 { scale } else { 1.0 },
+        }
+    }
+}
+
 /// Settings of a frame that apply to the whole window.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Look {
@@ -381,20 +386,6 @@ struct Stored {
     time: f64,
 }
 
-struct Dragged {
-    payload: Box<dyn Any>,
-    source: Id,
-}
-
-#[derive(Clone, Copy)]
-struct Morph {
-    view: Id,
-    spring: SpringRect,
-    target: Rect,
-    moving: bool,
-    frame: u64,
-}
-
 /// Everything the framework remembers between frames.
 pub struct Context {
     /// Colors, sizes and materials. Change it at any time.
@@ -452,6 +443,10 @@ pub struct Context {
     focus_order: Vec<(Id, (Order, Id))>,
     /// Layers of this frame that keep the keyboard for themselves and what is above them.
     holds_focus: Vec<(Order, Id)>,
+    /// The topmost of them in the last frame.
+    holder: Option<(Order, Id)>,
+    /// Layers that something can be closed in with Escape, of the last frame and of this one.
+    closes: [Vec<(Order, Id)>; 2],
     /// What had the focus when such a layer took it, the latest last.
     lost_focus: Vec<Id>,
     /// Got the focus in this frame, maybe before it was placed.
@@ -558,6 +553,8 @@ impl Context {
             focus_visible: false,
             focus_order: Vec::new(),
             holds_focus: Vec::new(),
+            holder: None,
+            closes: [Vec::new(), Vec::new()],
             lost_focus: Vec::new(),
             kept_focus: Id::new("none"),
             reveal: None,
@@ -613,9 +610,9 @@ impl Context {
         let dt = if self.frame == 1 { 0.0 } else { (time - self.time).max(0.0) };
         self.dt = if dt > 0.1 { 1.0 / 60.0 } else { dt as f32 };
         self.time = time;
-        self.viewport = viewport;
+        self.viewport = viewport.usable();
         self.text.follow([self.theme.font.as_deref(), self.theme.mono_font.as_deref()]);
-        self.text.begin_frame(time, viewport.pixels_per_point);
+        self.text.begin_frame(time, self.viewport.pixels_per_point);
 
         self.pending.extend(events);
         self.input.lift_finger();
@@ -637,6 +634,7 @@ impl Context {
         self.follow_finger();
         self.route_focus();
         self.turn_light();
+        self.closes.swap(0, 1);
         self.pass = 0;
         self.start_pass();
     }
@@ -677,6 +675,7 @@ impl Context {
         self.layer_order.clear();
         self.focus_order.clear();
         self.holds_focus.clear();
+        self.closes[1].clear();
         self.access_nodes.clear();
         self.cursor = Cursor::Arrow;
         self.text_caret = None;
@@ -748,36 +747,6 @@ impl Context {
         }
     }
 
-    /// Takes the focus from widgets that are gone or lie below a layer that holds it, and gives it
-    /// back once they can have it again.
-    fn settle_focus(&mut self) {
-        let raised = &self.raised;
-        let holder = self.holds_focus.iter().map(|l| Self::rank(raised, *l)).max();
-        let is_below = |l: &(Order, Id)| holder.is_some_and(|h| Self::rank(raised, *l) < h);
-        if let Some(f) = self.focus {
-            let place = self.focus_order.iter().find(|p| p.0 == f);
-            if place.is_some_and(|p| is_below(&p.1)) {
-                self.lost_focus.retain(|i| *i != f);
-                self.lost_focus.push(f);
-                self.focus = None;
-            } else if place.is_none() && f != self.kept_focus {
-                self.focus = None;
-            }
-        }
-        self.focus_order.retain(|p| !is_below(&p.1));
-        if self.focus.is_none() {
-            let can_have = |i: &Id| self.focus_order.iter().any(|p| p.0 == *i);
-            if let Some(at) = self.lost_focus.iter().rposition(can_have) {
-                self.focus = Some(self.lost_focus[at]);
-                self.lost_focus.truncate(at);
-                self.request_repaint();
-            }
-        }
-        if holder.is_none() {
-            self.lost_focus.clear();
-        }
-    }
-
     fn forget(&mut self) {
         if !self.frame.is_multiple_of(128) {
             return;
@@ -817,49 +786,6 @@ impl Context {
                 break;
             }
         }
-    }
-
-    fn route_focus(&mut self) {
-        if self.input.pressed {
-            self.focus_visible = false;
-        }
-        // A finger may still scroll, which leaves the focus where it is.
-        let elsewhere = if self.input.touch {
-            self.input.released && !self.input.canceled && !self.finger.scrolls()
-        } else {
-            self.input.pressed
-        };
-        if elsewhere && self.focus != self.hot {
-            self.focus = None;
-        }
-        if self.input.composition.is_empty() && self.input.take_key(Key::Tab) {
-            let (n, back) = (self.focus_order.len(), self.input.modifiers.shift);
-            let at = self.focus.and_then(|f| self.focus_order.iter().position(|i| i.0 == f));
-            let next = match at {
-                _ if n == 0 => None,
-                Some(i) if back => Some((i + n - 1) % n),
-                Some(i) => Some((i + 1) % n),
-                None if back => Some(n - 1),
-                None => Some(0),
-            };
-            if let Some(i) = next {
-                self.focus_from_keyboard(self.focus_order[i].0);
-            }
-        }
-        let asked = self.access_requests.iter().rev().find_map(|(id, r)| {
-            matches!(r, AccessRequest::Focus | AccessRequest::Increment | AccessRequest::Decrement)
-                .then_some(*id)
-        });
-        if let Some(id) = asked {
-            self.focus_from_keyboard(id);
-        }
-    }
-
-    fn focus_from_keyboard(&mut self, id: Id) {
-        self.focus = Some(id);
-        self.focus_visible = true;
-        self.reveal = Some(id);
-        self.request_repaint();
     }
 
     // ---- The window ----
@@ -1063,162 +989,6 @@ impl Context {
         self.retention = (frames, seconds);
     }
 
-    // ---- Motion ----
-
-    /// The motion to use instead of this one, see [`Theme::motion`].
-    pub fn motion(&self, m: Motion) -> Motion {
-        self.theme.motion(m)
-    }
-
-    /// A number that follows `target`. It starts at the target the first time.
-    pub fn animate(&mut self, id: Id, target: f32, motion: Motion) -> f32 {
-        self.animate_within(id, target, motion, Spring::PRECISION)
-    }
-
-    /// Like [`Context::animate`], resting once the motion left is within `precision`.
-    pub fn animate_within(&mut self, id: Id, target: f32, motion: Motion, precision: f32) -> f32 {
-        let mut s = self.try_get::<Spring>(id).unwrap_or(Spring::new(target));
-        if s.step_within(target, self.motion(motion), self.dt, precision) {
-            self.request_repaint();
-        }
-        self.set(id, s);
-        s.value
-    }
-
-    /// A point that follows `target`.
-    pub fn animate_vec2(&mut self, id: Id, target: Vec2, motion: Motion) -> Vec2 {
-        let mut s = self.try_get::<SpringVec2>(id).unwrap_or(SpringVec2::new(target));
-        if s.step(target, self.motion(motion), self.dt) {
-            self.request_repaint();
-        }
-        self.set(id, s);
-        s.value()
-    }
-
-    /// A rectangle that follows `target`.
-    pub fn animate_rect(&mut self, id: Id, target: Rect, motion: Motion) -> Rect {
-        let center = self.animate_vec2(id.with("center"), target.center(), motion);
-        let size = self.animate_vec2(id.with("size"), target.size(), motion);
-        Rect::from_center_size(center, size.max(Vec2::ZERO))
-    }
-
-    /// A color that follows `target`.
-    pub fn animate_color(&mut self, id: Id, target: Color, motion: Motion) -> Color {
-        // Opacity weighs the colors, so something transparent adds no tint on the way.
-        let k = target.a;
-        let goal = [target.r * k, target.g * k, target.b * k, k];
-        let mut parts = self.try_get(id).unwrap_or(goal.map(Spring::new));
-        let (motion, dt) = (self.motion(motion), self.dt);
-        let mut moving = false;
-        for (part, goal) in parts.iter_mut().zip(goal) {
-            moving |= part.step(goal, motion, dt);
-        }
-        self.set(id, parts);
-        if !moving {
-            return target;
-        }
-        self.request_repaint();
-        let [r, g, b, a] = parts.map(|s| s.value);
-        let part = |v: f32| if a > 0.0 { (v / a).clamp(0.0, 1.0) } else { 0.0 };
-        Color::rgba(part(r), part(g), part(b), a.clamp(0.0, 1.0))
-    }
-
-    /// Plays a track and returns its value for this frame. It starts when it is shown for the first
-    /// time, and again when it comes back after a frame without it.
-    ///
-    /// With [`Theme::reduce_motion`] it is over at once. Use [`Track::at`] with
-    /// [`Context::time`] for what has to move even then.
-    pub fn play<T: Blend>(&mut self, id: Id, track: &Track<T>) -> T {
-        let before = self.try_get::<Playing>(id).filter(|p| p.frame + 1 >= self.frame);
-        let mut p = before.unwrap_or(Playing {
-            seconds: 0.0,
-            time: self.time,
-            frame: self.frame,
-            asleep: false,
-            running: true,
-        });
-        if p.frame != self.frame {
-            let passed = if p.asleep { self.time - p.time } else { f64::from(self.dt) };
-            p.seconds += passed.max(0.0) * f64::from(self.theme.speed());
-        }
-        if self.theme.reduce_motion {
-            p.seconds = track.total().unwrap_or(p.seconds);
-        }
-        let (mut value, still) = track.look(p.seconds);
-        p.running = still != f64::INFINITY && !self.theme.reduce_motion;
-        if self.theme.reduce_motion {
-            value = track.end();
-        }
-        // Nothing has to be drawn while it waits.
-        p.asleep = p.running && still > 0.1;
-        if p.asleep {
-            let wait = still / f64::from(self.theme.speed());
-            // Something that long is not worth waking up for precisely.
-            self.request_repaint_after(Duration::from_secs_f64(wait.min(3600.0)));
-        } else if p.running {
-            self.request_repaint();
-        }
-        (p.frame, p.time) = (self.frame, self.time);
-        self.set(id, p);
-        value
-    }
-
-    /// Lets a track start again.
-    pub fn replay(&mut self, id: Id) {
-        self.take::<Playing>(id);
-        self.request_repaint();
-    }
-
-    /// Whether a track has not come to its end.
-    pub fn is_playing(&mut self, id: Id) -> bool {
-        self.try_get::<Playing>(id).is_some_and(|p| p.running && p.frame + 1 >= self.frame)
-    }
-
-    /// Moves something from the view that showed it to the view that shows it now, such as a
-    /// cover that grows from a grid into a page. Returns where to draw it.
-    pub fn morph(
-        &mut self,
-        key: impl std::hash::Hash,
-        view: impl std::hash::Hash,
-        r: Rect,
-    ) -> Rect {
-        let (key, view) = (Id::new(key), Id::new(view));
-        let (dt, frame) = (self.dt, self.frame);
-        let center = self.motion(Motion::new(0.38, 0.86));
-        let size = self.motion(Motion::new(0.38, 0.94));
-        let m = self.morphs.entry(key).or_insert(Morph {
-            view,
-            spring: SpringRect::new(r),
-            target: r,
-            moving: false,
-            frame,
-        });
-        m.frame = frame;
-        if m.view != view {
-            m.view = view;
-            m.moving = true;
-        } else {
-            // The target may move on the way, for example while the page scrolls.
-            let d = r.center() - m.target.center();
-            m.spring.center.x.value += d.x;
-            m.spring.center.y.value += d.y;
-        }
-        m.target = r;
-        if !m.moving {
-            m.spring = SpringRect::new(r);
-            return r;
-        }
-        m.moving = m.spring.step(r, center, size, dt) || dt == 0.0;
-        let now = m.spring.value();
-        self.request_repaint();
-        now
-    }
-
-    /// Whether something is on its way between two views.
-    pub fn is_morphing(&self, key: impl std::hash::Hash) -> bool {
-        self.morphs.get(&Id::new(key)).is_some_and(|m| m.moving)
-    }
-
     // ---- Layers ----
 
     /// Runs code that draws into another layer.
@@ -1381,62 +1151,10 @@ impl Context {
         )
     }
 
-    /// Adds a widget to the order of the Tab key.
-    pub fn focusable(&mut self, id: Id, rect: Rect) {
-        if self.hidden > 0 {
-            return;
-        }
-        self.focus_order.push((id, self.current));
-        if self.reveal == Some(id) {
-            self.reveal = None;
-            self.reveal_rect = Some(rect);
-        }
-    }
-
-    /// Keeps the keyboard in the current layer and those above it for this frame. Widgets below it
-    /// lose the focus and are left out by the Tab key. The one that had the focus gets it back when
-    /// no layer asks for this any more. For what has to be dealt with first, such as a dialog.
-    pub fn hold_focus(&mut self) {
-        if self.hidden == 0 {
-            self.holds_focus.push(self.current);
-        }
-    }
-
-    /// Place of a widget that got the focus in this frame and should scroll into view. It
-    /// is known once the widget was placed.
-    pub fn reveal(&self) -> Option<Rect> {
-        self.reveal_rect
-    }
-
-    /// Widget with the keyboard focus.
-    pub fn focus(&self) -> Option<Id> {
-        self.focus
-    }
-
-    /// Gives the keyboard focus to a widget, or to none.
-    pub fn set_focus(&mut self, id: Option<Id>) {
-        self.kept_focus = id.unwrap_or(self.kept_focus);
-        if self.focus != id {
-            self.focus = id;
-            self.request_repaint();
-        }
-    }
-
-    /// Whether the widget should show that it has the focus, because it got it from the
-    /// keyboard or a screen reader.
-    pub fn shows_focus(&self, id: Id) -> bool {
-        self.focus_visible && self.focus == Some(id)
-    }
-
     /// Whether the pointer belongs to the interface: it is over a widget, or drags one. A program
     /// around the interface should ignore the pointer then.
     pub fn wants_pointer(&self) -> bool {
         self.hot.is_some() || self.active.is_some()
-    }
-
-    /// Whether keys belong to the interface, because a widget has the focus.
-    pub fn wants_keyboard(&self) -> bool {
-        self.focus.is_some()
     }
 
     /// Whether the last frame placed a widget at this point.
@@ -1448,8 +1166,12 @@ impl Context {
     /// Whether the pointer is over a widget of a layer above the current one, such as a menu that
     /// was opened from here.
     pub fn is_covered(&self) -> bool {
-        let rank = |layer| Self::rank(&self.raised, layer);
-        self.hot_in.is_some_and(|hot| rank(hot) > rank(self.current))
+        self.hot_in.is_some_and(|l| self.is_above(l))
+    }
+
+    /// Whether a layer lies above the current one.
+    fn is_above(&self, layer: (Order, Id)) -> bool {
+        Self::rank(&self.raised, layer) > Self::rank(&self.raised, self.current)
     }
 
     /// Whether the pointer is over nothing that reacts.
@@ -1474,116 +1196,5 @@ impl Context {
             // The finger rested to open this, and does not click when it is lifted.
             self.active = None;
         }
-    }
-
-    // ---- Drag and drop ----
-
-    /// Starts dragging a value.
-    pub fn start_drag<T: 'static>(&mut self, source: Id, payload: T) {
-        self.drag = Some(Dragged { payload: Box::new(payload), source });
-        self.request_repaint();
-    }
-
-    /// Stops dragging without a drop.
-    pub fn cancel_drag(&mut self) {
-        self.drag = None;
-        self.active = None;
-        self.request_repaint();
-    }
-
-    /// The widget a running drag started from.
-    pub fn drag_source(&self) -> Option<Id> {
-        self.drag.as_ref().map(|d| d.source)
-    }
-
-    /// The dragged value, when it has this type.
-    pub fn dragged<T: 'static>(&self) -> Option<&T> {
-        self.drag.as_ref()?.payload.downcast_ref()
-    }
-
-    /// Whether a value of this type is dragged over an area.
-    pub fn is_dragged_over<T: 'static>(&self, area: Rect) -> bool {
-        self.dragged::<T>().is_some() && self.input.pointer.is_some_and(|p| area.contains(p))
-    }
-
-    /// Takes a value of this type that was let go over an area in this frame.
-    pub fn take_drop<T: 'static>(&mut self, area: Rect) -> Option<T> {
-        if !self.input.released
-            || self.input.canceled
-            || self.dropped
-            || !self.is_dragged_over::<T>(area)
-        {
-            return None;
-        }
-        self.dropped = true;
-        let payload = self.drag.take()?.payload;
-        payload.downcast::<T>().ok().map(|b| *b)
-    }
-
-    // ---- Accessibility ----
-
-    /// Whether somebody listens to the description.
-    pub fn accessibility(&self) -> bool {
-        self.access_on
-    }
-
-    /// Turns the description for screen readers on or off.
-    pub fn set_accessibility(&mut self, on: bool) {
-        self.access_on = on;
-    }
-
-    /// Whether the inspector is shown.
-    pub fn inspecting(&self) -> bool {
-        self.inspecting
-    }
-
-    /// Shows or hides the inspector, which tells developers what the pointer is on, how large it
-    /// is, and how long the last frame took.
-    pub fn set_inspecting(&mut self, on: bool) {
-        if on != self.inspecting {
-            self.inspecting = on;
-            self.request_repaint();
-        }
-    }
-
-    /// Adds a description, when somebody listens.
-    pub fn describe(&mut self, node: impl FnOnce() -> AccessNode) {
-        if (self.access_on || self.inspecting) && self.hidden == 0 {
-            let mut n = node();
-            n.layer = self.current;
-            n.rect = self.in_window(n.rect);
-            self.access_nodes.push(n);
-        }
-    }
-
-    /// Number of descriptions so far in this frame.
-    pub fn described(&self) -> usize {
-        self.access_nodes.len()
-    }
-
-    /// Names everything that was described since then and has no name yet.
-    pub fn name_described(&mut self, since: usize, name: &str) {
-        let later = self.access_nodes.iter_mut().skip(since);
-        later.filter(|n| n.name.is_empty()).for_each(|n| n.name = name.into());
-    }
-
-    /// Descriptions of this frame so far.
-    pub fn access_nodes(&self) -> &[AccessNode] {
-        &self.access_nodes
-    }
-
-    /// Hands a request of a screen reader to the next frame.
-    pub fn access_request(&mut self, id: Id, request: AccessRequest) {
-        self.access_requests.push((id, request));
-    }
-
-    /// Takes the first request for a widget that matches.
-    pub fn take_access(
-        &mut self,
-        id: Id,
-        wanted: impl Fn(&AccessRequest) -> bool,
-    ) -> Option<AccessRequest> {
-        let at = self.access_requests.iter().position(|(i, r)| *i == id && wanted(r))?;
-        Some(self.access_requests.remove(at).1)
     }
 }

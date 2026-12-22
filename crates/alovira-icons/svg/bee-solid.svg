@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Bee, filled</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" stroke-width="1.8" d="M10 9.9V18.9M14 9.9V18.9"/></mask>
+  <g mask="url(#a)">
+    <path fill="currentColor" stroke="none" d="M5.2 14.4A6.8 4.9 0 1 0 18.8 14.4A6.8 4.9 0 1 0 5.2 14.4Z"/>
+    <path d="M5.2 14.4A6.8 4.9 0 1 0 18.8 14.4A6.8 4.9 0 1 0 5.2 14.4Z"/>
+  </g>
+  <path d="M11.4 9.3C8.3 8.8 7 3.7 9.5 3.5C11.3 3.4 12 6.5 12 9.3C12 6.5 12.7 3.4 14.5 3.5C17 3.7 15.7 8.8 12.6 9.3"/>
+</svg>

@@ -51,6 +51,11 @@ pub fn toast(ctx: &mut Context, icon: Option<Icon>, text: impl Into<String>) {
 pub(crate) fn show(ui: &mut Ui) {
     const STAY: f64 = 2.6;
     const MOST: usize = 3;
+    /// Height of a message of one line, and what is above and below the text of a longer one.
+    const HEIGHT: f32 = 46.0;
+    const PADDING: f32 = 26.0;
+    /// Longer texts take more lines.
+    const WIDEST: f32 = 460.0;
     let Some(mut q) = ui.ctx.take::<Queue>(key()) else { return };
     if q.toasts.is_empty() {
         return;
@@ -59,35 +64,42 @@ pub(crate) fn show(ui: &mut Ui) {
     let (screen, n) = (ui.ctx.screen(), q.toasts.len());
     let motions = [Motion::new(0.46, 0.70), Motion::new(0.30, 1.0), Motion::SMOOTH];
     let [enter, leave, slide] = motions.map(|m| ui.ctx.motion(m));
-    let (mut moving, mut next, mut slot) = (false, f64::INFINITY, 0);
+    let (mut moving, mut next, mut top) = (false, f64::INFINITY, 24.0);
     let mut pieces = Vec::new();
     for (i, t) in q.toasts.iter_mut().enumerate() {
         let born = *t.born.get_or_insert(now);
         let shown = now - born < STAY && i + MOST >= n;
-        let y = 24.0 + 54.0 * slot as f32;
+        let icon = if t.icon.is_some() { 28.0 } else { 0.0 };
+        let widest = WIDEST.min(screen.width() - 16.0) - 40.0 - icon;
+        let layout = ui.layout_text(&t.text, &semibold(14.0), Some(widest.max(10.0)));
+        let height = HEIGHT.max(layout.size.y + PADDING);
         if t.p.value == 0.0 {
-            t.y = Spring::new(y);
+            t.y = Spring::new(top);
         }
         if shown {
-            slot += 1;
             next = next.min(born + STAY - now);
-            moving |= t.y.step_within(y, slide, dt, 0.01);
+            moving |= t.y.step_within(top, slide, dt, 0.01);
+            top += height + 8.0;
         }
         let (goal, motion) = if shown { (1.0, enter) } else { (0.0, leave) };
         moving |= t.p.step(goal, motion, dt) || (shown && t.p.value < 0.5);
 
-        let layout = ui.layout_text(&t.text, &semibold(14.0), None);
-        let icon = if t.icon.is_some() { 28.0 } else { 0.0 };
         let p = t.p.value;
         let full = layout.size.x + 40.0 + icon;
-        let size = vec2(mix(46.0, full, p), mix(34.0, 46.0, p.min(1.1))).max(vec2(8.0, 8.0));
-        let center = vec2(screen.center().x, mix(-30.0, t.y.value + 23.0, p));
+        let size = vec2(mix(HEIGHT, full, p), mix(34.0, height, p.min(1.1))).max(vec2(8.0, 8.0));
+        let center = vec2(screen.center().x, mix(-30.0, t.y.value + 0.5 * height, p));
         pieces.push((Rect::from_center_size(center, size), layout, icon, t.icon, p, t.number));
     }
     let material = Material { shadow_radius: 22.0, blur: 6.0, ..ui.ctx.theme.thick };
     ui.layer(Order::Toast, key(), screen, Surface::glass(0.0), |ui| {
         let theme = ui.ctx.theme.clone();
-        let outline = |r: Rect| Outline::new(r, theme.corners(Corners::Capsule, r.size()));
+        // As round as one line would be.
+        let round = |r: Rect| (0.5 * HEIGHT.min(r.height()).min(r.width())).max(1.0);
+        let outline = |r: Rect| {
+            let long = r.height() > 1.2 * HEIGHT;
+            let corners = if long { Corners::Smooth(round(r)) } else { Corners::Capsule };
+            Outline::new(r, theme.corners(corners, r.size()))
+        };
         let shapes = pieces.iter().map(|(r, ..)| (outline(*r), Color::TRANSPARENT)).collect();
         let mut g = Glass::group(shapes, material);
         g.fuse = 5.0;

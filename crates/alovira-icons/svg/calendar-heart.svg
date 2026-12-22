@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
   <title>Calendar, favorite</title>
-  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path fill="#000" stroke="none" d="M12.4 18A5.6 5.6 0 1 0 23.6 18A5.6 5.6 0 1 0 12.4 18Z"/></mask>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path fill="#000" stroke="none" d="M12.7 18A5.3 5.3 0 1 0 23.3 18A5.3 5.3 0 1 0 12.7 18Z"/></mask>
   <g mask="url(#a)">
-    <path d="M5.5 5H18.5Q21 5 21 7.5V18Q21 20.5 18.5 20.5H5.5Q3 20.5 3 18V7.5Q3 5 5.5 5ZM3 10H21M8 3V6.5M16 3V6.5"/>
+    <path d="M4.6 4.18L15.52 4.18Q17.62 4.18 17.62 6.28L17.62 15.1Q17.62 17.2 15.52 17.2L4.6 17.2Q2.5 17.2 2.5 15.1L2.5 6.28Q2.5 4.18 4.6 4.18ZM2.5 8.38L17.62 8.38M6.7 2.5L6.7 5.44M13.42 2.5L13.42 5.44"/>
   </g>
   <path fill="currentColor" stroke="none" d="M17.19 21.44C15.01 19.76 13.97 18.32 13.97 16.74C13.97 15.48 14.93 14.56 16.07 14.56C16.56 14.56 16.99 14.7 17.35 14.97Q18 15.73 18.65 14.97C19.01 14.7 19.44 14.56 19.93 14.56C21.07 14.56 22.03 15.48 22.03 16.74C22.03 18.32 20.99 19.76 18.81 21.44Q18 22.03 17.19 21.44Z"/>
 </svg>

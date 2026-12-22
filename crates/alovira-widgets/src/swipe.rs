@@ -12,7 +12,7 @@ use alovira_core::{
 
 use crate::popup::{MenuItem, context_menu};
 use crate::press::rubber;
-use crate::util::{Text, fade, semibold};
+use crate::util::{Text, fade, semibold, speed_by_hand};
 
 /// A row that shows actions when it is pulled to the left, with the pointer or two fingers on a
 /// touch pad. Pulling it all the way does the last one. The same actions are in a menu for the
@@ -178,10 +178,8 @@ impl<'a> Swipe<'a> {
             s.pulled |= sideways;
             if s.pulled {
                 let x = limit(s.grab - by);
-                if dt > 0.0 {
-                    s.x.velocity += ((x - s.x.value) / dt - s.x.velocity) * 0.35;
-                }
-                s.x.value = x;
+                let speed = speed_by_hand(s.x.velocity, x - s.x.value, dt);
+                (s.x.value, s.x.velocity) = (x, speed);
             }
         }
         if wheel != 0.0 && !r.held {
@@ -254,7 +252,7 @@ impl<'a> Swipe<'a> {
             // A name goes below the icon where there is room for both.
             let named = r.height() >= 46.0 && text.size.x < Self::WIDTH - Self::GAP - 4.0;
             let up = if named { 8.0 } else { 0.0 };
-            let ink = if color.luma() > 0.8 { Color::BLACK } else { Color::WHITE };
+            let ink = color.contrasting();
             let radius = 12.0f32.min(0.5 * r.width());
             let corners = ui.ctx.theme.corners(Corners::Smooth(radius), r.size());
             let mut painter = ui.painter().faded(seen).clipped(r);

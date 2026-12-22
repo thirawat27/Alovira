@@ -4,16 +4,18 @@
 mod common;
 mod person;
 
-use alovira_core::access::AccessRequest;
-use alovira_core::context::Repaint;
+use alovira_core::access::{AccessRequest, NumericValue};
+use alovira_core::context::{FrameOutput, Repaint};
 use alovira_core::input::{Event, Key};
-use alovira_core::{Icon, Id, Rect, rect, vec2};
+use alovira_core::paint::Op;
+use alovira_core::{Color, Context, Icon, Id, Rect, Ui, rect, vec2};
 use alovira_widgets::{
-    Bubble, Column, ComboBox, CommandPalette, DataGrid, Date, DatePicker, DateRangePicker, Dock,
-    DockArea, DragValue, GridCell, GridEvent, Island, PaletteItem, RangeSlider, ResponseExt,
-    Scroll, Slider, Sort, Split, Stage, TextField, Toggle, Widgets, Window,
+    Bubble, Button, Chart, Column, ComboBox, CommandPalette, DataGrid, Date, DatePicker,
+    DateRangePicker, Dock, DockArea, DragValue, GridCell, GridEvent, Island, PaletteItem,
+    RangeSlider, Rating, ResponseExt, Scroll, Slider, Sort, Split, Stage, TextField, Toggle, Wheel,
+    Widgets, Window, run,
 };
-use common::Sim;
+use common::{Sim, VIEWPORT};
 
 #[derive(Default)]
 struct Page {
@@ -23,6 +25,12 @@ struct Page {
     on: bool,
     index: usize,
     rect: Rect,
+}
+
+/// Whether this text is on the screen.
+fn is_drawn<S>(s: &Sim<S>, text: &str) -> bool {
+    let is = |op: &Op| matches!(op, Op::Text { layout, .. } if layout.text() == text);
+    s.out.draws.draws.iter().any(|d| is(&d.op))
 }
 
 impl<S> Sim<S> {
@@ -117,6 +125,93 @@ fn a_menu_in_a_dialog_still_gets_keys() {
     assert_eq!(s.state.index, 2);
 }
 
+/// Whether two things are open, of which the second one came later.
+type Pair = (bool, bool);
+
+#[test]
+fn escape_closes_what_lies_on_top() {
+    let pages: [(&str, fn(&mut Ui, &mut Pair)); 4] = [
+        ("two dialogs", |ui, (first, second)| {
+            ui.modal("first", first, 300.0, |ui| ui.label("First"));
+            ui.modal("second", second, 300.0, |ui| ui.label("Second"));
+        }),
+        ("a dialog above a sheet", |ui, (first, second)| {
+            ui.sheet("first", first, vec2(300.0, 200.0), |ui| ui.label("First"));
+            ui.modal("second", second, 300.0, |ui| ui.label("Second"));
+        }),
+        ("a dialog above an island", |ui, (first, second)| {
+            Island::new("first").show(ui, first, |ui, _| _ = ui.label("First"));
+            ui.modal("second", second, 300.0, |ui| ui.label("Second"));
+        }),
+        ("a menu above a dialog, which comes first in the program", |ui, (first, second)| {
+            ui.modal("first", first, 300.0, |ui| ui.label("First"));
+            let menu = Id::new("menu");
+            ui.ctx.set_open(menu, *second);
+            alovira_widgets::popup(ui, menu, rect(9.0, 9.0, 90.0, 30.0), 200.0, |ui| {
+                ui.item("Second");
+            });
+            *second = ui.ctx.is_open(menu);
+        }),
+    ];
+    for (name, page) in pages {
+        let mut s = Sim::new((true, false), page);
+        s.idle(60);
+        s.state.1 = true;
+        s.idle(60);
+        s.key(Key::Escape);
+        assert_eq!(s.state, (true, false), "{name}: only the upper one closes");
+        s.key(Key::Escape);
+        assert_eq!(s.state, (false, false), "{name}: then the lower one");
+    }
+}
+
+#[test]
+fn a_palette_below_a_dialog_gets_no_keys() {
+    let mut s = Sim::new((true, false, None), |ui, (palette, warning, chosen)| {
+        let items = [PaletteItem::new("Copy"), PaletteItem::new("Delete all")];
+        *chosen = chosen.or(CommandPalette::new("Search").show(ui, palette, &items));
+        ui.alert(warning, "No connection", "Try again later.", &["OK"]);
+    });
+    s.idle(60);
+    s.state.1 = true;
+    s.idle(60);
+    s.key(Key::Down);
+    s.key(Key::Enter);
+    assert_eq!(s.state, (true, true, None), "a command that cannot be seen was run");
+    s.key(Key::Escape);
+    assert_eq!(s.state, (true, false, None));
+    s.key(Key::Enter);
+    assert_eq!(s.state, (false, false, Some(0)), "the keys work again");
+}
+
+#[test]
+fn tips_do_not_show_through_a_dialog() {
+    let pages: [fn(&mut Ui, &mut bool); 3] = [
+        |ui, open| {
+            ui.label("Below").tooltip(ui, "A tip");
+            ui.modal("m", open, 400.0, |ui| ui.label("In the dialog"));
+        },
+        |ui, open| {
+            ui.button("Below").tooltip(ui, "A tip");
+            ui.modal("m", open, 400.0, |ui| ui.label("In the dialog"));
+        },
+        |ui, open| {
+            ui.badge("Below").tooltip(ui, "A tip");
+            ui.modal("m", open, 400.0, |ui| ui.label("In the dialog"));
+        },
+    ];
+    for page in pages {
+        let mut s = Sim::new(false, page);
+        let at = s.rect("Below").center();
+        s.frame([Event::PointerMoved(at)]);
+        s.idle(60);
+        assert!(is_drawn(&s, "A tip"));
+        s.state = true;
+        s.idle(60);
+        assert!(!is_drawn(&s, "A tip"));
+    }
+}
+
 // ---- Presses that are taken away ----
 
 /// Pulls from one place to another, and then the window loses the focus.
@@ -184,6 +279,77 @@ fn a_double_click_resets_a_split_at_any_speed() {
     }
     s.idle(60);
     assert_eq!(s.state, 200.0);
+}
+
+/// Shows the same page as [`Sim`] does, on a screen of another speed.
+fn at_rate<T>(
+    rate: f64,
+    page: impl Fn(&mut Ui),
+    play: impl FnOnce(&mut dyn FnMut(&[Event], f64) -> FrameOutput) -> T,
+) -> T {
+    let (mut ctx, mut time) = (Context::default(), 0.0);
+    // Hands in the events, and then waits for that many seconds.
+    play(&mut |events, seconds| {
+        let frames = (seconds * rate).round().max(1.0) as usize;
+        let mut events = events.to_vec();
+        let mut out = None;
+        for _ in 0..frames {
+            time += 1.0 / rate;
+            out = Some(ctx.run(VIEWPORT, time, events.drain(..), |ctx| run(ctx, &page)));
+        }
+        out.expect("a frame")
+    })
+}
+
+#[test]
+fn light_follows_the_pointer_alike_on_every_screen() {
+    let page = |ui: &mut Ui| _ = ui.add(Button::new("Wide").width(400.0));
+    let light = |rate| {
+        at_rate(rate, page, |play| {
+            play(&[Event::PointerMoved(vec2(100.0, 15.0))], 0.1);
+            play(&[Event::PointerDown], 0.5);
+            let out = play(&[Event::PointerMoved(vec2(300.0, 15.0))], 0.1);
+            let glow = out.draws.draws.iter().find_map(|d| match &d.op {
+                Op::Glass(g) => g.glow,
+                _ => None,
+            });
+            glow.expect("light").0.x
+        })
+    };
+    let usual = light(60.0);
+    for rate in [30.0, 120.0, 240.0] {
+        assert!((light(rate) - usual).abs() < 6.0, "{rate}: {} and {usual}", light(rate));
+    }
+}
+
+#[test]
+fn a_wheel_is_thrown_alike_on_every_screen() {
+    let options: Vec<String> = (0..200).map(|i| i.to_string()).collect();
+    let thrown = |rate: f64| {
+        let index = std::cell::Cell::new(100);
+        let page = |ui: &mut Ui| {
+            let mut now = index.get();
+            ui.add(Wheel::new("Number", &mut now, &options));
+            index.set(now);
+        };
+        at_rate(rate, page, |play| {
+            play(&[Event::PointerMoved(vec2(60.0, 80.0))], 0.1);
+            play(&[Event::PointerDown], 0.2);
+            // It gets going within a moment.
+            let steps = (0.05 * rate) as i32;
+            for i in 1..=steps {
+                let way = 100.0 * i as f32 / steps as f32;
+                play(&[Event::PointerMoved(vec2(60.0, 80.0 - way))], 0.0);
+            }
+            play(&[Event::PointerUp], 2.0);
+        });
+        index.get()
+    };
+    let usual = thrown(60.0);
+    assert!(usual > 108, "it goes on by itself: {usual}");
+    for rate in [120.0, 240.0] {
+        assert!(thrown(rate).abs_diff(usual) <= 1, "{rate}: {} and {usual}", thrown(rate));
+    }
 }
 
 // ---- Opening again ----
@@ -260,6 +426,224 @@ fn a_secondary_click_elsewhere_closes_a_menu() {
 }
 
 // ---- Keys for everything ----
+
+#[test]
+fn every_arrow_key_changes_a_number() {
+    let mut s = Sim::new((5, 5, 5), |ui, (a, b, c)| {
+        ui.add(Slider::new("a", a, 0..=9));
+        ui.add(DragValue::new("b", b).range(0..=9));
+        ui.stepper("c", c, 0..=9);
+    });
+    for _ in 0..3 {
+        s.key(Key::Tab);
+        for key in [Key::Up, Key::Right, Key::Up, Key::Down, Key::Left] {
+            s.key(key);
+        }
+    }
+    assert_eq!(s.state, (6, 6, 6));
+}
+
+#[test]
+fn arrow_keys_walk_through_a_menu() {
+    let mut s = Sim::new((0, false), |ui, (chosen, _)| {
+        ui.menu("Menu", |ui| {
+            for (i, name) in ["Cut", "Copy", "Paste"].iter().enumerate() {
+                if ui.item(*name) {
+                    *chosen = i + 1;
+                }
+            }
+        });
+        ui.button("After");
+    });
+    let focus = |s: &Sim<_>| {
+        let id = s.ctx.focus();
+        s.out
+            .access
+            .as_ref()
+            .and_then(|a| a.iter().find(|n| Some(n.id) == id))
+            .map(|n| n.name.clone())
+    };
+    // Opened with the pointer: the first key goes to one of its ends.
+    for (key, end) in [(Key::Down, "Cut"), (Key::Up, "Paste")] {
+        s.click_on("Menu");
+        s.key(key);
+        assert_eq!(focus(&s).as_deref(), Some(end));
+        s.key(Key::Escape);
+    }
+    // Opened with the keyboard, and around both ends.
+    s.click(vec2(700.0, 500.0));
+    s.key(Key::Tab);
+    s.key(Key::Enter);
+    let mut seen = Vec::new();
+    for key in [Key::Down, Key::Down, Key::Down, Key::Down, Key::Up, Key::Up] {
+        s.key(key);
+        seen.push(focus(&s).unwrap_or_default());
+    }
+    assert_eq!(seen, ["Cut", "Copy", "Paste", "Cut", "Paste", "Copy"]);
+    s.key(Key::Enter);
+    assert_eq!(s.state.0, 2);
+    assert!(s.find("Copy").is_none(), "it closes");
+    assert_eq!(focus(&s).as_deref(), Some("Menu"), "the focus goes back to where it was");
+}
+
+#[test]
+fn arrow_keys_stay_where_the_focus_is() {
+    // A bubble beside a slider does not take its keys.
+    let mut s = Sim::new((5, Id::new("bubble")), |ui, (n, bubble)| {
+        ui.ctx.set_open(*bubble, true);
+        alovira_widgets::popup(ui, *bubble, rect(400.0, 300.0, 20.0, 20.0), 200.0, |ui| {
+            ui.button("In the bubble");
+        });
+        ui.add(Slider::new("n", n, 0..=9));
+    });
+    let id = s.find("n").expect("a slider").id;
+    s.ctx.access_request(id, AccessRequest::Focus);
+    s.idle(2);
+    s.key(Key::Up);
+    assert_eq!((s.state.0, s.ctx.focus()), (6, Some(id)));
+}
+
+#[test]
+fn a_split_button_closes_like_a_menu() {
+    let page = |ui: &mut Ui, clicks: &mut u32| {
+        if ui.split_button(Icon::Plus, &[(Icon::Star, Color::RED)]).is_some() {
+            *clicks += 1;
+        }
+    };
+    let main = Icon::Plus.label();
+    let open = |s: &Sim<u32>| s.find(main).and_then(|n| n.expanded);
+    let mut s = Sim::new(0, page);
+    s.click_on(main);
+    assert_eq!(open(&s), Some(true));
+    s.key(Key::Escape);
+    assert_eq!(open(&s), Some(false), "Escape");
+    s.click_on(main);
+    s.click(vec2(600.0, 400.0));
+    assert_eq!(open(&s), Some(false), "a click elsewhere");
+    s.click_on(main);
+    s.click_on(Icon::Star.label());
+    assert_eq!((open(&s), s.state), (Some(false), 1), "a click on a drop");
+}
+
+#[test]
+fn pasting_writes_into_a_cell() {
+    let rows = (0..2).map(|i| (i, format!("Order {i}"))).collect();
+    let mut s = Sim::new(Orders { rows, at: None }, show_orders);
+    s.click_on("Order 1");
+    s.frame([Event::Paste("From\r\nelsewhere".into())]);
+    s.idle(2);
+    s.key(Key::Enter);
+    assert_eq!(s.state.rows[1].1, "From elsewhere");
+    assert_eq!(s.state.rows[0].1, "Order 0");
+}
+
+/// Everything with a number that a screen reader may ask for.
+struct Numbers {
+    on: bool,
+    slider: i32,
+    range: (i32, i32),
+    stepper: i32,
+    dragged: i32,
+    wheel: usize,
+    rating: u32,
+    split: f32,
+    dock: Dock<char>,
+}
+
+fn numbers(on: bool) -> Sim<Numbers> {
+    let dock = Dock::beside(0.5, Dock::tabs(['a']), Dock::tabs(['b']));
+    let state = Numbers {
+        on,
+        slider: 5,
+        range: (5, 9),
+        stepper: 5,
+        dragged: 5,
+        wheel: 5,
+        rating: 5,
+        split: 100.0,
+        dock,
+    };
+    Sim::new(state, |ui, s| {
+        ui.enabled(s.on, |ui| {
+            ui.add(Slider::new("slider", &mut s.slider, 0..=9));
+            ui.add(RangeSlider::new("range", &mut s.range, 0..=9));
+            ui.stepper("stepper", &mut s.stepper, 0..=9);
+            ui.add(DragValue::new("dragged", &mut s.dragged).range(0..=9));
+            let options = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"];
+            ui.add(Wheel::new("wheel", &mut s.wheel, &options));
+            ui.add(Rating::new("rating", &mut s.rating).most(9));
+            ui.at(Id::new("left"), rect(0.0, 400.0, 400.0, 200.0), |ui| {
+                Split::new("s", &mut s.split).range(50.0..=300.0).show(ui, |_, _| ());
+            });
+            ui.at(Id::new("right"), rect(400.0, 400.0, 400.0, 200.0), |ui| {
+                let title = |t: &char| t.to_string().into();
+                DockArea::new("dock").show(ui, &mut s.dock, title, |_, _| ());
+            });
+        });
+    })
+}
+
+/// Asks each of them for something. Returns what they said before, and their numbers then, in the
+/// order of the page.
+fn asked(
+    on: bool,
+    wanted: impl Fn(&NumericValue) -> AccessRequest,
+) -> Vec<(String, NumericValue, f64)> {
+    let mut s = numbers(on);
+    let nodes = s.out.access.clone().expect("it is on");
+    let nodes: Vec<_> = nodes.into_iter().filter_map(|n| Some((n.id, n.name, n.number?))).collect();
+    assert_eq!(nodes.len(), 9);
+    for (id, _, number) in &nodes {
+        s.ctx.access_request(*id, wanted(number));
+        s.idle(2);
+    }
+    s.idle(60);
+    let now = |id| s.out.access.as_ref()?.iter().find(|n| n.id == id)?.number;
+    nodes.into_iter().map(|(id, name, n)| (name, n, now(id).expect("a number").now)).collect()
+}
+
+#[test]
+fn screen_readers_set_every_number() {
+    let check = |what: AccessRequest, wanted: fn(&NumericValue) -> f64| {
+        let request = |n: &NumericValue| match what {
+            AccessRequest::SetNumber(_) => AccessRequest::SetNumber(wanted(n)),
+            _ => what.clone(),
+        };
+        for (name, before, now) in asked(true, request) {
+            let wanted = wanted(&before);
+            assert!((now - wanted).abs() < 1e-3, "{what:?} of {name:?}: {now}, not {wanted}");
+        }
+    };
+    check(AccessRequest::SetNumber(0.0), |n| {
+        let v = n.min + 0.3 * (n.max - n.min);
+        if n.step == 1.0 { v.round() } else { v }
+    });
+    check(AccessRequest::Increment, |n| (n.now + n.step).min(n.max));
+    check(AccessRequest::Decrement, |n| n.now - n.step);
+}
+
+#[test]
+fn nothing_changes_a_number_that_is_turned_off() {
+    for wanted in
+        [AccessRequest::SetNumber(2.0), AccessRequest::Increment, AccessRequest::Decrement]
+    {
+        for (name, before, now) in asked(false, |_| wanted.clone()) {
+            assert_eq!(now, before.now, "{wanted:?} of {name:?}");
+        }
+    }
+    let mut s = Sim::new((String::from("old"), 0), |ui, (text, index)| {
+        ui.enabled(false, |ui| {
+            ui.add(TextField::new("Name", text));
+            ui.segmented(index, &["One", "Two"]);
+        });
+    });
+    let id = |s: &Sim<_>, name: &str| s.find(name).expect("it is there").id;
+    let (field, two) = (id(&s, "Name"), id(&s, "Two"));
+    s.ctx.access_request(field, AccessRequest::SetText("new".into()));
+    s.ctx.access_request(two, AccessRequest::Click);
+    s.idle(60);
+    assert_eq!(s.state, ("old".into(), 0));
+}
 
 #[test]
 fn tabs_of_a_dock_are_used_with_the_keys() {
@@ -379,6 +763,38 @@ fn what_is_no_number_is_replaced_once() {
     });
     s.idle(10);
     assert_eq!(s.state, (1.0, 2.0, (0.0, 3.0), 4.0, 4));
+}
+
+#[test]
+fn a_limit_that_is_no_number_limits_nothing() {
+    let none = f32::NAN;
+    let mut s = Sim::new([1.0_f32; 5], move |ui, v| {
+        let none = f32::NAN;
+        ui.add(Slider::new("a", &mut v[0], none..=5.0));
+        ui.add(DragValue::new("b", &mut v[1]).range(none..=5.0));
+        ui.stepper("c", &mut v[2], none..=5.0);
+        let mut both = (v[3], v[4]);
+        ui.add(RangeSlider::new("d", &mut both, none..=5.0));
+        ui.add(RangeSlider::new("e", &mut both, 0.0..=none));
+        (v[3], v[4]) = both;
+    });
+    assert!(none.is_nan());
+    let at = s.rect("a").center();
+    s.drag(at, at + vec2(500.0, 0.0));
+    let at = s.rect("b").center();
+    s.drag(at, at + vec2(500.0, 0.0));
+    assert_eq!(s.state[..2], [5.0, 5.0], "the other limit still counts");
+
+    let mut s = Sim::new([100.0_f32; 2], |ui, v| {
+        for (i, (v, range)) in v.iter_mut().zip([f32::NAN..=300.0, 50.0..=f32::NAN]).enumerate() {
+            ui.at(Id::new(i), rect(0.0, 300.0 * i as f32, 600.0, 290.0), |ui| {
+                Split::new("s", v).range(range).show(ui, |ui, _| _ = ui.label("x"));
+            });
+        }
+    });
+    s.drag(vec2(100.0, 100.0), vec2(500.0, 100.0));
+    s.drag(vec2(100.0, 400.0), vec2(20.0, 400.0));
+    assert_eq!(s.state, [300.0, 50.0]);
 }
 
 #[test]
@@ -569,12 +985,14 @@ fn screen_readers_hear_the_language_of_the_theme() {
         let columns = [Column::new("ชื่อ").sortable()];
         let sort = Some(Sort { column: 0, descending: true });
         DataGrid::new("ตาราง", &columns).sort(sort).show(ui, 0, |_| "".into());
+        ui.add(Chart::new("อากาศ").line("สูงสุด", &[1.0, 2.0, 3.0]));
     });
     for name in ["ราคา ตั้งแต่", "ราคา ถึง", "เสร็จแล้ว", "ยังไม่เสร็จ"]
     {
         assert!(s.find(name).is_some(), "{name}");
     }
     let value = |s: &mut Sim<_>, name: &str| s.find(name).and_then(|n| n.value.clone());
+    assert_eq!(value(&mut s, "อากาศ").as_deref(), Some("สูงสุด: 3.0, 1.0 ถึง 3.0"));
     assert_eq!(value(&mut s, "หนึ่ง").as_deref(), Some("เสร็จแล้ว"));
     assert_eq!(value(&mut s, "ชื่อ").as_deref(), Some("เรียงจากมากไปน้อย"));
 }

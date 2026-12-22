@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Key, later</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path fill="#000" stroke="none" d="M12.7 18A5.3 5.3 0 1 0 23.3 18A5.3 5.3 0 1 0 12.7 18Z"/></mask>
+  <g mask="url(#a)">
+    <path d="M2.5 12.58A3.78 3.78 0 1 0 10.06 12.58A3.78 3.78 0 1 0 2.5 12.58ZM8.97 9.89L16.36 2.5M13 5.86L15.52 8.38"/>
+  </g>
+  <path stroke-width="1.6" d="M14.5 18A3.5 3.5 0 1 0 21.5 18A3.5 3.5 0 1 0 14.5 18Z"/>
+  <path stroke-width="1.4" d="M18 16.4V18.3H19.2"/>
+</svg>

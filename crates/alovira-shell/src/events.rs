@@ -92,19 +92,7 @@ impl Translator {
             return false;
         }
         let modifiers = self.modifiers;
-        let key = match &e.logical_key {
-            WinitKey::Named(n) => named(*n),
-            WinitKey::Character(s) => s.chars().next().map(|c| Key::Char(c.to_ascii_lowercase())),
-            _ => None,
-        };
-        // Layouts without Latin letters still have the usual shortcuts, by the place of the
-        // key: on a Thai keyboard the C key types another letter.
-        let key = match key {
-            Some(Key::Char(c)) if modifiers.command && !c.is_ascii() => {
-                latin(e.physical_key).or(key)
-            }
-            other => other,
-        };
+        let key = meant(&e.logical_key, &plain(e), e.physical_key, modifiers.command);
         if modifiers.command && key == Some(Key::Char('v')) {
             return true;
         }
@@ -178,6 +166,32 @@ fn as_argument(url: &str) -> String {
 fn is_web(url: &str) -> bool {
     let scheme = url.split_once("://").map(|(scheme, _)| scheme);
     scheme.is_some_and(|s| ["http", "https"].iter().any(|web| s.eq_ignore_ascii_case(web)))
+}
+
+/// What a key types without Shift and the others that are held with it.
+fn plain(e: &KeyEvent) -> WinitKey {
+    // Phones and the web do not tell.
+    #[cfg(not(any(target_os = "android", target_os = "ios", target_family = "wasm")))]
+    {
+        use winit::platform::modifier_supplement::KeyEventExtModifierSupplement;
+        e.key_without_modifiers()
+    }
+    #[cfg(any(target_os = "android", target_os = "ios", target_family = "wasm"))]
+    e.logical_key.clone()
+}
+
+/// The key that the user means. `plain` is what it types without Shift.
+fn meant(typed: &WinitKey, plain: &WinitKey, place: PhysicalKey, command: bool) -> Option<Key> {
+    let typed = match typed {
+        WinitKey::Named(n) => return named(*n),
+        WinitKey::Character(s) => s,
+        _ => return None,
+    };
+    // Layouts without Latin letters still have the usual shortcuts, by the place of the key: on a
+    // Thai keyboard the C key types another letter, and the Z key a bracket while Shift is held.
+    let foreign = !typed.is_ascii() || matches!(plain, WinitKey::Character(s) if !s.is_ascii());
+    let by_place = if command && foreign { latin(place) } else { None };
+    by_place.or_else(|| typed.chars().next().map(|c| Key::Char(c.to_ascii_lowercase())))
 }
 
 fn named(k: NamedKey) -> Option<Key> {
@@ -270,6 +284,35 @@ mod tests {
             assert_eq!(latin(PhysicalKey::Code(key)), Some(Key::Char(letter)));
         }
         assert_eq!(latin(PhysicalKey::Code(KeyCode::Digit1)), None);
+    }
+
+    /// On a Thai keyboard, Shift makes signs of some letters that American keyboards have as well.
+    #[test]
+    fn shortcuts_with_shift_work_on_keyboards_without_latin_letters() {
+        let key = |s: &str| WinitKey::Character(s.into());
+        let place = |code| PhysicalKey::Code(code);
+        // What is typed, what it is without Shift, and where the key lies.
+        let thai = [
+            ('(', "ผ", KeyCode::KeyZ, 'z'),
+            (')', "ป", KeyCode::KeyX, 'x'),
+            ('"', "ไ", KeyCode::KeyW, 'w'),
+            ('?', "ท", KeyCode::KeyM, 'm'),
+            ('ฉ', "แ", KeyCode::KeyC, 'c'),
+            ('แ', "แ", KeyCode::KeyC, 'c'),
+        ];
+        for (typed, plain, code, letter) in thai {
+            let typed_key = key(typed.encode_utf8(&mut [0; 4]));
+            let got = |command| meant(&typed_key, &key(plain), place(code), command);
+            assert_eq!(got(true), Some(Key::Char(letter)), "{typed}");
+            assert_eq!(got(false), Some(Key::Char(typed)), "without Ctrl it is what it types");
+        }
+        // A layout with Latin letters in other places keeps its own.
+        let dvorak = meant(&key(":"), &key(";"), place(KeyCode::KeyZ), true);
+        assert_eq!(dvorak, Some(Key::Char(':')));
+        let azerty = meant(&key("W"), &key("w"), place(KeyCode::KeyZ), true);
+        assert_eq!(azerty, Some(Key::Char('w')));
+        let enter = WinitKey::Named(NamedKey::Enter);
+        assert_eq!(meant(&enter, &enter, place(KeyCode::Enter), true), Some(Key::Enter));
     }
 
     #[test]

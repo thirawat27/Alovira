@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Screwdriver, filled</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" stroke-width="1.8" d="M16.81 7.19L14.83 9.17"/></mask>
+  <g mask="url(#a)">
+    <path fill="currentColor" stroke="none" d="M18.36 4.65L19.35 5.64Q20.77 7.05 19.35 8.46L16.03 11.79Q14.62 13.2 13.2 11.79L12.21 10.8Q10.8 9.38 12.21 7.97L15.54 4.65Q16.95 3.23 18.36 4.65Z"/>
+    <path d="M18.36 4.65L19.35 5.64Q20.77 7.05 19.35 8.46L16.03 11.79Q14.62 13.2 13.2 11.79L12.21 10.8Q10.8 9.38 12.21 7.97L15.54 4.65Q16.95 3.23 18.36 4.65Z"/>
+  </g>
+  <path d="M12.71 11.29L5.14 18.86"/>
+</svg>

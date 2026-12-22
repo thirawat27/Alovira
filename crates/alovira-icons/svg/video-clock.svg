@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
   <title>Video, later</title>
-  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path fill="#000" stroke="none" d="M12.4 18A5.6 5.6 0 1 0 23.6 18A5.6 5.6 0 1 0 12.4 18Z"/></mask>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path fill="#000" stroke="none" d="M12.7 18A5.3 5.3 0 1 0 23.3 18A5.3 5.3 0 1 0 12.7 18Z"/></mask>
   <g mask="url(#a)">
-    <path d="M4.5 6L14 6Q16 6 16 8L16 16Q16 18 14 18L4.5 18Q2.5 18 2.5 16L2.5 8Q2.5 6 4.5 6ZM16 10.5L20.4 7.7C21.1 7.25 21.5 7.47 21.5 8.3L21.5 15.7C21.5 16.53 21.1 16.75 20.4 16.3L16 13.5"/>
+    <path d="M4.18 2.5L12.16 2.5Q13.84 2.5 13.84 4.18L13.84 10.9Q13.84 12.58 12.16 12.58L4.18 12.58Q2.5 12.58 2.5 10.9L2.5 4.18Q2.5 2.5 4.18 2.5ZM13.84 6.28L17.54 3.93C18.12 3.55 18.46 3.73 18.46 4.43L18.46 10.65C18.46 11.35 18.12 11.53 17.54 11.15L13.84 8.8"/>
   </g>
   <path stroke-width="1.6" d="M14.5 18A3.5 3.5 0 1 0 21.5 18A3.5 3.5 0 1 0 14.5 18Z"/>
   <path stroke-width="1.4" d="M18 16.4V18.3H19.2"/>

@@ -255,8 +255,11 @@ fn row(ui: &mut Ui, chat: &Chat, last: &str, open: bool) -> Response {
     let fill = if open { accent } else { s.fill().fade(if r.hovered { 1.0 } else { 0.0 }) };
     ui.painter().fill(place, 14.0, fill);
     ui.focus_ring(id, place.shrink(3.5), 10.5);
-    let (ink, soft) =
-        if open { (Color::WHITE, Color::WHITE.alpha(0.8)) } else { (s.text(), s.secondary()) };
+    let (ink, soft) = if open {
+        (accent.contrasting(), accent.contrasting().alpha(0.8))
+    } else {
+        (s.text(), s.secondary())
+    };
     ui.padded((10.0, 9.0), |ui| {
         ui.row(|ui| {
             avatar(ui, chat.name, chat.color, 40.0);
@@ -282,7 +285,7 @@ fn bubble(ui: &mut Ui, m: &Message) -> Response {
     let x = if m.mine { line.max.x - size.x } else { line.min.x };
     let place = rect(x, line.min.y, size.x, size.y);
     let (fill, ink) = if m.mine {
-        (ui.ctx.theme.accent, Color::WHITE)
+        (ui.ctx.theme.accent, ui.ctx.theme.accent.contrasting())
     } else {
         (ui.surface.strong_fill(), ui.surface.text())
     };

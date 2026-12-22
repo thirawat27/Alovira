@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Planet</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" stroke-width="4.8" d="M20.83 7.31A10 3.3 -28 0 1 3.17 16.69"/></mask>
+  <g mask="url(#a)">
+    <path d="M6.2 12A5.8 5.8 0 1 0 17.8 12A5.8 5.8 0 1 0 6.2 12Z"/>
+  </g>
+  <path d="M18.67 6.47A10 3.3 -28 1 1 3.69 14.44"/>
+</svg>

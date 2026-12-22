@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Van</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path fill="#000" stroke="none" d="M4.55 17.2A2.95 2.95 0 1 0 10.45 17.2A2.95 2.95 0 1 0 4.55 17.2Z"/><path fill="#000" stroke="none" d="M13.55 17.2A2.95 2.95 0 1 0 19.45 17.2A2.95 2.95 0 1 0 13.55 17.2Z"/></mask>
+  <g mask="url(#a)">
+    <path d="M3 7.5Q3 6 4.5 6H14.2Q15.3 6 16 6.8L20 11.2Q21 12.3 21 13.6V15.7Q21 17.2 19.5 17.2H4.5Q3 17.2 3 15.7ZM13 6V11.5H20.2"/>
+  </g>
+  <path d="M5.5 17.2A2 2 0 1 0 9.5 17.2A2 2 0 1 0 5.5 17.2ZM14.5 17.2A2 2 0 1 0 18.5 17.2A2 2 0 1 0 14.5 17.2Z"/>
+</svg>

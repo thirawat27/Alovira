@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Charging station, filled</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" stroke-width="1.8" d="M10.4 7.5L8.1 11.8H11.4L9.2 16"/></mask>
+  <g mask="url(#a)">
+    <path fill="currentColor" stroke="none" d="M5 20.5V6Q5 3.5 7.5 3.5H12Q14.5 3.5 14.5 6V20.5Z"/>
+    <path d="M5 20.5V6Q5 3.5 7.5 3.5H12Q14.5 3.5 14.5 6V20.5Z"/>
+  </g>
+  <path d="M3 20.5H16.5M14.5 12H16Q17.5 12 17.5 13.5V16A1.7 1.7 0 0 0 20.9 16V9.5L18 6.5"/>
+</svg>

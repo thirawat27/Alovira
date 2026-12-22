@@ -7,6 +7,7 @@ use alovira_core::{Cursor, Icon, Id, Sense, Ui, Vec2, vec2};
 use crate::dialog::modal;
 use crate::field::TextField;
 use crate::scroll::Scroll;
+use crate::search::{Found, LOOSE};
 use crate::util::{Text, medium};
 
 /// One command in a [`CommandPalette`].
@@ -42,41 +43,6 @@ impl<'a> PaletteItem<'a> {
         self.keywords = words.into();
         self
     }
-
-    /// How well it fits, where less is better.
-    fn rank(&self, words: &[String]) -> Option<usize> {
-        let label = self.label.to_lowercase();
-        let more = self.keywords.to_lowercase();
-        words.iter().map(|w| rank(w, &label, &more)).sum()
-    }
-}
-
-pub(crate) fn rank(word: &str, label: &str, more: &str) -> Option<usize> {
-    if label.starts_with(word) {
-        return Some(0);
-    }
-    if label.split(|c: char| !c.is_alphanumeric()).any(|w| w.starts_with(word)) {
-        return Some(1);
-    }
-    if label.contains(word) {
-        return Some(2);
-    }
-    if more.contains(word) {
-        return Some(3);
-    }
-    // The letters in their order, with others between them.
-    let mut letters = label.chars();
-    word.chars().all(|c| letters.any(|l| l == c)).then_some(4)
-}
-
-/// Places of the items that fit, the best ones first.
-fn find(items: &[PaletteItem], query: &str) -> Vec<usize> {
-    let query = query.to_lowercase();
-    let words: Vec<String> = query.split_whitespace().map(str::to_owned).collect();
-    let mut found: Vec<(usize, usize)> =
-        items.iter().enumerate().filter_map(|(i, item)| Some((item.rank(&words)?, i))).collect();
-    found.sort_unstable();
-    found.into_iter().map(|(_, i)| i).collect()
 }
 
 /// A panel with a search field that finds and runs commands from the keyboard.
@@ -111,6 +77,7 @@ pub struct CommandPalette<'a> {
 #[derive(Clone, Default)]
 struct State {
     query: String,
+    found: Found,
     selected: usize,
     seen: u64,
     /// What had the keyboard before.
@@ -158,7 +125,6 @@ impl<'a> CommandPalette<'a> {
                 s.seen = frame;
             }
 
-            let mut found = find(items, &s.query);
             let keys = if usable { Keys::take(ui) } else { Keys::default() };
             escaped = keys.escape;
             let width = ui.available_width();
@@ -167,13 +133,12 @@ impl<'a> CommandPalette<'a> {
                 ui.ctx.set_focus(Some(field.id));
             }
             let scroll = Scroll::vertical().id("items");
-            if field.changed {
-                found = find(items, &s.query);
-                s.selected = 0;
-            }
             if fresh || field.changed {
+                s.selected = 0;
                 scroll.scroll_to(ui, Vec2::ZERO);
             }
+            s.found.search(items, &s.query, |i| (&i.label, &i.keywords), LOOSE);
+            let found = &s.found.places;
             let n = found.len();
             s.selected = s.selected.min(n.saturating_sub(1));
             let height = (screen.height() - 190.0)
@@ -190,7 +155,7 @@ impl<'a> CommandPalette<'a> {
                 say_empty(ui, vec2(width, height), empty);
                 None
             } else {
-                show_found(ui, id, scroll, items, &found, &mut s.selected)
+                show_found(ui, id, scroll, items, found, &mut s.selected)
             };
             let chosen = chosen.or(entered);
             if chosen.is_some() || escaped {
@@ -219,11 +184,11 @@ pub(crate) struct Keys {
 
 impl Keys {
     pub(crate) fn take(ui: &mut Ui) -> Self {
-        let input = &mut ui.ctx.input;
-        // An input method needs these keys while it composes.
-        if !input.composition.is_empty() {
+        // An input method needs these keys while it composes, and so does a dialog that lies above.
+        if !ui.ctx.input.composition.is_empty() || !ui.ctx.has_keyboard() {
             return Self::default();
         }
+        let input = &mut ui.ctx.input;
         let mut steps = 0;
         while input.take_key(Key::Down) {
             steps += 1;
@@ -316,27 +281,4 @@ fn row(ui: &mut Ui, id: Id, item: &PaletteItem, selected: bool) -> alovira_core:
     painter.text(vec2(end, y - keys.size.y * 0.5), &keys, s.secondary());
     ui.describe(|| AccessNode::new(id, Role::MenuItem, r.rect, &*item.label).selected(selected));
     r
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_best_fit_comes_first() {
-        let items = [
-            PaletteItem::new("Open folder"),
-            PaletteItem::new("Reopen"),
-            PaletteItem::new("Save and open"),
-            PaletteItem::new("Dark mode").keywords("night โหมดมืด"),
-            PaletteItem::new("บันทึกไฟล์"),
-        ];
-        assert_eq!(find(&items, "open"), [0, 2, 1]);
-        assert_eq!(find(&items, "  "), [0, 1, 2, 3, 4], "everything keeps its order");
-        assert_eq!(find(&items, "opfd"), [0], "letters with others between them");
-        assert_eq!(find(&items, "OPEN save"), [2]);
-        assert_eq!(find(&items, "มืด"), [3]);
-        assert_eq!(find(&items, "ไฟล์"), [4]);
-        assert!(find(&items, "xyz").is_empty());
-    }
 }

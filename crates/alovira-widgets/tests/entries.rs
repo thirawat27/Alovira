@@ -1,0 +1,197 @@
+//! Fields for numbers and codes, and lists of which several options are chosen.
+
+mod common;
+mod person;
+
+use alovira_core::access::{AccessRequest, Role};
+use alovira_core::input::{Event, Key, Modifiers};
+use alovira_core::{Id, rect, vec2};
+use alovira_widgets::{CodeField, MultiSelect, NumberField, ResponseExt, Widgets};
+use common::Sim;
+
+impl<S> Sim<S> {
+    fn write(&mut self, text: &str) {
+        self.frame([Event::Text(text.into())]);
+        self.idle(3);
+    }
+
+    fn shortcut(&mut self, letter: char) {
+        self.frame([Event::Modifiers(Modifiers { command: true, ..Modifiers::default() })]);
+        self.key(Key::Char(letter));
+        self.frame([Event::Modifiers(Modifiers::default())]);
+    }
+
+    fn click_on(&mut self, name: &str) {
+        let at = self.rect(name).center();
+        self.click(at);
+    }
+
+    fn value(&self, name: &str) -> String {
+        self.find(name).and_then(|n| n.value.clone()).unwrap_or_default()
+    }
+}
+
+// ---- Numbers ----
+
+#[test]
+fn a_number_is_typed() {
+    let mut s = Sim::new(5_u32, |ui, n| {
+        ui.add(NumberField::new("Seats", n).range(1..=300).suffix("seats"));
+    });
+    assert_eq!(s.value("Seats"), "5");
+    s.click_on("Seats");
+    s.shortcut('a');
+    s.write("2x5");
+    assert_eq!(s.state, 25, "it counts while it is typed");
+    s.write("00");
+    assert_eq!(s.state, 300, "never past the end");
+    s.key(Key::Enter);
+    assert_eq!(s.value("Seats"), "300");
+    s.click_on("Seats");
+    s.shortcut('a');
+    s.key(Key::Backspace);
+    s.key(Key::Enter);
+    assert_eq!((s.state, s.value("Seats").as_str()), (300, "300"), "nothing is no number");
+    s.click_on("Seats");
+    s.shortcut('a');
+    s.write("๑๒");
+    assert_eq!(s.state, 12, "Thai digits are digits");
+    s.rests_when_left();
+}
+
+impl<S> Sim<S> {
+    /// A caret blinks, so the field has to be left first.
+    fn rests_when_left(&mut self) {
+        self.key(Key::Escape);
+        self.rests();
+    }
+}
+
+#[test]
+fn a_number_goes_up_and_down() {
+    let mut s = Sim::new(1.0_f64, |ui, n| {
+        ui.add(NumberField::new("Dose", n).range(0.0..=2.0).step(0.25));
+    });
+    s.click_on("Dose");
+    s.key(Key::Up);
+    s.key(Key::Up);
+    assert_eq!((s.state, s.value("Dose").as_str()), (1.5, "1.5"));
+    s.key(Key::Down);
+    assert_eq!(s.state, 1.25);
+    s.key(Key::PageDown);
+    assert_eq!(s.state, 0.0);
+    s.click_on("Increase");
+    assert_eq!(s.state, 0.25);
+    s.click_on("Decrease");
+    s.click_on("Decrease");
+    assert_eq!(s.state, 0.0);
+    let node = s.find("Dose").expect("it is there").clone();
+    assert_eq!(node.role, Role::SpinButton);
+    assert_eq!(node.number.map(|n| (n.now, n.min, n.max, n.step)), Some((0.0, 0.0, 2.0, 0.25)));
+    s.ctx.access_request(node.id, AccessRequest::SetNumber(9.0));
+    s.idle(3);
+    assert_eq!(s.state, 2.0);
+    s.ctx.access_request(node.id, AccessRequest::Decrement);
+    s.idle(3);
+    assert_eq!(s.state, 1.75);
+}
+
+#[test]
+fn a_number_field_shows_what_the_program_changes() {
+    let mut s = Sim::new((f32::NAN, 0), |ui, s| {
+        ui.add(NumberField::new("Size", &mut s.0).decimals(1).range(f32::NAN..=f32::NAN));
+        if ui.button("Seven").clicked {
+            s.0 = 7.0;
+        }
+    });
+    assert!(!s.state.0.is_nan());
+    s.click_on("Seven");
+    assert_eq!(s.value("Size"), "7.0");
+}
+
+// ---- Codes ----
+
+#[test]
+fn a_code_is_typed_and_pasted() {
+    let mut s = Sim::new((String::new(), 0), |ui, s| {
+        let r = ui.add(CodeField::new("Code", &mut s.0, 6));
+        s.1 += u32::from(r.submitted(ui));
+    });
+    s.click_on("Code");
+    s.write("1a2");
+    s.key(Key::Backspace);
+    assert_eq!(s.state.0, "1");
+    s.frame([Event::Paste(" 23-45 6789".into())]);
+    s.idle(3);
+    assert_eq!(s.state, ("123456".into(), 1), "a whole code is handed in by itself");
+    s.write("7");
+    assert_eq!(s.state, ("123456".into(), 1));
+    assert_eq!(s.value("Code"), "123456");
+    s.rests_when_left();
+}
+
+#[test]
+fn a_code_with_letters_stays_secret() {
+    let mut s = Sim::new("x9".to_owned(), |ui, t| {
+        ui.add(CodeField::new("Key", t, 4).letters().password());
+    });
+    assert_eq!(s.find("Key").map(|n| n.role), Some(Role::PasswordInput));
+    let shown = format!("{:?}{:?}", s.out.draws.draws, s.out.access);
+    assert!(!shown.contains("x9"), "{shown}");
+    let id = s.find("Key").expect("it is there").id;
+    s.ctx.access_request(id, AccessRequest::SetText("ab-cdef".into()));
+    s.idle(3);
+    assert_eq!(s.state, "abcd");
+}
+
+// ---- Several options ----
+
+const DAYS: [&str; 5] = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
+
+#[test]
+fn several_options_are_chosen() {
+    let mut s = Sim::new((vec![3, 0], 0), |ui, s| {
+        let select = MultiSelect::new("Days", &mut s.0, &DAYS).hint("No day yet");
+        s.1 += u32::from(select.show(ui));
+    });
+    assert_eq!(s.value("Days"), "Monday, Thursday", "in the order of the options");
+    s.click_on("Days");
+    s.click_on("Tuesday");
+    s.click_on("Monday");
+    assert_eq!(s.state, (vec![1, 3], 2), "it stays open");
+    s.write("fri");
+    s.key(Key::Enter);
+    assert_eq!(s.state, (vec![1, 3, 4], 3));
+    s.key(Key::Escape);
+    assert!(s.find("Friday").is_none(), "it is closed");
+    assert_eq!(s.value("Days"), "Tuesday, Thursday, Friday");
+    s.state.0.clear();
+    s.idle(3);
+    assert_eq!(s.value("Days"), "No day yet");
+    s.state.0 = vec![9, 2, 2];
+    s.idle(3);
+    assert_eq!(s.value("Days"), "Wednesday", "what is not there is left out");
+}
+
+#[test]
+fn odd_values_do_no_harm() {
+    let state = (f64::NAN, "\u{e01}\u{1f600}\u{301}toolong".to_owned(), vec![usize::MAX], 0_u8);
+    let mut s = Sim::new(state, |ui, (n, text, chosen, small)| {
+        let none: [&str; 0] = [];
+        ui.at(Id::new("tiny"), rect(0.0, 0.0, 3.0, 3.0), |ui| {
+            ui.add(NumberField::new("", n).step(f64::NAN).range(f64::INFINITY..=0.0));
+            ui.add(NumberField::new("small", small).step(200).decimals(99).width(f32::NAN));
+            ui.add(CodeField::new("", text, 0).size(f32::NAN));
+            ui.add(CodeField::new("long", text, usize::MAX));
+            MultiSelect::new("", chosen, &none).width(-5.0).show(ui);
+        });
+    });
+    for at in [vec2(1.0, 1.0), vec2(2.0, 2.0)] {
+        s.click(at);
+        s.write("99999999999999999999");
+        s.key(Key::PageUp);
+        s.key(Key::Enter);
+    }
+    s.idle(10);
+    assert!(!s.state.0.is_nan());
+}

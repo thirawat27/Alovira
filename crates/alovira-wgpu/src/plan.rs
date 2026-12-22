@@ -113,6 +113,9 @@ pub const TILE: i32 = 32;
 const CELL: i32 = 8;
 /// Most areas that are redrawn separately.
 const MAX_AREAS: usize = 4;
+/// Most areas that are all compared with each other to find out which to join. The time that takes
+/// grows with the cube of their number.
+const MANY_AREAS: usize = 64;
 
 /// Folds a value into a hash. The order matters.
 pub const fn mix(hash: u64, value: u64) -> u64 {
@@ -328,6 +331,18 @@ fn join(list: &mut Vec<Area>, mut new: Area, limits: &[Area]) {
     list.push(new);
 }
 
+/// Joins the areas that start in the same part of the window.
+fn neighbours(found: &[Area], stride: i32, rows: i32) -> Vec<Area> {
+    const PARTS: i32 = 8;
+    let mut parts = [Area::default(); (PARTS * PARTS) as usize];
+    for a in found {
+        let (x, y) = (a.x0 * PARTS / stride, a.y0 * PARTS / rows);
+        let part = &mut parts[(y * PARTS + x) as usize];
+        *part = part.union(*a);
+    }
+    parts.into_iter().filter(|a| !a.is_empty()).collect()
+}
+
 /// Covers the marked tiles with a few areas that do not overlap.
 fn areas(dirty: &mut [bool], stride: i32) -> Vec<Area> {
     let mut found: Vec<Area> = Vec::new();
@@ -352,6 +367,9 @@ fn areas(dirty: &mut [bool], stride: i32) -> Vec<Area> {
             }
         }
         found.push(area);
+    }
+    if found.len() > MANY_AREAS {
+        found = neighbours(&found, stride, rows);
     }
     loop {
         // Merges what overlaps, and what is cheapest to merge when there are too many.
@@ -504,22 +522,34 @@ mod tests {
             seed = mix(seed, 1);
             (seed % n) as usize
         };
-        for _ in 0..200 {
-            let mut dirty = vec![false; 400];
-            for _ in 0..random(40) {
-                dirty[random(400)] = true;
+        for round in 0..200 {
+            // Every other time there are very many of them.
+            let (side, most) = if round % 2 == 0 { (20, 40) } else { (60, 1500) };
+            let mut dirty = vec![false; side * side];
+            for _ in 0..random(most) {
+                dirty[random((side * side) as u64)] = true;
             }
             let wanted = dirty.clone();
-            let found = areas(&mut dirty, 20);
+            let found = areas(&mut dirty, side as i32);
             assert!(found.len() <= MAX_AREAS);
             for (i, a) in found.iter().enumerate() {
                 assert!(found[..i].iter().all(|b| !a.overlaps(*b)));
             }
             for (i, _) in wanted.iter().enumerate().filter(|w| *w.1) {
-                let (x, y) = (i as i32 % 20 * 32, i as i32 / 20 * 32);
+                let (x, y) = ((i % side) as i32 * 32, (i / side) as i32 * 32);
                 let t = Area::new(x, y, x + 32, y + 32);
                 assert!(found.iter().any(|a| a.intersect(t) == t));
             }
         }
+    }
+
+    #[test]
+    fn many_small_changes_are_joined_at_once() {
+        // Every other tile of a window of 3840 by 2160 points.
+        let mut dirty: Vec<bool> = (0..120 * 68).map(|i| (i % 120 + i / 120) % 2 == 0).collect();
+        let start = std::time::Instant::now();
+        let found = areas(&mut dirty, 120);
+        assert!(start.elapsed().as_millis() < 500, "{:?}", start.elapsed());
+        assert!(found.len() <= MAX_AREAS);
     }
 }

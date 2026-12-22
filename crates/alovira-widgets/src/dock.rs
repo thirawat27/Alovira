@@ -6,10 +6,12 @@ use alovira_core::access::{AccessNode, Role};
 use alovira_core::input::Key;
 use alovira_core::spring::SpringRect;
 use alovira_core::{
-    Corners, Cursor, Icon, Id, Motion, Order, Rect, Sense, Surface, Ui, Vec2, rect, vec2,
+    Corners, Cursor, Icon, Id, Motion, Order, Rect, Sense, TextStyle, Ui, Vec2, rect, vec2,
 };
 
-use crate::util::{Text, entered, fade, glass, medium};
+use crate::numbers::Asked;
+use crate::split::KEY_STEP;
+use crate::util::{Text, entered, fade, glass, line_steps, medium, on_glass};
 
 /// An arrangement of tabs in panes. [`DockArea`] shows it.
 #[derive(Clone, Debug, PartialEq)]
@@ -308,11 +310,25 @@ struct Shown {
     middles: Vec<f32>,
 }
 
-/// What happened while the panes were shown.
-#[derive(Default)]
-struct Walk {
+/// Goes through all panes. `'t` is how long the titles live.
+struct Walk<'f, 't, T> {
+    id: Id,
+    closable: bool,
+    title: &'f dyn Fn(&T) -> Text<'t>,
+    content: &'f mut dyn FnMut(&mut Ui, &mut T),
     shown: Vec<Shown>,
     closed: Option<(u64, usize)>,
+}
+
+/// A tab in the head of its pane.
+struct Tab<'a> {
+    id: Id,
+    /// What it is known by, wherever it is.
+    key: Id,
+    name: &'a str,
+    place: Rect,
+    active: bool,
+    hover: f32,
 }
 
 impl DockArea {
@@ -343,126 +359,18 @@ impl DockArea {
     ) -> Option<T> {
         let id = ui.name(("dock", self.name));
         let area = ui.allocate(ui.available().size());
-        let mut walk = Walk::default();
-        self.show_node(ui, id, (dock, 1, area), &title, &mut content, &mut walk);
+        let (title, content) = (&title, &mut content);
+        let (closable, shown) = (self.closable, Vec::new());
+        let mut walk = Walk { id, closable, title, content, shown, closed: None };
+        walk.show_node(ui, dock, 1, area);
 
-        self.carry(ui, id, dock, area, &walk.shown);
-        let (path, index) = walk.closed?;
+        let Walk { shown, closed, .. } = walk;
+        self.carry(ui, id, dock, area, &shown);
+        let (path, index) = closed?;
         let closed = dock.take(path, index);
         dock.tidy();
         ui.ctx.request_repaint();
         closed
-    }
-
-    fn show_node<'t, T: Hash>(
-        &self,
-        ui: &mut Ui,
-        id: Id,
-        (dock, path, area): (&mut Dock<T>, u64, Rect),
-        title: &dyn Fn(&T) -> Text<'t>,
-        content: &mut dyn FnMut(&mut Ui, &mut T),
-        walk: &mut Walk,
-    ) {
-        match dock {
-            Dock::Tabs { tabs, active } => {
-                self.show_pane(ui, id, (tabs, active), (path, area), title, content, walk);
-            }
-            Dock::Split { stacked, part, panes } => {
-                let line = id.with(("line", path));
-                let [first, second] = divide(ui, line, area, *stacked, part);
-                let [a, b] = &mut **panes;
-                self.show_node(ui, id, (a, 2 * path, first), title, content, walk);
-                self.show_node(ui, id, (b, 2 * path + 1, second), title, content, walk);
-            }
-        }
-    }
-
-    #[allow(clippy::too_many_arguments)]
-    fn show_pane<'t, T: Hash>(
-        &self,
-        ui: &mut Ui,
-        id: Id,
-        (tabs, active): (&mut [T], &mut usize),
-        (path, place): (u64, Rect),
-        title: &dyn Fn(&T) -> Text<'t>,
-        content: &mut dyn FnMut(&mut Ui, &mut T),
-        walk: &mut Walk,
-    ) {
-        *active = (*active).min(tabs.len().saturating_sub(1));
-        let (s, corners) = (ui.surface, ui.ctx.theme.corners(Corners::Smooth(14.0), place.size()));
-        let mut painter = ui.painter();
-        painter.fill(place, corners, s.fill().fade(0.5));
-        painter.stroke(place, corners, 1.0, s.separator());
-
-        let head = rect(place.min.x + 4.0, place.min.y, place.width() - 8.0, Self::HEAD);
-        let cross = if self.closable { 20.0 } else { 0.0 };
-        let style = medium(13.0).max_lines(1);
-        let most = head.width() / tabs.len().max(1) as f32;
-        let (mut x, mut middles) = (head.min.x, Vec::new());
-        for (i, tab) in tabs.iter().enumerate() {
-            let key = Id::new(tab);
-            let tab_id = id.with(("tab", key));
-            let name = title(tab);
-            let wide = ui.layout_text(&name, &style, None).size.x + 24.0 + cross;
-            let space = rect(x, head.min.y, wide.min(most), head.height());
-            x = space.max.x;
-            middles.push(space.center().x);
-            let pill = space.expand2(vec2(-1.0, -4.0));
-
-            let r = ui.interact(tab_id, pill, Sense::Drag);
-            ui.focusable(&r);
-            if (r.pressed && !ui.ctx.has_finger()) || r.clicked || entered(ui, &r) {
-                *active = i;
-                ui.ctx.request_repaint();
-            }
-            let far = ui.ctx.input.press_origin.distance(r.pointer.unwrap_or(Vec2::ZERO)) > 6.0;
-            if r.held && far && ui.ctx.drag_source().is_none() {
-                let (area, title) = (id, name.to_string());
-                ui.ctx.start_drag(tab_id, Carried { area, tab: key, title });
-            }
-
-            let on = i == *active;
-            let hover = fade(ui.ctx, tab_id.with("hover"), r.hovered && !on);
-            let ink = if on { s.text() } else { s.secondary() };
-            let fill = if on { s.strong_fill() } else { s.fill().fade(hover) };
-            let room = (pill.width() - 22.0 - cross).max(6.0);
-            let text = ui.layout_text(&name, &style, Some(room));
-            let corners = ui.ctx.theme.corners(10.0, pill.size());
-            let mut painter = ui.painter();
-            painter.fill(pill, corners, fill);
-            let at = vec2(pill.min.x + 11.0, pill.center().y - text.size.y * 0.5);
-            painter.text(at, &text, ink);
-            let corners = ui.ctx.theme.corners(6.5, pill.size());
-            ui.focus_ring(tab_id, pill.shrink(3.5), corners);
-            ui.describe(|| AccessNode::new(tab_id, Role::Tab, pill, &*name).selected(on));
-            if self.closable {
-                let center = vec2(pill.max.x - 14.0, pill.center().y);
-                let r = {
-                    let place = Rect::from_center_size(center, Vec2::splat(20.0));
-                    ui.interact(tab_id.with("close"), place, Sense::Click)
-                };
-                ui.focusable(&r);
-                ui.focus_ring(r.id, r.rect, Corners::Capsule);
-                let hover = fade(ui.ctx, r.id, r.hovered);
-                let mut painter = ui.painter();
-                painter.fill(r.rect, Corners::Capsule, s.fill().fade(hover));
-                painter.icon(center, 11.0, Icon::Close, s.secondary());
-                let close = ui.ctx.theme.words.close;
-                ui.describe(|| {
-                    AccessNode::new(r.id, Role::Button, r.rect, format!("{close} {name}"))
-                });
-                if r.clicked {
-                    walk.closed = Some((path, i));
-                }
-            }
-        }
-        walk.shown.push(Shown { path, place, middles });
-
-        let Some(tab) = tabs.get_mut(*active) else { return };
-        let inner = Rect::from_min_max(vec2(place.min.x, head.max.y), place.max).shrink(1.0);
-        let area = inner.expand2(vec2(-9.0, -5.0));
-        let id = id.with(("content", Id::new(&*tab)));
-        ui.clipped(inner, |ui| ui.at(id, area, |ui| content(ui, tab)));
     }
 
     /// Shows where the dragged tab would go, and puts it there once it is let go.
@@ -512,8 +420,8 @@ impl DockArea {
 
         let text = ui.layout_text(&title, &medium(13.0), None);
         let pill = Rect::from_min_size(pointer + vec2(10.0, 8.0), text.size + vec2(24.0, 14.0));
-        let dark = if ui.ctx.theme.dark { 1.0 } else { 0.0 };
-        ui.layer(Order::Tooltip, id.with("carried"), pill, Surface::glass(dark), |ui| {
+        let surface = on_glass(&ui.ctx.theme);
+        ui.layer(Order::Tooltip, id.with("carried"), pill, surface, |ui| {
             let g = glass(
                 pill,
                 ui.ctx.theme.corners(Corners::Capsule, pill.size()),
@@ -547,6 +455,135 @@ impl DockArea {
             _ => (Spot::Among(s.middles.len()), r),
         }
     }
+}
+
+impl<T: Hash> Walk<'_, '_, T> {
+    fn show_node(&mut self, ui: &mut Ui, dock: &mut Dock<T>, path: u64, area: Rect) {
+        match dock {
+            Dock::Tabs { tabs, active } => self.show_pane(ui, (tabs, active), path, area),
+            Dock::Split { stacked, part, panes } => {
+                let line = self.id.with(("line", path));
+                let [first, second] = divide(ui, line, area, *stacked, part);
+                let [a, b] = &mut **panes;
+                self.show_node(ui, a, 2 * path, first);
+                self.show_node(ui, b, 2 * path + 1, second);
+            }
+        }
+    }
+
+    fn show_pane(
+        &mut self,
+        ui: &mut Ui,
+        (tabs, active): (&mut [T], &mut usize),
+        path: u64,
+        place: Rect,
+    ) {
+        *active = (*active).min(tabs.len().saturating_sub(1));
+        let (s, corners) = (ui.surface, ui.ctx.theme.corners(Corners::Smooth(14.0), place.size()));
+        let mut painter = ui.painter();
+        painter.fill(place, corners, s.fill().fade(0.5));
+        painter.stroke(place, corners, 1.0, s.separator());
+
+        let head = rect(place.min.x + 4.0, place.min.y, place.width() - 8.0, DockArea::HEAD);
+        let middles = self.show_head(ui, (tabs, active), path, head);
+        self.shown.push(Shown { path, place, middles });
+
+        let Some(tab) = tabs.get_mut(*active) else { return };
+        let inner = Rect::from_min_max(vec2(place.min.x, head.max.y), place.max).shrink(1.0);
+        let area = inner.expand2(vec2(-9.0, -5.0));
+        let id = self.id.with(("content", Id::new(&*tab)));
+        ui.clipped(inner, |ui| ui.at(id, area, |ui| (self.content)(ui, tab)));
+    }
+
+    /// Shows the tabs of a pane. Returns the middle of each.
+    fn show_head(
+        &mut self,
+        ui: &mut Ui,
+        (tabs, active): (&[T], &mut usize),
+        path: u64,
+        head: Rect,
+    ) -> Vec<f32> {
+        let most = head.width() / tabs.len().max(1) as f32;
+        let (mut x, mut middles) = (head.min.x, Vec::new());
+        for (i, tab) in tabs.iter().enumerate() {
+            let (key, name) = (Id::new(tab), (self.title)(tab));
+            let wide = ui.layout_text(&name, &tab_style(), None).size.x + 24.0 + self.cross();
+            let space = rect(x, head.min.y, wide.min(most), head.height());
+            x = space.max.x;
+            middles.push(space.center().x);
+            let id = self.id.with(("tab", key));
+            let place = space.expand2(vec2(-1.0, -4.0));
+            let mut tab = Tab { id, key, name: &name, place, active: i == *active, hover: 0.0 };
+            if self.use_tab(ui, &mut tab) {
+                *active = i;
+                ui.ctx.request_repaint();
+            }
+            self.draw_tab(ui, &tab);
+            if self.closable && close_button(ui, &tab) {
+                self.closed = Some((path, i));
+            }
+        }
+        middles
+    }
+
+    /// Width of the cross on a tab.
+    fn cross(&self) -> f32 {
+        if self.closable { 20.0 } else { 0.0 }
+    }
+
+    /// Lets the user choose and drag a tab. Returns whether it was chosen.
+    fn use_tab(&self, ui: &mut Ui, tab: &mut Tab) -> bool {
+        let r = ui.interact(tab.id, tab.place, Sense::Drag);
+        ui.focusable(&r);
+        let chosen = (r.pressed && !ui.ctx.has_finger()) || r.clicked || entered(ui, &r);
+        let far = ui.ctx.input.press_origin.distance(r.pointer.unwrap_or(Vec2::ZERO)) > 6.0;
+        if r.held && far && ui.ctx.drag_source().is_none() {
+            let carried = Carried { area: self.id, tab: tab.key, title: tab.name.to_owned() };
+            ui.ctx.start_drag(tab.id, carried);
+        }
+        tab.active |= chosen;
+        tab.hover = fade(ui.ctx, tab.id.with("hover"), r.hovered && !tab.active);
+        chosen
+    }
+
+    fn draw_tab(&self, ui: &mut Ui, tab: &Tab) {
+        let (s, place) = (ui.surface, tab.place);
+        let (ink, fill) = match tab.active {
+            true => (s.text(), s.strong_fill()),
+            false => (s.secondary(), s.fill().fade(tab.hover)),
+        };
+        let room = (place.width() - 22.0 - self.cross()).max(6.0);
+        let text = ui.layout_text(tab.name, &tab_style(), Some(room));
+        let corners = |ui: &Ui, radius| ui.ctx.theme.corners(radius, place.size());
+        let (outer, inner) = (corners(ui, 10.0), corners(ui, 6.5));
+        let mut painter = ui.painter();
+        painter.fill(place, outer, fill);
+        let at = vec2(place.min.x + 11.0, place.center().y - text.size.y * 0.5);
+        painter.text(at, &text, ink);
+        ui.focus_ring(tab.id, place.shrink(3.5), inner);
+        ui.describe(|| AccessNode::new(tab.id, Role::Tab, place, tab.name).selected(tab.active));
+    }
+}
+
+fn tab_style() -> TextStyle {
+    medium(13.0).max_lines(1)
+}
+
+/// Shows the cross on a tab. Returns whether it was clicked.
+fn close_button(ui: &mut Ui, tab: &Tab) -> bool {
+    let center = vec2(tab.place.max.x - 14.0, tab.place.center().y);
+    let place = Rect::from_center_size(center, Vec2::splat(20.0));
+    let r = ui.interact(tab.id.with("close"), place, Sense::Click);
+    ui.focusable(&r);
+    ui.focus_ring(r.id, place, Corners::Capsule);
+    let hover = fade(ui.ctx, r.id, r.hovered);
+    let s = ui.surface;
+    let mut painter = ui.painter();
+    painter.fill(place, Corners::Capsule, s.fill().fade(hover));
+    painter.icon(center, 11.0, Icon::Close, s.secondary());
+    let close = ui.ctx.theme.words.close;
+    ui.describe(|| AccessNode::new(r.id, Role::Button, place, format!("{close} {}", tab.name)));
+    r.clicked
 }
 
 /// Both parts of a rectangle, with a gap between them.
@@ -593,14 +630,11 @@ fn divide(ui: &mut Ui, id: Id, area: Rect, stacked: bool, part: &mut f32) -> [Re
             now = fit(at + ui.ctx.get::<f32>(grab));
         }
     }
+    let step = KEY_STEP / total;
     if r.focused {
-        let (back, on) = if stacked { (Key::Up, Key::Down) } else { (Key::Left, Key::Right) };
-        for (key, by) in [(back, -16.0), (on, 16.0)] {
-            while ui.ctx.input.take_key(key) {
-                now = fit(now + by / total);
-            }
-        }
+        now = fit(now + line_steps(ui, stacked) * step);
     }
+    now = fit(Asked::take(ui, id).apply(now.into(), step.into()) as f32);
     // A small window does not change the share that the user chose.
     if now != fit(kept) {
         *part = now;
@@ -618,7 +652,7 @@ fn divide(ui: &mut Ui, id: Id, area: Rect, stacked: bool, part: &mut f32) -> [Re
     let name = ui.ctx.theme.words.divider;
     ui.describe(|| {
         let node = AccessNode::new(id, Role::Slider, line, name);
-        node.number(now.into(), least.into(), (1.0 - least).into(), (16.0 / total).into())
+        node.number(now.into(), least.into(), (1.0 - least).into(), step.into())
     });
     halves(area, stacked, now, DockArea::GAP)
 }

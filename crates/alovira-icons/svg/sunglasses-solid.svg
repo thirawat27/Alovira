@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Sunglasses, filled</title>
+  <path fill="currentColor" stroke="none" d="M3.2 10H10.3V12.3Q10.3 16 6.8 16T3.2 12.3ZM13.7 10H20.8V12.3Q20.8 16 17.2 16T13.7 12.3Z"/>
+  <path d="M3.2 10H10.3V12.3Q10.3 16 6.8 16T3.2 12.3ZM13.7 10H20.8V12.3Q20.8 16 17.2 16T13.7 12.3Z"/>
+  <path d="M10.3 10.3Q12 9.3 13.7 10.3M3.2 10L5.2 6.5M20.8 10L18.8 6.5"/>
+</svg>

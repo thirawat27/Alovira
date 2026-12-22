@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
   <title>Note, problem</title>
-  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path fill="#000" stroke="none" d="M12.4 18A5.6 5.6 0 1 0 23.6 18A5.6 5.6 0 1 0 12.4 18Z"/></mask>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path fill="#000" stroke="none" d="M12.7 18A5.3 5.3 0 1 0 23.3 18A5.3 5.3 0 1 0 12.7 18Z"/></mask>
   <g mask="url(#a)">
-    <path d="M5.7 3.5H18.3Q20.5 3.5 20.5 5.7V18.3Q20.5 20.5 18.3 20.5H5.7Q3.5 20.5 3.5 18.3V5.7Q3.5 3.5 5.7 3.5ZM7.5 8.5H16M7.5 12.5H10.5"/>
+    <path d="M4.35 2.5L14.93 2.5Q16.78 2.5 16.78 4.35L16.78 14.93Q16.78 16.78 14.93 16.78L4.35 16.78Q2.5 16.78 2.5 14.93L2.5 4.35Q2.5 2.5 4.35 2.5ZM5.86 6.7L13 6.7M5.86 10.06L8.38 10.06"/>
   </g>
   <path d="M18 14.7V18.2M18 21.2H18.1"/>
 </svg>

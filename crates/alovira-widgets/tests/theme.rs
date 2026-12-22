@@ -3,10 +3,10 @@
 mod common;
 
 use alovira_core::paint::{Op, Paint};
-use alovira_core::{Color, Context, Corners, Icon, Theme, Ui, Words, vec2};
+use alovira_core::{Color, Context, Corners, Icon, Surface, Theme, Ui, Words, vec2};
 use alovira_widgets::{
-    Banner, Chip, Column, ComboBox, DataGrid, Date, DatePicker, Pane, Split, TextField, Time,
-    TimePicker, Widgets, Window,
+    Banner, Bubble, Button, Chip, Column, ComboBox, DataGrid, Date, DatePicker, Pane, Setting,
+    Split, Swipe, TextField, Time, TimePicker, Widgets, Window,
 };
 use common::Sim;
 
@@ -147,6 +147,61 @@ fn messages_have_the_colors_of_the_theme() {
         fills.any(same)
     };
     assert!(own.into_iter().all(has));
+}
+
+#[test]
+fn what_lies_on_a_bright_color_is_dark() {
+    let mut ctx = Context::default();
+    let bright = Color::YELLOW;
+    ctx.theme.accent = bright;
+    let mut s = Sim::start(ctx, 60, new_page(), |ui, p| {
+        let parts = |ui: &mut Ui| {
+            ui.prominent_button("Go");
+            ui.add(Button::new("Own").tinted(Color::YELLOW).icon(Icon::Star));
+            ui.checkbox("Check", &mut true);
+            ui.radio("Pick", &mut 1, 1);
+        };
+        parts(ui);
+        ui.on_surface(Surface::glass(0.0), parts);
+        ui.markdown("- [x] Done");
+        Setting::new("Set").icon(Icon::Star, Color::YELLOW).show(ui, |_| ());
+        ui.pagination(&mut p.page, 9);
+        ui.steps(&["One", "Two", "Three"], 1);
+        DatePicker::new("Day", &mut p.date).show(ui);
+        Bubble::new("Bubble", Icon::Star).tinted(Color::YELLOW).show(ui, |ui| ui.label("x"));
+        ui.at(ui.id().with("split"), alovira_core::rect(500.0, 20.0, 200.0, 60.0), |ui| {
+            ui.split_button(Icon::Plus, &[(Icon::Star, Color::YELLOW)]);
+        });
+        ui.at(ui.id().with("swipe"), alovira_core::rect(400.0, 100.0, 300.0, 60.0), |ui| {
+            let row = Swipe::new("row").action(Icon::Star, "Mark", Color::YELLOW);
+            row.show(ui, |ui| ui.reserve(vec2(300.0, 60.0)));
+        });
+    });
+    let day = s.out.draws.draws.iter().find_map(|d| match &d.op {
+        Op::Text { origin, layout, .. } if layout.text().contains("2026") => Some(*origin),
+        _ => None,
+    });
+    let bright_ink = |s: &Sim<Page>| {
+        let ink = |op: &Op| match op {
+            Op::Text { color, layout, .. } => Some((*color, layout.text().to_owned())),
+            Op::Icon { color, icon, .. } => Some((*color, icon.label().to_owned())),
+            Op::Line { color, .. } => Some((*color, "a line".into())),
+            Op::Fill { outline, paint: Paint::Solid(c) } if outline.rect.width() < 9.0 => {
+                Some((*c, "a dot".into()))
+            }
+            _ => None,
+        };
+        let all = s.out.draws.draws.iter().filter_map(|d| ink(&d.op));
+        all.filter(|(c, _)| c.luma() * c.a > 0.9).map(|i| i.1).collect::<Vec<_>>()
+    };
+    assert_eq!(bright_ink(&s), [""; 0]);
+    s.click(vec2(526.0, 46.0));
+    assert_eq!(bright_ink(&s), [""; 0], "the drops of a split button");
+    s.pull(vec2(650.0, 130.0), vec2(500.0, 130.0));
+    assert_eq!(bright_ink(&s), [""; 0], "the actions of a row");
+    s.frame([alovira_core::input::Event::PointerUp]);
+    s.click(day.expect("the date") + vec2(4.0, 4.0));
+    assert_eq!(bright_ink(&s), [""; 0], "the chosen day");
 }
 
 #[test]

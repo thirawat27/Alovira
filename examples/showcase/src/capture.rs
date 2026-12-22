@@ -323,6 +323,24 @@ fn nursery(s: &mut Studio<'_>) -> Result {
     s.send([Event::Text("in".into())]);
     s.save_after(60, "still-autocomplete")?;
     s.key(Key::Escape);
+    s.frames(60);
+    s.click_on("When we may call")?;
+    s.save_after(60, "still-multi-select")?;
+    s.key(Key::Escape);
+    s.frames(60);
+    s.click_on("Continue")?;
+    s.frames(30);
+    s.click_on("Code from the message")?;
+    s.send([Event::Text("71".into())]);
+    s.save_after(60, "still-payment")?;
+    s.click_on("Continue")?;
+    s.save_after(60, "still-packing")?;
+    for _ in 0..3 {
+        s.click_on("Back")?;
+        s.frames(30);
+    }
+    s.save_after(60, "still-wishes")?;
+    s.click_on("Continue")?;
 
     s.app.nursery.view = 3;
     s.open("Nursery", 4)?;

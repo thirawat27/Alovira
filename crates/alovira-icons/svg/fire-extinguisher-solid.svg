@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Fire extinguisher, filled</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" stroke-width="1.8" d="M8.5 13.7H16"/></mask>
+  <g mask="url(#a)">
+    <path fill="currentColor" stroke="none" d="M11 9.5H13.5Q16 9.5 16 12V18.2Q16 20.7 13.5 20.7H11Q8.5 20.7 8.5 18.2V12Q8.5 9.5 11 9.5Z"/>
+    <path d="M11 9.5H13.5Q16 9.5 16 12V18.2Q16 20.7 13.5 20.7H11Q8.5 20.7 8.5 18.2V12Q8.5 9.5 11 9.5Z"/>
+  </g>
+  <path d="M12.2 9.5V6M8.5 3.7L12.2 6H16.5M12.2 6Q5 6 5 11.5V14"/>
+</svg>

@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
   <title>Shield, upload</title>
-  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path fill="#000" stroke="none" d="M12.4 18A5.6 5.6 0 1 0 23.6 18A5.6 5.6 0 1 0 12.4 18Z"/></mask>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path fill="#000" stroke="none" d="M12.7 18A5.3 5.3 0 1 0 23.3 18A5.3 5.3 0 1 0 12.7 18Z"/></mask>
   <g mask="url(#a)">
-    <path d="M13.5 3.56L18 5.24Q19.5 5.8 19.5 7.4L19.5 11.5C19.5 15.87 16.82 18.79 13.48 20.39Q12 21 10.52 20.39C7.18 18.79 4.5 15.87 4.5 11.5L4.5 7.4Q4.5 5.8 6 5.24L10.5 3.56Q12 3 13.5 3.56Z"/>
+    <path d="M10.06 2.74L13.84 4.15Q15.1 4.62 15.1 5.96L15.1 9.4C15.1 13.08 12.85 15.53 10.04 16.87Q8.8 17.38 7.56 16.87C4.75 15.53 2.5 13.08 2.5 9.4L2.5 5.96Q2.5 4.62 3.76 4.15L7.54 2.74Q8.8 2.26 10.06 2.74Z"/>
   </g>
   <path d="M18 21.3V15.1M15.2 17.6L18 14.8L20.8 17.6"/>
 </svg>

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Cable car, filled</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" stroke-width="1.8" d="M5 15H19M12 10V15"/></mask>
+  <g mask="url(#a)">
+    <path fill="currentColor" stroke="none" d="M8 10H16Q19 10 19 13V17.5Q19 20.5 16 20.5H8Q5 20.5 5 17.5V13Q5 10 8 10Z"/>
+    <path d="M8 10H16Q19 10 19 13V17.5Q19 20.5 16 20.5H8Q5 20.5 5 17.5V13Q5 10 8 10Z"/>
+  </g>
+  <path d="M3 6L21 3M12 4.5V10"/>
+</svg>

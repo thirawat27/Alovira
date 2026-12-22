@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Clear night, filled</title>
+  <path fill="currentColor" stroke="none" d="M19.5 14.5A8.3 8.3 0 1 1 9.7 4.2A6.9 6.9 0 0 0 19.5 14.5Z"/>
+  <path d="M19.5 14.5A8.3 8.3 0 1 1 9.7 4.2A6.9 6.9 0 0 0 19.5 14.5Z"/>
+  <path d="M17.3 3.2V8.6M14.6 5.9H20"/>
+</svg>

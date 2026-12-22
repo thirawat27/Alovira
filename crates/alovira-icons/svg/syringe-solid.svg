@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Syringe, filled</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" stroke-width="1.8" d="M11.15 8.61L12.99 10.44M8.96 10.8L10.8 12.64"/></mask>
+  <g mask="url(#a)">
+    <path fill="currentColor" stroke="none" d="M14.12 7.05L16.95 9.88Q17.66 10.59 16.95 11.29L11.65 16.6Q10.94 17.3 10.23 16.6L7.4 13.77Q6.7 13.06 7.4 12.35L12.71 7.05Q13.41 6.34 14.12 7.05Z"/>
+    <path d="M14.12 7.05L16.95 9.88Q17.66 10.59 16.95 11.29L11.65 16.6Q10.94 17.3 10.23 16.6L7.4 13.77Q6.7 13.06 7.4 12.35L12.71 7.05Q13.41 6.34 14.12 7.05Z"/>
+  </g>
+  <path d="M8.82 15.18L5.07 18.93M15.54 8.46L18.36 5.64M16.74 4.01L19.99 7.26"/>
+</svg>

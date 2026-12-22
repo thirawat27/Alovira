@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Security camera, filled</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" stroke-width="1.8" d="M15.8 11.2H15.9"/></mask>
+  <g mask="url(#a)">
+    <path fill="currentColor" stroke="none" d="M3.1 9L5.6 4.4Q6.2 3.3 7.4 3.8L19.2 8.9Q20.7 9.6 19.9 11L18.2 14.2Q17.5 15.4 16.2 14.9L3.8 10.3Q2.6 9.9 3.1 9Z"/>
+    <path d="M3.1 9L5.6 4.4Q6.2 3.3 7.4 3.8L19.2 8.9Q20.7 9.6 19.9 11L18.2 14.2Q17.5 15.4 16.2 14.9L3.8 10.3Q2.6 9.9 3.1 9Z"/>
+  </g>
+  <path d="M10.5 12.8L9 17.3H3.5M3.5 14.3V20.3"/>
+</svg>

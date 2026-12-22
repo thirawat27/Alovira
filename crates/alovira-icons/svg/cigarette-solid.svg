@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Cigarette, filled</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" stroke-width="1.8" d="M12.7 14.5V18.5"/></mask>
+  <g mask="url(#a)">
+    <path fill="currentColor" stroke="none" d="M4 14.5H16.3Q17.3 14.5 17.3 15.5V17.5Q17.3 18.5 16.3 18.5H4Q3 18.5 3 17.5V15.5Q3 14.5 4 14.5Z"/>
+    <path d="M4 14.5H16.3Q17.3 14.5 17.3 15.5V17.5Q17.3 18.5 16.3 18.5H4Q3 18.5 3 17.5V15.5Q3 14.5 4 14.5Z"/>
+  </g>
+  <path d="M20.7 14.5V18.5M16.7 11.3Q16.7 8.8 18.7 8.8T20.7 6.8V5.5"/>
+</svg>

@@ -65,6 +65,10 @@ impl Files {
                     if self.view == 2 {
                         let field = TextField::new("Search icons", &mut self.icons.search);
                         ui.add(field.icon(Icon::Search).width(ui.available_width().min(240.0)));
+                        if ui.available_width() > 130.0 {
+                            let lines = Slider::new("Thickness", &mut self.icons.weight, 0.5..=1.5);
+                            ui.add(lines.width(110.0)).tooltip(ui, "How thick the lines are");
+                        }
                         return;
                     }
                     ui.combo_sized("Sort", &mut self.sort, &["Newest", "Oldest"], 130.0);
@@ -129,8 +133,11 @@ impl Files {
                     } else {
                         s.fill().fade(if row % 2 == 0 { 0.8 } else { 0.0 })
                     };
-                    let (ink, soft) =
-                        if on { (Color::WHITE, Color::WHITE) } else { (s.text(), s.secondary()) };
+                    let (ink, soft) = if on {
+                        (accent.contrasting(), accent.contrasting())
+                    } else {
+                        (s.text(), s.secondary())
+                    };
                     let y = r.rect.center().y;
                     let mut painter = ui.painter();
                     painter.fill(r.rect, 10.0, fill);
@@ -160,7 +167,7 @@ impl Files {
                 let r = ui.allocate(vec2(64.0, 64.0));
                 let accent = ui.ctx.theme.accent;
                 ui.painter().fill(r, 14.0, Paint::vertical(accent.lerp(Color::WHITE, 0.3), accent));
-                ui.painter().icon(r.center(), 34.0, icon, Color::WHITE);
+                ui.painter().icon(r.center(), 34.0, icon, accent.contrasting());
                 ui.column(120.0, |ui| {
                     ui.spacing = 2.0;
                     ui.strong(name);
@@ -319,11 +326,18 @@ fn line(ui: &mut Ui, i: usize, open: bool) -> Response {
 }
 
 /// Every icon there is, found by its name.
-#[derive(Default)]
 struct Icons {
     search: String,
+    /// How thick the lines are.
+    weight: f32,
     /// What was searched, and the indices of what was found.
     found: Option<(String, Vec<usize>)>,
+}
+
+impl Default for Icons {
+    fn default() -> Self {
+        Self { search: String::new(), weight: 1.0, found: None }
+    }
 }
 
 impl Icons {
@@ -345,7 +359,7 @@ impl Icons {
                 ui.row(|ui| {
                     for i in found.iter().skip(row * columns).take(columns) {
                         let (name, icon) = icons::ALL[*i];
-                        cell(ui, name, icon, vec2(width, 84.0));
+                        cell(ui, name, icon.weight(self.weight), vec2(width, 84.0));
                     }
                 });
             }

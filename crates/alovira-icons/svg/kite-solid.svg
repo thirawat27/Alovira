@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Kite, filled</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" stroke-width="1.8" d="M12 3.2V16.6M5.4 9.3H18.6"/></mask>
+  <g mask="url(#a)">
+    <path fill="currentColor" stroke="none" d="M11.27 3.48Q12 2.8 12.73 3.48L18.27 8.62Q19 9.3 18.33 10.04L12.67 16.26Q12 17 11.33 16.26L5.67 10.04Q5 9.3 5.73 8.62Z"/>
+    <path d="M11.27 3.48Q12 2.8 12.73 3.48L18.27 8.62Q19 9.3 18.33 10.04L12.67 16.26Q12 17 11.33 16.26L5.67 10.04Q5 9.3 5.73 8.62Z"/>
+  </g>
+  <path d="M12 17Q9.5 19 12.5 21"/>
+</svg>

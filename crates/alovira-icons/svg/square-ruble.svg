@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Ruble in a square</title>
+  <path d="M6.7 3.5H17.3Q20.5 3.5 20.5 6.7V17.3Q20.5 20.5 17.3 20.5H6.7Q3.5 20.5 3.5 17.3V6.7Q3.5 3.5 6.7 3.5Z"/>
+  <path stroke-width="1.5" d="M10.14 17.27L10.14 6.92L12.93 6.92A2.91 2.91 0 0 1 12.93 12.74L8.28 12.74M8.28 15.1L12.93 15.1"/>
+</svg>

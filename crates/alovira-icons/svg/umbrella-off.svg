@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Umbrella, off</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" stroke-width="4.5" d="M4 4L20 20"/></mask>
+  <g mask="url(#a)">
+    <path d="M3.03 11.7C3.44 7.1 7.3 3.5 12 3.5C16.7 3.5 20.56 7.1 20.97 11.7Q21 12.5 20.2 12.5L3.8 12.5Q3 12.5 3.03 11.7ZM12 12.5V18.5A2 2 0 0 0 16 18.5"/>
+  </g>
+  <path d="M4 4L20 20"/>
+</svg>

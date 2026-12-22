@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Drone, filled</title>
+  <path fill="currentColor" stroke="none" d="M10.7 9H13.3Q15.3 9 15.3 11V13Q15.3 15 13.3 15H10.7Q8.7 15 8.7 13V11Q8.7 9 10.7 9Z"/>
+  <path d="M10.7 9H13.3Q15.3 9 15.3 11V13Q15.3 15 13.3 15H10.7Q8.7 15 8.7 13V11Q8.7 9 10.7 9Z"/>
+  <path d="M3 5.6A2.6 2.6 0 1 0 8.2 5.6A2.6 2.6 0 1 0 3 5.6ZM15.8 5.6A2.6 2.6 0 1 0 21 5.6A2.6 2.6 0 1 0 15.8 5.6ZM3 18.4A2.6 2.6 0 1 0 8.2 18.4A2.6 2.6 0 1 0 3 18.4ZM15.8 18.4A2.6 2.6 0 1 0 21 18.4A2.6 2.6 0 1 0 15.8 18.4ZM7.5 7.5L9.3 9.5M16.5 7.5L14.7 9.5M7.5 16.5L9.3 14.5M16.5 16.5L14.7 14.5"/>
+</svg>

@@ -9,27 +9,35 @@ use alovira_core::{
 use crate::field::TextField;
 use crate::popup::{MenuButton, MenuItem};
 use crate::status::Chip;
-use crate::util::{Text, fade, medium, semibold};
+use crate::util::{Text, fade, medium, one_line, semibold};
 use crate::widgets::ResponseExt;
 
-/// Shows the way to a page. Returns the index of a name that was clicked. The last one is the page
-/// itself. Names in the middle go into a menu where there is little room.
-pub(crate) fn breadcrumbs<S: AsRef<str>>(ui: &mut Ui, names: &[S]) -> Option<usize> {
-    const ARROW: f32 = 20.0;
-    let last = names.len().checked_sub(1)?;
-    let id = ui.name(("breadcrumbs", names[0].as_ref()));
-    let style = medium(ui.ctx.theme.body_size);
-    let widths: Vec<f32> =
-        names.iter().map(|n| ui.layout_text(n.as_ref(), &style, None).size.x).collect();
-    let height = ui.ctx.theme.control_height;
-    let room = ui.available_width();
-    let whole: f32 = widths.iter().sum::<f32>() + ARROW * last as f32;
+/// The largest width that makes all of these fit into `room`, when wider ones are cut off there.
+fn common_limit(widths: &[f32], room: f32) -> f32 {
+    let mut widths = widths.to_vec();
+    widths.sort_by(f32::total_cmp);
+    let mut left = room;
+    for (i, w) in widths.iter().enumerate() {
+        let share = left / (widths.len() - i) as f32;
+        if *w > share {
+            return share;
+        }
+        left -= w;
+    }
+    f32::INFINITY
+}
 
-    // Names after the first one move into the menu until the rest fits.
-    let mut hidden = 0;
-    let mut wide = whole;
+/// Space of the arrow between two names.
+const ARROW: f32 = 20.0;
+
+/// Fits names of some `widths` into the `room`. Returns how many of them after the first one move
+/// into a menu that is as wide as `menu`, the width of all, and the most that a name may have.
+fn fit_trail(widths: &[f32], menu: f32, room: f32) -> (usize, f32, f32) {
+    let last = widths.len() - 1;
+    let whole: f32 = widths.iter().sum::<f32>() + ARROW * last as f32;
+    let (mut hidden, mut wide) = (0, whole);
     if whole > room {
-        wide += height + ARROW;
+        wide += menu + ARROW;
         while hidden + 1 < last && wide > room {
             hidden += 1;
             wide -= widths[hidden] + ARROW;
@@ -38,6 +46,38 @@ pub(crate) fn breadcrumbs<S: AsRef<str>>(ui: &mut Ui, names: &[S]) -> Option<usi
             wide = whole;
         }
     }
+    // Then the long ones end in dots, and the short ones stay whole.
+    let shown = |i: &usize| !(1..=hidden).contains(i);
+    let left: Vec<f32> = (0..=last).filter(shown).map(|i| widths[i]).collect();
+    let limit = common_limit(&left, room - (wide - left.iter().sum::<f32>())).max(12.0);
+    (hidden, wide, limit)
+}
+
+/// Shows the menu with the first `hidden` names after the very first. Returns one that was chosen.
+fn hidden_names<S: AsRef<str>>(ui: &mut Ui, names: &[S], hidden: usize) -> Option<usize> {
+    let menu = |ui: &mut Ui| {
+        let mut chosen = None;
+        for (i, name) in names.iter().enumerate().skip(1).take(hidden) {
+            if ui.add(MenuItem::new(name.as_ref())).clicked {
+                chosen = Some(i);
+            }
+        }
+        chosen
+    };
+    MenuButton::icon_only(Icon::More).menu_width(200.0).show(ui, menu).flatten()
+}
+
+/// Shows the way to a page. Returns the index of a name that was clicked. The last one is the page
+/// itself. Names in the middle go into a menu where there is little room.
+pub(crate) fn breadcrumbs<S: AsRef<str>>(ui: &mut Ui, names: &[S]) -> Option<usize> {
+    let last = names.len().checked_sub(1)?;
+    let id = ui.name(("breadcrumbs", names[0].as_ref()));
+    let style = medium(ui.ctx.theme.body_size);
+    let widths: Vec<f32> =
+        names.iter().map(|n| ui.layout_text(n.as_ref(), &style, None).size.x).collect();
+    let height = ui.ctx.theme.control_height;
+    let room = ui.available_width();
+    let (hidden, wide, limit) = fit_trail(&widths, height, room);
     let line = ui.allocate(vec2(wide.min(room), height));
     let (s, accent, y) = (ui.surface, ui.ctx.theme.accent, line.center().y);
     let mut x = line.min.x;
@@ -52,26 +92,13 @@ pub(crate) fn breadcrumbs<S: AsRef<str>>(ui: &mut Ui, names: &[S]) -> Option<usi
         }
         if i == 1 && hidden > 0 {
             let place = rect(x, line.min.y, height, height);
-            let menu = |ui: &mut Ui| {
-                let mut chosen = None;
-                for (i, name) in names.iter().enumerate().skip(1).take(hidden) {
-                    if ui.add(MenuItem::new(name.as_ref())).clicked {
-                        chosen = Some(i);
-                    }
-                }
-                chosen
-            };
-            let button = MenuButton::icon_only(Icon::More).menu_width(200.0);
-            let chosen = ui.at(id.with("more"), place, |ui| button.show(ui, menu)).inner;
-            clicked = clicked.or(chosen.flatten());
+            let chosen = ui.at(id.with("more"), place, |ui| hidden_names(ui, names, hidden)).inner;
+            clicked = clicked.or(chosen);
             x += height;
-        }
-        if i == 1 && hidden > 0 {
             continue;
         }
         let name = name.as_ref();
-        let text =
-            ui.layout_text(name, &style.max_lines(1), Some((line.max.x - x).max(20.0) + 0.5));
+        let text = one_line(ui, name, &style, limit);
         let place = rect(x, y - 0.5 * text.size.y, text.size.x, text.size.y);
         let own = id.with(i);
         if i == last {
@@ -250,7 +277,8 @@ pub(crate) fn flow(ui: &mut Ui, count: usize, mut f: impl FnMut(&mut Ui, usize))
             at = vec2(0.0, at.y + height + gap);
             height = 0.0;
         }
-        let area = Rect::from_min_size(start + at, vec2(room - at.x, ui.available_height()));
+        // All of the room, wherever it is now, or it would shrink instead of going to the next line.
+        let area = Rect::from_min_size(start + at, vec2(room, ui.available_height()));
         let placed = ui.at(id.with(i), area, |ui| ui.row(|ui| f(ui, i)));
         let size = placed.inner.rect.size();
         new.push(size);
@@ -282,6 +310,8 @@ pub(crate) fn flow(ui: &mut Ui, count: usize, mut f: impl FnMut(&mut Ui, usize))
 pub struct TagField<'a> {
     hint: Text<'a>,
     tags: &'a mut Vec<String>,
+    most: usize,
+    width: Option<f32>,
 }
 
 #[derive(Clone, Default)]
@@ -293,13 +323,26 @@ struct Draft {
 impl<'a> TagField<'a> {
     /// A field with a hint that shows while nothing is typed.
     pub fn new(hint: impl Into<Text<'a>>, tags: &'a mut Vec<String>) -> Self {
-        Self { hint: hint.into(), tags }
+        Self { hint: hint.into(), tags, most: usize::MAX, width: None }
+    }
+
+    /// Takes no more tags than this. The field goes away while there are as many.
+    pub fn most(mut self, most: usize) -> Self {
+        self.most = most;
+        self
+    }
+
+    /// Width in points. Otherwise it fills the space.
+    pub fn width(mut self, width: f32) -> Self {
+        self.width = Some(width);
+        self
     }
 
     /// Adds a text, unless it is empty or there already.
     fn push(&mut self, text: &str) {
         let text = text.trim();
-        if !text.is_empty() && !self.tags.iter().any(|t| t == text) {
+        let free = self.tags.len() < self.most;
+        if free && !text.is_empty() && !self.tags.iter().any(|t| t == text) {
             self.tags.push(text.into());
         }
     }
@@ -322,7 +365,8 @@ impl Widget for TagField<'_> {
             removed = before.checked_sub(1);
         }
 
-        let (start, room, gap) = (ui.cursor(), ui.available_width(), 6.0);
+        let room = self.width.unwrap_or(ui.available_width());
+        let (start, gap) = (ui.cursor(), 6.0);
         let line = ui.ctx.theme.control_height;
         let mut at = Vec2::ZERO;
         for (i, tag) in self.tags.iter().enumerate() {
@@ -342,8 +386,14 @@ impl Widget for TagField<'_> {
             at = vec2(0.0, at.y + line + gap);
         }
         let place = Rect::from_min_size(start + at, vec2(room - at.x, line));
-        let field = TextField::new(&*self.hint, &mut draft.text).width(place.width().min(260.0));
-        let mut r = ui.at(id.with("field"), place, |ui| ui.add(field)).inner;
+        let mut r = if before < self.most {
+            let field = TextField::new(&*self.hint, &mut draft.text);
+            let field = field.width(place.width().min(260.0));
+            ui.at(id.with("field"), place, |ui| ui.add(field)).inner
+        } else {
+            draft.text.clear();
+            Response::idle(id, place)
+        };
         ui.allocate(vec2(room, at.y + line));
         draft.field = Some(r.id);
 
@@ -374,6 +424,14 @@ impl Widget for TagField<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_what_is_too_wide_is_cut_off() {
+        assert_eq!(common_limit(&[10.0, 20.0], 30.0), f32::INFINITY);
+        assert_eq!(common_limit(&[50.0, 10.0, 60.0], 70.0), 30.0);
+        assert_eq!(common_limit(&[50.0, 40.0], 20.0), 10.0);
+        assert_eq!(common_limit(&[], 20.0), f32::INFINITY);
+    }
 
     #[test]
     fn pages_that_are_left_out_never_hide_a_single_one() {

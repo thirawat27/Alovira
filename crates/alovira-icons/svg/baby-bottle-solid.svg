@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Baby bottle, filled</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" stroke-width="1.8" d="M13 13.7H16M13 16.9H16"/></mask>
+  <g mask="url(#a)">
+    <path fill="currentColor" stroke="none" d="M8 10.3H16V18Q16 20.7 13.3 20.7H10.7Q8 20.7 8 18Z"/>
+    <path d="M8 10.3H16V18Q16 20.7 13.3 20.7H10.7Q8 20.7 8 18Z"/>
+  </g>
+  <path d="M8 10.3V7.8H16V10.3M10.2 7.8Q10.2 5 12 3.2Q13.8 5 13.8 7.8"/>
+</svg>

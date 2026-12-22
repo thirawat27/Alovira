@@ -97,9 +97,15 @@ impl Settings {
     }
 }
 
+/// Colors that suit the glass.
+const ACCENTS: [Color; 6] =
+    [Color::hex(0x0F9A6C), Color::BLUE, Color::INDIGO, Color::PINK, Color::ORANGE, Color::TEAL];
+
 fn appearance(ui: &mut Ui) {
     let mut accent = ui.ctx.theme.accent;
-    ui.setting("Accent color", |ui| ui.color_picker("", &mut accent));
+    ui.setting("Accent color", |ui| {
+        ui.add(ColorPicker::new("Accent color", &mut accent).palette(&ACCENTS).hex_field())
+    });
     ui.ctx.theme.accent = accent;
     ui.separator();
     let names = Finish::ALL.map(|f| f.0);

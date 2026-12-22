@@ -5,7 +5,7 @@ mod read;
 use std::sync::Arc;
 
 use alovira_core::access::{AccessNode, Role};
-use alovira_core::{Color, Corners, Icon, Rect, TextStyle, Ui, Weight, rect, vec2};
+use alovira_core::{Corners, Icon, Rect, TextStyle, Ui, Weight, rect, vec2};
 
 use self::read::{Block, Bullet, blocks};
 use crate::rich::RichText;
@@ -153,9 +153,8 @@ fn show_bullet(ui: &mut Ui, bullet: &Bullet, place: Rect) {
             let mark = Rect::from_center_size(center, vec2(14.0, 14.0));
             let mut painter = ui.painter();
             if *done {
-                let ink = if accent.luma() > 0.6 { Color::BLACK } else { Color::WHITE };
                 painter.fill(mark, 4.0, accent);
-                painter.icon(center, 11.0, Icon::Check, ink);
+                painter.icon(center, 11.0, Icon::Check, accent.contrasting());
             } else {
                 painter.stroke(mark, 4.0, 1.2, s.tertiary());
             }

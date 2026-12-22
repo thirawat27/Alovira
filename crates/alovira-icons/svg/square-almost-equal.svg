@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Almost equal in a square</title>
+  <path d="M6.7 3.5H17.3Q20.5 3.5 20.5 6.7V17.3Q20.5 20.5 17.3 20.5H6.7Q3.5 20.5 3.5 17.3V6.7Q3.5 3.5 6.7 3.5Z"/>
+  <path d="M7.35 10.57Q9.71 8.28 12 9.95T16.65 9.33M7.35 14.67Q9.71 12.37 12 14.05T16.65 13.43"/>
+</svg>

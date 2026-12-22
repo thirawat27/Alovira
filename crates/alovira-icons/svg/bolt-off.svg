@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
   <title>Power, off</title>
-  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" stroke-width="5.2" d="M4 4L20 20"/></mask>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" stroke-width="4.5" d="M4 4L20 20"/></mask>
   <g mask="url(#a)">
     <path fill="currentColor" stroke="none" d="M12.17 3.43L5.99 11.27C4.84 12.73 5.36 13.8 7.22 13.8L7.78 13.8Q11 13.8 10.54 16.99L10.12 19.84C9.94 21.05 11.07 21.54 11.83 20.57L18.01 12.73C19.16 11.27 18.64 10.2 16.78 10.2L16.22 10.2Q13 10.2 13.46 7.01L13.88 4.16C14.06 2.95 12.93 2.46 12.17 3.43Z"/>
   </g>

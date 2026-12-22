@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
   <title>Messages, upload</title>
-  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path fill="#000" stroke="none" d="M12.4 18A5.6 5.6 0 1 0 23.6 18A5.6 5.6 0 1 0 12.4 18Z"/></mask>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path fill="#000" stroke="none" d="M12.7 18A5.3 5.3 0 1 0 23.3 18A5.3 5.3 0 1 0 12.7 18Z"/></mask>
   <g mask="url(#a)">
-    <path d="M12 4C6.8 4 3 7.3 3 11.5C3 13.64 3.95 15.41 5.41 16.69Q6.2 17.3 6.01 18.28L5.69 20.02C5.58 20.58 5.88 20.8 6.38 20.53L8.72 19.27Q9.6 18.8 10.59 18.93Q11.3 19 12 19C17.2 19 21 15.7 21 11.5C21 7.3 17.2 4 12 4Z"/>
+    <path d="M10.06 2.5C5.69 2.5 2.5 5.27 2.5 8.8C2.5 10.6 3.3 12.08 4.52 13.16Q5.19 13.67 5.03 14.5L4.76 15.96C4.67 16.43 4.92 16.61 5.34 16.39L7.3 15.33Q8.04 14.93 8.88 15.04Q9.47 15.1 10.06 15.1C14.43 15.1 17.62 12.33 17.62 8.8C17.62 5.27 14.43 2.5 10.06 2.5Z"/>
   </g>
   <path d="M18 21.3V15.1M15.2 17.6L18 14.8L20.8 17.6"/>
 </svg>

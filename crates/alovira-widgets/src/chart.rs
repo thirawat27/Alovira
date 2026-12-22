@@ -4,11 +4,10 @@ use std::ops::RangeInclusive;
 
 use alovira_core::access::{AccessNode, Role};
 use alovira_core::{
-    Color, Corners, Order, Paint, Painter, Rect, Response, Sense, Surface, Ui, Vec2, Widget, rect,
-    vec2,
+    Color, Corners, Order, Paint, Painter, Rect, Response, Sense, Ui, Vec2, Widget, rect, vec2,
 };
 
-use crate::util::{Text, glass, keep_inside, medium, semibold};
+use crate::util::{Text, glass, keep_inside, medium, on_glass, semibold};
 
 /// Colors of series on light and on dark surfaces. Neighbours can be told apart with every kind of
 /// color blindness, as long as the order stays.
@@ -343,7 +342,7 @@ impl<'a> Chart<'a> {
         let title = self.labels.get(i).copied().unwrap_or("");
         let (small, strong) = (medium(ui.ctx.theme.caption_size), semibold(13.0));
         let title = (!title.is_empty()).then(|| ui.layout_text(title, &small, None));
-        let dark = if ui.ctx.theme.dark { 1.0 } else { 0.0 };
+        let surface = on_glass(&ui.ctx.theme);
         let lines: Vec<_> = self
             .series
             .iter()
@@ -351,7 +350,7 @@ impl<'a> Chart<'a> {
             .filter_map(|(n, s)| {
                 let v = s.values.get(i).copied().filter(|v| v.is_finite())?;
                 let name = if self.series.len() > 1 { &*s.name } else { "" };
-                let color = self.color_of(n, dark > 0.5);
+                let color = self.color_of(n, surface.darkness > 0.5);
                 Some((
                     color,
                     ui.layout_text(&exact(v), &strong, None),
@@ -375,7 +374,7 @@ impl<'a> Chart<'a> {
         let place = Rect::from_min_size(vec2(left, plot.min.y + 4.0), size);
         let screen = ui.ctx.screen();
         let place = keep_inside(place, screen.shrink(4.0));
-        ui.layer(Order::Tooltip, id.with("tip"), screen, Surface::glass(dark), |ui| {
+        ui.layer(Order::Tooltip, id.with("tip"), screen, surface, |ui| {
             let thick = ui.ctx.theme.thick;
             let corners = ui.ctx.theme.corners(Corners::Smooth(13.0), place.size());
             let s = ui.glass(id.with("tip glass"), glass(place, corners, thick), false);
@@ -397,7 +396,7 @@ impl<'a> Chart<'a> {
     }
 
     /// What a screen reader reads: the last number and the limits of every series.
-    fn summary(&self) -> String {
+    fn summary(&self, to: &str) -> String {
         let mut parts = Vec::new();
         for s in &self.series {
             let finite = || s.values.iter().copied().filter(|v| v.is_finite());
@@ -410,7 +409,7 @@ impl<'a> Chart<'a> {
             };
             let digits = self.decimals.unwrap_or(Axis::around(low, high, 4.0).decimals());
             let say = |v| format!("{}{}", number(v, digits), self.unit);
-            parts.push(format!("{}: {}, {} to {}", s.name, say(last), say(low), say(high)));
+            parts.push(format!("{}: {}, {} {to} {}", s.name, say(last), say(low), say(high)));
         }
         parts.join("; ")
     }
@@ -694,7 +693,9 @@ impl Widget for Chart<'_> {
             self.draw_mark(ui, &plot, &values, i);
             self.tip(ui, id, plot.rect, plot.x(i), i, axis);
         }
-        ui.describe(|| AccessNode::new(id, Role::Image, r.rect, &*self.name).value(self.summary()));
+        let to = ui.ctx.theme.words.to;
+        let summary = || self.summary(to);
+        ui.describe(|| AccessNode::new(id, Role::Image, r.rect, &*self.name).value(summary()));
         if !self.live {
             ui.ctx.set(id, Shown(values));
         }

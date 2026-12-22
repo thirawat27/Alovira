@@ -11,9 +11,9 @@ use alovira_core::{
 
 use crate::util::semibold;
 use crate::{
-    Badge, Button, Chip, Gauge, MenuButton, MenuItem, Number, Progress, Scroll, Segmented, Setting,
-    Slider, TabBar, Text, TextField, Toggle, button, card, choice, dialog, drag, field, float,
-    inspect, navigate, numbers, popup, show, status, toast, tooltip,
+    Badge, Button, Chip, ColorPicker, Gauge, MenuButton, MenuItem, Number, Progress, Scroll,
+    Segmented, Setting, Slider, Spinner, Stepper, TabBar, Text, TextField, Toggle, button, card,
+    choice, dialog, drag, field, float, inspect, navigate, popup, show, status, toast, tooltip,
 };
 
 /// Runs a program for one frame and draws the messages it wants to show.
@@ -31,7 +31,8 @@ fn say(ui: &mut Ui, text: &str, style: TextStyle, color: Color, role: Role) -> R
     let mut response = Response::idle(Id::new(text), r);
     response.pointer = ui.ctx.input.pointer;
     let seen = r.intersect(ui.clip());
-    response.hovered = response.pointer.is_some_and(|p| seen.contains(p));
+    // It takes no clicks from what lies below it, so it has to look for itself what lies above.
+    response.hovered = response.pointer.is_some_and(|p| seen.contains(p)) && !ui.ctx.is_covered();
     response
 }
 
@@ -84,7 +85,7 @@ pub trait Widgets {
         value: &mut T,
         range: RangeInclusive<T>,
     ) -> Response;
-    /// Changes a number by one.
+    /// Changes a number by one. See [`Stepper`] for more.
     fn stepper<'t, T: Number>(
         &mut self,
         name: impl Into<Text<'t>>,
@@ -119,7 +120,7 @@ pub trait Widgets {
         options: &[S],
         width: f32,
     ) -> bool;
-    /// Picks a color.
+    /// Picks a color. See [`ColorPicker`] for more.
     fn color_picker<'t>(&mut self, name: impl Into<Text<'t>>, color: &mut Color) -> Response;
     /// A line of text. See [`TextField`] for more.
     fn text_field<'t>(&mut self, hint: impl Into<Text<'t>>, text: &mut String) -> Response;
@@ -167,7 +168,7 @@ pub trait Widgets {
     fn progress(&mut self, value: f32) -> Response;
     /// A ring that fills from 0 to 1 around a label.
     fn gauge<'t>(&mut self, label: impl Into<Text<'t>>, value: f32) -> Response;
-    /// Shows that something is going on.
+    /// Shows that something is going on. See [`Spinner`] for more.
     fn spinner(&mut self) -> Response;
     /// Shows a message at the top of the window for a moment.
     fn toast(&mut self, text: impl Into<String>);
@@ -364,7 +365,7 @@ impl Widgets for Ui<'_> {
         value: &mut T,
         range: RangeInclusive<T>,
     ) -> Response {
-        numbers::stepper(self, &name.into(), value, range)
+        self.add(Stepper::new(name.into(), value, range))
     }
 
     fn toggle<'t>(&mut self, label: impl Into<Text<'t>>, on: &mut bool) -> Response {
@@ -413,7 +414,7 @@ impl Widgets for Ui<'_> {
     }
 
     fn color_picker<'t>(&mut self, name: impl Into<Text<'t>>, color: &mut Color) -> Response {
-        popup::color_picker(self, &name.into(), color)
+        self.add(ColorPicker::new(name.into(), color))
     }
 
     fn text_field<'t>(&mut self, hint: impl Into<Text<'t>>, text: &mut String) -> Response {
@@ -487,7 +488,7 @@ impl Widgets for Ui<'_> {
     }
 
     fn spinner(&mut self) -> Response {
-        show::spinner(self, 24.0)
+        self.add(Spinner::new())
     }
 
     fn toast(&mut self, text: impl Into<String>) {

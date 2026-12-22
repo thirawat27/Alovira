@@ -5,7 +5,7 @@ use std::ops::Range;
 use std::sync::Arc;
 use std::time::Duration;
 
-use alovira_core::access::{AccessNode, AccessRequest, Role};
+use alovira_core::access::{AccessNode, AccessRequest, NumericValue, Role};
 use alovira_core::input::{Event, Key};
 use alovira_core::{
     Color, Corners, Cursor, Icon, Id, Mark, Motion, Rect, Response, Sense, Span, Surface,
@@ -15,11 +15,13 @@ use alovira_core::{
 use crate::editor::{Editor, Step};
 use crate::rich::written;
 use crate::styled::StyledText;
-use crate::util::{Text, fade, glass};
+use crate::util::{Text, asked, fade, glass, one_line, readable};
 
 const BULLET: char = '\u{2022}';
 /// Height of the row with the styles, in points.
 const TOOLS: f32 = 36.0;
+/// Space between a field and what is wrong with it.
+const ERROR_GAP: f32 = 5.0;
 /// Seconds the caret is visible, and of one blink.
 const BLINK: (f64, f64) = (0.56, 1.06);
 
@@ -68,6 +70,17 @@ pub struct TextField<'a> {
     search: bool,
     rows: usize,
     width: Option<f32>,
+    name: Option<Text<'a>>,
+    most: Option<usize>,
+    accept: Option<fn(char) -> bool>,
+    read_only: bool,
+    error: Text<'a>,
+    /// What stands before and after the text.
+    beside: [Text<'a>; 2],
+    /// Room at the end for what another widget puts there.
+    pub(crate) end: f32,
+    /// The number that the text stands for, in a field that is made for one.
+    pub(crate) number: Option<NumericValue>,
 }
 
 #[derive(Default)]
@@ -110,6 +123,14 @@ impl<'a> TextField<'a> {
             search: false,
             rows: 1,
             width: None,
+            name: None,
+            most: None,
+            accept: None,
+            read_only: false,
+            error: "".into(),
+            beside: ["".into(), "".into()],
+            end: 0.0,
+            number: None,
         }
     }
 
@@ -170,6 +191,71 @@ impl<'a> TextField<'a> {
         self
     }
 
+    /// Identity and name for screen readers, for a field whose hint changes or says something else.
+    pub fn name(mut self, name: impl Into<Text<'a>>) -> Self {
+        self.name = Some(name.into());
+        self
+    }
+
+    /// Takes no more characters than this. What the program puts into the text itself may be longer.
+    pub fn max_length(mut self, characters: usize) -> Self {
+        self.most = Some(characters);
+        self
+    }
+
+    /// Takes only some characters, also of what is pasted. The program still has to check what it
+    /// gets, because this does not tell whether the whole makes sense.
+    ///
+    /// ```
+    /// use alovira_core::Ui;
+    /// use alovira_widgets::TextField;
+    ///
+    /// fn phone(ui: &mut Ui, phone: &mut String) {
+    ///     let short = !phone.is_empty() && phone.len() < 9;
+    ///     let error = if short { "This is too short" } else { "" };
+    ///     let field = TextField::new("Phone", phone).accept(|c| c.is_ascii_digit());
+    ///     ui.add(field.prefix("+66").max_length(9).error(error));
+    /// }
+    /// ```
+    pub fn accept(mut self, wanted: fn(char) -> bool) -> Self {
+        self.accept = Some(wanted);
+        self
+    }
+
+    /// Lets the user select and copy the text, but not change it.
+    pub fn read_only(mut self) -> Self {
+        self.read_only = true;
+        self
+    }
+
+    /// Tells what is wrong with the text, below the field. An empty one shows nothing.
+    pub fn error(mut self, error: impl Into<Text<'a>>) -> Self {
+        self.error = error.into();
+        self
+    }
+
+    /// Text before the one of the user, such as a currency.
+    pub fn prefix(mut self, prefix: impl Into<Text<'a>>) -> Self {
+        self.beside[0] = prefix.into();
+        self
+    }
+
+    /// Text at the end of the field, such as a unit.
+    pub fn suffix(mut self, suffix: impl Into<Text<'a>>) -> Self {
+        self.beside[1] = suffix.into();
+        self
+    }
+
+    /// What the field takes of a new text that replaces a part of the old one.
+    fn taken(&self, new: &str, replaced: Range<usize>) -> String {
+        let count = |s: &str| s.chars().count();
+        let left = |most: usize| {
+            most.saturating_sub(count(self.text) - count(&self.text[replaced.clone()]))
+        };
+        let wanted = |c: &char| self.accept.is_none_or(|f| f(*c));
+        new.chars().filter(wanted).take(self.most.map_or(usize::MAX, left)).collect()
+    }
+
     /// Byte in what is shown for a byte in the text.
     fn to_shown(&self, at: usize) -> usize {
         if self.password { self.text[..at].chars().count() * BULLET.len_utf8() } else { at }
@@ -196,7 +282,7 @@ impl<'a> TextField<'a> {
     /// Keys that edit or leave the field. Returns whether one was pressed.
     fn keys(&mut self, ui: &mut Ui, s: &mut State, wrap: Option<f32>) -> bool {
         let (m, time) = (ui.ctx.input.modifiers, ui.ctx.time());
-        let many = self.rows > 1;
+        let (many, edits) = (self.rows > 1, !self.read_only);
         // Steps of a word would tell where the words of a password are.
         let by_words = (m.ctrl || m.alt) && !self.password;
         let step = if by_words { Step::Word } else { Step::Letter };
@@ -226,9 +312,14 @@ impl<'a> TextField<'a> {
                     };
                     e.go(to, m.shift);
                 }
-                Key::Backspace => e.delete(self.text, false, step, time),
-                Key::Delete => e.delete(self.text, true, step, time),
-                Key::Enter if many => e.insert(self.text, "\n", time),
+                Key::Backspace if edits => e.delete(self.text, false, step, time),
+                Key::Delete if edits => e.delete(self.text, true, step, time),
+                Key::Enter if many && edits => {
+                    let new = self.taken("\n", chosen);
+                    if !new.is_empty() {
+                        s.editor.insert(self.text, &new, time);
+                    }
+                }
                 Key::Enter => {
                     if let Some(id) = ui.ctx.focus() {
                         let frame = ui.ctx.frame();
@@ -239,19 +330,21 @@ impl<'a> TextField<'a> {
                 Key::Escape => ui.ctx.set_focus(None),
                 Key::Char(c) if m.command => match c {
                     'a' => (e.anchor, e.caret) = (0, self.text.len()),
-                    'z' => _ = e.travel(self.text, m.shift),
-                    'y' if !cfg!(target_os = "macos") => _ = e.travel(self.text, true),
+                    'z' if edits => _ = e.travel(self.text, m.shift),
+                    'y' if edits && !cfg!(target_os = "macos") => _ = e.travel(self.text, true),
                     'c' | 'x' if !self.password && !chosen.is_empty() => {
                         let copy = &self.text[chosen.clone()];
                         ui.ctx.copy_text(copy);
                         s.copied = (copy.into(), e.marks_in(&chosen));
-                        if c == 'x' {
+                        if c == 'x' && edits {
                             e.insert(self.text, "", time);
                         }
                     }
-                    'b' if self.marks.is_some() => e.toggle_mark(self.text, Mark::BOLD),
-                    'i' if self.marks.is_some() => e.toggle_mark(self.text, Mark::ITALIC),
-                    'u' if self.marks.is_some() => e.toggle_mark(self.text, Mark::UNDERLINE),
+                    'b' if edits && self.marks.is_some() => e.toggle_mark(self.text, Mark::BOLD),
+                    'i' if edits && self.marks.is_some() => e.toggle_mark(self.text, Mark::ITALIC),
+                    'u' if edits && self.marks.is_some() => {
+                        e.toggle_mark(self.text, Mark::UNDERLINE)
+                    }
                     // Not for a text field, maybe a shortcut of the program.
                     _ => ui.ctx.input.apply(&Event::Key(key), time),
                 },
@@ -264,7 +357,7 @@ impl<'a> TextField<'a> {
 
     /// The button that clears the text. It lies on top of the field.
     fn clear_button(&mut self, ui: &mut Ui, s: &mut State, field: &mut Response) -> Option<Rect> {
-        if !self.search || self.text.is_empty() {
+        if !self.search || self.read_only || self.text.is_empty() {
             return None;
         }
         let id = field.id.with("clear");
@@ -305,16 +398,14 @@ impl<'a> TextField<'a> {
         if !composing && self.keys(ui, s, wrap) {
             s.active = time;
         }
-        let pasted = ui.ctx.input.paste.take().unwrap_or_default();
+        let pasted = take_pasted(ui, many).unwrap_or_default();
         let typed = std::mem::take(&mut ui.ctx.input.text);
         // The clipboard may have something else by now, and typing the same is no paste.
         let own = self.marks.is_some() && typed.is_empty() && !pasted.is_empty();
-        // A tab parts words and the columns of a table, so it must not just go.
-        let pasted = pasted.replace("\r\n", "\n").replace('\t', if many { "\t" } else { " " });
-        let allowed = |c: &char| !c.is_control() || (many && *c == '\n');
-        let pasted = pasted.chars().filter(|c| allowed(c) || *c == '\t');
-        let typed: String = typed.chars().filter(allowed).chain(pasted).collect();
-        if !typed.is_empty() {
+        let typed = typed.chars().filter(|c| !c.is_control() || (many && *c == '\n'));
+        let typed: String = typed.chain(pasted.chars()).collect();
+        let typed = self.taken(&typed, s.editor.selection());
+        if !typed.is_empty() && !self.read_only {
             if own && typed == s.copied.0 {
                 let at = s.editor.selection().start;
                 s.editor.type_plain();
@@ -380,19 +471,15 @@ impl<'a> TextField<'a> {
     fn draw_frame(&self, ui: &mut Ui, r: &Response, form: &Form, f: f32, clear: bool) -> Surface {
         let (area, corners, id) = (r.rect, form.corners, r.id);
         let hover = fade(ui.ctx, id.with("hover"), r.hovered);
-        let surface = if ui.surface.glass {
-            let fill = ui.surface.fill().fade(1.0 + 0.4 * hover);
-            ui.painter().fill(area, corners, fill);
-            ui.surface
+        let surface = field_surface(ui, id, area, corners, hover, self.rows == 1);
+        let ring = if self.error.is_empty() {
+            ui.ctx.theme.accent.alpha(0.55 * f)
         } else {
-            let mut m = ui.ctx.theme.regular;
-            m.blur = m.blur.max(4.0);
-            ui.glass(id, glass(area, corners, m), self.rows == 1)
+            ui.ctx.theme.danger.alpha(0.55 + 0.35 * f)
         };
-        let accent = ui.ctx.theme.accent;
         let mut painter = ui.painter();
-        if f > 0.01 {
-            painter.stroke(area.expand(2.0), outer(corners), 2.0, accent.alpha(0.55 * f));
+        if ring.a > 0.0055 {
+            painter.stroke(area.expand(2.0), outer(corners), 2.0, ring);
         }
         if let Some(icon) = self.icon {
             let center = vec2(area.min.x + 22.0, form.icon_y);
@@ -486,6 +573,9 @@ impl<'a> TextField<'a> {
             let hint = ui.layout_text(&self.hint, &style, Some(form.inner.width()));
             ui.painter().text(form.inner.min, &hint, surface.tertiary());
         }
+        for (at, words) in form.beside.iter().flatten() {
+            ui.painter().text(*at, words, surface.secondary());
+        }
         let accent = ui.ctx.theme.accent;
         let mut painter = ui.painter().clipped(form.inner.expand(2.0));
         if f > 0.01 && !c.chosen.is_empty() {
@@ -502,7 +592,9 @@ impl<'a> TextField<'a> {
     }
 
     fn role(&self) -> Role {
-        if self.password {
+        if self.number.is_some() {
+            Role::SpinButton
+        } else if self.password {
             Role::PasswordInput
         } else if self.rows > 1 {
             Role::MultilineTextInput
@@ -523,6 +615,8 @@ struct Form {
     /// Width at which the text wraps, in a field with more than one line.
     wrap: Option<f32>,
     icon_y: f32,
+    /// What stands before and after the text, each with its place.
+    beside: [Option<(Vec2, Arc<TextLayout>)>; 2],
 }
 
 /// What stands in a field, with ranges in the text that is shown.
@@ -533,8 +627,27 @@ struct Content {
     composed: Range<usize>,
 }
 
+/// Draws what a field lies on, which `hover` lights up.
+pub(crate) fn field_surface(
+    ui: &mut Ui,
+    id: Id,
+    area: Rect,
+    corners: Corners,
+    hover: f32,
+    reacts: bool,
+) -> Surface {
+    if ui.surface.glass {
+        let fill = ui.surface.fill().fade(1.0 + 0.4 * hover);
+        ui.painter().fill(area, corners, fill);
+        return ui.surface;
+    }
+    let mut m = ui.ctx.theme.regular;
+    m.blur = m.blur.max(4.0);
+    ui.glass(id, glass(area, corners, m), reacts)
+}
+
 /// Draws the blinking caret, and tells the input method where it is.
-fn draw_caret(ui: &mut Ui, caret: Rect, inner: Rect, since: f64, steady: bool) {
+pub(crate) fn draw_caret(ui: &mut Ui, caret: Rect, inner: Rect, since: f64, steady: bool) {
     let t = since.rem_euclid(BLINK.1);
     if steady || t < BLINK.0 {
         let bar = rect(caret.min.x, caret.min.y + 1.0, 2.0, caret.height() - 2.0);
@@ -546,20 +659,75 @@ fn draw_caret(ui: &mut Ui, caret: Rect, inner: Rect, since: f64, steady: bool) {
     ui.ctx.set_text_caret(rect(caret.min.x, caret.min.y, 1.0, caret.height()));
 }
 
+impl TextField<'_> {
+    /// Lays out what is wrong, for a field of this width.
+    fn lay_out_error(&self, ui: &mut Ui, width: f32) -> Option<Arc<TextLayout>> {
+        let style = ui.ctx.theme.caption();
+        let room = (width - 28.0).max(10.0);
+        (!self.error.is_empty()).then(|| ui.layout_text(&self.error, &style, Some(room)))
+    }
+
+    /// Height of a line of text.
+    fn row(ui: &Ui) -> f32 {
+        (1.28 * ui.ctx.theme.body_size).ceil()
+    }
+
+    /// Where everything is in the field, below `tools` of this height. `clears` tells that there is
+    /// a cross at the end.
+    fn form(&self, ui: &mut Ui, area: Rect, tools: f32, clears: bool) -> Form {
+        /// Space between the text and what stands beside it, and the most that this may take.
+        const BESIDE: (f32, f32) = (6.0, 0.35);
+        let (row, many, style) = (Self::row(ui), self.rows > 1, ui.ctx.theme.body());
+        let mut left = if self.icon.is_some() { 36.0 } else { 14.0 };
+        let mut right = self.end + if clears { 34.0 } else { 14.0 };
+        let [before, after] = [0, 1].map(|i| {
+            let (words, room) = (&self.beside[i], BESIDE.1 * area.width());
+            (!words.is_empty()).then(|| one_line(ui, words, &style, room))
+        });
+        let theme = &ui.ctx.theme;
+        let starts = left;
+        left += before.as_ref().map_or(0.0, |t| t.size.x + BESIDE.0);
+        let ends = right + after.as_ref().map_or(0.0, |t| t.size.x);
+        right = ends + if after.is_some() { BESIDE.0 } else { 0.0 };
+        let top = if many { 11.0 } else { ((area.height() - row) * 0.5).max(0.0) };
+        let inner = Rect::from_min_max(
+            area.min + vec2(left, top + tools),
+            vec2((area.max.x - right).max(area.min.x + left), area.max.y - top),
+        );
+        let corners = if many { Corners::Smooth(16.0) } else { Corners::Capsule };
+        let y = inner.min.y;
+        Form {
+            style,
+            corners: theme.corners(corners, area.size()),
+            inner,
+            wrap: many.then(|| inner.width().max(10.0)),
+            icon_y: if many { inner.min.y + row * 0.5 } else { area.center().y },
+            beside: [
+                before.map(|t| (vec2(area.min.x + starts, y), t)),
+                after.map(|t| (vec2(area.max.x - ends, y), t)),
+            ],
+        }
+    }
+}
+
 impl Widget for TextField<'_> {
     fn show(mut self, ui: &mut Ui) -> Response {
-        let id = ui.name(("field", &*self.hint));
+        let id = ui.name(("field", self.name.as_ref().unwrap_or(&self.hint)));
         let many = self.rows > 1;
-        let style = ui.ctx.theme.body();
-        let row = (1.28 * style.size).ceil();
-        let tools = if self.tools && many { TOOLS } else { 0.0 };
-        let height =
-            if many { row * self.rows as f32 + 22.0 + tools } else { ui.ctx.theme.control_height };
+        let tools = if self.tools && many && !self.read_only { TOOLS } else { 0.0 };
+        let height = if many {
+            Self::row(ui) * self.rows as f32 + 22.0 + tools
+        } else {
+            ui.ctx.theme.control_height
+        };
         let width = self.width.unwrap_or(ui.available_width().clamp(80.0, 420.0));
         let sense = ui.ctx.drag_sense();
-        let mut r = ui.allocate_response(id, vec2(width, height), sense);
+        let error = self.lay_out_error(ui, width);
+        let below = error.as_ref().map_or(0.0, |e| ERROR_GAP + e.size.y);
+        let whole = ui.allocate(vec2(width, height + below));
+        let area = Rect::from_min_size(whole.min, vec2(whole.width(), height));
+        let mut r = ui.interact(id, area, sense);
         ui.focusable(&r);
-        let area = r.rect;
         let before = self.text.clone();
         let mut s: State = ui.ctx.take(id).unwrap_or_default();
         s.editor.sync(self.text, self.marks.as_deref().map_or(&[], |m| m));
@@ -580,25 +748,10 @@ impl Widget for TextField<'_> {
         let clear = self.clear_button(ui, &mut s, &mut r).is_some();
         let tool = if tools > 0.0 { self.use_tools(ui, &mut s, &mut r) } else { None };
 
-        let left = if self.icon.is_some() { 36.0 } else { 14.0 };
-        let right = if clear && !self.text.is_empty() { 34.0 } else { 14.0 };
-        let top = if many { 11.0 } else { ((height - row) * 0.5).max(0.0) };
-        let inner = Rect::from_min_max(
-            area.min + vec2(left, top + tools),
-            vec2((area.max.x - right).max(area.min.x + left), area.max.y - top),
-        );
-        let form = Form {
-            style,
-            corners: ui
-                .ctx
-                .theme
-                .corners(if many { Corners::Smooth(16.0) } else { Corners::Capsule }, area.size()),
-            inner,
-            wrap: many.then(|| inner.width().max(10.0)),
-            icon_y: if many { inner.min.y + row * 0.5 } else { area.center().y },
-        };
+        let form = self.form(ui, area, tools, clear && !self.text.is_empty());
+        let inner = form.inner;
 
-        let composition = if r.focused && !self.password {
+        let composition = if r.focused && !self.password && !self.read_only {
             ui.ctx.input.composition.clone()
         } else {
             String::new()
@@ -608,7 +761,10 @@ impl Widget for TextField<'_> {
             self.take_input(ui, &mut s, form.wrap, composing);
         }
         let wanted = |q: &AccessRequest| matches!(q, AccessRequest::SetText(_));
-        if let Some(AccessRequest::SetText(new)) = ui.ctx.take_access(id, wanted) {
+        if let Some(AccessRequest::SetText(new)) = asked(ui, id, wanted)
+            && !self.read_only
+        {
+            let new = self.taken(&new, 0..self.text.len());
             self.replace_all(&mut s, &new, ui.ctx.time());
         }
         if !composing && tapped {
@@ -629,7 +785,7 @@ impl Widget for TextField<'_> {
             self.draw_tools(ui, &s.editor, &r, tool, surface);
         }
         self.draw_text(ui, &content, &form, surface, origin, f);
-        if focused {
+        if focused && !self.read_only {
             let since = ui.ctx.time() - s.active;
             draw_caret(ui, content.caret.translate(origin), inner, since, composing);
         }
@@ -640,8 +796,17 @@ impl Widget for TextField<'_> {
         }
         r.changed |= *self.text != before;
         ui.ctx.set(id, s);
+        if let Some(error) = error {
+            let at = vec2(area.min.x + 14.0, area.max.y + ERROR_GAP);
+            let ink = readable(ui, ui.ctx.theme.danger);
+            ui.painter().text(at, &error, ink);
+            let place = Rect::from_min_size(at, error.size);
+            ui.describe(|| AccessNode::new(id.with("error"), Role::Label, place, &*self.error));
+        }
         ui.describe(|| {
-            AccessNode::new(id, self.role(), area, self.hint.clone()).value(self.shown())
+            let name = self.name.as_ref().unwrap_or(&self.hint).clone();
+            let node = AccessNode::new(id, self.role(), area, name).value(self.shown());
+            AccessNode { number: self.number, ..node }
         });
         r
     }
@@ -653,6 +818,18 @@ fn outer(c: Corners) -> Corners {
         Corners::Smooth(r) => Corners::Smooth(r + 2.0),
         other => other,
     }
+}
+
+/// Takes what was pasted, as text of one or `many` lines.
+pub(crate) fn take_pasted(ui: &mut Ui, many: bool) -> Option<String> {
+    let mut pasted = ui.ctx.input.paste.take()?.replace("\r\n", "\n");
+    if !many {
+        // Tabs and ends of lines part words, so they must not just go.
+        let parts = pasted.split(['\t', '\n']).filter(|p| !p.is_empty());
+        pasted = parts.collect::<Vec<_>>().join(" ");
+    }
+    pasted.retain(|c| !c.is_control() || matches!(c, '\t' | '\n'));
+    Some(pasted)
 }
 
 /// Where a field notes the frame in which Enter was pressed.

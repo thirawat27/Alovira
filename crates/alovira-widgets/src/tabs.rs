@@ -3,12 +3,12 @@
 use alovira_core::access::{AccessNode, Role};
 use alovira_core::{
     Color, Corners, Cursor, Glass, Icon, Id, Insets, Mask, Material, Motion, Order, Outline,
-    Painter, Rect, Response, Sense, Spring, Surface, Ui, Vec2, vec2,
+    Painter, Rect, Response, Sense, Spring, Ui, Vec2, vec2,
 };
 
 use crate::choice::{Release, choose, let_go};
 use crate::thumb::{Flex, Goal, Thumb};
-use crate::util::{follow, glass, mix, semibold};
+use crate::util::{follow, glass, mix, on_glass, one_line, semibold};
 
 /// A floating bar of tabs. The selection lifts into a drop of clear glass while it is held or
 /// on its way.
@@ -20,12 +20,49 @@ pub struct TabBar<'a, S> {
     id: Id,
 }
 
-impl<'a, S: AsRef<str>> TabBar<'a, S> {
-    const PITCH: f32 = 77.0;
-    const PILL: Vec2 = vec2(86.0, 54.0);
-    const BLOB: Vec2 = vec2(112.0, 77.0);
-    const PADDING: f32 = 4.0;
+/// Measures of a bar.
+#[derive(Clone, Copy)]
+struct Tabs {
+    count: usize,
+    /// Distance from the middle of a tab to the next one.
+    pitch: f32,
+    pill: Vec2,
+}
 
+impl Tabs {
+    const PITCH: f32 = 77.0;
+    /// How much wider a pill is than the distance between two tabs.
+    const OVERLAP: f32 = 9.0;
+    const HEIGHT: f32 = 54.0;
+    const PADDING: f32 = 4.0;
+    /// How much larger the drop is than a pill.
+    const LIFT: Vec2 = vec2(26.0, 23.0);
+
+    /// Tabs that stand closer where there is less room.
+    fn new(count: usize, room: f32) -> Self {
+        let count = count.max(1);
+        let most = (room - Self::OVERLAP - 2.0 * Self::PADDING) / count as f32;
+        let pitch = Self::PITCH.min(most.max(30.0));
+        Self { count, pitch, pill: vec2(pitch + Self::OVERLAP, Self::HEIGHT) }
+    }
+
+    fn size(&self) -> Vec2 {
+        let width = self.pitch * (self.count - 1) as f32 + self.pill.x;
+        vec2(width, self.pill.y) + Vec2::splat(2.0 * Self::PADDING)
+    }
+
+    /// Center of a tab, from the left end of the bar.
+    fn home(&self, i: usize) -> f32 {
+        Self::PADDING + self.pill.x * 0.5 + self.pitch * i as f32
+    }
+
+    /// The tab that is closest.
+    fn nearest(&self, x: f32) -> usize {
+        ((x - self.home(0)) / self.pitch).round().clamp(0.0, (self.count - 1) as f32) as usize
+    }
+}
+
+impl<'a, S: AsRef<str>> TabBar<'a, S> {
     /// A bar with these tabs, of which the one at `selected` is open.
     pub fn new(selected: &'a mut usize, tabs: &'a [(Icon, S)]) -> Self {
         Self { selected, tabs, center: None, id: Id::new("tab bar") }
@@ -45,47 +82,34 @@ impl<'a, S: AsRef<str>> TabBar<'a, S> {
 
     /// Shows the bar above the content. The response tells whether another tab was chosen.
     pub fn show(self, ui: &mut Ui) -> Response {
-        let n = self.tabs.len().max(1);
-        let size = vec2(
-            Self::PITCH * (n - 1) as f32 + Self::PILL.x + 2.0 * Self::PADDING,
-            Self::PILL.y + 2.0 * Self::PADDING,
-        );
+        const MARGIN: f32 = 8.0;
         let area = ui.area();
+        let room = if self.center.is_some() { ui.ctx.screen().width() } else { area.width() };
+        let tabs = Tabs::new(self.tabs.len(), room - 2.0 * MARGIN);
+        let size = tabs.size();
         let below = vec2(area.center().x, area.max.y - 30.0 - size.y * 0.5);
         let center = self.center.unwrap_or(below);
         let bar = Rect::from_center_size(center, size).snap(ui.ctx.pixels_per_point());
-        let surface = Surface::glass(if ui.ctx.theme.dark { 1.0 } else { 0.0 });
-        ui.layer(Order::Bar, self.id, bar, surface, |ui| self.draw(ui, bar, n)).inner
+        let surface = on_glass(&ui.ctx.theme);
+        ui.layer(Order::Bar, self.id, bar, surface, |ui| self.draw(ui, bar, tabs)).inner
     }
 
-    /// Center of a tab, from the left end of the bar.
-    fn home(i: usize) -> f32 {
-        Self::PADDING + Self::PILL.x * 0.5 + Self::PITCH * i as f32
-    }
-
-    /// The tab that is closest, of `n`.
-    fn nearest(x: f32, n: usize) -> usize {
-        ((x - Self::home(0)) / Self::PITCH).round().clamp(0.0, (n - 1) as f32) as usize
-    }
-
-    fn draw(self, ui: &mut Ui, bar: Rect, n: usize) -> Response {
+    fn draw(self, ui: &mut Ui, bar: Rect, tabs: Tabs) -> Response {
         let id = self.id;
         let mut r = ui.interact(id, bar, Sense::Drag);
         ui.focusable(&r);
         if r.hovered {
             ui.ctx.set_cursor(Cursor::Hand);
         }
-        let before = (*self.selected).min(n - 1);
-        let mut t = Thumb::load(ui.ctx, id, Self::home(before));
-        let dragged = t.drag(&r, bar.min.x, (Self::home(0), Self::home(n - 1)), 10.0);
+        let before = (*self.selected).min(tabs.count - 1);
+        let mut t = Thumb::load(ui.ctx, id, tabs.home(before));
+        let dragged = t.drag(&r, bar.min.x, (tabs.home(0), tabs.home(tabs.count - 1)), 10.0);
         let now = match let_go(ui, &r) {
-            Some(Release::Drag) => Self::nearest(t.position(), n),
-            Some(Release::Tap) => {
-                Self::nearest(r.pointer.map_or(t.position(), |p| p.x - bar.min.x), n)
-            }
+            Some(Release::Drag) => tabs.nearest(t.position()),
+            Some(Release::Tap) => tabs.nearest(r.pointer.map_or(t.position(), |p| p.x - bar.min.x)),
             None => before,
         };
-        let now = choose(ui, &mut r, (before, now), n, &mut t);
+        let now = choose(ui, &mut r, (before, now), tabs.count, &mut t);
         *self.selected = now;
         let follow = if dragged.is_some() && !r.pressed {
             Motion::new(0.12, 0.94)
@@ -93,22 +117,22 @@ impl<'a, S: AsRef<str>> TabBar<'a, S> {
             Motion::new(0.30, 0.90)
         };
         let goal = Goal {
-            target: dragged.unwrap_or(Self::home(now)),
+            target: dragged.unwrap_or(tabs.home(now)),
             follow,
             raised: r.held,
-            rest: Self::PILL,
-            lifted: Self::BLOB,
+            rest: tabs.pill,
+            lifted: tabs.pill + Tabs::LIFT,
             flex: Flex::BLOB.liquid(ui.ctx.theme.blob.liquidity),
         };
         t.step(&goal, &ui.ctx.theme, ui.ctx.dt());
 
         let body = draw_bar(ui, &r, bar);
-        self.draw_tabs(ui, &t, bar, &body);
+        self.draw_tabs(ui, &t, (bar, tabs), &body);
         ui.focus_ring(id, body.rect, Corners::Capsule);
         t.save(ui.ctx, id);
         for (i, (_, label)) in self.tabs.iter().enumerate() {
-            let center = vec2(bar.min.x + Self::home(i), bar.center().y);
-            let cell = Rect::from_center_size(center, Self::PILL);
+            let center = vec2(bar.min.x + tabs.home(i), bar.center().y);
+            let cell = Rect::from_center_size(center, tabs.pill);
             let node = || AccessNode::new(id.with(i), Role::Tab, cell, label.as_ref());
             ui.describe(|| node().selected(i == now));
         }
@@ -116,7 +140,7 @@ impl<'a, S: AsRef<str>> TabBar<'a, S> {
     }
 
     /// Draws the tabs with the drop of glass over the chosen one.
-    fn draw_tabs(&self, ui: &mut Ui, t: &Thumb, bar: Rect, body: &Body) {
+    fn draw_tabs(&self, ui: &mut Ui, t: &Thumb, (bar, tabs): (Rect, Tabs), body: &Body) {
         let (dark, ink) = (ui.surface.darkness, ui.surface.text());
         let lift = t.lift().clamp(0.0, 1.0);
         let center = bar.center();
@@ -147,12 +171,12 @@ impl<'a, S: AsRef<str>> TabBar<'a, S> {
         painter.fill_outline(blob, shade);
         painter.fill_outline(blob, milk);
 
-        let style = semibold(10.5);
+        let (style, room) = (semibold(10.5), tabs.pitch - 4.0);
         let labels: Vec<_> =
-            self.tabs.iter().map(|(_, l)| ui.layout_text(l.as_ref(), &style, None)).collect();
+            self.tabs.iter().map(|(_, l)| one_line(ui, l.as_ref(), &style, room)).collect();
         let items = |mut painter: Painter, color: Color, k: f32| {
             for (i, ((icon, _), label)) in self.tabs.iter().zip(&labels).enumerate() {
-                let c = vec2(x_of(Self::home(i)), center.y);
+                let c = vec2(x_of(tabs.home(i)), center.y);
                 painter.icon(c - vec2(0.0, 7.5 * k), 23.0 * k, *icon, color);
                 let row = Rect::from_center_size(c + vec2(0.0, 14.5 * k), Vec2::ZERO);
                 painter.text_centered(row, label, color, k);

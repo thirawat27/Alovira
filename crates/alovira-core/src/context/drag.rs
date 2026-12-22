@@ -1,0 +1,56 @@
+//! Things that are dragged from one widget to another.
+
+use std::any::Any;
+
+use super::Context;
+use crate::geometry::Rect;
+use crate::id::Id;
+
+pub(super) struct Dragged {
+    pub(super) payload: Box<dyn Any>,
+    pub(super) source: Id,
+}
+
+impl Context {
+    /// Starts dragging a value.
+    pub fn start_drag<T: 'static>(&mut self, source: Id, payload: T) {
+        self.drag = Some(Dragged { payload: Box::new(payload), source });
+        self.request_repaint();
+    }
+
+    /// Stops dragging without a drop.
+    pub fn cancel_drag(&mut self) {
+        self.drag = None;
+        self.active = None;
+        self.request_repaint();
+    }
+
+    /// The widget a running drag started from.
+    pub fn drag_source(&self) -> Option<Id> {
+        self.drag.as_ref().map(|d| d.source)
+    }
+
+    /// The dragged value, when it has this type.
+    pub fn dragged<T: 'static>(&self) -> Option<&T> {
+        self.drag.as_ref()?.payload.downcast_ref()
+    }
+
+    /// Whether a value of this type is dragged over an area.
+    pub fn is_dragged_over<T: 'static>(&self, area: Rect) -> bool {
+        self.dragged::<T>().is_some() && self.input.pointer.is_some_and(|p| area.contains(p))
+    }
+
+    /// Takes a value of this type that was let go over an area in this frame.
+    pub fn take_drop<T: 'static>(&mut self, area: Rect) -> Option<T> {
+        if !self.input.released
+            || self.input.canceled
+            || self.dropped
+            || !self.is_dragged_over::<T>(area)
+        {
+            return None;
+        }
+        self.dropped = true;
+        let payload = self.drag.take()?.payload;
+        payload.downcast::<T>().ok().map(|b| *b)
+    }
+}

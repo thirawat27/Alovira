@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
   <title>Game controller, off</title>
-  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" stroke-width="5.2" d="M4 4L20 20"/></mask>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" stroke-width="4.5" d="M4 4L20 20"/></mask>
   <g mask="url(#a)">
     <path d="M7.5 7H16.5Q20.5 7 21.3 12.5T19 18.5Q17 19 15.5 15.5H8.5Q7 19 5 18.5T2.7 12.5Q3.5 7 7.5 7ZM8 9.7V12.7M6.5 11.2H9.5M15 10H15.1M17.3 12.3H17.4"/>
   </g>

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Faucet, filled</title>
+  <path fill="currentColor" stroke="none" d="M3.5 9.5H13Q18.7 9.5 18.7 15H14.3Q14.3 13.8 13 13.8H3.5Z"/>
+  <path d="M3.5 9.5H13Q18.7 9.5 18.7 15H14.3Q14.3 13.8 13 13.8H3.5Z"/>
+  <path d="M9 9.5V5M5.7 4.2H12.3M16.5 18.3V20.3"/>
+</svg>

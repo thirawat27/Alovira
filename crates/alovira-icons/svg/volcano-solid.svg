@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Volcano, filled</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" stroke-width="1.8" d="M7.9 12.2L10.2 14.5L12 12.7L13.8 14.5L16.1 12.2"/></mask>
+  <g mask="url(#a)">
+    <path fill="currentColor" stroke="none" d="M9.5 9.5H14.5L20.8 18.9Q21.4 20.5 19.8 20.5H4.2Q2.6 20.5 3.2 18.9Z"/>
+    <path d="M9.5 9.5H14.5L20.8 18.9Q21.4 20.5 19.8 20.5H4.2Q2.6 20.5 3.2 18.9Z"/>
+  </g>
+  <path d="M12 6.3V3.3M8.3 6.6L7 4.4M15.7 6.6L17 4.4"/>
+</svg>

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Submarine, filled</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" stroke-width="1.8" d="M7.6 14.7H7.7M12 14.7H12.1M16.3 14.7H16.4"/></mask>
+  <g mask="url(#a)">
+    <path fill="currentColor" stroke="none" d="M7.2 10.5H16.8Q21 10.5 21 14.7V14.8Q21 19 16.8 19H7.2Q3 19 3 14.8V14.7Q3 10.5 7.2 10.5Z"/>
+    <path d="M7.2 10.5H16.8Q21 10.5 21 14.7V14.8Q21 19 16.8 19H7.2Q3 19 3 14.8V14.7Q3 10.5 7.2 10.5Z"/>
+  </g>
+  <path d="M9.5 10.5V7H14V10.5M12 7V3.7H14.7"/>
+</svg>

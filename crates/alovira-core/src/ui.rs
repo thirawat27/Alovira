@@ -71,6 +71,8 @@ pub struct Ui<'a> {
     cursor: Vec2,
     used: Vec2,
     direction: Direction,
+    /// The row goes on past the end of the area, because it can be scrolled sideways.
+    endless: bool,
     row_height: f32,
     first: bool,
     limits: Limits,
@@ -107,6 +109,7 @@ impl<'a> Ui<'a> {
             cursor: area.min,
             used: area.min,
             direction: Direction::Down,
+            endless: false,
             row_height: 0.0,
             first: true,
             limits,
@@ -175,8 +178,11 @@ impl<'a> Ui<'a> {
         self.cursor
     }
 
-    /// Width that is left.
+    /// Width that is left. In an [`Ui::endless_row`] every widget has the whole width.
     pub fn available_width(&self) -> f32 {
+        if self.endless {
+            return self.area.width();
+        }
         (self.area.max.x - self.cursor.x).max(0.0)
     }
 
@@ -187,7 +193,11 @@ impl<'a> Ui<'a> {
 
     /// Space that is left, as a rectangle.
     pub fn available(&self) -> Rect {
-        Rect::from_min_max(self.cursor, self.area.max.max(self.cursor))
+        let mut end = self.area.max.max(self.cursor);
+        if self.endless {
+            end.x = self.cursor.x + self.area.width();
+        }
+        Rect::from_min_max(self.cursor, end)
     }
 
     /// Whether widgets go side by side.
@@ -272,8 +282,9 @@ impl<'a> Ui<'a> {
         row_height: f32,
         f: impl FnOnce(&mut Ui) -> R,
     ) -> (R, Vec2) {
+        let endless = self.endless && direction == Direction::Right;
         let placed = self.at(id, area, |ui| {
-            ui.direction = direction;
+            (ui.direction, ui.endless) = (direction, endless);
             ui.row_height = row_height;
             f(ui)
         });
@@ -325,6 +336,15 @@ impl<'a> Ui<'a> {
     pub fn row<R>(&mut self, f: impl FnOnce(&mut Ui) -> R) -> Placed<R> {
         let align = if self.is_horizontal() { Align::Start } else { self.align };
         self.row_aligned(align, f)
+    }
+
+    /// Like [`Ui::row`], for something that scrolls sideways. The row goes on past the edge of the
+    /// region, so each widget may be as wide as the region, wherever it starts.
+    pub fn endless_row<R>(&mut self, f: impl FnOnce(&mut Ui) -> R) -> Placed<R> {
+        self.row(|ui| {
+            ui.endless = true;
+            f(ui)
+        })
     }
 
     /// Places widgets side by side in the middle.
@@ -753,6 +773,35 @@ mod tests {
                 assert_eq!(got[1], rect(left + 160.0, 0.0, 40.0, 20.0), "{align:?}");
             }
         }
+    }
+
+    #[test]
+    fn everything_in_an_endless_row_has_the_room_of_the_region() {
+        let mut b = Bench::new();
+        let mut got = Vec::new();
+        for _ in 0..3 {
+            b.run(&[], |ui| {
+                got.clear();
+                ui.endless_row(|ui| {
+                    for i in 0..3 {
+                        got.push(ui.available_width());
+                        boxed(ui, "a", 300.0, 20.0);
+                        ui.keyed(i, |ui| {
+                            boxed(ui, "b", 300.0, 20.0);
+                            got.push(ui.available_width());
+                        });
+                        ui.row(|ui| {
+                            boxed(ui, "c", 300.0, 20.0);
+                            got.push(ui.available().width());
+                        });
+                    }
+                    // A column in it has an end of its own.
+                    ui.column(120.0, |ui| got.push(ui.available_width()));
+                });
+            });
+        }
+        assert_eq!(got.pop(), Some(120.0));
+        assert_eq!(got, [400.0; 9]);
     }
 
     #[test]

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Flashlight, filled</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" stroke-width="1.8" d="M12.49 6.27L17.73 11.51M10.73 13.27L9.88 14.12"/></mask>
+  <g mask="url(#a)">
+    <path fill="currentColor" stroke="none" d="M15.04 3.73L20.27 8.96L17.44 11.79L14.12 12.71L8.11 18.72Q7.4 19.42 6.7 18.72L5.28 17.3Q4.58 16.6 5.28 15.89L11.29 9.88L12.21 6.56Z"/>
+    <path d="M15.04 3.73L20.27 8.96L17.44 11.79L14.12 12.71L8.11 18.72Q7.4 19.42 6.7 18.72L5.28 17.3Q4.58 16.6 5.28 15.89L11.29 9.88L12.21 6.56Z"/>
+  </g>
+</svg>

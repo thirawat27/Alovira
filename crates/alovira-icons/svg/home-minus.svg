@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
   <title>Home, remove</title>
-  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path fill="#000" stroke="none" d="M12.4 18A5.6 5.6 0 1 0 23.6 18A5.6 5.6 0 1 0 12.4 18Z"/></mask>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path fill="#000" stroke="none" d="M12.7 18A5.3 5.3 0 1 0 23.3 18A5.3 5.3 0 1 0 12.7 18Z"/></mask>
   <g mask="url(#a)">
-    <path fill="currentColor" stroke="none" d="M11 3.4Q12 2.6 13 3.4L20.6 9.8Q21.4 10.5 21.4 11.5V19Q21.4 21 19.4 21H15.4V15.6Q15.4 14.4 14.2 14.4H9.8Q8.6 14.4 8.6 15.6V21H4.6Q2.6 21 2.6 19V11.5Q2.6 10.5 3.4 9.8Z"/>
+    <path fill="currentColor" stroke="none" d="M9.56 2.84Q10.4 2.16 11.24 2.84L17.62 8.21Q18.29 8.8 18.29 9.64L18.29 15.94Q18.29 17.62 16.61 17.62L13.25 17.62L13.25 13.08Q13.25 12.08 12.24 12.08L8.55 12.08Q7.54 12.08 7.54 13.08L7.54 17.62L4.18 17.62Q2.5 17.62 2.5 15.94L2.5 9.64Q2.5 8.8 3.17 8.21Z"/>
   </g>
   <path d="M14.9 18H21.1"/>
 </svg>

@@ -349,7 +349,7 @@ impl Scroll {
         let inside = |ui: &mut Ui| {
             ui.at(id, area, |ui| {
                 if self.axes == Axes::Horizontal {
-                    ui.row(|ui| content(ui, view, offset)).inner
+                    ui.endless_row(|ui| content(ui, view, offset)).inner
                 } else {
                     content(ui, view, offset)
                 }
@@ -362,6 +362,7 @@ impl Scroll {
         });
         ui.ctx.set(around_key(), around);
 
+        let (content, shift) = placed.inner;
         let mut content_size = placed.rect.size();
         if scrolls[1] {
             content_size.y += self.insets.top + self.insets.bottom;
@@ -372,33 +373,24 @@ impl Scroll {
             ui.ctx.request_repaint();
         }
         let most = s.most(view);
-        let shift = placed.inner.1;
         if shift != 0.0 {
             s.shift(shift);
             before = (before.0 + vec2(0.0, shift), before.1 + vec2(0.0, shift));
             ui.ctx.request_relayout();
         }
-        if at_end && s.end != Some(most.y) {
-            let rests = s.end.is_none_or(|end| s.steady && (s.shown.y.value - end).abs() < 0.5);
-            s.target.y = most.y;
-            if rests {
-                s.shown.y = Spring::new(most.y);
-                ui.ctx.request_relayout();
-            }
-            ui.ctx.request_repaint();
-        }
-        s.end = Some(most.y);
-
-        if std::mem::take(&mut s.to_end) {
-            s.target =
-                vec2(if scrolls[0] { most.x } else { 0.0 }, if scrolls[1] { most.y } else { 0.0 });
-            ui.ctx.request_repaint();
-        }
+        s.stay_at_end(ui, at_end, scrolls, most);
         // A widget in this area got the focus from the keyboard.
         if revealed.is_none()
             && let Some(r) = ui.ctx.reveal()
         {
             self.reveal(ui, &mut s, r, view, offset + vec2(0.0, shift));
+        }
+        if let Some(Sought(place)) = ui.ctx.take(sought_key()) {
+            self.reveal(ui, &mut s, place, view, offset);
+            if s.shown.value() != s.target {
+                s.shown = SpringVec2::new(s.target);
+                ui.ctx.request_relayout();
+            }
         }
 
         if (s.target, s.shown.value()) != before {
@@ -412,7 +404,7 @@ impl Scroll {
             }
         }
         ui.ctx.set(id, s);
-        placed.inner.0
+        content
     }
 
     /// Where the content is laid out while it is scrolled by `offset`.
@@ -545,6 +537,52 @@ impl Scroll {
     }
 }
 
+/// Shows content in a panel, and lets it scroll where the panel is not high enough for it. `area`
+/// is where the content begins, and all it may use while it can be seen as a whole. `bottom` is the
+/// space below it. Returns the result, and how high the panel has to be to show everything.
+pub(crate) fn fitted<R>(
+    ui: &mut Ui,
+    id: Id,
+    panel: Rect,
+    (area, bottom): (Rect, f32),
+    content: impl FnOnce(&mut Ui) -> R,
+) -> (R, f32) {
+    const FADE: f32 = 16.0;
+    // A panel on whole pixels may be a little smaller than what it was made for.
+    const ROUNDED: f32 = 1.5;
+    let top = area.min.y - panel.min.y;
+    let scroll = Scroll::vertical().insets(top, bottom).content_width(area.width());
+    let scroll = scroll.fade(FADE, FADE);
+    // Widgets keep their state when it starts to scroll, because the region is the same.
+    let region = id.with(scroll.id);
+    let fits = |height: f32| height <= panel.height() + ROUNDED;
+    if !fits(ui.ctx.get::<State>(region).content.y) {
+        let result = ui.at(id, panel, |ui| scroll.show(ui, content)).inner;
+        return (result, ui.ctx.get::<State>(region).content.y);
+    }
+    let placed = ui.at(region, area, content);
+    let height = top + placed.rect.height() + bottom;
+    ui.ctx.set(region, State { content: vec2(area.width(), height), ..State::default() });
+    if !fits(height) {
+        ui.ctx.request_relayout();
+    }
+    // Nothing has to move to show it.
+    ui.ctx.take::<Sought>(sought_key());
+    (placed.inner, height)
+}
+
+/// Lets the area around show a place from the start, such as what is chosen in a long menu.
+pub(crate) fn start_at(ui: &mut Ui, place: Rect) {
+    ui.ctx.set(sought_key(), Sought(place));
+}
+
+#[derive(Clone, Copy)]
+struct Sought(Rect);
+
+fn sought_key() -> Id {
+    Id::new("place that a scroll area starts at")
+}
+
 /// The way a scroll bar can go, along one axis.
 #[derive(Clone, Copy)]
 struct Track {
@@ -571,6 +609,26 @@ impl State {
         self.target.y += by;
         self.shown.y.value += by;
         self.end = self.end.map(|end| end + by);
+    }
+
+    /// Goes to the end when somebody asked for that, and when it was `at_end` before that moved.
+    fn stay_at_end(&mut self, ui: &mut Ui, at_end: bool, scrolls: [bool; 2], most: Vec2) {
+        if at_end && self.end != Some(most.y) {
+            let near = |end: f32| (self.shown.y.value - end).abs() < 0.5;
+            let rests = self.end.is_none_or(|end| self.steady && near(end));
+            self.target.y = most.y;
+            if rests {
+                self.shown.y = Spring::new(most.y);
+                ui.ctx.request_relayout();
+            }
+            ui.ctx.request_repaint();
+        }
+        self.end = Some(most.y);
+        if std::mem::take(&mut self.to_end) {
+            let end = |axis: usize| if scrolls[axis] { part(most, axis) } else { 0.0 };
+            self.target = vec2(end(0), end(1));
+            ui.ctx.request_repaint();
+        }
     }
 
     /// The farthest it can be scrolled.

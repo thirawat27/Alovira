@@ -26,9 +26,20 @@ fn notify(id: Option<String>, title: String, body: String) {
         if let Some(id) = &id {
             new.appname(id);
         }
+        #[cfg(all(unix, not(target_os = "macos")))]
+        if notify_rust::get_capabilities().is_ok_and(|c| c.iter().any(|c| c == "body-markup")) {
+            new.body(&without_marks(&body));
+        }
         // Where the user turned messages off there is nobody to tell.
         _ = new.show();
     });
+}
+
+/// Text for systems that read some marks of HTML in a message. A message has none, and would lose
+/// what looks like one, or show a link that came from elsewhere.
+#[cfg(any(test, all(feature = "notifications", unix, not(target_os = "macos"))))]
+fn without_marks(text: &str) -> String {
+    text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
 }
 
 impl Shown {
@@ -164,5 +175,18 @@ impl Shown {
                 self.run_unseen(c);
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::without_marks;
+
+    #[test]
+    fn a_message_says_what_was_written() {
+        assert_eq!(without_marks("Done"), "Done");
+        assert_eq!(without_marks("a < b && c > d"), "a &lt; b &amp;&amp; c &gt; d");
+        let link = without_marks("<a href='http://elsewhere'>Open</a>");
+        assert!(!link.contains(['<', '>']), "{link}");
     }
 }

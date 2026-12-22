@@ -140,17 +140,8 @@ impl Ui<'_> {
         mut show: impl FnMut(&mut Ui, T),
     ) -> Rect {
         let id = self.name(("list", Id::new(name)));
-        let mut used = IdMap::<Id, u32>::default();
-        let (keys, items): (Vec<Id>, Vec<T>) = items
-            .into_iter()
-            .map(|item| {
-                let key = id.with(key(&item));
-                let n = used.entry(key).or_insert(0);
-                *n += 1;
-                // Two with the same key are told apart by their order.
-                (if *n == 1 { key } else { key.with(*n) }, item)
-            })
-            .unzip();
+        let items: Vec<T> = items.into_iter().collect();
+        let keys = unique(items.iter().map(|item| id.with(key(item))));
         let (frame, dt) = (self.ctx.frame(), self.ctx.dt());
         // A list that was not there has nothing that could move.
         let old = self.ctx.take::<State>(id).filter(|s| s.frame + 1 >= frame);
@@ -160,10 +151,6 @@ impl Ui<'_> {
         let mut rows = merge(old, &keys);
         // Rows that move because others grow or shrink do so smoothly already. Only a change of
         // the order lets them jump.
-        let kept = |a: &[Id], b: &[Id]| -> Vec<Id> {
-            let b: IdMap<Id, ()> = b.iter().map(|k| (*k, ())).collect();
-            a.iter().filter(|k| b.contains_key(k)).copied().collect()
-        };
         let reordered = kept(&before, &keys) != kept(&keys, &before);
 
         let (grow, glide) = (self.ctx.motion(GROW), self.ctx.motion(MOVE));
@@ -255,6 +242,23 @@ impl Ui<'_> {
         self.list(("reveal", Id::new(name)), open.then_some(()), |()| 0, show);
         result
     }
+}
+
+/// Tells keys that are there more than once apart by their order.
+fn unique(keys: impl Iterator<Item = Id>) -> Vec<Id> {
+    let mut used = IdMap::<Id, u32>::default();
+    let tell_apart = |key: Id| {
+        let n = used.entry(key).or_insert(0);
+        *n += 1;
+        if *n == 1 { key } else { key.with(*n) }
+    };
+    keys.map(tell_apart).collect()
+}
+
+/// The keys in one list that are in another one as well.
+fn kept(keys: &[Id], other: &[Id]) -> Vec<Id> {
+    let other: IdMap<Id, ()> = other.iter().map(|k| (*k, ())).collect();
+    keys.iter().filter(|k| other.contains_key(k)).copied().collect()
 }
 
 #[cfg(test)]

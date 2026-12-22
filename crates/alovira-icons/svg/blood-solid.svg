@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Blood, filled</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" stroke-width="1.8" d="M12 11.3V16.7M9.3 14H14.7"/></mask>
+  <g mask="url(#a)">
+    <path fill="currentColor" stroke="none" d="M10.54 4.47C8.48 7.19 5.7 11.39 5.7 14.43C5.7 17.91 8.52 20.73 12 20.73C15.48 20.73 18.3 17.91 18.3 14.43C18.3 11.39 15.52 7.19 13.46 4.47Q12 2.64 10.54 4.47Z"/>
+    <path d="M10.54 4.47C8.48 7.19 5.7 11.39 5.7 14.43C5.7 17.91 8.52 20.73 12 20.73C15.48 20.73 18.3 17.91 18.3 14.43C18.3 11.39 15.52 7.19 13.46 4.47Q12 2.64 10.54 4.47Z"/>
+  </g>
+</svg>

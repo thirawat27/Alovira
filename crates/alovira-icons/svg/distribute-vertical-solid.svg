@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Same space down, filled</title>
+  <path fill="currentColor" stroke="none" d="M7.5 9.7H16.5Q17.5 9.7 17.5 10.7V13.3Q17.5 14.3 16.5 14.3H7.5Q6.5 14.3 6.5 13.3V10.7Q6.5 9.7 7.5 9.7Z"/>
+  <path d="M7.5 9.7H16.5Q17.5 9.7 17.5 10.7V13.3Q17.5 14.3 16.5 14.3H7.5Q6.5 14.3 6.5 13.3V10.7Q6.5 9.7 7.5 9.7Z"/>
+  <path d="M3.7 4H20.3M3.7 20H20.3"/>
+</svg>

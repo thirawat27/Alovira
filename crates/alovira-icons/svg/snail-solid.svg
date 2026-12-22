@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Snail, filled</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" stroke-width="1.8" d="M16.6 10.6A2.9 2.9 0 1 1 13.7 7.7"/></mask>
+  <g mask="url(#a)">
+    <path fill="currentColor" stroke="none" d="M7.8 10.6A5.9 5.9 0 1 0 19.6 10.6A5.9 5.9 0 1 0 7.8 10.6Z"/>
+    <path d="M7.8 10.6A5.9 5.9 0 1 0 19.6 10.6A5.9 5.9 0 1 0 7.8 10.6Z"/>
+  </g>
+  <path d="M21 19.7H8Q4.6 19.7 4.6 16.3V11.3M4.6 11.3L3 8.3M4.6 11.3L6 8.5"/>
+</svg>

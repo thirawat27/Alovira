@@ -4,10 +4,10 @@ use std::hash::Hash;
 use std::ops::RangeInclusive;
 
 use alovira_core::access::{AccessNode, Role};
-use alovira_core::input::Key;
 use alovira_core::{Corners, Cursor, Id, Motion, Rect, Response, Sense, Ui, Vec2, rect};
 
-use crate::util::{fade, mix};
+use crate::numbers::Asked;
+use crate::util::{fade, line_steps, mix};
 
 /// One of the two parts of a [`Split`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -104,7 +104,8 @@ impl<'a> Split<'a> {
         let (low, high) = (*self.range.start(), *self.range.end());
         // A small window wins over the range.
         let high = high.min(total - Self::REST).max(low).max(0.0).min(total.max(0.0));
-        let low = low.clamp(0.0, high);
+        // Not `clamp`, which leaves what is no number.
+        let low = low.max(0.0).min(high);
         let own = if self.size.is_finite() { *self.size } else { low };
         let before = own.clamp(low, high);
         let was_open = self.open.as_ref().is_none_or(|o| **o);
@@ -128,7 +129,9 @@ impl<'a> Split<'a> {
             } else {
                 dragged.unwrap_or(before)
             };
-            let wanted = frame.use_keys(ui, &r, wanted).clamp(low, high);
+            let wanted = frame.use_keys(ui, &r, wanted);
+            let wanted = Asked::take(ui, line_id).apply(wanted.into(), KEY_STEP.into());
+            let wanted = (wanted as f32).clamp(low, high);
             if is_open && (wanted - before).abs() > 0.01 {
                 shown = wanted;
                 *self.size = wanted;
@@ -167,7 +170,7 @@ impl<'a> Split<'a> {
 const REACH: f32 = 5.0;
 
 /// How far an arrow key moves the line.
-const KEY_STEP: f32 = 16.0;
+pub(crate) const KEY_STEP: f32 = 16.0;
 
 /// The space of both panes, and how they share it.
 struct Frame {
@@ -224,17 +227,11 @@ impl Frame {
     }
 
     /// Moves the line with the arrow keys.
-    fn use_keys(&self, ui: &mut Ui, r: &Response, mut size: f32) -> f32 {
+    fn use_keys(&self, ui: &mut Ui, r: &Response, size: f32) -> f32 {
         if !r.focused {
             return size;
         }
-        let (back, on) = if self.stacked { (Key::Up, Key::Down) } else { (Key::Left, Key::Right) };
-        for (key, by) in [(back, -KEY_STEP), (on, KEY_STEP)] {
-            while ui.ctx.input.take_key(key) {
-                size = self.turn(self.turn(size) + by);
-            }
-        }
-        size
+        self.turn(self.turn(size) + line_steps(ui, self.stacked) * KEY_STEP)
     }
 }
 

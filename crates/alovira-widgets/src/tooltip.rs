@@ -8,6 +8,10 @@ use crate::util::{glass, keep_inside, medium, smoothstep};
 
 const WAIT: f64 = 0.45;
 const FADE: f64 = 0.16;
+/// Longer texts take more lines.
+const WIDEST: f32 = 320.0;
+/// Distance from the edge of the window.
+const MARGIN: f32 = 6.0;
 
 #[derive(Clone, Copy)]
 struct Rest {
@@ -42,20 +46,25 @@ pub(crate) fn tooltip(ui: &mut Ui, r: &Response, text: &str) {
     }
     let t = smoothstep(0.0, 1.0, (t / FADE) as f32);
 
-    let layout = ui.layout_text(text, &medium(12.0), None);
-    let size = layout.size + vec2(22.0, 13.0);
+    let screen = ui.ctx.screen().shrink(MARGIN);
+    let padding = vec2(22.0, 13.0);
+    let widest = WIDEST.min(screen.width() - padding.x).max(10.0);
+    let layout = ui.layout_text(text, &medium(12.0), Some(widest));
+    let size = layout.size + padding;
     let center = r.rect.center();
     let mut y = r.rect.min.y - 8.0 - size.y * 0.5;
-    if y - size.y * 0.5 < 6.0 {
+    if y - size.y * 0.5 < MARGIN {
         y = r.rect.max.y + 8.0 + size.y * 0.5;
     }
     let place = Rect::from_center_size(vec2(center.x, y), size);
-    let place = keep_inside(place, ui.ctx.screen().shrink(6.0));
+    let place = keep_inside(place, screen);
     let scale = 0.9 + 0.1 * t;
     let bubble = Rect::from_center_size(place.center(), size * scale);
     let material = Material { shadow_radius: 14.0, shadow_offset: 5.0, ..ui.ctx.theme.thick };
     ui.layer(Order::Tooltip, id, place, Surface::glass(0.0), |ui| {
-        let mut g = glass(bubble, ui.ctx.theme.corners(Corners::Capsule, bubble.size()), material);
+        // Round ends would cut off the corners of several lines.
+        let corners = if layout.lines.len() > 1 { Corners::Smooth(14.0) } else { Corners::Capsule };
+        let mut g = glass(bubble, ui.ctx.theme.corners(corners, bubble.size()), material);
         g.presence = t;
         let ink = ui.glass(id, g, false).text();
         ui.painter().text_centered(bubble, &layout, ink.fade(t), scale);

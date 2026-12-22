@@ -234,7 +234,7 @@ pub(crate) fn thumb_glass(ui: &Ui, t: &Thumb, r: Rect, k: f32, knob: Color) -> G
     m.tint = knob.alpha((1.0 - 1.35 * lift).max(0.0).powf(1.2) * knob.a);
     m.tint_follow = 0.0;
     let mut g = glass(r, alovira_core::Corners::Capsule, m);
-    g.darkness = if theme.dark { 1.0 } else { 0.0 };
+    g.darkness = theme.content().darkness;
     g.highlight_angle = t.angle;
     g
 }

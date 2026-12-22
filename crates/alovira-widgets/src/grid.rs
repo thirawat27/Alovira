@@ -6,9 +6,9 @@ use alovira_core::access::{AccessNode, AccessRequest, Role};
 use alovira_core::input::{Event, Key};
 use alovira_core::{Corners, Cursor, Icon, Id, Rect, Response, Sense, Ui, Vec2, rect, vec2};
 
-use crate::field::TextField;
+use crate::field::{TextField, take_pasted};
 use crate::scroll::Scroll;
-use crate::util::{Text, fade, semibold, turning_arrow};
+use crate::util::{Text, asked, fade, semibold, turning_arrow};
 use crate::widgets::ResponseExt;
 
 /// A column of a [`DataGrid`].
@@ -249,6 +249,15 @@ struct Origin {
     at: Vec2,
 }
 
+/// What the visible rows have in common.
+struct Shown<'s> {
+    /// The area below the titles.
+    body: &'s Response,
+    origin: Origin,
+    /// The cell that is selected.
+    at: Option<GridCell>,
+}
+
 /// What the keys and the pointer work on.
 struct Table<'f, 't> {
     rows: usize,
@@ -427,12 +436,7 @@ impl<'a> DataGrid<'a> {
         text: &dyn Fn(GridCell) -> Text<'t>,
     ) -> Option<GridEvent> {
         let mut s: State = ui.ctx.take(id).unwrap_or_default();
-        if let Some(kept) = self.widths.as_deref() {
-            // They may come from a file.
-            let usual = |w: f32| w.is_finite().then(|| w.clamp(Column::LEAST, 100_000.0));
-            s.widths = kept.iter().map(|w| w.and_then(usual)).collect();
-        }
-        s.widths.resize(self.columns.len(), None);
+        self.load_widths(&mut s);
         let head = rect(area.min.x, area.min.y, area.width(), Self::HEAD);
         let body = Rect::from_min_max(vec2(area.min.x, head.max.y), area.max);
         let scroll = Scroll::both().id("rows").width(body.width()).height(body.height());
@@ -481,9 +485,9 @@ impl<'a> DataGrid<'a> {
             ui.reserve(vec2(table.places.width(), 0.0));
             for row in visible {
                 let row_id = id.with(("row", row));
-                let asked = |q: &AccessRequest| *q == AccessRequest::Click;
+                let wanted = |q: &AccessRequest| *q == AccessRequest::Click;
                 let opens = self.nesting(row).open.is_some();
-                if (selects || opens) && ui.ctx.take_access(row_id, asked).is_some() {
+                if (selects || opens) && asked(ui, row_id, wanted).is_some() {
                     if selects {
                         at = Some(GridCell { row, column: at.map_or(0, |c| c.column) });
                     }
@@ -492,15 +496,12 @@ impl<'a> DataGrid<'a> {
                     }
                     ui.ctx.request_repaint();
                 }
-                self.show_row(ui, row_id, &r, origin, row, at, &table);
+                self.show_row(ui, row_id, row, &Shown { body: &r, origin, at }, &table);
             }
             self.show_editor(ui, id, &mut s, origin, &table)
         });
         if rows == 0 {
-            let empty = self.empty.as_deref().unwrap_or(ui.ctx.theme.words.nothing_here);
-            let layout = ui.layout_text(empty, &ui.ctx.theme.body(), Some(body.width()));
-            let ink = ui.surface.secondary();
-            ui.painter().text_centered(body, &layout, ink, 1.0);
+            self.say_empty(ui, body);
         }
         let shown = scroll.shown(ui);
         self.draw_titles(ui, id, head, &table.places, shown.x);
@@ -519,6 +520,23 @@ impl<'a> DataGrid<'a> {
         }
         ui.ctx.set(id, s);
         edited.or(sorted.map(GridEvent::Sorted)).or(event)
+    }
+
+    /// Takes the widths that the program keeps.
+    fn load_widths(&self, s: &mut State) {
+        if let Some(kept) = self.widths.as_deref() {
+            // They may come from a file.
+            let usual = |w: f32| w.is_finite().then(|| w.clamp(Column::LEAST, 100_000.0));
+            s.widths = kept.iter().map(|w| w.and_then(usual)).collect();
+        }
+        s.widths.resize(self.columns.len(), None);
+    }
+
+    fn say_empty(&self, ui: &mut Ui, body: Rect) {
+        let empty = self.empty.as_deref().unwrap_or(ui.ctx.theme.words.nothing_here);
+        let layout = ui.layout_text(empty, &ui.ctx.theme.body(), Some(body.width()));
+        let ink = ui.surface.secondary();
+        ui.painter().text_centered(body, &layout, ink, 1.0);
     }
 
     /// Finds the row that is written into after it moved. Returns the cell before and after that.
@@ -706,73 +724,47 @@ impl<'a> DataGrid<'a> {
         let last = GridCell { row: table.rows - 1, column: self.columns.len().saturating_sub(1) };
         let to_ends = ui.ctx.input.modifiers.command || !self.by_cell;
         for key in ui.ctx.input.take_keys() {
-            let c = at.unwrap_or_default();
-            // The first key only selects the first cell.
-            let from = |step: GridCell| Some(if at.is_some() { step } else { c });
             // In the first column, left and right go through what lies in each other.
-            let nests = at.is_some() && self.nested.is_some() && (!self.by_cell || c.column == 0);
-            let n = if nests { self.nesting(c.row) } else { Nesting::default() };
-            let to = match key {
-                Key::Up => from(GridCell { row: c.row.saturating_sub(1), ..c }),
-                Key::Down => from(GridCell { row: (c.row + 1).min(last.row), ..c }),
-                Key::PageUp => from(GridCell { row: c.row.saturating_sub(page), ..c }),
-                Key::PageDown => from(GridCell { row: (c.row + page).min(last.row), ..c }),
-                Key::Left if n.open == Some(true) => {
+            let nests =
+                self.nested.is_some() && (!self.by_cell || at.is_some_and(|c| c.column == 0));
+            if let Some(c) = at.filter(|_| nests && matches!(key, Key::Left | Key::Right)) {
+                let n = self.nesting(c.row);
+                if n.open == Some(key == Key::Left) {
                     ui.ctx.request_repaint();
                     return Some(GridEvent::Turned(c.row));
                 }
-                Key::Right if n.open == Some(false) => {
-                    ui.ctx.request_repaint();
-                    return Some(GridEvent::Turned(c.row));
+                if key == Key::Left || !self.by_cell {
+                    let row = self.outer_or_inner(c.row, n.depth, key, last.row);
+                    *at = Some(GridCell { row: row.unwrap_or(c.row), ..c });
+                    continue;
                 }
-                Key::Left if nests => {
-                    let outer = (0..c.row).rev().find(|r| self.nesting(*r).depth < n.depth);
-                    outer.map(|row| GridCell { row, ..c })
-                }
-                Key::Right if nests && !self.by_cell => {
-                    // What lies in it comes right after it, if there is anything.
-                    let next = Some(c.row + 1).filter(|r| *r <= last.row);
-                    let inner = next.filter(|r| self.nesting(*r).depth > n.depth);
-                    inner.map(|row| GridCell { row, ..c })
-                }
-                Key::Left if self.by_cell => {
-                    from(GridCell { column: c.column.saturating_sub(1), ..c })
-                }
-                Key::Right if self.by_cell => {
-                    from(GridCell { column: (c.column + 1).min(last.column), ..c })
-                }
-                Key::Home if to_ends => from(GridCell { row: 0, ..c }),
-                Key::End if to_ends => from(GridCell { row: last.row, ..c }),
-                Key::Home => from(GridCell { column: 0, ..c }),
-                Key::End => from(GridCell { column: last.column, ..c }),
-                Key::Enter => {
-                    entered = true;
-                    None
-                }
-                Key::Delete | Key::Backspace if self.writes(*at) => {
+            }
+            if let Some(to) = self.step(at.unwrap_or_default(), key, last, page, to_ends) {
+                // The first key only selects the first cell.
+                *at = Some(if at.is_some() { to } else { GridCell::default() });
+                continue;
+            }
+            match (key, *at) {
+                (Key::Enter, _) => entered = true,
+                (Key::Delete | Key::Backspace, Some(c)) if self.writes(*at) => {
                     return Some(GridEvent::Edited(c, String::new()));
                 }
-                Key::Char('c') if ui.ctx.input.modifiers.command && at.is_some() => {
-                    let texts = (0..self.columns.len())
-                        .map(|column| (table.text)(GridCell { column, ..c }));
-                    let text = if self.by_cell {
-                        (table.text)(c).into_owned()
-                    } else {
-                        texts.collect::<Vec<_>>().join("\t")
-                    };
-                    ui.ctx.copy_text(text);
-                    None
+                (Key::Char('c'), Some(c)) if ui.ctx.input.modifiers.command => {
+                    ui.ctx.copy_text(self.copied(c, table));
                 }
-                other => {
+                (other, _) => {
                     // Not for a grid, maybe a shortcut of the program.
                     let time = ui.ctx.time();
                     ui.ctx.input.apply(&Event::Key(other), time);
-                    None
                 }
-            };
-            *at = to.or(*at);
+            }
         }
         let cell = (*at)?;
+        if self.writes(*at)
+            && let Some(text) = take_pasted(ui, false)
+        {
+            return Some(GridEvent::Edited(cell, text));
+        }
         let input = &mut ui.ctx.input;
         if self.writes(*at) && (!input.text.is_empty() || !input.composition.is_empty()) {
             let text = std::mem::take(&mut input.text);
@@ -780,6 +772,51 @@ impl<'a> DataGrid<'a> {
             return None;
         }
         if entered { self.enter(ui, s, cell, table) } else { None }
+    }
+
+    /// The cell that a key goes to from another one. A page has some rows, and `to_ends` tells
+    /// that Home and End go through the rows and not through the columns.
+    fn step(
+        &self,
+        c: GridCell,
+        key: Key,
+        last: GridCell,
+        page: usize,
+        to_ends: bool,
+    ) -> Option<GridCell> {
+        let row = |row: usize| Some(GridCell { row: row.min(last.row), ..c });
+        let column = |column: usize| Some(GridCell { column: column.min(last.column), ..c });
+        match key {
+            Key::Up => row(c.row.saturating_sub(1)),
+            Key::Down => row(c.row + 1),
+            Key::PageUp => row(c.row.saturating_sub(page)),
+            Key::PageDown => row(c.row + page),
+            Key::Left if self.by_cell => column(c.column.saturating_sub(1)),
+            Key::Right if self.by_cell => column(c.column + 1),
+            Key::Home if to_ends => row(0),
+            Key::End if to_ends => row(last.row),
+            Key::Home => column(0),
+            Key::End => column(last.column),
+            _ => None,
+        }
+    }
+
+    /// The row that one lies in, or with the right arrow the first one that lies in it.
+    fn outer_or_inner(&self, row: usize, depth: usize, key: Key, last: usize) -> Option<usize> {
+        if key == Key::Left {
+            return (0..row).rev().find(|r| self.nesting(*r).depth < depth);
+        }
+        // What lies in it comes right after it, if there is anything.
+        Some(row + 1).filter(|r| *r <= last && self.nesting(*r).depth > depth)
+    }
+
+    /// What is copied of a cell, or of its whole row.
+    fn copied(&self, c: GridCell, table: &Table) -> String {
+        if self.by_cell {
+            return (table.text)(c).into_owned();
+        }
+        let texts = (0..self.columns.len()).map(|column| (table.text)(GridCell { column, ..c }));
+        texts.collect::<Vec<_>>().join("\t")
     }
 
     /// Whether the selected cell can be written into.
@@ -829,22 +866,13 @@ impl<'a> DataGrid<'a> {
         rect(origin.at.x + from, y, to - from, self.row_height)
     }
 
-    #[allow(clippy::too_many_arguments)]
-    fn show_row(
-        &mut self,
-        ui: &mut Ui,
-        id: Id,
-        body: &Response,
-        origin: Origin,
-        row: usize,
-        at: Option<GridCell>,
-        table: &Table,
-    ) {
+    fn show_row(&mut self, ui: &mut Ui, id: Id, row: usize, shown: &Shown, table: &Table) {
         let (s, accent) = (ui.surface, ui.ctx.theme.accent);
-        let y = self.row_top(origin, row);
-        let place = rect(origin.at.x, y, table.places.width(), self.row_height);
-        let chosen = at.filter(|c| c.row == row);
-        let hovered = body.hovered && body.pointer.is_some_and(|p| place.contains(p));
+        let y = self.row_top(shown.origin, row);
+        let place = rect(shown.origin.at.x, y, table.places.width(), self.row_height);
+        let chosen = shown.at.filter(|c| c.row == row);
+        let (body, over) = (shown.body, |p| place.contains(p));
+        let hovered = body.hovered && body.pointer.is_some_and(over);
         let hover = fade(ui.ctx, id, hovered);
         let line = rect(place.min.x, place.max.y - 1.0, place.width(), 1.0);
         let mut painter = ui.painter();
@@ -857,11 +885,11 @@ impl<'a> DataGrid<'a> {
 
         let nesting = self.nesting(row);
         let turned = fade(ui.ctx, id.with("open"), nesting.open == Some(true));
-        let (clip, style) = (ui.clip(), ui.ctx.theme.body().max_lines(1));
-        for (column, c) in self.columns.iter().enumerate() {
+        for column in 0..self.columns.len() {
             let cell = GridCell { row, column };
-            let place = self.cell_place(origin, &table.places, cell);
-            if place.intersect(clip).is_empty() {
+            let place = self.cell_place(shown.origin, &table.places, cell);
+            let seen = place.intersect(ui.clip());
+            if seen.is_empty() {
                 continue;
             }
             let mut inner = place.expand2(vec2(-Self::PAD, 0.0));
@@ -869,43 +897,69 @@ impl<'a> DataGrid<'a> {
                 inner.min.x += self.inset(nesting);
                 if nesting.open.is_some() {
                     let center = vec2(inner.min.x - 0.5 * Self::ARROW - 2.0, inner.center().y);
-                    let mut painter = ui.painter().clipped(place.intersect(clip));
-                    turning_arrow(&mut painter, center, turned, s.secondary());
+                    let mut painter = ui.painter().clipped(seen);
+                    turning_arrow(&mut painter, center, turned, (4.0, 1.8), s.secondary());
                 }
                 // Deep in others there may be no room left.
                 inner.min.x = inner.min.x.min(inner.max.x);
             }
-            let drawn = self.draw.as_mut().is_some_and(|draw| {
-                let widgets = |ui: &mut Ui| {
-                    ui.at(id.with(column), inner, |ui| {
-                        ui.spacing = ui.ctx.theme.spacing;
-                        ui.row(|ui| {
-                            ui.reserve(vec2(0.0, inner.height()));
-                            draw(ui, cell)
-                        })
-                    })
-                    .inner
-                    .inner
-                };
-                ui.clipped(place, widgets)
-            });
-            if !drawn {
-                let text = (table.text)(cell);
-                let layout = ui.layout_text(&text, &style, Some(inner.width().max(8.0)));
-                let x = if c.at_end { inner.max.x - layout.size.x } else { inner.min.x };
-                let ink = s.text();
-                ui.painter().text(vec2(x, inner.center().y - layout.size.y * 0.5), &layout, ink);
-            }
-            if self.by_cell && at == Some(cell) {
+            self.show_cell(ui, id.with(column), cell, (place, inner), table);
+            if self.by_cell && shown.at == Some(cell) {
                 ui.painter().stroke(place.shrink(1.0), 5.0, 2.0, accent);
             }
         }
+        self.describe_row(ui, id, (row, place), chosen, table);
+    }
+
+    /// Shows the widgets of a cell, or its text. `inner` is its place without the padding.
+    fn show_cell(
+        &mut self,
+        ui: &mut Ui,
+        id: Id,
+        cell: GridCell,
+        (place, inner): (Rect, Rect),
+        table: &Table,
+    ) {
+        let drawn = self.draw.as_mut().is_some_and(|draw| {
+            let widgets = |ui: &mut Ui| {
+                ui.at(id, inner, |ui| {
+                    ui.spacing = ui.ctx.theme.spacing;
+                    ui.row(|ui| {
+                        ui.reserve(vec2(0.0, inner.height()));
+                        draw(ui, cell)
+                    })
+                })
+                .inner
+                .inner
+            };
+            ui.clipped(place, widgets)
+        });
+        if drawn {
+            return;
+        }
+        let (text, style) = ((table.text)(cell), ui.ctx.theme.body().max_lines(1));
+        let layout = ui.layout_text(&text, &style, Some(inner.width().max(8.0)));
+        let at_end = self.columns[cell.column].at_end;
+        let x = if at_end { inner.max.x - layout.size.x } else { inner.min.x };
+        let ink = ui.surface.text();
+        ui.painter().text(vec2(x, inner.center().y - layout.size.y * 0.5), &layout, ink);
+    }
+
+    /// Tells screen readers what is in a row, and in the `chosen` cell of it.
+    fn describe_row(
+        &self,
+        ui: &mut Ui,
+        id: Id,
+        (row, place): (usize, Rect),
+        chosen: Option<GridCell>,
+        table: &Table,
+    ) {
         ui.describe(|| {
             let texts =
                 (0..self.columns.len()).map(|column| (table.text)(GridCell { row, column }));
             let name = texts.collect::<Vec<_>>().join(", ");
             let node = AccessNode::new(id, Role::ListItem, place, name).selected(chosen.is_some());
-            let node = match nesting.open {
+            let node = match self.nesting(row).open {
                 Some(open) => node.expanded(open),
                 None => node,
             };

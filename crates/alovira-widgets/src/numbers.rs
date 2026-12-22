@@ -5,13 +5,13 @@ use std::ops::RangeInclusive;
 use alovira_core::access::{AccessNode, AccessRequest, Role};
 use alovira_core::input::Key;
 use alovira_core::{
-    Color, Corners, Cursor, Icon, Motion, Rect, Response, Sense, Ui, Vec2, Widget, rect, vec2,
+    Color, Corners, Cursor, Icon, Id, Motion, Rect, Response, Sense, Ui, Vec2, Widget, rect, vec2,
 };
 
 use crate::button::control_surface;
 use crate::press::{brighter, press, rubber};
 use crate::thumb::{Flex, Goal, Thumb, thumb_glass};
-use crate::util::{Text, medium, smoothstep};
+use crate::util::{Text, asked, medium, one_line, room, smoothstep};
 
 /// A number that a slider can change: every number type of Rust.
 pub trait Number: Copy + PartialEq {
@@ -39,18 +39,66 @@ macro_rules! numbers {
 numbers!(true: i8 i16 i32 i64 isize u8 u16 u32 u64 usize);
 numbers!(false: f32 f64);
 
-fn limits<T: Number>(range: &RangeInclusive<T>) -> (f64, f64) {
+/// The ends of a range, of which the first one is never the larger one.
+pub(crate) fn limits<T: Number>(range: &RangeInclusive<T>) -> (f64, f64) {
     let (lo, hi) = (range.start().to_f64(), range.end().to_f64());
+    // One that is no number limits nothing, but a scale has to start somewhere.
+    let lo = if lo.is_nan() { hi.min(0.0) } else { lo };
     (lo, hi.max(lo))
 }
 
-/// Takes a number that a screen reader asks for.
-fn requested(ui: &mut Ui, id: alovira_core::Id) -> Option<f64> {
-    match ui.ctx.take_access(id, |r| matches!(r, AccessRequest::SetNumber(_))) {
-        Some(AccessRequest::SetNumber(v)) if v.is_finite() => Some(v),
-        _ => None,
+/// What a screen reader asks of a widget with a number.
+#[derive(Clone, Copy, Default)]
+pub(crate) struct Asked {
+    steps: f64,
+    number: Option<f64>,
+}
+
+impl Asked {
+    /// Takes what was asked since the last frame.
+    pub(crate) fn take(ui: &mut Ui, id: Id) -> Self {
+        let mut all = Self::default();
+        let wanted = |q: &AccessRequest| {
+            use AccessRequest::{Decrement, Increment, SetNumber};
+            matches!(q, Increment | Decrement | SetNumber(_))
+        };
+        while let Some(q) = asked(ui, id, wanted) {
+            match q {
+                AccessRequest::Increment => all.steps += 1.0,
+                AccessRequest::Decrement => all.steps -= 1.0,
+                AccessRequest::SetNumber(v) if v.is_finite() => {
+                    all = Self { steps: 0.0, number: Some(v) };
+                }
+                _ => {}
+            }
+        }
+        all
+    }
+
+    /// What a number becomes that is `now`, and that a step changes by `step`.
+    pub(crate) fn apply(self, now: f64, step: f64) -> f64 {
+        self.number.unwrap_or(now) + self.steps * step
     }
 }
+
+/// How many steps up the arrow keys ask for. Take them for a widget that has the focus.
+pub(crate) fn arrows(ui: &mut Ui) -> f64 {
+    steps(ui, [Key::Right, Key::Left]) + steps(ui, [Key::Up, Key::Down])
+}
+
+/// How many steps up two keys ask for, of which the first one goes up.
+pub(crate) fn steps(ui: &mut Ui, [up, down]: [Key; 2]) -> f64 {
+    let mut steps = 0.0;
+    for (key, by) in [(up, 1.0), (down, -1.0)] {
+        while ui.ctx.input.take_key(key) {
+            steps += by;
+        }
+    }
+    steps
+}
+
+/// Steps of a page.
+pub(crate) const PAGE: f64 = 10.0;
 
 /// Chooses a number in a range by dragging a thumb. Whole number types move in whole steps.
 #[must_use = "a slider only appears with `ui.add`"]
@@ -120,7 +168,7 @@ impl<'a, T: Number> Slider<'a, T> {
 }
 
 /// Replaces what is no number, which would never be equal to itself.
-fn mend<T: Number>(value: &mut T, (lo, hi): (f64, f64)) {
+pub(crate) fn mend<T: Number>(value: &mut T, (lo, hi): (f64, f64)) {
     if value.to_f64().is_nan() {
         *value = T::from_f64(0.0_f64.clamp(lo, hi));
     }
@@ -185,27 +233,19 @@ impl Scale {
 
     /// Moves the value with the keys, and for a screen reader.
     fn use_keys<T: Number>(&self, ui: &mut Ui, value: &mut T, r: &Response) {
+        let (now, step) = (value.to_f64(), self.key_step());
+        let mut to = now;
         if r.focused {
-            let mut by = 0.0;
-            for (key, d) in
-                [(Key::Right, 1.0), (Key::Up, 1.0), (Key::Left, -1.0), (Key::Down, -1.0)]
-            {
-                while ui.ctx.input.take_key(key) {
-                    by += d;
+            to += (arrows(ui) + PAGE * steps(ui, [Key::PageUp, Key::PageDown])) * step;
+            for (key, end) in [(Key::Home, self.ends.0), (Key::End, self.ends.1)] {
+                if ui.ctx.input.take_key(key) {
+                    to = end;
                 }
-            }
-            for (asked, d) in [(AccessRequest::Increment, 1.0), (AccessRequest::Decrement, -1.0)] {
-                if ui.ctx.take_access(r.id, |q| *q == asked).is_some() {
-                    by += d;
-                }
-            }
-            if by != 0.0 {
-                let v = value.to_f64() + by * self.key_step();
-                *value = T::from_f64(self.clamp(v));
             }
         }
-        if let Some(v) = requested(ui, r.id) {
-            *value = T::from_f64(self.clamp(v));
+        let new = Asked::take(ui, r.id).apply(to, step);
+        if new != now {
+            *value = T::from_f64(self.clamp(new));
         }
     }
 
@@ -311,7 +351,10 @@ pub struct RangeSlider<'a, T> {
     range: RangeInclusive<T>,
     step: Option<T>,
     width: Option<f32>,
+    scale: f32,
     tint: Option<Color>,
+    thumb: Option<Color>,
+    track: Option<Color>,
     ends: Option<[Text<'a>; 2]>,
 }
 
@@ -319,7 +362,18 @@ impl<'a, T: Number> RangeSlider<'a, T> {
     /// A slider for the lowest and the highest number. The name is not drawn, but screen readers
     /// say it.
     pub fn new(name: impl Into<Text<'a>>, value: &'a mut (T, T), range: RangeInclusive<T>) -> Self {
-        Self { name: name.into(), value, range, step: None, width: None, tint: None, ends: None }
+        Self {
+            name: name.into(),
+            value,
+            range,
+            step: None,
+            width: None,
+            scale: 1.0,
+            tint: None,
+            thumb: None,
+            track: None,
+            ends: None,
+        }
     }
 
     /// Only allows values this far apart.
@@ -334,9 +388,27 @@ impl<'a, T: Number> RangeSlider<'a, T> {
         self
     }
 
+    /// Enlarges track and thumbs.
+    pub fn scale(mut self, scale: f32) -> Self {
+        self.scale = scale.max(0.1);
+        self
+    }
+
     /// Color between the thumbs.
     pub fn tint(mut self, color: Color) -> Self {
         self.tint = Some(color);
+        self
+    }
+
+    /// Color of the thumbs at rest.
+    pub fn thumb(mut self, color: Color) -> Self {
+        self.thumb = Some(color);
+        self
+    }
+
+    /// Color of the empty parts.
+    pub fn track(mut self, color: Color) -> Self {
+        self.track = Some(color);
         self
     }
 
@@ -351,8 +423,9 @@ impl<T: Number> Widget for RangeSlider<'_, T> {
     fn show(self, ui: &mut Ui) -> Response {
         let id = ui.name(("range slider", &*self.name));
         let width = self.width.unwrap_or(ui.available_width().clamp(100.0, 420.0));
-        let height = ui.ctx.theme.control_height.min(32.0);
-        let (rest, lifted) = (vec2(30.0, 24.0), vec2(42.0, 34.6));
+        let k = self.scale;
+        let height = (32.0 * k).max(ui.ctx.theme.control_height.min(32.0));
+        let (rest, lifted) = (vec2(30.0, 24.0) * k, vec2(42.0, 34.6) * k);
         let mut all = ui.allocate_response(id, vec2(width, height), Sense::Hover);
         let area = all.rect;
         let step = self.step.map(T::to_f64).filter(|s| *s > 0.0);
@@ -361,7 +434,6 @@ impl<T: Number> Widget for RangeSlider<'_, T> {
             track: (rest.x * 0.5, (width - rest.x * 0.5).max(rest.x * 0.5)),
             step: step.or(T::WHOLE.then_some(1.0)),
         };
-        let words = [ui.ctx.theme.words.from, ui.ctx.theme.words.to];
         let before = *self.value;
         mend(&mut self.value.0, scale.ends);
         mend(&mut self.value.1, scale.ends);
@@ -386,7 +458,7 @@ impl<T: Number> Widget for RangeSlider<'_, T> {
             }
             let mut t = Thumb::load(ui.ctx, part, scale.position(now[i]));
             let mut v = T::from_f64(now[i]);
-            let over = scale.drag(&mut v, &mut t, &r, (0.24 * lifted.x, 1.0));
+            let over = scale.drag(&mut v, &mut t, &r, (0.24 * lifted.x, k));
             scale.use_keys(ui, &mut v, &r);
             let v = v.to_f64();
             now[i] = if i == 0 { v.min(now[1]) } else { v.max(now[0]) };
@@ -414,37 +486,81 @@ impl<T: Number> Widget for RangeSlider<'_, T> {
             t.step(&goal, &ui.ctx.theme, ui.ctx.dt());
         }
 
-        let (line, y) = (7.2, area.center().y);
-        let track = rect(area.min.x, y - line * 0.5, width, line);
-        let at = [0, 1].map(|i: usize| area.min.x + thumbs[i].1.position());
-        let filled = rect(at[0], track.min.y, (at[1] - at[0]).max(0.0), line);
-        let (empty, tint) = (ui.surface.strong_fill(), self.tint.unwrap_or(ui.ctx.theme.accent));
-        ui.painter().fill(track, Corners::Capsule, empty);
-        ui.painter().fill(filled, Corners::Sharp, tint);
-        for (i, (r, t, _)) in thumbs.into_iter().enumerate() {
-            let thumb = t.rect(area.min.x, y, ui.ctx.pixels_per_point());
-            let g = thumb_glass(ui, &t, thumb, 1.0, ui.surface.thumb());
-            ui.painter().glass(g);
-            ui.focus_ring(r.id, thumb, Corners::Capsule);
-            t.save(ui.ctx, r.id);
-            let (lo, hi) = if i == 0 { (scale.ends.0, now[1]) } else { (now[0], scale.ends.1) };
-            ui.describe(|| {
-                let end = self.ends.as_ref().map_or(words[i], |ends| &ends[i]);
-                let name = format!("{} {end}", self.name);
-                let node = AccessNode::new(r.id, Role::Slider, thumb, name.trim());
-                node.number(now[i], lo, hi, scale.key_step())
-            });
-        }
+        self.draw(ui, area, &scale, now, thumbs.map(|(r, t, _)| (r.id, t)));
         all
     }
 }
 
-/// Shows minus and plus buttons that change a whole number by one.
-pub(crate) fn stepper<T: Number>(
+impl<T: Number> RangeSlider<'_, T> {
+    fn draw(
+        &self,
+        ui: &mut Ui,
+        area: Rect,
+        scale: &Scale,
+        now: [f64; 2],
+        thumbs: [(Id, Thumb); 2],
+    ) {
+        let (line, y) = (7.2 * self.scale, area.center().y);
+        let track = rect(area.min.x, y - line * 0.5, area.width(), line);
+        let at = [0, 1].map(|i: usize| area.min.x + thumbs[i].1.position());
+        let filled = rect(at[0], track.min.y, (at[1] - at[0]).max(0.0), line);
+        let empty = self.track.unwrap_or(ui.surface.strong_fill());
+        let tint = self.tint.unwrap_or(ui.ctx.theme.accent);
+        ui.painter().fill(track, Corners::Capsule, empty);
+        ui.painter().fill(filled, Corners::Sharp, tint);
+        let words = [ui.ctx.theme.words.from, ui.ctx.theme.words.to];
+        for (i, (id, t)) in thumbs.into_iter().enumerate() {
+            let thumb = t.rect(area.min.x, y, ui.ctx.pixels_per_point());
+            let g =
+                thumb_glass(ui, &t, thumb, self.scale, self.thumb.unwrap_or(ui.surface.thumb()));
+            ui.painter().glass(g);
+            ui.focus_ring(id, thumb, Corners::Capsule);
+            t.save(ui.ctx, id);
+            let (lo, hi) = if i == 0 { (scale.ends.0, now[1]) } else { (now[0], scale.ends.1) };
+            ui.describe(|| {
+                let end = self.ends.as_ref().map_or(words[i], |ends| &ends[i]);
+                let name = format!("{} {end}", self.name);
+                let node = AccessNode::new(id, Role::Slider, thumb, name.trim());
+                node.number(now[i], lo, hi, scale.key_step())
+            });
+        }
+    }
+}
+
+/// Minus and plus buttons that change a number by one, or by a [`Stepper::step`].
+#[must_use = "it only appears with `ui.add`"]
+pub struct Stepper<'a, T> {
+    name: Text<'a>,
+    value: &'a mut T,
+    range: RangeInclusive<T>,
+    step: f64,
+}
+
+impl<'a, T: Number> Stepper<'a, T> {
+    /// Buttons for a number. The name is not drawn, but screen readers say it.
+    pub fn new(name: impl Into<Text<'a>>, value: &'a mut T, range: RangeInclusive<T>) -> Self {
+        Self { name: name.into(), value, range, step: 1.0 }
+    }
+
+    /// How far a click moves the number.
+    pub fn step(mut self, step: T) -> Self {
+        self.step = Some(step.to_f64()).filter(|s| *s > 0.0).unwrap_or(1.0);
+        self
+    }
+}
+
+impl<T: Number> Widget for Stepper<'_, T> {
+    fn show(self, ui: &mut Ui) -> Response {
+        stepper(ui, &self.name, self.value, self.range, self.step)
+    }
+}
+
+fn stepper<T: Number>(
     ui: &mut Ui,
     name: &str,
     value: &mut T,
     range: RangeInclusive<T>,
+    step: f64,
 ) -> Response {
     let id = ui.name(("stepper", name));
     let mut r = ui.allocate_response(id, vec2(92.0, 32.0), Sense::Hover);
@@ -452,8 +568,9 @@ pub(crate) fn stepper<T: Number>(
     let before = *value;
     mend(value, (lo, hi));
     let mut now = value.to_f64();
-    ui.describe(|| AccessNode::new(id, Role::SpinButton, r.rect, name).number(now, lo, hi, 1.0));
+    ui.describe(|| AccessNode::new(id, Role::SpinButton, r.rect, name).number(now, lo, hi, step));
 
+    now = Asked::take(ui, id).apply(now, step);
     let words = ui.ctx.theme.words;
     let halves = [(-1.0, words.decrease, Icon::Minus), (1.0, words.increase, Icon::Plus)];
     let pressed = halves.map(|(d, label, _)| {
@@ -464,16 +581,15 @@ pub(crate) fn stepper<T: Number>(
         if part.hovered {
             ui.ctx.set_cursor(Cursor::Hand);
         }
-        let asked = if d < 0.0 { AccessRequest::Decrement } else { AccessRequest::Increment };
-        if part.clicked || ui.ctx.take_access(id, |q| *q == asked).is_some() {
-            now += d;
+        if part.clicked {
+            now += d * step;
+        }
+        if part.focused {
+            now += arrows(ui) * step;
         }
         ui.describe(|| AccessNode::new(part.id, Role::Button, half, label));
         (part.id, press(ui, &part, 1.0))
     });
-    if let Some(v) = requested(ui, id) {
-        now = v.round();
-    }
     if now != value.to_f64() {
         *value = T::from_f64(now.clamp(lo, hi));
     }
@@ -516,17 +632,32 @@ pub struct DragValue<'a, T> {
     speed: f64,
     range: (f64, f64),
     decimals: usize,
+    prefix: Text<'a>,
     suffix: Text<'a>,
+    width: Option<f32>,
+}
+
+/// The smallest and the largest number of a type.
+pub(crate) fn whole_range<T: Number>() -> (f64, f64) {
+    // Saturating casts give the limits of the type.
+    let range = (T::from_f64(f64::MIN).to_f64(), T::from_f64(f64::MAX).to_f64());
+    if T::WHOLE { range } else { (f64::MIN, f64::MAX) }
 }
 
 impl<'a, T: Number> DragValue<'a, T> {
     /// A number to drag. The name is not drawn, but screen readers say it.
     pub fn new(name: impl Into<Text<'a>>, value: &'a mut T) -> Self {
         let (speed, decimals) = if T::WHOLE { (0.25, 0) } else { (0.1, 1) };
-        // Saturating casts give the limits of the type.
-        let range = (T::from_f64(f64::MIN).to_f64(), T::from_f64(f64::MAX).to_f64());
-        let range = if T::WHOLE { range } else { (f64::MIN, f64::MAX) };
-        Self { name: name.into(), value, speed, range, decimals, suffix: "".into() }
+        Self {
+            name: name.into(),
+            value,
+            speed,
+            range: whole_range::<T>(),
+            decimals,
+            prefix: "".into(),
+            suffix: "".into(),
+            width: None,
+        }
     }
 
     /// Change per point of movement.
@@ -547,6 +678,18 @@ impl<'a, T: Number> DragValue<'a, T> {
         self
     }
 
+    /// Text before the number, such as a currency.
+    pub fn prefix(mut self, prefix: impl Into<Text<'a>>) -> Self {
+        self.prefix = prefix.into();
+        self
+    }
+
+    /// Width in points. Otherwise it follows the number.
+    pub fn width(mut self, width: f32) -> Self {
+        self.width = Some(width);
+        self
+    }
+
     /// Text after the number, such as a unit.
     pub fn suffix(mut self, suffix: impl Into<Text<'a>>) -> Self {
         self.suffix = suffix.into();
@@ -558,12 +701,14 @@ impl<T: Number> Widget for DragValue<'_, T> {
     fn show(self, ui: &mut Ui) -> Response {
         let id = ui.name(("drag value", &*self.name));
         let style = medium(ui.ctx.theme.body_size);
-        let show = |v: T| format!("{:.*}{}", self.decimals, v.to_f64(), self.suffix);
+        let (first, last) = (&self.prefix, &self.suffix);
+        let show = |v: T| format!("{first}{:.*}{last}", self.decimals, v.to_f64());
         let before = *self.value;
         mend(self.value, self.range);
         let held = *self.value;
-        let wide = ui.layout_text(&show(held), &style, None).size.x;
-        let size = vec2((wide + 26.0).max(64.0), 30.0);
+        let room = self.width.unwrap_or(room(ui)) - 26.0;
+        let wide = one_line(ui, &show(held), &style, room).size.x;
+        let size = vec2(self.width.unwrap_or((wide + 26.0).max(64.0)), 30.0);
         let mut r = ui.allocate_response(id, size, Sense::Drag);
         ui.focusable(&r);
         if r.hovered || r.held {
@@ -582,20 +727,11 @@ impl<T: Number> Widget for DragValue<'_, T> {
             now = (now + r.delta.x as f64 * self.speed).clamp(lo, hi);
             ui.ctx.set(exact, now);
         }
+        let step = if T::WHOLE { self.speed.abs().max(1.0) } else { self.speed };
         if r.focused {
-            let step = if T::WHOLE { self.speed.abs().max(1.0) } else { self.speed };
-            let up = ui.ctx.take_access(id, |q| *q == AccessRequest::Increment).is_some();
-            let down = ui.ctx.take_access(id, |q| *q == AccessRequest::Decrement).is_some();
-            let mut by = i32::from(up) - i32::from(down);
-            while ui.ctx.input.take_key(Key::Right) {
-                by += 1;
-            }
-            while ui.ctx.input.take_key(Key::Left) {
-                by -= 1;
-            }
-            now += by as f64 * step;
+            now += arrows(ui) * step;
         }
-        now = requested(ui, id).unwrap_or(now);
+        now = Asked::take(ui, id).apply(now, step);
         if now != held.to_f64() {
             *self.value = T::from_f64(now.clamp(lo, hi));
         }
@@ -603,7 +739,7 @@ impl<T: Number> Widget for DragValue<'_, T> {
 
         let p = press(ui, &r, 0.6);
         let shown = show(*self.value);
-        let layout = ui.layout_text(&shown, &style, None);
+        let layout = one_line(ui, &shown, &style, room);
         let (fill, ink) = (ui.surface.fill().fade(1.0 + 0.6 * p.hover), ui.surface.text());
         let corners = ui.ctx.theme.corners(9.0, p.rect.size());
         let mut painter = ui.painter();
@@ -614,7 +750,7 @@ impl<T: Number> Widget for DragValue<'_, T> {
         ui.describe(|| {
             AccessNode::new(id, Role::SpinButton, r.rect, self.name)
                 .value(shown)
-                .number(v, lo, hi, self.speed)
+                .number(v, lo, hi, step)
         });
         r
     }

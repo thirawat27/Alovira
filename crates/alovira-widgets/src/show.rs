@@ -8,7 +8,7 @@ use alovira_core::{
     Widget, rect, vec2,
 };
 
-use crate::util::{Text, fade, follow, medium, semibold};
+use crate::util::{Text, fade, follow, medium, one_line, semibold, turning_arrow};
 
 /// Shows a thin line across the direction of the layout.
 pub(crate) fn separator(ui: &mut Ui) {
@@ -35,6 +35,7 @@ pub struct Progress<'a> {
     name: Text<'a>,
     value: f32,
     height: f32,
+    width: Option<f32>,
     tint: Option<Color>,
     track: Option<Color>,
 }
@@ -43,12 +44,18 @@ impl<'a> Progress<'a> {
     /// Progress from 0 to 1. The name is only read by screen readers.
     pub fn new(name: impl Into<Text<'a>>, value: f32) -> Self {
         let value = if value.is_finite() { value.clamp(0.0, 1.0) } else { 0.0 };
-        Self { name: name.into(), value, height: 6.0, tint: None, track: None }
+        Self { name: name.into(), value, height: 6.0, width: None, tint: None, track: None }
     }
 
     /// Height in points.
     pub fn height(mut self, height: f32) -> Self {
         self.height = height;
+        self
+    }
+
+    /// Width in points. Otherwise it fills the space, up to 460.
+    pub fn width(mut self, width: f32) -> Self {
+        self.width = Some(width);
         self
     }
 
@@ -68,7 +75,7 @@ impl<'a> Progress<'a> {
 impl Widget for Progress<'_> {
     fn show(self, ui: &mut Ui) -> Response {
         let id = ui.name(("progress", &*self.name));
-        let width = ui.available_width().clamp(60.0, 460.0);
+        let width = self.width.unwrap_or(ui.available_width().clamp(60.0, 460.0));
         let r = ui.allocate_response(id, vec2(width, self.height), Sense::Hover);
         let v = ui.ctx.animate(id.with("value"), self.value, Motion::new(0.5, 1.0));
         let tint = self.tint.unwrap_or(ui.ctx.theme.accent);
@@ -163,7 +170,7 @@ impl Widget for Gauge<'_> {
         let half = vec2(label.size.x, 0.74 * label.size.y).length() * 0.5;
         if half > room {
             let smaller = (size * room / half * 2.0).floor() * 0.5;
-            label = ui.layout_text(&self.label, &semibold(smaller.max(7.0)), None);
+            label = one_line(ui, &self.label, &semibold(smaller.max(7.0)), 2.0 * room);
         }
 
         let tint = self.tint.unwrap_or(ui.ctx.theme.success);
@@ -186,12 +193,50 @@ impl Widget for Gauge<'_> {
 }
 
 /// Shows that something is going on.
-pub(crate) fn spinner(ui: &mut Ui, diameter: f32) -> Response {
+#[derive(Clone, Copy, Debug)]
+#[must_use = "it only appears with `ui.add`"]
+pub struct Spinner {
+    diameter: f32,
+    tint: Option<Color>,
+}
+
+impl Default for Spinner {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Spinner {
+    /// One that is 24 points large, in the color of the text.
+    pub const fn new() -> Self {
+        Self { diameter: 24.0, tint: None }
+    }
+
+    /// Size in points.
+    pub fn diameter(mut self, diameter: f32) -> Self {
+        self.diameter = diameter.max(4.0);
+        self
+    }
+
+    /// Color of the spokes.
+    pub fn tint(mut self, color: Color) -> Self {
+        self.tint = Some(color);
+        self
+    }
+}
+
+impl Widget for Spinner {
+    fn show(self, ui: &mut Ui) -> Response {
+        let ink = self.tint.unwrap_or(ui.surface.text());
+        spinner(ui, self.diameter, ink)
+    }
+}
+
+fn spinner(ui: &mut Ui, diameter: f32, ink: Color) -> Response {
     const SPOKES: usize = 8;
     let id = ui.name("spinner");
     let r = ui.allocate_response(id, Vec2::splat(diameter), Sense::Hover);
     let head = (ui.ctx.time() * 1.1).fract() as f32;
-    let ink = ui.surface.text();
     let (c, radius) = (r.rect.center(), diameter * 0.5);
     let mut painter = ui.painter();
     for i in 0..SPOKES {
@@ -263,8 +308,8 @@ pub(crate) fn nav_list<S: AsRef<str>>(
         let hover = fade(ui.ctx, r.id.with("hover"), r.hovered && !on);
         let chosen = fade(ui.ctx, r.id.with("chosen"), on);
         let style = if on { semibold(size) } else { medium(size) };
-        let layout = ui.layout_text(label, &style, None);
         let (row, c) = (r.rect, r.rect.center().y);
+        let layout = one_line(ui, label, &style, row.width() - 42.0 - 12.0);
         let mut painter = ui.painter();
         painter.fill(row, Corners::Capsule, s.fill().fade(0.7 * hover));
         painter.icon(vec2(row.min.x + 22.0, c), 18.0, *icon, s.text().lerp(accent, chosen));
@@ -345,10 +390,22 @@ impl<'a> Setting<'a> {
 
     /// Shows the row with its controls.
     pub fn show<R>(self, ui: &mut Ui, controls: impl FnOnce(&mut Ui) -> R) -> R {
+        const GAP: f32 = 16.0;
         let id = ui.name(("setting", &*self.title));
         let r = ui.allocate(vec2(ui.available_width(), 40.0));
+        let used: Vec2 = ui.ctx.try_get(id).unwrap_or_else(|| {
+            ui.ctx.request_relayout();
+            Vec2::ZERO
+        });
         let style = ui.ctx.theme.body();
-        let title = ui.layout_text(&self.title, &style, None);
+        let badge = if self.icon.is_some() { 40.0 } else { 0.0 };
+        let natural = ui.layout_text(&self.title, &style, None).size.x;
+        // What the title leaves to the controls, which always get enough to be of use. They do not
+        // depend on how the title is cut off, or both would push each other around.
+        let least = (0.5 * r.width()).min(100.0);
+        let free = (r.width() - badge - natural - GAP).max(least);
+        let room = (r.width() - badge - used.x - GAP).max(0.3 * r.width());
+        let title = one_line(ui, &self.title, &style, room);
         let (s, y) = (ui.surface, r.center().y);
         let mut x = r.min.x;
         let corners = ui.ctx.theme.corners(Corners::Smooth(8.0), Vec2::splat(28.0));
@@ -356,23 +413,17 @@ impl<'a> Setting<'a> {
         if let Some((icon, color)) = self.icon {
             let badge = rect(x, y - 14.0, 28.0, 28.0);
             painter.fill(badge, corners, Paint::vertical(color.lerp(Color::WHITE, 0.14), color));
-            painter.icon(badge.center(), 17.0, icon, Color::WHITE);
+            painter.icon(badge.center(), 17.0, icon, color.contrasting());
             x += 40.0;
         }
         painter.text(vec2(x, y - title.size.y * 0.5), &title, s.text());
         ui.describe(|| AccessNode::new(id, Role::Label, r, &*self.title));
 
         let described = ui.ctx.described();
-        let used: Vec2 = ui.ctx.try_get(id).unwrap_or_else(|| {
-            ui.ctx.request_relayout();
-            Vec2::ZERO
-        });
-        let free = x + title.size.x + 16.0;
-        let left = (r.max.x - used.x).max(free);
+        let left = (r.max.x - used.x).max(x + title.size.x + GAP);
         let top = y - used.y * 0.5;
         // All of the room, wherever they start, or what adapts to it stays as small as at first.
-        let area =
-            Rect::from_min_max(vec2(left, top), vec2(left + (r.max.x - free).max(0.0), r.max.y));
+        let area = Rect::from_min_max(vec2(left, top), vec2(left + free, r.max.y));
         let placed = ui.at(id.with("controls"), area, |ui| ui.row(controls));
         let size = placed.inner.rect.size();
         if (size - used).length() > 0.25 {
@@ -406,14 +457,11 @@ pub(crate) fn collapsing<R>(
     let t = follow(ui.ctx, id.with("open"), goal, goal, motion, Spring::PRECISION);
 
     let s = ui.surface;
-    let layout = ui.layout_text(title, &semibold(ui.ctx.theme.body_size), None);
+    let style = semibold(ui.ctx.theme.body_size);
+    let layout = one_line(ui, title, &style, r.rect.width() - 22.0);
     let center = vec2(r.rect.min.x + 8.0, r.rect.center().y);
-    let (sin, cos) = (t * TAU * 0.25).sin_cos();
-    let turn = |v: Vec2| center + vec2(v.x * cos - v.y * sin, v.x * sin + v.y * cos);
     let mut painter = ui.painter();
-    for end in [vec2(-2.5, -5.0), vec2(-2.5, 5.0)] {
-        painter.line(turn(end), turn(vec2(2.5, 0.0)), 2.1, s.secondary());
-    }
+    turning_arrow(&mut painter, center, t, (5.0, 2.1), s.secondary());
     let at = vec2(r.rect.min.x + 22.0, r.rect.center().y - layout.size.y * 0.5);
     painter.text(at, &layout, s.text());
     ui.focus_ring(id, r.rect.shrink(3.5), 4.5);

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Lighthouse, filled</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" stroke-width="1.8" d="M9 12.9H15M8.5 16.7H15.5"/></mask>
+  <g mask="url(#a)">
+    <path fill="currentColor" stroke="none" d="M9.5 9.3H14.5L16.2 20.7H7.8Z"/>
+    <path d="M9.5 9.3H14.5L16.2 20.7H7.8Z"/>
+  </g>
+  <path d="M9.5 9.3V6H14.5V9.3M8.3 6L12 3.2L15.7 6M3.7 6.5H5.2M18.8 6.5H20.3"/>
+</svg>

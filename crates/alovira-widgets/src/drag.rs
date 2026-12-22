@@ -6,7 +6,7 @@ use alovira_core::input::Key;
 use alovira_core::spring::{Spring, SpringRect};
 use alovira_core::{Cursor, Id, Motion, Order, Rect, Response, Surface, Ui, Vec2, vec2};
 
-use crate::util::{fade, follow, glass, smoothstep};
+use crate::util::{fade, follow, glass, smoothstep, speed_by_hand};
 
 #[derive(Clone, Copy, Default, PartialEq)]
 enum Phase {
@@ -121,9 +121,10 @@ impl State {
                 let before = self.place;
                 let pointer = r.pointer.unwrap_or(slot.center());
                 self.place = Rect::from_min_size(pointer + self.grab, slot.size());
-                if dt > 0.0 && !r.pressed {
-                    let v = (self.place.min - before.min) / dt;
-                    self.velocity = self.velocity.lerp(v, 0.35);
+                if !r.pressed {
+                    let (v, way) = (self.velocity, self.place.min - before.min);
+                    self.velocity =
+                        vec2(speed_by_hand(v.x, way.x, dt), speed_by_hand(v.y, way.y, dt));
                 }
             }
             Phase::Landing => {

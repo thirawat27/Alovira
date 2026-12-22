@@ -251,7 +251,7 @@ fn show_row<K>(ui: &mut Ui, row: &Row<K>, chosen: bool) -> Option<bool> {
     let mut painter = ui.painter();
     painter.fill(light, corners, fill);
     if row.open.is_some() {
-        turning_arrow(&mut painter, arrow.center(), turned, s.secondary());
+        turning_arrow(&mut painter, arrow.center(), turned, (4.0, 1.8), s.secondary());
     }
     x += Tree::ARROW;
     let ink = if chosen { s.text() } else { s.secondary() };

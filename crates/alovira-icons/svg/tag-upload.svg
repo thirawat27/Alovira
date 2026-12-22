@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
   <title>Tag, upload</title>
-  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path fill="#000" stroke="none" d="M12.4 18A5.6 5.6 0 1 0 23.6 18A5.6 5.6 0 1 0 12.4 18Z"/></mask>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path fill="#000" stroke="none" d="M12.7 18A5.3 5.3 0 1 0 23.3 18A5.3 5.3 0 1 0 12.7 18Z"/></mask>
   <g mask="url(#a)">
-    <path d="M3.5 5.5Q3.5 3.5 5.5 3.5H11.5L20 12Q21.3 13.3 20 14.6L14.6 20Q13.3 21.3 12 20L3.5 11.5ZM8 8H8.1"/>
+    <path d="M2.5 4.18Q2.5 2.5 4.18 2.5L9.22 2.5L16.36 9.64Q17.45 10.73 16.36 11.82L11.82 16.36Q10.73 17.45 9.64 16.36L2.5 9.22ZM6.28 6.28L6.36 6.28"/>
   </g>
   <path d="M18 21.3V15.1M15.2 17.6L18 14.8L20.8 17.6"/>
 </svg>

@@ -174,7 +174,9 @@ impl Photos {
                     photo.strength = photo.strength.max(0.35);
                 }
             });
-            ui.setting("Color", |ui| ui.color_picker("Color", &mut photo.tint));
+            ui.setting("Color", |ui| {
+                ui.add(ColorPicker::new("Color", &mut photo.tint).palette(&TINTS).hex_field())
+            });
             ui.caption("Strength");
             ui.add(Slider::new("Strength", &mut photo.strength, 0.0..=1.0).tint(photo.tint));
         });

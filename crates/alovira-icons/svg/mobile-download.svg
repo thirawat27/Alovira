@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
   <title>Mobile phone, download</title>
-  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path fill="#000" stroke="none" d="M12.4 18A5.6 5.6 0 1 0 23.6 18A5.6 5.6 0 1 0 12.4 18Z"/></mask>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path fill="#000" stroke="none" d="M12.7 18A5.3 5.3 0 1 0 23.3 18A5.3 5.3 0 1 0 12.7 18Z"/></mask>
   <g mask="url(#a)">
-    <path d="M9.3 2.8H14.7Q17 2.8 17 5.1V18.9Q17 21.2 14.7 21.2H9.3Q7 21.2 7 18.9V5.1Q7 2.8 9.3 2.8ZM11 17.8H13"/>
+    <path d="M4.43 2.5L8.97 2.5Q10.9 2.5 10.9 4.43L10.9 16.02Q10.9 17.96 8.97 17.96L4.43 17.96Q2.5 17.96 2.5 16.02L2.5 4.43Q2.5 2.5 4.43 2.5ZM5.86 15.1L7.54 15.1"/>
   </g>
   <path d="M18 14.7V20.9M15.2 18.4L18 21.2L20.8 18.4"/>
 </svg>

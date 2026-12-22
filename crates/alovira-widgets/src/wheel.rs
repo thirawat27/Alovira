@@ -2,7 +2,7 @@
 
 use std::fmt;
 
-use alovira_core::access::{AccessNode, AccessRequest, Role};
+use alovira_core::access::{AccessNode, Role};
 use alovira_core::input::Key;
 use alovira_core::spring::Spring;
 use alovira_core::{
@@ -10,9 +10,10 @@ use alovira_core::{
     vec2,
 };
 
+use crate::numbers::Asked;
 use crate::popup::MenuButton;
 use crate::press::rubber;
-use crate::util::{Text, medium};
+use crate::util::{Text, medium, speed_by_hand};
 
 /// A drum that turns to one of many options. Drag it, scroll over it, click an option, or use the
 /// arrow keys.
@@ -153,9 +154,7 @@ impl State {
         self.dragged |= r.held && p.distance(ui.ctx.input.press_origin) > 4.0;
         if r.held && self.dragged {
             let (at, dt) = (stops.held(self.grab - p.y / PITCH), ui.ctx.dt());
-            if dt > 0.0 {
-                self.speed += ((at - self.pos.value) / dt - self.speed) * 0.35;
-            }
+            self.speed = speed_by_hand(self.speed, at - self.pos.value, dt);
             self.pos = Spring::new(at);
             self.target = stops.limit(at.round() as i64);
             ui.ctx.request_repaint();
@@ -185,11 +184,9 @@ impl State {
                 }
             }
         }
-        for (asked, by) in [(AccessRequest::Increment, 1), (AccessRequest::Decrement, -1)] {
-            if ui.ctx.take_access(r.id, |q| *q == asked).is_some() {
-                self.target = stops.limit(self.target + by);
-            }
-        }
+        let now = self.target.rem_euclid(stops.count);
+        let wanted = Asked::take(ui, r.id).apply(now as f64, 1.0).round() as i64;
+        self.target = stops.limit(self.target + (wanted - now));
     }
 }
 

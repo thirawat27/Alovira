@@ -44,12 +44,13 @@ pub mod prelude {
     };
     pub use alovira_shell::{App, Error, Program};
     pub use alovira_widgets::{
-        Autocomplete, Avatar, Badge, Banner, Bubble, Button, CalendarNames, Chart, Chip, Column,
-        ComboBox, CommandPalette, DataGrid, Date, DatePicker, DateRangePicker, Dock, DockArea,
-        DragValue, Gauge, GridCell, GridEvent, Island, Markdown, MenuButton, MenuItem, Nesting,
-        PaletteItem, Pane, Panel, Progress, RangeSlider, Rating, ResponseExt, RichText, Scroll,
-        Segmented, Setting, Slider, Sort, Split, Stage, StyledText, Swipe, TabBar, TagField,
-        TextField, Time, TimePicker, TitleBar, Toggle, Tree, Wheel, Widgets, Window,
+        Autocomplete, Avatar, Badge, Banner, Bubble, Button, CalendarNames, Chart, Chip, CodeField,
+        ColorPicker, Column, ComboBox, CommandPalette, DataGrid, Date, DatePicker, DateRangePicker,
+        Dock, DockArea, DragValue, Gauge, GridCell, GridEvent, Island, Markdown, MenuButton,
+        MenuItem, MultiSelect, Nesting, NumberField, PaletteItem, Pane, Panel, Progress,
+        RangeSlider, Rating, ResponseExt, RichText, Scroll, Segmented, Setting, Slider, Sort,
+        Spinner, Split, Stage, Stepper, StyledText, Swipe, TabBar, TagField, TextField, Time,
+        TimePicker, TitleBar, Toggle, Tree, Wheel, Widgets, Window,
     };
 }
 

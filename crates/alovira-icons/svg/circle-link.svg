@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Link in a circle</title>
+  <path d="M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12Z"/>
+  <path d="M10.76 13.24A2.6 2.6 0 0 0 14.48 13.24L16.59 11.13A2.6 2.6 0 0 0 12.87 7.41L12 8.28M13.24 10.76A2.6 2.6 0 0 0 9.52 10.76L7.41 12.87A2.6 2.6 0 0 0 11.13 16.59L12 15.72"/>
+</svg>

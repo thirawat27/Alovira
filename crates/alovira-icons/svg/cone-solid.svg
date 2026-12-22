@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Cone, filled</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" stroke-width="1.8" d="M4.7 17C5.8 18 8.6 18.3 12 18.3"/></mask>
+  <g mask="url(#a)">
+    <path fill="currentColor" stroke="none" d="M11 4.3Q12 2.6 13 4.3L19.5 17C19.8 19.2 16.4 20.7 12 20.7C7.6 20.7 4.2 19.2 4.5 17Z"/>
+    <path d="M11 4.3Q12 2.6 13 4.3L19.5 17C19.8 19.2 16.4 20.7 12 20.7C7.6 20.7 4.2 19.2 4.5 17Z"/>
+  </g>
+</svg>

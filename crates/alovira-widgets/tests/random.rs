@@ -2,12 +2,13 @@
 
 mod common;
 
-use alovira_core::context::Repaint;
+use alovira_core::context::{Repaint, Viewport};
 use alovira_core::input::{Event, Key, Modifiers, Touch};
-use alovira_core::{Context, Icon, Id, Ui, Vec2, rect, vec2};
+use alovira_core::{Color, Context, Icon, Id, Ui, Vec2, rect, vec2};
 use alovira_widgets::{
-    Autocomplete, Column, ComboBox, DataGrid, Dock, DockArea, GridCell, GridEvent, Nesting,
-    RangeSlider, Rating, ResponseExt, Sort, TagField, TextField, Tree, Widgets,
+    Autocomplete, CodeField, ColorPicker, Column, ComboBox, DataGrid, Dock, DockArea, GridCell,
+    GridEvent, MultiSelect, Nesting, NumberField, RangeSlider, Rating, ResponseExt, Sort, TagField,
+    TextField, Tree, Widgets,
 };
 use common::{Sim, VIEWPORT};
 
@@ -111,6 +112,10 @@ struct Everything {
     stars: u32,
     page: usize,
     dock: Dock<u32>,
+    dose: f64,
+    code: String,
+    days: Vec<usize>,
+    color: Color,
 }
 
 fn everything(ui: &mut Ui, s: &mut Everything) {
@@ -133,6 +138,13 @@ fn everything(ui: &mut Ui, s: &mut Everything) {
         ui.add(TagField::new("Tag", &mut s.tags));
         ui.add(RangeSlider::new("Price", &mut s.price, 0..=10));
         ui.add(Rating::new("Stars", &mut s.stars));
+        ui.add(NumberField::new("Dose", &mut s.dose).range(-1.0..=2.0).step(0.25));
+        ui.add(CodeField::new("Code", &mut s.code, 4).letters());
+        MultiSelect::new("Days", &mut s.days, &["Mo", "Tu", "We"]).show(ui);
+        let palette = [Color::RED, Color::WHITE];
+        ui.add(ColorPicker::new("Color", &mut s.color).alpha().palette(&palette));
+        let short = TextField::new("Short", &mut s.line).max_length(5).error("Wrong");
+        ui.add(short.name("Short").prefix("(").suffix(")"));
         ui.pagination(&mut s.page, 12);
         // Whatever is typed is also read as Markdown.
         ui.markdown(format!("# *a* [b](c)\n- {}\n\n{}", s.line, s.text));
@@ -177,12 +189,37 @@ fn a_random_finger_breaks_nothing_and_comes_to_rest() {
     hit_everything(Dice::touch);
 }
 
+#[test]
+fn a_window_of_any_size_breaks_nothing() {
+    const NAN: f32 = f32::NAN;
+    const INFINITY: f32 = f32::INFINITY;
+    let sizes = [(0.0, 0.0), (-5.0, 3.0), (NAN, 100.0), (300.0, INFINITY), (1.0, 1.0), (1e9, 1e9)];
+    let scales = [0.0, -1.0, NAN, INFINITY, 1e-6, 1e9];
+    let odd = sizes.map(|(x, y)| Viewport { size: vec2(x, y), ..VIEWPORT });
+    let odd = odd.into_iter().chain(scales.map(|s| Viewport { pixels_per_point: s, ..VIEWPORT }));
+    for view in odd {
+        let mut s = Sim::start(Context::default(), 0, new_everything(), everything);
+        s.view = view;
+        s.click(vec2(40.0, 40.0));
+        s.idle(5);
+        s.view = VIEWPORT;
+        s.idle(120);
+        for d in &s.out.draws.draws {
+            let what = format!("{d:?}");
+            assert!(!what.contains("NaN") && !what.contains("inf"), "after {view:?}: {what}");
+        }
+    }
+}
+
+fn new_everything() -> Everything {
+    let dock = Dock::beside(0.5, Dock::tabs([0, 1]), Dock::tabs([2, 3]));
+    Everything { rows: 40, dock, ..Everything::default() }
+}
+
 fn hit_everything(event: fn(&mut Dice) -> Event) {
     for seed in 1..=6_u64 {
         let mut dice = Dice(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15));
-        let dock = Dock::beside(0.5, Dock::tabs([0, 1]), Dock::tabs([2, 3]));
-        let start = Everything { rows: 40, dock, ..Everything::default() };
-        let mut s = Sim::start(Context::default(), 0, start, everything);
+        let mut s = Sim::start(Context::default(), 0, new_everything(), everything);
         for _ in 0..1500 {
             let events: Vec<_> = (0..dice.below(4)).map(|_| event(&mut dice)).collect();
             s.frame(events);
@@ -190,6 +227,10 @@ fn hit_everything(event: fn(&mut Dice) -> Event) {
             assert!((0.0..=1.0).contains(&part) && s.state.choice < 3, "seed {seed}");
             let (low, high) = s.state.price;
             assert!(low <= high && high <= 10 && s.state.stars <= 5, "seed {seed}");
+            assert!((-1.0..=2.0).contains(&s.state.dose), "seed {seed}");
+            assert!(s.state.code.len() <= 4 && s.state.days.is_sorted(), "seed {seed}");
+            let Color { r, g, b, a } = s.state.color;
+            assert!([r, g, b, a].iter().all(|v| (0.0..=1.0).contains(v)), "seed {seed}");
             let mut tabs: Vec<_> = s.state.dock.iter().copied().collect();
             tabs.sort_unstable();
             assert_eq!(tabs, [0, 1, 2, 3], "seed {seed}");

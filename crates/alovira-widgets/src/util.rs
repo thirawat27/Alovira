@@ -1,12 +1,14 @@
 //! Small helpers shared by the widgets.
 
 use std::borrow::Cow;
+use std::sync::Arc;
 
+use alovira_core::access::AccessRequest;
 use alovira_core::input::Key;
 use alovira_core::spring::Spring;
 use alovira_core::{
     Color, Context, Corners, Glass, Id, Material, Motion, Outline, Painter, Rect, Response,
-    TextStyle, Theme, Ui, Vec2, Weight, vec2,
+    Surface, TextLayout, TextStyle, Theme, Ui, Vec2, Weight, vec2,
 };
 
 /// Text of a widget: `"text"`, a `String` or a `&String`.
@@ -34,6 +36,28 @@ pub(crate) fn fade(ctx: &mut Context, id: Id, on: bool) -> f32 {
     let target = if on { 1.0 } else { 0.0 };
     let motion = ctx.motion(Motion::SNAP);
     follow(ctx, id, target, target, motion, Spring::PRECISION).clamp(0.0, 1.0)
+}
+
+/// How much of its way something goes in `dt` seconds that is `slack` seconds behind what it
+/// follows, however many frames there are in a second.
+pub(crate) fn catch_up(dt: f32, slack: f32) -> f32 {
+    1.0 - (-dt / slack).exp()
+}
+
+/// The speed of something that the hand moved `way` points further in `dt` seconds, after it had
+/// another speed. It stays a little behind, so that one uneven step throws nothing.
+pub(crate) fn speed_by_hand(speed: f32, way: f32, dt: f32) -> f32 {
+    const SLACK: f32 = 0.039;
+    if dt > 0.0 { speed + (way / dt - speed) * catch_up(dt, SLACK) } else { speed }
+}
+
+/// Takes what a screen reader asks of a widget, which does nothing while that is turned off.
+pub(crate) fn asked(
+    ui: &mut Ui,
+    id: Id,
+    wanted: impl Fn(&AccessRequest) -> bool,
+) -> Option<AccessRequest> {
+    ui.ctx.take_access(id, wanted).filter(|_| ui.is_enabled())
 }
 
 /// Whether Enter or Space was pressed on a widget that is dragged, which does not get them as a
@@ -65,17 +89,68 @@ pub(crate) fn medium(size: f32) -> TextStyle {
     TextStyle::new(size).weight(Weight::Medium)
 }
 
+/// A tint that can be read as text on the surface.
+pub(crate) fn readable(ui: &Ui, tint: Color) -> Color {
+    tint.lerp(ui.surface.text(), if ui.surface.darkness > 0.5 { 0.35 } else { 0.5 })
+}
+
+/// What widgets on glass look like that lies above everything.
+pub(crate) fn on_glass(theme: &Theme) -> Surface {
+    Surface::glass(theme.content().darkness)
+}
+
+/// How many steps the arrow keys move a line between two panes that has the focus.
+pub(crate) fn line_steps(ui: &mut Ui, stacked: bool) -> f32 {
+    let (back, on) = if stacked { (Key::Up, Key::Down) } else { (Key::Left, Key::Right) };
+    let mut steps = 0.0;
+    for (key, by) in [(back, -1.0), (on, 1.0)] {
+        while ui.ctx.input.take_key(key) {
+            steps += by;
+        }
+    }
+    steps
+}
+
 /// The arrow of something that opens. It points down when `turned` is one.
-pub(crate) fn turning_arrow(painter: &mut Painter<'_>, center: Vec2, turned: f32, color: Color) {
+pub(crate) fn turning_arrow(
+    painter: &mut Painter<'_>,
+    center: Vec2,
+    turned: f32,
+    (scale, width): (f32, f32),
+    color: Color,
+) {
     let (sin, cos) = (turned * std::f32::consts::TAU * 0.25).sin_cos();
-    let turn = |v: Vec2| center + vec2(v.x * cos - v.y * sin, v.x * sin + v.y * cos);
-    for end in [vec2(-2.0, -4.0), vec2(-2.0, 4.0)] {
-        painter.line(turn(end), turn(vec2(2.0, 0.0)), 1.8, color);
+    let turn = |v: Vec2| center + vec2(v.x * cos - v.y * sin, v.x * sin + v.y * cos) * scale;
+    for end in [vec2(-0.5, -1.0), vec2(-0.5, 1.0)] {
+        painter.line(turn(end), turn(vec2(0.5, 0.0)), width, color);
     }
 }
 
 pub(crate) fn semibold(size: f32) -> TextStyle {
     TextStyle::new(size).weight(Weight::Semibold)
+}
+
+/// Width that a control may take here, which always leaves it a letter and dots.
+pub(crate) fn room(ui: &Ui) -> f32 {
+    const LEAST: f32 = 48.0;
+    // A region without a width is only a place to start from.
+    if ui.area().width() < 1.0 { f32::INFINITY } else { ui.available_width().max(LEAST) }
+}
+
+/// Text in one line, which ends in dots where it finds less room than it needs.
+pub(crate) fn one_line(ui: &mut Ui, text: &str, style: &TextStyle, room: f32) -> Arc<TextLayout> {
+    let whole = ui.layout_text(text, style, None);
+    // Room that went through some sums is not exact, and half a point is nothing to see.
+    if whole.size.x <= room + 0.5 {
+        return whole;
+    }
+    ui.layout_text(text, &style.max_lines(1), Some(room.max(8.0)))
+}
+
+/// Where text wraps that has `beside` points of something else in its line. In a row it goes on.
+pub(crate) fn wrap_width(ui: &Ui, beside: f32) -> Option<f32> {
+    let goes_on = ui.is_horizontal() || ui.area().width() < 1.0;
+    (!goes_on).then(|| (ui.available_width() - beside).max(10.0))
 }
 
 /// Grows or shrinks a rectangle around a point.

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Castle, filled</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" stroke-width="1.8" d="M9.3 20.5V16.2A2.7 2.7 0 0 1 14.7 16.2V20.5M4 11H20"/></mask>
+  <g mask="url(#a)">
+    <path fill="currentColor" stroke="none" d="M4 5Q4 4.3 4.7 4.3L6.9 4.3Q7.3 4.3 7.3 4.7L7.3 6.6Q7.3 7 7.7 7L9.8 7Q10.2 7 10.2 6.6L10.2 4.7Q10.2 4.3 10.6 4.3L13.4 4.3Q13.8 4.3 13.8 4.7L13.8 6.6Q13.8 7 14.2 7L16.3 7Q16.7 7 16.7 6.6L16.7 4.7Q16.7 4.3 17.1 4.3L19.3 4.3Q20 4.3 20 5L20 19.5Q20 20.5 19 20.5L5 20.5Q4 20.5 4 19.5Z"/>
+    <path d="M4 5Q4 4.3 4.7 4.3L6.9 4.3Q7.3 4.3 7.3 4.7L7.3 6.6Q7.3 7 7.7 7L9.8 7Q10.2 7 10.2 6.6L10.2 4.7Q10.2 4.3 10.6 4.3L13.4 4.3Q13.8 4.3 13.8 4.7L13.8 6.6Q13.8 7 14.2 7L16.3 7Q16.7 7 16.7 6.6L16.7 4.7Q16.7 4.3 17.1 4.3L19.3 4.3Q20 4.3 20 5L20 19.5Q20 20.5 19 20.5L5 20.5Q4 20.5 4 19.5Z"/>
+  </g>
+</svg>

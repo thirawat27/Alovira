@@ -75,6 +75,14 @@ pub struct Words {
     pub from: &'static str,
     /// The upper end of a range. It follows the name of the slider.
     pub to: &'static str,
+    /// A part of a color.
+    pub hue: &'static str,
+    /// A part of a color.
+    pub saturation: &'static str,
+    /// A part of a color.
+    pub brightness: &'static str,
+    /// A part of a color.
+    pub opacity: &'static str,
 }
 
 impl Words {
@@ -111,6 +119,10 @@ impl Words {
         descending: "descending",
         from: "from",
         to: "to",
+        hue: "Hue",
+        saturation: "Saturation",
+        brightness: "Brightness",
+        opacity: "Opacity",
     };
 
     /// Thai, with years of the Buddhist Era.
@@ -146,6 +158,10 @@ impl Words {
         descending: "เรียงจากมากไปน้อย",
         from: "ตั้งแต่",
         to: "ถึง",
+        hue: "เฉดสี",
+        saturation: "ความอิ่มสี",
+        brightness: "ความสว่าง",
+        opacity: "ความทึบ",
     };
 }
 

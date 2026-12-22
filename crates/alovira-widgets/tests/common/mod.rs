@@ -13,6 +13,7 @@ pub struct Sim<S> {
     time: f64,
     pub state: S,
     pub page: fn(&mut Ui, &mut S),
+    pub view: Viewport,
     pub out: FrameOutput,
     /// Frames that follow after a click or a drag.
     rest: usize,
@@ -23,7 +24,7 @@ pub struct Sim<S> {
 impl<S> Sim<S> {
     pub fn start(mut ctx: Context, rest: usize, state: S, page: fn(&mut Ui, &mut S)) -> Self {
         let out = ctx.run(VIEWPORT, 0.0, [], |_| {});
-        let mut sim = Self { ctx, time: 0.0, state, page, out, rest };
+        let mut sim = Self { ctx, time: 0.0, state, page, view: VIEWPORT, out, rest };
         sim.idle(2);
         sim
     }
@@ -31,7 +32,7 @@ impl<S> Sim<S> {
     pub fn frame(&mut self, events: impl IntoIterator<Item = Event>) {
         self.time += 1.0 / 60.0;
         let (state, page) = (&mut self.state, self.page);
-        self.out = self.ctx.run(VIEWPORT, self.time, events, |ctx| run(ctx, |ui| page(ui, state)));
+        self.out = self.ctx.run(self.view, self.time, events, |ctx| run(ctx, |ui| page(ui, state)));
     }
 
     pub fn idle(&mut self, frames: usize) {

@@ -1,0 +1,115 @@
+//! Picking colors with the pointer, the keyboard and a screen reader.
+
+mod common;
+mod person;
+
+use alovira_core::access::AccessRequest;
+use alovira_core::input::{Event, Key, Modifiers};
+use alovira_core::{Color, vec2};
+use alovira_widgets::{ColorPicker, Widgets};
+use common::Sim;
+
+/// A picker that was opened from the keyboard.
+fn opened(color: Color) -> Sim<Color> {
+    let mut s = Sim::new(color, |ui, c| _ = ui.color_picker("Accent", c));
+    s.key(Key::Tab);
+    s.key(Key::Enter);
+    s
+}
+
+#[test]
+fn a_color_is_picked_with_the_keys() {
+    let mut s = opened(Color::hex(0x804040));
+    let [_, saturation, value] = s.state.to_hsv();
+    s.key(Key::Tab);
+    s.key(Key::Right);
+    s.key(Key::Up);
+    let [_, more, brighter] = s.state.to_hsv();
+    assert!(more > saturation && brighter > value, "{:?}", s.state);
+    // The bar of hues comes after the pad.
+    s.key(Key::Tab);
+    s.key(Key::Tab);
+    s.key(Key::Right);
+    assert!(s.state.to_hsv()[0] > 0.0, "{:?}", s.state);
+}
+
+#[test]
+fn a_screen_reader_sets_every_part_of_a_color() {
+    let mut s = opened(Color::hex(0x804040));
+    for (name, number) in [("Saturation", 100.0), ("Brightness", 100.0), ("Hue", 120.0)] {
+        let id = s.find(name).unwrap_or_else(|| panic!("nothing tells of {name}")).id;
+        s.ctx.access_request(id, AccessRequest::SetNumber(number));
+        s.idle(3);
+        let now = s.find(name).and_then(|n| n.number).map(|n| n.now.round());
+        assert_eq!(now, Some(number), "{name}");
+    }
+    let [r, g, b, _] = s.state.to_array();
+    assert!(r < 0.01 && g > 0.99 && b < 0.01, "{:?}", s.state);
+}
+
+#[test]
+fn black_keeps_its_hue_while_it_is_picked() {
+    let mut s = opened(Color::hex(0x2060A0));
+    let [hue, saturation, _] = s.state.to_hsv();
+    let pad = s.rect("Saturation");
+    let x = pad.min.x + pad.width() * saturation;
+    s.drag(vec2(x, pad.center().y), vec2(x, pad.max.y + 40.0));
+    assert_eq!(s.state.to_hsv()[2], 0.0);
+    s.drag(vec2(x, pad.max.y - 1.0), vec2(x, pad.min.y));
+    let now = s.state.to_hsv();
+    assert!((now[0] - hue).abs() < 0.01 && (now[1] - saturation).abs() < 0.02, "{now:?}");
+}
+
+#[test]
+fn the_opacity_and_a_palette_are_there_when_asked_for() {
+    const PALETTE: [Color; 2] = [Color::hex(0x112233), Color::hex(0x445566)];
+    let mut s = Sim::new(Color::hex(0x804040), |ui, c| {
+        ui.add(ColorPicker::new("Ink", c).inline().alpha().palette(&PALETTE));
+    });
+    let id = s.find("Opacity").expect("there is a bar").id;
+    s.ctx.access_request(id, AccessRequest::SetNumber(50.0));
+    s.idle(3);
+    assert_eq!(s.state.a, 0.5);
+    let bar = s.rect("Opacity");
+    s.drag(bar.center(), vec2(bar.max.x + 50.0, bar.center().y));
+    assert_eq!(s.state.a, 1.0);
+    let at = s.rect("#445566FF").center();
+    s.click(at);
+    assert_eq!(s.state, PALETTE[1]);
+    assert_eq!(s.find("#445566FF").and_then(|n| n.selected), Some(true));
+    s.rests();
+}
+
+#[test]
+fn a_color_is_typed() {
+    let mut s = Sim::new(Color::RED, |ui, c| {
+        ui.add(ColorPicker::new("Ink", c).inline().hex_field());
+    });
+    let at = s.rect("#RRGGBB").center();
+    s.click(at);
+    s.frame([Event::Modifiers(Modifiers { command: true, ..Modifiers::default() })]);
+    s.key(Key::Char('a'));
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.frame([Event::Text("#1e9".into())]);
+    s.idle(3);
+    assert_eq!(s.state, Color::hex(0x11EE99), "three digits are a color too");
+    s.frame([Event::Text("0f".into())]);
+    s.idle(3);
+    assert_eq!(s.state, Color::hex(0x11EE99), "five digits are none");
+    s.frame([Event::Text("f".into())]);
+    s.key(Key::Enter);
+    assert_eq!(s.state, Color::hex(0x1E90FF));
+    let value = s.find("#RRGGBB").and_then(|n| n.value.clone());
+    assert_eq!(value.as_deref(), Some("#1E90FF"), "written like all colors");
+}
+
+#[test]
+fn what_is_no_color_can_still_be_picked() {
+    let odd = Color::rgba(f32::NAN, f32::INFINITY, -3.0, f32::NAN);
+    let mut s = Sim::new(odd, |ui, c| {
+        ui.add(ColorPicker::new("Ink", c).inline().alpha().width(f32::MAX));
+    });
+    let pad = s.rect("Saturation");
+    s.click(vec2(pad.min.x + 1.0, pad.min.y + 1.0));
+    assert!(s.state.to_array().iter().all(|v| (0.0..=1.0).contains(v)), "{:?}", s.state);
+}

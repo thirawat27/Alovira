@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Test tube, filled</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" stroke-width="1.8" d="M9.83 9.87L14.74 13.31"/></mask>
+  <g mask="url(#a)">
+    <path fill="currentColor" stroke="none" d="M14.42 3.32L6.39 14.78Q4.55 17.41 7.01 19.13Q9.47 20.85 11.3 18.23L19.33 6.76Z"/>
+    <path d="M14.42 3.32L6.39 14.78Q4.55 17.41 7.01 19.13Q9.47 20.85 11.3 18.23L19.33 6.76Z"/>
+  </g>
+  <path d="M13.03 2.34L20.73 7.73"/>
+</svg>

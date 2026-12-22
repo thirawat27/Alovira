@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Treasure chest, filled</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" stroke-width="1.8" d="M3.3 12H10M14 12H20.7M11 10.2H13Q14 10.2 14 11.2V13.8Q14 14.8 13 14.8H11Q10 14.8 10 13.8V11.2Q10 10.2 11 10.2Z"/></mask>
+  <g mask="url(#a)">
+    <path fill="currentColor" stroke="none" d="M3.3 11Q3.3 5.5 8.3 5.5H15.7Q20.7 5.5 20.7 11V18Q20.7 19.5 19.2 19.5H4.8Q3.3 19.5 3.3 18Z"/>
+    <path d="M3.3 11Q3.3 5.5 8.3 5.5H15.7Q20.7 5.5 20.7 11V18Q20.7 19.5 19.2 19.5H4.8Q3.3 19.5 3.3 18Z"/>
+  </g>
+</svg>

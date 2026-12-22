@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Dizzy, filled</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" stroke-width="1.8" d="M7.7 8.5L10 10.8M10 8.5L7.7 10.8M14 8.5L16.3 10.8M16.3 8.5L14 10.8M10 15.7H14"/></mask>
+  <g mask="url(#a)">
+    <path fill="currentColor" stroke="none" d="M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12Z"/>
+    <path d="M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12Z"/>
+  </g>
+</svg>

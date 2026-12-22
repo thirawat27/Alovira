@@ -4,12 +4,15 @@ use alovira_core::access::{AccessNode, Role};
 use alovira_core::input::Key;
 use alovira_core::spring::{Spring, SpringRect};
 use alovira_core::{
-    Color, Context, Corners, Cursor, Icon, Id, Insets, Motion, Order, Rect, Response, Sense,
-    Surface, Ui, Vec2, Widget, vec2,
+    Context, Corners, Cursor, Icon, Id, Motion, Order, Rect, Response, Sense, Ui, Vec2, Widget,
+    vec2,
 };
 
 use crate::press::press;
-use crate::util::{Text, fade, glass, keep_inside, medium, mix, semibold, smoothstep};
+use crate::scroll::{fitted, start_at};
+use crate::util::{
+    Text, fade, glass, keep_inside, medium, mix, on_glass, one_line, room, semibold, smoothstep,
+};
 
 #[derive(Clone, Copy)]
 struct State {
@@ -18,12 +21,17 @@ struct State {
     height: f32,
     anchor: Rect,
     opened: u64,
+    /// What had the focus when it opened, and what has it in here.
+    opener: Option<Id>,
+    inside: Option<Id>,
 }
 
 /// The popup whose content is being shown, so that a menu item can close it.
 #[derive(Clone, Copy)]
 struct Shown {
     id: Id,
+    /// It has just been opened.
+    new: bool,
     ready: bool,
 }
 
@@ -103,12 +111,15 @@ fn popup_at<R>(
     let source = if beside { anchor.scale(0.8) } else { anchor };
     let open = ui.ctx.is_open(id);
     let frame = ui.ctx.frame();
-    let kept = ui.ctx.try_get::<State>(id);
-    let mut s = kept.or_else(|| open.then(|| State::new(source, anchor, frame)))?;
+    let (kept, focus) = (ui.ctx.try_get::<State>(id), ui.ctx.focus());
+    let mut s = kept.or_else(|| open.then(|| State::new(source, anchor, frame, focus)))?;
     if ui.ctx.is_hidden() {
         return None;
     }
     s.follow(anchor);
+    if !open && s.inside.take().is_some_and(|i| focus == Some(i)) {
+        ui.ctx.set_focus(s.opener);
+    }
 
     let full = full_place(ui.ctx.screen(), anchor, vec2(width, s.height), beside);
     let moving = s.step(ui.ctx, open, if open { full } else { source });
@@ -128,9 +139,9 @@ fn popup_at<R>(
     let corners = mix(anchor.height() * 0.5, 22.0, t).min(shape.height() * 0.5);
     let corners = ui.ctx.theme.corners(corners, shape.size());
     let (regular, thick) = (ui.ctx.theme.regular, ui.ctx.theme.thick);
-    let dark = if ui.ctx.theme.dark { 1.0 } else { 0.0 };
-    let mut covered = false;
-    let result = ui.layer(Order::Popup, id, full, Surface::glass(dark), |ui| {
+    let surface = on_glass(&ui.ctx.theme);
+    let (mut covered, mut escaped) = (false, false);
+    let result = ui.layer(Order::Popup, id, full, surface, |ui| {
         covered = ui.ctx.is_covered();
         ui.interact(id.with("body"), shape, Sense::Hover);
         let mut g = glass(shape, corners, regular.lerp(thick, t));
@@ -139,24 +150,28 @@ fn popup_at<R>(
         if !open && seen <= 0.01 {
             return None;
         }
-        let place = full.translate((shape.center() - full.center()) * 0.6).shrink(GAP);
+        let place = full.translate((shape.center() - full.center()) * 0.6);
         let clip = shape.shrink(1.0);
         let content = |ui: &mut Ui| {
             ui.spacing = 2.0;
             content(ui)
         };
-        let content = |ui: &mut Ui| ui.at(id.with("content"), place, content);
+        let area = (place.shrink(GAP), GAP);
+        let content = |ui: &mut Ui| fitted(ui, id.with("content"), place, area, content);
         let content = |ui: &mut Ui| ui.clipped(clip, |ui| ui.reachable(open, content));
-        let shown = Shown { id, ready: seen > 0.6 };
-        let placed = noted(ui, shown, |ui| ui.faded(seen, content));
+        let shown = Shown { id, new: frame == s.opened, ready: seen > 0.6 };
+        let (inner, height) = noted(ui, shown, |ui| ui.faded(seen, content));
         let soft = 10.0 * (1.0 - smoothstep(0.30, 0.95, t));
         ui.painter().blur(clip, corners, soft, presence);
-        let height = placed.rect.height() + 2.0 * GAP;
         if (height - s.height).abs() > 0.5 {
             s.height = height;
             ui.ctx.request_relayout();
         }
-        Some(placed.inner)
+        if open {
+            s.walk(ui);
+            escaped = ui.ctx.take_escape();
+        }
+        Some(inner)
     });
 
     if open {
@@ -164,7 +179,7 @@ fn popup_at<R>(
             && frame > s.opened + 1
             && !covered
             && ui.ctx.input.pointer.is_none_or(|p| !shape.union(anchor).contains(p));
-        if outside || ui.ctx.input.take_key(Key::Escape) {
+        if outside || escaped {
             ui.ctx.set_open(id, false);
         }
     }
@@ -174,6 +189,7 @@ fn popup_at<R>(
 
 /// Place of a bubble that is open: where there is room for it, and inside of the window.
 fn full_place(screen: Rect, anchor: Rect, size: Vec2, beside: bool) -> Rect {
+    let size = size.min(screen.shrink(GAP).size()).max(Vec2::splat(4.0 * GAP));
     let place = if beside {
         let below = screen.max.y - GAP - (anchor.max.y + GAP);
         let above = anchor.min.y - GAP - (screen.min.y + GAP);
@@ -192,10 +208,25 @@ fn full_place(screen: Rect, anchor: Rect, size: Vec2, beside: bool) -> Rect {
 }
 
 impl State {
-    fn new(source: Rect, anchor: Rect, opened: u64) -> Self {
-        // A guess, until the height of the content is known.
-        let height = 60.0;
-        Self { shape: SpringRect::new(source), t: Spring::new(0.0), height, anchor, opened }
+    fn new(source: Rect, anchor: Rect, opened: u64, opener: Option<Id>) -> Self {
+        let (shape, t) = (SpringRect::new(source), Spring::new(0.0));
+        // The height is a guess, until that of the content is known.
+        Self { shape, t, height: 60.0, anchor, opened, opener, inside: None }
+    }
+
+    /// Moves the focus through the content with the arrow keys that nothing in it took, unless
+    /// something elsewhere on the page has the focus.
+    fn walk(&mut self, ui: &mut Ui) {
+        let inside = ui.ctx.has_focus_here();
+        let focus = ui.ctx.focus();
+        if inside || focus.is_none() || focus == self.opener {
+            for (key, by) in [(Key::Down, 1), (Key::Up, -1)] {
+                while ui.ctx.input.take_key(key) {
+                    ui.ctx.move_focus(by);
+                }
+            }
+        }
+        self.inside = ui.ctx.focus().filter(|_| ui.ctx.has_focus_here());
     }
 
     /// Scrolling or dragging the control carries its bubble along.
@@ -314,14 +345,20 @@ impl Widget for MenuItem<'_> {
         {
             ui.ctx.set_open(m.id, false);
         }
+        if self.checked && menu.is_some_and(|m| m.new) {
+            start_at(ui, r.rect);
+        }
 
         let hover = fade(ui.ctx, id.with("hover"), r.hovered);
         let s = ui.surface;
         let ink = if self.destructive { ui.ctx.theme.danger } else { s.text() };
-        let style = medium(ui.ctx.theme.body_size);
-        let label = ui.layout_text(&self.label, &style, None);
-        let small = ui.ctx.theme.caption();
+        let (style, small) = (medium(ui.ctx.theme.body_size), ui.ctx.theme.caption());
         let keys = ui.layout_text(&self.shortcut, &small, None);
+        let taken = 24.0
+            + if self.icon.is_some() { 30.0 } else { 0.0 }
+            + if self.checked { 24.0 } else { 0.0 }
+            + if self.shortcut.is_empty() { 0.0 } else { keys.size.x + 12.0 };
+        let label = one_line(ui, &self.label, &style, r.rect.width() - taken);
         let (y, mut x) = (r.rect.center().y, r.rect.min.x + 12.0);
         let corners = ui.ctx.theme.corners(14.0, r.rect.size());
         let mut painter = ui.painter();
@@ -412,10 +449,11 @@ impl<'a> MenuButton<'a> {
         let id = ui.name(("menu", key, self.icon));
         let height = ui.ctx.theme.control_height;
         let style = semibold(ui.ctx.theme.body_size);
-        let label = (!self.label.is_empty()).then(|| ui.layout_text(&self.label, &style, None));
         let icon = if self.icon.is_some() { 17.0 } else { 0.0 };
-        let gap = if self.icon.is_some() && label.is_some() { 7.0 } else { 0.0 };
+        let gap = if self.icon.is_some() && !self.label.is_empty() { 7.0 } else { 0.0 };
         let arrows = if self.chevron { 18.0 } else { 0.0 };
+        let room = room(ui).max(self.min_width) - icon - gap - arrows - 30.0;
+        let label = (!self.label.is_empty()).then(|| one_line(ui, &self.label, &style, room));
         let content = label.as_ref().map_or(0.0, |l| l.size.x) + icon + gap;
         let from_left = label.is_some() && self.min_width > 0.0;
         let width = if label.is_some() || self.chevron {
@@ -495,6 +533,7 @@ pub(crate) fn combo<S: AsRef<str>>(
 ) -> bool {
     let now = (*selected).min(options.len().saturating_sub(1));
     let label = options.get(now).map_or("", AsRef::as_ref);
+    let width = width.min(room(ui));
     let button = MenuButton::new(label).name(name).chevron().min_width(width).menu_width(width);
     let chosen = button.show(ui, |ui| {
         let mut chosen = None;
@@ -531,102 +570,4 @@ pub(crate) fn context_menu<R>(
     }
     let at: Vec2 = ui.ctx.try_get(place)?;
     popup(ui, id, Rect::from_center_size(at, Vec2::splat(18.0)), width, menu)
-}
-
-/// Shows a color that opens a picker when it is clicked.
-pub(crate) fn color_picker(ui: &mut Ui, name: &str, color: &mut Color) -> Response {
-    let id = ui.name(("color", name));
-    let mut r = ui.allocate_response(id, vec2(46.0, 30.0), Sense::Click);
-    ui.focusable(&r);
-    if r.hovered {
-        ui.ctx.set_cursor(Cursor::Hand);
-    }
-    let popup_id = id.with("popup");
-    let before = *color;
-    if r.clicked {
-        let open = ui.ctx.is_open(popup_id);
-        ui.ctx.set_open(popup_id, !open);
-    }
-    let p = press(ui, &r, 1.0);
-    let mut m = ui.ctx.theme.regular;
-    (m.tint, m.tint_follow) = (color.alpha(0.95), 0.4);
-    let corners = ui.ctx.theme.corners(Corners::Capsule, p.rect.size());
-    let mut g = glass(p.rect, corners, m);
-    (g.brightness, g.glow) = (0.02 * p.amount.max(0.0), p.glow);
-    ui.glass(id, g, true);
-    ui.focus_ring(id, p.rect, corners);
-
-    popup(ui, popup_id, p.rect, 244.0, |ui| picker(ui, id, color));
-    r.changed = *color != before;
-    let shown = hex(*color);
-    ui.describe(|| AccessNode::new(id, Role::ColorWell, r.rect, name).value(shown));
-    r
-}
-
-fn hex(c: Color) -> String {
-    let [r, g, b, _] = c.to_array().map(|v| (v.clamp(0.0, 1.0) * 255.0).round() as u8);
-    format!("#{r:02X}{g:02X}{b:02X}")
-}
-
-fn picker(ui: &mut Ui, id: Id, color: &mut Color) {
-    let hue_id = id.with("hue");
-    let [h, mut s, mut v] = color.to_hsv();
-    // Grays have no hue, so the last one is kept.
-    let mut hue: f32 = ui.ctx.try_get(hue_id).unwrap_or(h);
-    if s > 0.01 && Color::from_hsv(hue, s, v) != *color {
-        hue = h;
-    }
-    ui.align = alovira_core::Align::Center;
-    ui.space(6.0);
-
-    let pad = ui.allocate_response(id.with("pad"), vec2(212.0, 140.0), Sense::Drag);
-    let area = pad.rect;
-    if let Some(p) = pad.pointer.filter(|_| pad.held) {
-        s = ((p.x - area.min.x) / area.width()).clamp(0.0, 1.0);
-        v = 1.0 - ((p.y - area.min.y) / area.height()).clamp(0.0, 1.0);
-        *color = Color::from_hsv(hue, s, v).alpha(color.a);
-    }
-    ui.space(6.0);
-    let bar = ui.allocate_response(id.with("bar"), vec2(212.0, 22.0), Sense::Drag);
-    if let Some(p) = bar.pointer.filter(|_| bar.held) {
-        hue = ((p.x - bar.rect.min.x - 8.0) / (bar.rect.width() - 16.0)).clamp(0.0, 0.999);
-        *color = Color::from_hsv(hue, s, v).alpha(color.a);
-    }
-    ui.ctx.set(hue_id, hue);
-
-    let lift = |ui: &mut Ui, r: &Response| {
-        ui.ctx.animate(r.id.with("lift"), if r.held { 1.0 } else { 0.0 }, Motion::PRESS).max(0.0)
-    };
-    let (pad_lift, bar_lift) = (lift(ui, &pad), lift(ui, &bar));
-    let lens = ui.ctx.theme.lens;
-    let corners = ui.ctx.theme.corners(14.0, area.size());
-    let mut painter = ui.painter();
-    painter.fill(area, corners, Color::from_hsv(hue, 1.0, 1.0));
-    let clear = |c: Color| c.alpha(0.0);
-    let across = alovira_core::Paint::horizontal(Color::WHITE, clear(Color::WHITE));
-    let down = alovira_core::Paint::vertical(clear(Color::BLACK), Color::BLACK);
-    painter.fill(area, corners, across);
-    painter.fill(area, corners, down);
-
-    let track = bar.rect.inset(Insets::symmetric(0.0, 6.0));
-    let mut colors = painter.inside(alovira_core::Outline::new(track, Corners::Capsule));
-    for i in 0..6 {
-        let part = |n: i32| track.min.x + track.width() * n as f32 / 6.0;
-        let r = Rect::from_min_max(vec2(part(i), track.min.y), vec2(part(i + 1), track.max.y));
-        let tone = |n: i32| Color::from_hsv(n as f32 / 6.0, 0.95, 1.0);
-        let paint = alovira_core::Paint::horizontal(tone(i), tone(i + 1));
-        colors.fill(r, Corners::Sharp, paint);
-    }
-    let at = area.min + vec2(area.width() * s, area.height() * (1.0 - v));
-    let ring = Rect::from_center_size(at, Vec2::splat(20.0 + 14.0 * pad_lift));
-    let mut painter = ui.painter();
-    painter.glass(glass(ring, Corners::Capsule, lens));
-    painter.stroke(ring, Corners::Capsule, 2.0, Color::WHITE.alpha(0.95));
-    let x = bar.rect.min.x + 8.0 + (bar.rect.width() - 16.0) * hue;
-    let knob = vec2(26.0, 20.0) + Vec2::splat(8.0 * bar_lift);
-    let knob = Rect::from_center_size(vec2(x, bar.rect.center().y), knob);
-    painter.glass(glass(knob, Corners::Capsule, lens));
-
-    let (style, ink) = (ui.ctx.theme.caption(), ui.surface.secondary());
-    ui.text(&hex(*color), &style, ink);
 }

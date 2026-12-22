@@ -48,6 +48,14 @@ enum Style {
 pub struct OwnIcon {
     label: &'static str,
     layers: Layers,
+    /// Thickness of the lines in hundredths of what the drawing says.
+    weight: u16,
+}
+
+impl OwnIcon {
+    const fn new(label: &'static str, layers: Layers) -> Self {
+        Self { label, layers, weight: 100 }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -91,11 +99,12 @@ impl Layer {
         Self { cut: true, ..self }
     }
 
-    fn rasterize(self, side: u32) -> Vec<u8> {
+    /// Draws it with lines that are `weight` times as thick.
+    fn rasterize(self, side: u32, weight: f32) -> Vec<u8> {
         debug_assert!(is_path(self.path), "an icon has a mistake in its path: {}", self.path);
         let scale = side as f32 / 24.0;
         let mut pixels = vec![0; (side * side) as usize];
-        let mut line = Stroke::new(f32::from(self.width) / 100.0);
+        let mut line = Stroke::new(f32::from(self.width) / 100.0 * weight);
         line.cap(Cap::Round).join(Join::Round);
         let path = commands(self.path);
         let mut mask = Mask::new(&path);
@@ -237,14 +246,14 @@ impl Icon {
     /// A program that is built for debugging panics when it draws a path with a mistake. Others draw
     /// the part before the mistake.
     pub const fn line(label: &'static str, path: &'static str) -> Self {
-        Self::Own(OwnIcon { label, layers: Layers::One(Layer::line(path)) })
+        Self::Own(OwnIcon::new(label, Layers::One(Layer::line(path))))
     }
 
     /// An icon made of filled shapes. Everything else is like [`Icon::line`].
     ///
     /// A shape inside of another one is a hole if it goes around the other way.
     pub const fn solid(label: &'static str, path: &'static str) -> Self {
-        Self::Own(OwnIcon { label, layers: Layers::One(Layer::solid(path)) })
+        Self::Own(OwnIcon::new(label, Layers::One(Layer::solid(path))))
     }
 
     /// An icon of several layers, each on top of those before it.
@@ -259,19 +268,41 @@ impl Icon {
     /// ]);
     /// ```
     pub const fn layers(label: &'static str, layers: &'static [Layer]) -> Self {
-        Self::Own(OwnIcon { label, layers: Layers::Many(layers) })
+        Self::Own(OwnIcon::new(label, Layers::Many(layers)))
+    }
+
+    /// The same icon with thinner or thicker lines. 1 is what the drawing says, 0.7 suits large
+    /// icons and light text, and 1.3 suits bold text. Those of a program and the built in ones can
+    /// both have it.
+    ///
+    /// Filled shapes stay as they are. The weight is kept between 0.3 and 2.
+    ///
+    /// ```
+    /// use alovira_core::Icon;
+    ///
+    /// const LIGHT_SEARCH: Icon = Icon::Search.weight(0.7);
+    /// assert_eq!(LIGHT_SEARCH.label(), Icon::Search.label());
+    /// ```
+    pub const fn weight(self, weight: f32) -> Self {
+        let weight = if weight.is_nan() { 1.0 } else { weight.clamp(0.3, 2.0) };
+        let weight = (weight * 100.0 + 0.5) as u16;
+        Self::Own(OwnIcon { label: self.label(), layers: self.shape(), weight })
     }
 
     /// Draws the icon into a square of coverage values with `side` pixels per side.
     pub fn rasterize(self, side: u32) -> Vec<u8> {
         let side = side.clamp(1, 1024);
+        let weight = match self {
+            Self::Own(own) => f32::from(own.weight) / 100.0,
+            _ => 1.0,
+        };
         let layers = match self.shape() {
-            Layers::One(layer) => return layer.rasterize(side),
+            Layers::One(layer) => return layer.rasterize(side, weight),
             Layers::Many(layers) => layers,
         };
         let mut pixels = vec![0; (side * side) as usize];
         for layer in layers {
-            for (below, over) in pixels.iter_mut().zip(layer.rasterize(side)) {
+            for (below, over) in pixels.iter_mut().zip(layer.rasterize(side, weight)) {
                 let kept = (u32::from(*below) * (255 - u32::from(over)) + 127) / 255;
                 *below = if layer.cut { kept as u8 } else { kept as u8 + over };
             }
@@ -310,6 +341,26 @@ mod tests {
             Layers::One(layer) => layer.path,
             Layers::Many(_) => panic!("built in icons have one layer"),
         }
+    }
+
+    #[test]
+    fn lines_are_as_thick_as_asked_for() {
+        const ADD: Icon = Icon::layers("Add", &[Layer::line("M4 12H20"), Layer::line("M12 4V20")]);
+        const THIN: Icon = ADD.weight(0.5);
+        let ink = |i: Icon| i.rasterize(96).iter().map(|v| u32::from(*v)).sum::<u32>();
+        for icon in [Icon::Plus, Icon::line("Dash", "M4 12H20"), ADD] {
+            assert!(ink(icon.weight(0.5)) < ink(icon) * 6 / 10, "{icon:?}");
+            assert!(ink(icon.weight(1.5)) > ink(icon) * 14 / 10, "{icon:?}");
+            assert_eq!(icon.weight(1.0).rasterize(48), icon.rasterize(48));
+            assert_eq!(icon.weight(0.5).weight(1.5).rasterize(48), icon.weight(1.5).rasterize(48));
+        }
+        assert_eq!(THIN.label(), "Add");
+        for odd in [f32::NAN, f32::INFINITY, -1.0, 0.0] {
+            assert!(ink(Icon::Plus.weight(odd)) > 0, "{odd}");
+        }
+        // Filled shapes have no lines that could be thinner.
+        const FULL: Icon = Icon::solid("Full", "M4 4H20V20H4Z");
+        assert_eq!(FULL.weight(0.5).rasterize(48), FULL.rasterize(48));
     }
 
     #[test]

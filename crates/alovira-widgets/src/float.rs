@@ -11,7 +11,7 @@ use alovira_core::{
 
 use crate::popup::{popup, presence};
 use crate::press::press;
-use crate::util::{Text, by_hand, entered, glass, semibold};
+use crate::util::{Text, by_hand, entered, glass, one_line, semibold};
 use crate::window::corner_button;
 
 /// A round button above everything else. The user can drag it anywhere, and it goes to the
@@ -187,7 +187,7 @@ impl<'a> Bubble<'a> {
             p.apply(&mut g);
             g.presence = fade;
             let surface = ui.glass(id, g, true);
-            let ink = if self.color.is_some() { Color::WHITE } else { surface.text() };
+            let ink = self.color.map_or(surface.text(), Color::contrasting);
             let mut painter = ui.painter().faded(fade);
             painter.icon(p.rect.center(), 0.46 * self.size * p.scale, self.icon, ink);
             ui.focus_ring(id, p.rect, Corners::Capsule);
@@ -215,11 +215,11 @@ impl Bubble<'_> {
         let label = ui.layout_text(&text, &semibold(11.0), None);
         let size = vec2((label.size.x + 10.0).max(19.0), 19.0);
         let place = Rect::from_center_size(vec2(body.max.x - 7.0, body.min.y + 7.0), size);
-        // A little darker, so that the small white number stands out.
+        // A little darker, so that the small number stands out.
         let danger = ui.ctx.theme.danger.lerp(Color::BLACK, 0.14);
         let mut painter = ui.painter().faded(opacity);
         painter.fill(place, Corners::Capsule, danger);
-        painter.text_centered(place, &label, Color::WHITE, 1.0);
+        painter.text_centered(place, &label, danger.contrasting(), 1.0);
     }
 }
 
@@ -260,9 +260,6 @@ impl<'a> TitleBar<'a> {
         if r.double_clicked && self.maximize {
             ui.ctx.command(Command::ToggleMaximized);
         }
-        let label = ui.layout_text(&self.title, &semibold(13.0), None);
-        let ink = ui.surface.text();
-        ui.painter().text_centered(bar, &label, ink, 1.0);
         let words = ui.ctx.theme.words;
         let all = [
             (Icon::Close, words.close, Command::Close),
@@ -280,6 +277,14 @@ impl<'a> TitleBar<'a> {
             }
             x -= 32.0;
         }
+        // In the middle of the bar, or beside the buttons where that is too close to them.
+        let (from, to) = (bar.min.x + 12.0, x + 12.0);
+        let title = one_line(ui, &self.title, &semibold(13.0), to - from);
+        let least = from + 0.5 * title.size.x;
+        let middle = bar.center().x.min(to - 0.5 * title.size.x).max(least);
+        let ink = ui.surface.text();
+        let place = Rect::from_center_size(vec2(middle, bar.center().y), title.size);
+        ui.painter().text_centered(place, &title, ink, 1.0);
         let left = rect(bar.min.x + 12.0, bar.min.y, (x - bar.min.x).max(0.0), self.height);
         ui.at(id.with("content"), left, content).inner
     }
