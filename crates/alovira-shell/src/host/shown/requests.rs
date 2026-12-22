@@ -1,0 +1,147 @@
+//! Carries out what the program and the user ask of the window.
+
+use alovira_core::context::Command;
+use alovira_core::input::Event;
+#[cfg(feature = "tray")]
+use winit::event::WindowEvent;
+
+#[cfg(feature = "dialogs")]
+use super::super::Message;
+use super::super::window::level;
+use super::{Common, Shown};
+use crate::Program;
+use crate::events::open_url;
+
+/// Shows a message of the system. That may take a moment, so it happens on another thread.
+#[cfg(feature = "notifications")]
+fn notify(id: Option<String>, title: String, body: String) {
+    std::thread::spawn(move || {
+        let mut new = notify_rust::Notification::new();
+        new.summary(&title).body(&body);
+        #[cfg(windows)]
+        if let Some(id) = &id {
+            new.app_id(id);
+        }
+        #[cfg(not(windows))]
+        if let Some(id) = &id {
+            new.appname(id);
+        }
+        // Where the user turned messages off there is nobody to tell.
+        _ = new.show();
+    });
+}
+
+impl Shown {
+    pub(super) fn command(&mut self, c: &mut Common<impl Program>, command: Command) {
+        let Some(open) = &self.open else { return };
+        match command {
+            Command::Copy(text) => c.clipboard.copy(text),
+            Command::Paste => self.paste(c),
+            Command::OpenUrl(url) => open_url(&url),
+            Command::Close => self.closing = true,
+            Command::HideWindow => open.window.set_visible(false),
+            Command::ShowWindow => self.come_forward(),
+            Command::DragWindow => {
+                if open.window.drag_window().is_ok() {
+                    // The system keeps the end of the drag to itself.
+                    self.push(Event::PointerUp);
+                }
+            }
+            Command::Minimize => open.window.set_minimized(true),
+            Command::ToggleMaximized => {
+                open.window.set_maximized(!open.window.is_maximized());
+            }
+            Command::KeepOnTop(on) => open.window.set_window_level(level(on)),
+            Command::ClickThrough(on) => {
+                // Systems without this leave the window as it is.
+                _ = open.window.set_cursor_hittest(!on);
+            }
+            Command::SetTitle(title) => {
+                open.window.set_title(&title);
+                self.options.title = title;
+            }
+            Command::UploadImage { .. } | Command::RemoveImage(_) => c.images.push(command),
+            #[cfg(feature = "dialogs")]
+            Command::ChooseFiles(d) => {
+                // Not every system keeps the user from asking twice.
+                if self.dialogs.contains(&d.name) {
+                    return;
+                }
+                self.dialogs.push(d.name.clone());
+                let (id, name, proxy) = (open.window.id(), d.name.clone(), c.proxy.clone());
+                crate::dialogs::open(d, &open.window, move |files| {
+                    // It can only fail when the program is ending anyway.
+                    _ = proxy.send_event(Message::Files(id, name, files));
+                });
+            }
+            #[cfg(feature = "notifications")]
+            Command::Notify { title, body } => notify(self.options.id.clone(), title, body),
+            Command::OpenWindow(_) | Command::CloseWindow(_) => c.asked.push(command),
+            _ => {}
+        }
+    }
+
+    /// Shows the window above all others.
+    pub fn come_forward(&mut self) {
+        let Some(open) = &self.open else { return };
+        open.window.set_visible(true);
+        open.window.set_minimized(false);
+        open.window.focus_window();
+        self.dirty = true;
+    }
+
+    pub(super) fn paste(&mut self, c: &mut Common<impl Program>) {
+        if let Some(t) = c.clipboard.text() {
+            self.push(Event::Paste(t));
+        }
+    }
+
+    /// The user wants to close the window.
+    pub(super) fn close(&mut self, c: &mut Common<impl Program>) {
+        #[cfg(feature = "tray")]
+        if self.hides {
+            let Some(open) = &self.open else {
+                // Nothing can bring it back before its first frame, so it hides after that.
+                self.early.push(WindowEvent::CloseRequested);
+                return;
+            };
+            if cfg!(any(windows, target_os = "macos")) {
+                open.window.set_visible(false);
+            } else {
+                open.window.set_minimized(true);
+            }
+            return;
+        }
+        self.closing |= c.program.close_requested(&mut self.ctx);
+        self.touched = true;
+    }
+
+    #[cfg(feature = "dialogs")]
+    pub fn answer_dialog(&mut self, name: String, files: Vec<std::path::PathBuf>) {
+        self.dialogs.retain(|n| *n != name);
+        self.ctx.give_files(name, files);
+        (self.dirty, self.touched) = (true, true);
+    }
+
+    /// Does what the user wants of the tray.
+    #[cfg(feature = "tray")]
+    pub fn fulfil(&mut self, c: &mut Common<impl Program>, wish: crate::tray::Wish) {
+        use crate::tray::Wish;
+        match wish {
+            Wish::Show => self.come_forward(),
+            Wish::Quit => {
+                self.closing |= c.program.close_requested(&mut self.ctx);
+                self.touched = true;
+                if !self.closing {
+                    // It has something to ask, which nobody could see otherwise.
+                    self.come_forward();
+                }
+            }
+            Wish::Item(name) => {
+                self.ctx.click_tray_item(name);
+                self.touched = true;
+                self.run_unseen(c);
+            }
+        }
+    }
+}
