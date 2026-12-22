@@ -578,3 +578,20 @@ fn screen_readers_hear_the_language_of_the_theme() {
     assert_eq!(value(&mut s, "หนึ่ง").as_deref(), Some("เสร็จแล้ว"));
     assert_eq!(value(&mut s, "ชื่อ").as_deref(), Some("เรียงจากมากไปน้อย"));
 }
+
+#[test]
+fn an_item_of_the_menus_is_chosen_once() {
+    let mut s = Sim::new(Page::default(), |ui, s| {
+        // The frame is laid out again, which must not count twice.
+        if ui.ctx.menu_item_clicked("open") {
+            s.clicks += 1;
+            ui.ctx.request_relayout();
+        }
+    });
+    s.ctx.click_menu_item("other");
+    s.idle(2);
+    assert_eq!(s.state.clicks, 0);
+    s.ctx.click_menu_item("open");
+    s.idle(3);
+    assert_eq!(s.state.clicks, 1);
+}

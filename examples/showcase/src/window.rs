@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 
 use alovira::context::{Command, Performance};
 use alovira::prelude::*;
-use alovira::{App, Context};
+use alovira::{App, Context, MenuBar};
 
 /// Title that the window is found by.
 const TITLE: &str = "Alovira window check";
@@ -72,6 +72,9 @@ impl Program for Check {
         if ui.ctx.frame() == 1 {
             let title = format!("{TITLE}, {SECOND}");
             ui.ctx.open_window(NewWindow::new(SECOND).title(title).size(300.0, 200.0));
+        }
+        if ui.ctx.menu_item_clicked("ping") {
+            println!("an item of the menu");
         }
         let now = Instant::now();
         if self.minimized && !self.back && now - self.last > AWAY {
@@ -157,7 +160,8 @@ pub fn run(losses: u32, minimizes: bool) -> Result<(), Box<dyn std::error::Error
         second: (losses, 0),
         second_closed: false,
     };
-    App::new(TITLE).size(600.0, 400.0).run_program(check)?;
+    let menus = MenuBar::new("Check").item("ping", "Ping & Pong").shortcut('p');
+    App::new(TITLE).size(600.0, 400.0).menu_bar(menus).run_program(check)?;
     println!("closed");
     Ok(())
 }

@@ -1300,6 +1300,31 @@ fn main() -> Result<(), Error> {
 They share the theme, the fonts and the images, and close with the first one. `Embedded` and
 `Headless` have one window, and hand `Command::OpenWindow` to the program around them.
 
+### Menus of macOS
+
+Programs on macOS have menus at the top of the screen. The one with the name of your program is there
+by itself. Add others with items that have a name, and ask for it like for a button:
+
+```rust,no_run
+use alovira::prelude::*;
+use alovira::{App, MenuBar};
+
+fn main() -> Result<(), Error> {
+    let menus = MenuBar::new("File")
+        .item("open", "Open…")
+        .shortcut('o')
+        .menu("Help")
+        .item("about", "What's New");
+
+    App::new("Editor").menu_bar(menus).run(|ui| {
+        // The first is for macOS, and the second for the other systems, which have no such menus.
+        if ui.ctx.menu_item_clicked("open") || ui.ctx.input.take_shortcut('o') {
+            ui.toast("Open");
+        }
+    })
+}
+```
+
 ### Files, tray and messages
 
 These need more libraries, so each is a feature that is off until you ask for it:

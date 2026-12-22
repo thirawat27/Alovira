@@ -41,6 +41,9 @@ pub enum Wish {
     Quit,
     /// An item of the program.
     Item(String),
+    /// Something of the menus at the top of the screen.
+    #[cfg(target_os = "macos")]
+    Menu(crate::menu::Choice),
 }
 
 impl Tray {
@@ -97,10 +100,10 @@ impl Tray {
     }
 
     fn wish(&self, id: &str) -> Option<Wish> {
-        // The menu of the program tells the same handler.
+        // The menus at the top of the screen tell the same handler.
         #[cfg(target_os = "macos")]
-        if id == crate::menu::QUIT {
-            return Some(Wish::Quit);
+        if let Some(choice) = crate::menu::choice(id) {
+            return Some(Wish::Menu(choice));
         }
         Some(match self.entries.get(id.parse::<usize>().ok()?)? {
             Entry::Item { name, .. } => Wish::Item(name.clone()),

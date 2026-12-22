@@ -206,6 +206,13 @@ impl App {
         self
     }
 
+    /// Adds menus at the top of the screen of macOS, next to the one with the name of the program.
+    /// Other systems show nothing.
+    pub fn menu_bar(mut self, menus: crate::MenuBar) -> Self {
+        self.0.menu_bar = Some(menus);
+        self
+    }
+
     /// Puts an icon with a menu into the tray next to the clock.
     #[cfg(feature = "tray")]
     pub fn tray(mut self, tray: crate::Tray) -> Self {
@@ -284,9 +291,9 @@ enum Message {
     Files(WindowId, String, Vec<PathBuf>),
     #[cfg(feature = "tray")]
     Tray(crate::tray::Wish),
-    /// The user ends the program from its menu.
+    /// What the user chose in the menus at the top of the screen.
     #[cfg(target_os = "macos")]
-    Quit,
+    Menu(crate::menu::Choice),
 }
 
 impl From<accesskit_winit::Event> for Message {
@@ -394,7 +401,7 @@ impl<P: Program> ApplicationHandler<Message> for Host<P> {
         // Before the program could put its own there. Without this one, that of winit stays.
         #[cfg(target_os = "macos")]
         {
-            self._menu = crate::menu::install().ok();
+            self._menu = crate::menu::install(self.windows[0].options.menu_bar.as_ref()).ok();
         }
         match self.windows[0].create(&mut self.common, events, loading) {
             Ok(()) => {
@@ -404,7 +411,7 @@ impl<P: Program> ApplicationHandler<Message> for Host<P> {
                 {
                     let proxy = self.common.proxy.clone();
                     // It can only fail when the program is ending anyway.
-                    crate::menu::on_quit(move || _ = proxy.send_event(Message::Quit));
+                    crate::menu::listen(move |c| _ = proxy.send_event(Message::Menu(c)));
                 }
                 self.share(0, events);
             }
@@ -428,8 +435,8 @@ impl<P: Program> ApplicationHandler<Message> for Host<P> {
                 self.share(0, events);
             }
             #[cfg(target_os = "macos")]
-            Message::Quit => {
-                self.windows[0].quit(&mut self.common);
+            Message::Menu(choice) => {
+                self.windows[0].choose(&mut self.common, choice);
                 self.share(0, events);
             }
             Message::Access(e) => {

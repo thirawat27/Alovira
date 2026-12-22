@@ -147,6 +147,22 @@ impl Shown {
                 self.touched = true;
                 self.run_unseen(c);
             }
+            #[cfg(target_os = "macos")]
+            Wish::Menu(choice) => self.choose(c, choice),
+        }
+    }
+
+    /// Does what the user chose in the menus at the top of the screen.
+    #[cfg(target_os = "macos")]
+    pub fn choose(&mut self, c: &mut Common<impl Program>, choice: crate::menu::Choice) {
+        use crate::menu::Choice;
+        match choice {
+            Choice::Quit => self.quit(c),
+            Choice::Item(name) => {
+                self.ctx.click_menu_item(name);
+                self.touched = true;
+                self.run_unseen(c);
+            }
         }
     }
 }

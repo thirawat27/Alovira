@@ -11,6 +11,8 @@ Added:
   with the keyboard.
 - `DataGrid::keys` tells rows apart, so that what is written into a cell goes to the right row when
   others are added, removed or sorted in the meantime.
+- `App::menu_bar` adds menus to the top of the screen of macOS, and `Context::menu_item_clicked` tells
+  when one of their items was chosen.
 
 Changed:
 
@@ -24,8 +26,9 @@ Changed:
 Fixed:
 
 - Quitting from the menu of the program or with Cmd+Q on macOS asks `Program::close_requested` first, and
-  `App::run` returns after it. A program that makes menus of its own with `muda` has to handle their
-  events with `MenuEvent::set_event_handler`, and to do so in `Program::window_created`.
+  `App::run` returns after it. A program that makes menus of its own with `muda` can use
+  `App::menu_bar` instead. Otherwise it has to handle their events with
+  `MenuEvent::set_event_handler`, and to do so in `Program::window_created`.
 - Thai and Lao words with ำ or ຳ, such as กำลัง, showed an empty box and a letter in the wrong place
   with the fonts of macOS.
 - Rows of a table or a list lie at even distances and are clicked where they are, also behind the first

@@ -158,7 +158,7 @@ impl Shown {
 
     /// Runs the program for a frame that nobody has to see, because the system does not ask
     /// hidden windows to draw.
-    #[cfg(feature = "tray")]
+    #[cfg(any(feature = "tray", target_os = "macos"))]
     pub(super) fn run_unseen(&mut self, c: &mut Common<impl Program>) {
         let Some(window) = self.open.as_ref().map(|o| o.window.clone()) else { return };
         let Some(frame) = self.next_frame(c, &window) else { return };

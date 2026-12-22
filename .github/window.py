@@ -1,5 +1,5 @@
 """Checks a real window: it opens, opens a second one, rests while it is minimized, comes back and closes.
-On macOS it is quit from its menu and with Cmd+Q, and refuses the first time.
+On macOS its menus are used, and it is quit from one and with Cmd+Q. It refuses the first time.
 
 window.py PROGRAM [--lose-card] [--stay]
 
@@ -63,7 +63,7 @@ def restore(process):
     subprocess.run(command, check=True, timeout=30)
 
 
-def quit_mac(process, how):
+def do_on_mac(process, how):
     script = f"""
         tell application "System Events"
             set checked to first process whose unix id is {process.pid}
@@ -119,11 +119,16 @@ def check(program, losses, stay):
             rest_and_return()
         if sys.platform == "darwin":
             expect_drawn("waits to be quit")
+            item = 'menu item "Ping & Pong" of menu 1 of menu bar item "Check"'
+            do_on_mac(process, f"click {item} of menu bar 1 of checked")
+            expect("an item of the menu")
+            do_on_mac(process, 'keystroke "p" using command down')
+            expect("an item of the menu")
             # The first menu belongs to the system.
             menu = "menu 1 of menu bar item 2 of menu bar 1 of checked"
-            quit_mac(process, f"click last menu item of {menu}")
+            do_on_mac(process, f"click last menu item of {menu}")
             expect("refuses to quit")
-            quit_mac(process, 'keystroke "q" using command down')
+            do_on_mac(process, 'keystroke "q" using command down')
             expect("quits")
         else:
             expect_drawn("closes")

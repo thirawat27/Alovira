@@ -476,6 +476,7 @@ pub struct Context {
     chosen: Vec<(String, Vec<std::path::PathBuf>)>,
     #[cfg(feature = "tray")]
     tray_clicks: Vec<String>,
+    menu_clicks: Vec<String>,
 
     access_on: bool,
     inspecting: bool,
@@ -576,6 +577,7 @@ impl Context {
             chosen: Vec::new(),
             #[cfg(feature = "tray")]
             tray_clicks: Vec::new(),
+            menu_clicks: Vec::new(),
             access_on: false,
             inspecting: false,
             access_nodes: Vec::new(),
@@ -716,6 +718,7 @@ impl Context {
         self.access_requests.clear();
         #[cfg(feature = "tray")]
         self.tray_clicks.clear();
+        self.menu_clicks.clear();
         // A widget that disappeared cannot keep the pointer or the focus.
         if let Some(a) = self.active
             && !self.layers.values().any(|l| l.hits.iter().any(|h| h.id == a))
@@ -918,6 +921,18 @@ impl Context {
     #[cfg(feature = "notifications")]
     pub fn notify(&mut self, title: impl Into<String>, body: impl Into<String>) {
         self.commands.push(Command::Notify { title: title.into(), body: body.into() });
+    }
+
+    /// Whether the user just chose this item of the menus at the top of the screen of macOS.
+    pub fn menu_item_clicked(&self, name: &str) -> bool {
+        self.pass == 0 && self.menu_clicks.iter().any(|n| n == name)
+    }
+
+    /// Chooses an item of the menus at the top of the screen, for the next frame. Windows do this,
+    /// and tests that play the user.
+    pub fn click_menu_item(&mut self, name: impl Into<String>) {
+        self.menu_clicks.push(name.into());
+        self.request_repaint();
     }
 
     /// Whether the user just chose this item of the menu in the tray.

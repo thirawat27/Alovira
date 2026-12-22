@@ -9,7 +9,6 @@ mod embedded;
 mod events;
 mod headless;
 mod host;
-#[cfg(target_os = "macos")]
 mod menu;
 mod performance;
 #[cfg(feature = "tray")]
@@ -24,6 +23,7 @@ pub use embedded::{Embedded, Painted};
 pub use events::cursor_icon;
 pub use headless::{Headless, Picture};
 pub use host::{App, Error};
+pub use menu::MenuBar;
 #[cfg(feature = "tray")]
 pub use tray::Tray;
 pub use winit;
@@ -57,7 +57,8 @@ pub trait Program {
 
     /// A window exists and is still hidden, for calls that only the system offers.
     ///
-    /// On macOS the menu of the program is there too. One of your own takes its place.
+    /// On macOS the menu of the program is there too. One of your own takes its place, but
+    /// [`App::menu_bar`] is simpler.
     fn window_created(&mut self, _window: &winit::window::Window) {}
 }
 
@@ -109,6 +110,9 @@ pub(crate) struct Options {
     pub in_task_bar: bool,
     pub icon: Option<(u32, u32, Vec<u8>)>,
     pub title_bar: Option<TitleBarColors>,
+    /// Only the first window has one. Only macOS shows it.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    pub menu_bar: Option<MenuBar>,
     /// Only the first window has one.
     #[cfg(feature = "tray")]
     pub tray: Option<Tray>,
@@ -163,6 +167,7 @@ impl Default for Options {
             in_task_bar: true,
             icon: None,
             title_bar: None,
+            menu_bar: None,
             #[cfg(feature = "tray")]
             tray: None,
             #[cfg(feature = "notifications")]
