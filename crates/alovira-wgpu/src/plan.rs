@@ -5,6 +5,7 @@
 //! Nothing in here needs a GPU.
 
 use std::collections::HashSet;
+use std::ops::Range;
 
 /// A rectangle in whole pixels.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -156,7 +157,10 @@ pub struct Planner {
     tiles: Vec<u64>,
     old_tiles: Vec<u64>,
     looks: HashSet<u64>,
-    cells: Vec<(u8, u8)>,
+    /// How many passes have drawn into each cell.
+    drawn: Vec<u8>,
+    /// The last pass with a shadow over each cell.
+    shadows: Vec<u8>,
 }
 
 impl Planner {
@@ -182,22 +186,27 @@ impl Planner {
         Area::new(0, 0, self.size.0, self.size.1)
     }
 
-    fn cells_in(&self, a: Area) -> impl Iterator<Item = usize> + use<> {
-        grid(a, CELL, self.size.0)
+    fn cells_in(&self, a: Area) -> impl Iterator<Item = Range<usize>> + use<> {
+        rows(a, CELL, self.size.0)
     }
 
     fn tiles_in(&self, a: Area) -> impl Iterator<Item = usize> + use<> {
-        grid(a, TILE, self.size.0)
+        rows(a, TILE, self.size.0).flatten()
     }
 
     fn assign_passes(&mut self, items: &[Item], plan: &mut Plan) {
-        // Each cell knows how many passes have drawn into it, and the last pass with a
-        // shadow over it.
-        self.cells.clear();
-        self.cells.resize(((self.size.0 / CELL) * (self.size.1 / CELL)) as usize, (0, 0));
+        let count = ((self.size.0 / CELL) * (self.size.1 / CELL)) as usize;
+        for cells in [&mut self.drawn, &mut self.shadows] {
+            cells.clear();
+            cells.resize(count, 0);
+        }
         let screen = self.screen();
-        let top = |cells: &[(u8, u8)], at: &mut dyn Iterator<Item = usize>| {
-            at.fold((0, 0), |(d, s), i| (d.max(cells[i].0), s.max(cells[i].1)))
+        // Large items cover most cells, so whole rows are looked at and filled at once.
+        let most = |cells: &[u8]| cells.iter().fold(0, |most: u8, c| most.max(*c));
+        let top = |p: &Self, a: Area| {
+            p.cells_in(a).fold((0, 0), |(d, s), row| {
+                (d.max(most(&p.drawn[row.clone()])), s.max(most(&p.shadows[row])))
+            })
         };
         for (index, item) in items.iter().enumerate() {
             let bounds = item.bounds.intersect(screen);
@@ -206,10 +215,10 @@ impl Planner {
             }
             let pass = match item.glass {
                 None => {
-                    let (drawn, shadow) = top(&self.cells, &mut self.cells_in(bounds));
+                    let (drawn, shadow) = top(self, bounds);
                     let pass = drawn.saturating_sub(1).max(shadow);
-                    for i in self.cells_in(bounds) {
-                        self.cells[i].0 = pass + 1;
+                    for row in self.cells_in(bounds) {
+                        self.drawn[row].fill(pass + 1);
                     }
                     pass
                 }
@@ -218,13 +227,13 @@ impl Planner {
                     if body.is_empty() {
                         continue;
                     }
-                    let (drawn, shadow) = top(&self.cells, &mut self.cells_in(body));
+                    let (drawn, shadow) = top(self, body);
                     let pass = drawn.max(shadow).clamp(1, MAX_PASSES as u8 - 1);
-                    for i in self.cells_in(g.shadow.intersect(bounds)) {
-                        self.cells[i].1 = self.cells[i].1.max(pass);
+                    for row in self.cells_in(g.shadow.intersect(bounds)) {
+                        self.shadows[row].iter_mut().for_each(|s| *s = pass.max(*s));
                     }
-                    for i in self.cells_in(body) {
-                        self.cells[i].0 = pass + 1;
+                    for row in self.cells_in(body) {
+                        self.drawn[row].fill(pass + 1);
                     }
                     pass
                 }
@@ -308,15 +317,15 @@ impl Planner {
     }
 }
 
-fn grid(a: Area, step: i32, width: i32) -> impl Iterator<Item = usize> + use<> {
+/// The squares of a grid that an area touches, row by row.
+fn rows(a: Area, step: i32, width: i32) -> impl Iterator<Item = Range<usize>> + use<> {
     let g = a.align(step);
-    let (cols, rows) = if a.is_empty() {
-        (0..0, 0..0)
-    } else {
-        (g.x0 / step..g.x1 / step, g.y0 / step..g.y1 / step)
-    };
+    let rows = if a.is_empty() { 0..0 } else { g.y0 / step..g.y1 / step };
     let stride = width / step;
-    rows.flat_map(move |y| cols.clone().map(move |x| (y * stride + x) as usize))
+    rows.map(move |y| {
+        let start = y * stride;
+        (start + g.x0 / step) as usize..(start + g.x1 / step) as usize
+    })
 }
 
 /// Adds an area to a list and merges what touches, as long as the result lies inside one of
@@ -468,6 +477,68 @@ mod tests {
     fn deep_stacks_end_in_the_last_pass() {
         let items: Vec<_> = (0..100).map(|i| glass(50, 50, 100, 100, i)).collect();
         assert_eq!(passes(&items).len(), MAX_PASSES);
+    }
+
+    /// The passes as they are meant, one cell after the other.
+    fn passes_by_cell(items: &[Item]) -> Vec<Vec<u32>> {
+        let screen = Area::new(0, 0, SIZE.0, SIZE.1);
+        let mut cells = vec![(0_u8, 0_u8); ((SIZE.0 / CELL) * (SIZE.1 / CELL)) as usize];
+        let inside = |a: Area| {
+            let g = if a.is_empty() { Area::default() } else { a.align(CELL) };
+            let (columns, rows) = (g.x0 / CELL..g.x1 / CELL, g.y0 / CELL..g.y1 / CELL);
+            rows.flat_map(move |y| columns.clone().map(move |x| (y * SIZE.0 / CELL + x) as usize))
+        };
+        let mut out: Vec<Vec<u32>> = Vec::new();
+        for (index, item) in items.iter().enumerate() {
+            let bounds = item.bounds.intersect(screen);
+            let body = item.glass.map_or(bounds, |g| g.body.intersect(bounds));
+            if body.is_empty() {
+                continue;
+            }
+            let drawn = inside(body).map(|i| cells[i].0).max().unwrap_or(0);
+            let shadow = inside(body).map(|i| cells[i].1).max().unwrap_or(0);
+            let pass = match item.glass {
+                None => drawn.saturating_sub(1).max(shadow),
+                Some(_) => drawn.max(shadow).clamp(1, MAX_PASSES as u8 - 1),
+            };
+            if let Some(g) = item.glass {
+                inside(g.shadow.intersect(bounds)).for_each(|i| cells[i].1 = cells[i].1.max(pass));
+            }
+            inside(body).for_each(|i| cells[i].0 = pass + 1);
+            out.resize_with(out.len().max(pass as usize + 1), Vec::new);
+            out[pass as usize].push(index as u32);
+        }
+        out
+    }
+
+    #[test]
+    fn whole_rows_give_the_same_passes_as_single_cells() {
+        let mut state = 1;
+        let mut random = |most: i32| {
+            state = mix(state, 7);
+            (state % most as u64) as i32
+        };
+        let mut planner = Planner::default();
+        for round in 0..200 {
+            let items: Vec<Item> = (0..40)
+                .map(|i| {
+                    let most = if random(4) == 0 { 700 } else { 90 };
+                    let (x, y) = (random(720) - 60, random(720) - 60);
+                    let (w, h) = (random(most), random(most));
+                    if random(3) > 0 {
+                        return shape(x, y, w, h, i);
+                    }
+                    let mut g = glass(x, y, w, h, i);
+                    if let Some(r) = &mut g.glass {
+                        r.shadow = r.body.grow(random(40));
+                    }
+                    g.bounds = g.bounds.grow(random(40));
+                    g
+                })
+                .collect();
+            // The same planner every time, which must not remember the cells of the last frame.
+            assert_eq!(planner.plan(SIZE, &items).passes, passes_by_cell(&items), "round {round}");
+        }
     }
 
     #[test]
