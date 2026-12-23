@@ -1,5 +1,7 @@
 //! The window around the apps: wallpaper, top bar, dock and the change between pages.
 
+use std::sync::mpsc::{Receiver, channel};
+
 use alovira::paint::{Mask, Outline};
 use alovira::prelude::*;
 use alovira::{Context, Spring};
@@ -43,6 +45,10 @@ pub struct Showcase {
     /// 0 follows the wallpaper, 1 is light and 2 is dark.
     pub appearance: usize,
     wallpapers: [Option<Wallpaper>; art::WALLPAPERS.len()],
+    /// The wallpaper that is computed at the moment.
+    painting: Option<(usize, Receiver<Vec<u8>>)>,
+    /// The wallpaper that is on the screen. It stays until the next one is ready.
+    behind: usize,
     dropped: Option<Wallpaper>,
     covers: Vec<ImageId>,
     mark: Option<ImageId>,
@@ -95,13 +101,14 @@ impl Program for Showcase {
 
     fn ui(&mut self, ui: &mut Ui) {
         self.take_dropped_files(ui);
-        let dark = art::WALLPAPERS.get(self.wallpaper).is_some_and(|w| w.1);
+        let wallpaper = self.current_wallpaper(ui.ctx);
+        let dark = art::WALLPAPERS.get(self.behind).is_some_and(|w| w.1);
         ui.ctx.theme.dark = match self.appearance {
             0 => dark,
             n => n == 2,
         };
         ui.surface = ui.ctx.theme.content();
-        if let Some(w) = self.current_wallpaper(ui.ctx) {
+        if let Some(w) = wallpaper {
             ui.wallpaper(w.image, w.size);
         }
 
@@ -125,15 +132,46 @@ impl Showcase {
     }
 
     fn current_wallpaper(&mut self, ctx: &mut Context) -> Option<Wallpaper> {
-        let Some(slot) = self.wallpapers.get_mut(self.wallpaper) else { return self.dropped };
-        // Computed when it is needed, so that the window opens at once.
-        if slot.is_none() {
-            let (w, h) = art::SIZE;
-            *slot = ctx
-                .add_image(w, h, art::wallpaper(self.wallpaper))
-                .map(|image| Wallpaper { image, size: vec2(w as f32, h as f32) });
+        self.collect_painting(ctx);
+        let wanted = self.wallpaper;
+        if self.wallpapers.get(wanted).is_some_and(Option::is_none) {
+            // Computed when it is needed, so that the window opens at once.
+            let before = self.wallpapers.get(self.behind).copied().unwrap_or(self.dropped);
+            match ctx.waker.clone().filter(|_| before.is_some()) {
+                // It takes many frames, so the last one is shown in the meantime.
+                Some(waker) => {
+                    if self.painting.is_none() {
+                        let (sender, pixels) = channel();
+                        std::thread::spawn(move || {
+                            // It can only fail when the program is ending anyway.
+                            _ = sender.send(art::wallpaper(wanted));
+                            waker.wake();
+                        });
+                        self.painting = Some((wanted, pixels));
+                    }
+                    return before;
+                }
+                None => self.hang(ctx, wanted, art::wallpaper(wanted)),
+            }
         }
-        *slot
+        self.behind = wanted;
+        self.wallpapers.get(wanted).copied().unwrap_or(self.dropped)
+    }
+
+    /// Takes the wallpaper that another thread has computed.
+    fn collect_painting(&mut self, ctx: &mut Context) {
+        let Some((index, pixels)) = &self.painting else { return };
+        if let Ok(pixels) = pixels.try_recv() {
+            let index = *index;
+            self.painting = None;
+            self.hang(ctx, index, pixels);
+        }
+    }
+
+    fn hang(&mut self, ctx: &mut Context, index: usize, pixels: Vec<u8>) {
+        let (w, h) = art::SIZE;
+        let size = vec2(w as f32, h as f32);
+        self.wallpapers[index] = ctx.add_image(w, h, pixels).map(|image| Wallpaper { image, size });
     }
 
     fn take_dropped_files(&mut self, ui: &mut Ui) {
