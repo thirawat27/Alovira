@@ -272,6 +272,21 @@ fn colors_and_shapes_are_the_ones_of_the_program() {
 }
 
 #[test]
+fn a_wide_date_field_opens_a_calendar_of_the_usual_size() {
+    let day = Date::new(2027, 3, 1).unwrap();
+    let mut s = Sim::new((day, day), |ui, days| {
+        DateRangePicker::new("Days", days).width(560.0).show(ui);
+    });
+    s.idle(2);
+    let field = s.rect("Days");
+    s.click_on("Days");
+    s.idle(120);
+    // The first of March 2027 is a Monday, and stands in the first column.
+    let first = s.rect("1 March 2027");
+    assert!(first.min.x < field.min.x + 40.0, "{first:?} in {field:?}");
+}
+
+#[test]
 fn a_stepper_leaves_a_number_alone_until_it_is_used() {
     let mut s = Sim::new(1.3_f64, |ui, n| {
         _ = ui.stepper("Weight", n, 0.0..=9.0);

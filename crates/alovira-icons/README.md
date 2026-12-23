@@ -4,7 +4,7 @@
 [![docs.rs](https://img.shields.io/docsrs/alovira-icons)](https://docs.rs/alovira-icons)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-0f9a6c)](https://github.com/thirawat27/Alovira/blob/main/LICENSE)
 
-1,278 icons for the [Alovira](https://github.com/thirawat27/Alovira) UI framework, in one style and with soft corners.
+1,865 icons for the [Alovira](https://github.com/thirawat27/Alovira) UI framework, in one style and with soft corners.
 
 ```sh
 cargo add alovira --features icons
@@ -26,7 +26,7 @@ the color of the text around them, and tell screen readers what they show.
 
 ## Names
 
-About a third are drawings of their own. The others are made from them, so you can guess their names:
+About 700 are drawings of their own. The others are made from them, so you can guess their names:
 
 | | |
 |---|---|
@@ -36,8 +36,10 @@ About a third are drawings of their own. The others are made from them, so you c
 | `DOCUMENT_PLUS` | With a small mark: `PLUS` `MINUS` `CLOSE` `CHECK` `UPLOAD` `DOWNLOAD` `SHARE` `ALERT` `CLOCK` `SEARCH` `HEART` `STAR` |
 | `BELL_OFF` | Crossed out |
 
+`BELL.weight(0.7)` has thinner lines, and `BELL.weight(1.3)` thicker ones, to go with light or bold text.
+
 The icons of `alovira::Icon` are here as well, such as `SAVE` for `Icon::Save`. `ALL` is a list of
-everything with the names, for a program in which the user picks one. Such a program is about 0.3 MB larger.
+everything with the names, for a program in which the user picks one. Such a program is about 0.5 MB larger.
 
 ![All icons with their names](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/pictures/all-icons.png)
 

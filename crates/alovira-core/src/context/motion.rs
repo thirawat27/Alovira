@@ -31,7 +31,7 @@ pub(super) struct Morph {
 }
 
 impl Context {
-    /// The motion to use instead of this one, see [`Theme::motion`].
+    /// The motion to use instead of this one, see [`Theme::motion`](crate::Theme::motion).
     pub fn motion(&self, m: Motion) -> Motion {
         self.theme.motion(m)
     }
@@ -92,8 +92,8 @@ impl Context {
     /// Plays a track and returns its value for this frame. It starts when it is shown for the first
     /// time, and again when it comes back after a frame without it.
     ///
-    /// With [`Theme::reduce_motion`] it is over at once. Use [`Track::at`] with
-    /// [`Context::time`] for what has to move even then.
+    /// With [`Theme::reduce_motion`](crate::Theme::reduce_motion) it is over at once. Use
+    /// [`Track::at`] with [`Context::time`] for what has to move even then.
     pub fn play<T: Blend>(&mut self, id: Id, track: &Track<T>) -> T {
         let before = self.try_get::<Playing>(id).filter(|p| p.frame + 1 >= self.frame);
         let mut p = before.unwrap_or(Playing {

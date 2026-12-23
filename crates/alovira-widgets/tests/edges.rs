@@ -127,10 +127,11 @@ fn a_menu_in_a_dialog_still_gets_keys() {
 
 /// Whether two things are open, of which the second one came later.
 type Pair = (bool, bool);
+type Show = fn(&mut Ui, &mut Pair);
 
 #[test]
 fn escape_closes_what_lies_on_top() {
-    let pages: [(&str, fn(&mut Ui, &mut Pair)); 4] = [
+    let pages: [(&str, Show); 4] = [
         ("two dialogs", |ui, (first, second)| {
             ui.modal("first", first, 300.0, |ui| ui.label("First"));
             ui.modal("second", second, 300.0, |ui| ui.label("Second"));

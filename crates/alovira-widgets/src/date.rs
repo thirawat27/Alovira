@@ -267,7 +267,7 @@ impl<'a> DatePicker<'a> {
         let names = self.calendar.names(ui);
         let label = say(&names, before, &names.short_months);
         let button =
-            MenuButton::new(label).name(&*self.name).icon(Icon::Calendar).menu_width(292.0);
+            MenuButton::new(label).name(&*self.name).icon(Icon::Calendar).exact_menu_width(292.0);
         let button = button.min_width(self.calendar.width);
         let id = ui.name(("date", &*self.name));
         let picked = button.show(ui, |ui| self.pick(ui, id, before)).flatten();
@@ -478,7 +478,7 @@ impl<'a> DateRangePicker<'a> {
         let say = |d| say(&names, d, &names.short_months);
         let label = format!("{} – {}", say(before.0), say(before.1));
         let button =
-            MenuButton::new(label).name(&*self.name).icon(Icon::Calendar).menu_width(292.0);
+            MenuButton::new(label).name(&*self.name).icon(Icon::Calendar).exact_menu_width(292.0);
         let button = button.min_width(self.calendar.width);
         let id = ui.name(("date range", &*self.name));
         let picked = button.show(ui, |ui| self.pick(ui, id, before)).flatten();

@@ -53,7 +53,7 @@ const SCENES: [Scene; 26] = [
     scene("nursery", (0.0, 0.0, SIZE.x, SIZE.y), (1.5, 800), nursery),
     scene("messages", (0.0, 0.0, SIZE.x, SIZE.y), (1.5, 800), messages),
     scene("table", (240.0, 120.0, 924.0, 380.0), (1.5, 800), table),
-    scene("form", (16.0, 120.0, 1148.0, 420.0), (1.5, 800), form),
+    scene("form", (16.0, 120.0, 1148.0, 440.0), (1.5, 800), form),
     scene("status", (16.0, 120.0, 1148.0, 490.0), (1.5, 800), status),
     scene("writing", (36.0, 470.0, 640.0, 236.0), (2.0, 800), writing),
     scene("panes", (16.0, 120.0, 1148.0, 590.0), (1.5, 800), panes),
@@ -396,7 +396,10 @@ fn icons(c: &mut Camera) -> Result {
     c.click_on("Search icons")?;
     c.shortcut('a')?;
     c.type_text("heart")?;
-    c.wait(1.0)
+    c.wait(0.6)?;
+    c.drag(c.on_slider("Thickness", 0.5)?, c.on_slider("Thickness", 0.0)?, 0.6)?;
+    c.drag(c.on_slider("Thickness", 0.0)?, c.on_slider("Thickness", 1.0)?, 0.9)?;
+    c.wait(0.6)
 }
 
 fn dock(c: &mut Camera) -> Result {
@@ -684,14 +687,20 @@ fn form(c: &mut Camera) -> Result {
     c.wait(0.6)?;
     c.key(Key::Enter)?;
     c.wait(0.3)?;
-    c.drag(vec2(922.0, 240.0), vec2(1040.0, 240.0), 0.7)?;
-    c.click_on("Add a wish")?;
-    c.type_text("Tall")?;
-    c.key(Key::Enter)?;
+    c.click_on("When we may call")?;
     c.wait(0.4)?;
-    // The last star.
-    c.click(vec2(727.0, 368.0))?;
-    c.wait(0.8)
+    c.click_on("Friday")?;
+    c.wait(0.4)?;
+    c.key(Key::Escape)?;
+    c.wait(0.3)?;
+    c.click_on("Phone")?;
+    c.type_text("5678")?;
+    c.wait(0.6)?;
+    c.click_on("Continue")?;
+    c.wait(0.5)?;
+    c.click_on("Code from the message")?;
+    c.type_text("7135")?;
+    c.wait(1.0)
 }
 
 fn status(c: &mut Camera) -> Result {

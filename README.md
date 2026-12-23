@@ -298,22 +298,28 @@ Every widget has a short method. Where you need more options, build it and pass 
 | `button` `prominent_button` `icon_button` | `Button::new("Save").icon(Icon::Check).tinted(Color::TEAL).small()` |
 | `button_group` `split_button` | |
 | `slider` | `Slider::new("Size", &mut v, 0.0..=10.0).step(0.5).width(200.0)` |
-| `stepper` | `DragValue::new("Width", &mut v).range(0.0..=100.0).decimals(1).suffix(" mm")` |
+| `stepper` | `Stepper::new("Minutes", &mut v, 0..=60).step(15)` |
+| | `DragValue::new("Width", &mut v).range(0.0..=100.0).decimals(1).suffix(" mm")` |
+| | `NumberField::new("Dose", &mut v).range(0.0..=2.0).step(0.25).suffix("ml")`, a number that is typed |
 | `toggle` `checkbox` `radio` | `Toggle::new("Wi-Fi", &mut on).tint(Color::BLUE).hide_label()` |
 | `segmented` | `Segmented::new(&mut index, &["Day", "Week"]).fit()` |
-| `combo` `combo_sized` `color_picker` | |
+| `combo` `combo_sized` | |
+| `color_picker` | `ColorPicker::new("Color", &mut color).palette(&colors).hex_field().alpha()` |
 | | `ComboBox::new("City", &mut index, &cities).show(ui)`, a long list that is searched by typing |
+| | `MultiSelect::new("Days", &mut indices, &days).hint("No day yet").show(ui)`, any number of options |
 | | `Autocomplete::new("City", &mut text, &cities)`, a field that suggests how to go on |
 | | `RangeSlider::new("Price", &mut (low, high), 0..=100).step(5)` |
 | `chip` | `Chip::new("Travel").icon(Icon::Heart).selected(on).removable()` |
 | | `TagField::new("Add a tag", &mut tags)`, `Rating::new("Taste", &mut stars)` |
 | `text_field` `search_field` | `TextField::new("Password", &mut text).password()`, `.rows(4)`, `.icon(…)` |
+| | `TextField::new("Phone", &mut text).prefix("+66").accept(…).max_length(9).error("Too short")` |
+| | `CodeField::new("Code", &mut code, 6)`, a box for each digit |
 | `nav_list` `tab_bar` | `TabBar::new(&mut index, &tabs).center(point).show(ui)` |
 | `breadcrumbs` `pagination` `steps` | |
 | `badge` `skeleton` | `Badge::new("Late").icon(Icon::Clock).tint(Color::RED).solid()` |
 | | `Avatar::new("Ada Lovelace").image(photo).status(Color::GREEN)` |
 | | `Banner::warning("You are offline").text("…").action("Try again").show(ui)` |
-| `progress` `gauge` `spinner` | `Progress::new("Copying", 0.4).height(6.0)`, `Gauge::new("54%", 0.54).diameter(90.0)` |
+| `progress` `gauge` `spinner` | `Progress::new("Copying", 0.4).height(6.0)`, `Gauge::new("54%", 0.54).diameter(90.0)`, `Spinner::new().diameter(18.0)` |
 | `card` `section` `glass_card` `separator` | |
 | `setting` | `Setting::new("Wi-Fi").icon(Icon::Wifi, Color::BLUE).show(ui, …)` |
 | `collapsing` `collapsing_open` `table` | |
@@ -1030,10 +1036,11 @@ fn trip(ui: &mut Ui) {
 - A mistake in a path panics in a debug build, so you see it the first time the icon is drawn.
 - For a picture with colors of its own, use an image.
 - `Icon::layers` puts several shapes on top of each other, and can cut holes into those below.
+- `icon.weight(0.7)` has thinner lines, and `icon.weight(1.3)` thicker ones. It works for every icon.
 
 ### More icons
 
-There are 1,278 of them in a crate of their own, which costs nothing until you ask for it:
+There are 1,865 of them in a crate of their own, which costs nothing until you ask for it:
 
 ```sh
 cargo add alovira --features icons

@@ -1,5 +1,53 @@
 # Changelog
 
+## Unreleased
+
+Added:
+
+- `NumberField` takes a number that is typed, with arrows and a step. `CodeField` has a box for each digit
+  of a code. `MultiSelect` picks any number of options and is searched by typing.
+- `ColorPicker` is `color_picker` with options: `palette`, `hex_field`, `alpha`, `inline` and `width`. It can
+  be used with the keyboard and with a screen reader now.
+- `TextField` has `max_length`, `accept` for some characters only, `read_only`, `error`, `prefix`, `suffix`
+  and `name`.
+- `Stepper` and `Spinner` are `stepper` and `spinner` with options: a step, and a size and a color.
+- More options for what was there: `RangeSlider::scale`, `thumb` and `track`, `DragValue::prefix` and `width`,
+  `Rating::read_only`, `TagField::most` and `width`, `Chip::tint`, `Avatar::corners`, `Banner::icon`,
+  `Progress::width`, `Autocomplete::icon`, `DatePicker::width`, `DateRangePicker::width` and `Window::id`.
+- Page Up and Page Down move a slider by ten steps, Home and End to its ends.
+- 587 more icons, 1,865 in all: animals, food, plants, vehicles, tools, buildings, things at home, clothes,
+  sports, currencies, and signs for arranging and drawing.
+- `Icon::weight` makes the lines of any icon thinner or thicker.
+- `Ui::endless_row` is a row whose content may be wider than the region, for what scrolls sideways.
+- `Context::has_keyboard`, `take_escape`, `has_focus_here` and `move_focus` tell a layer of your own whether
+  the keys are meant for it, and move the focus.
+
+Changed:
+
+- The icons with a small mark, such as `DOCUMENT_PLUS`, show their whole subject. The mark used to hide
+  almost a quarter of it.
+- `Words` has names for the parts of a color. If you list all fields of it without `..Words::ENGLISH`, add
+  the new ones.
+- What stands on the accent color or a tint is black or white, whichever is easier to read.
+
+Fixed:
+
+- Menus, dialogs, sheets and windows that are higher than the window scroll. Their end was out of reach.
+- Long names end in dots or take more lines, instead of running out of their button, menu, tab or row.
+- Escape, Enter and typing only reach what lies on top. With two dialogs open, Escape closed the lower one.
+- Tips no longer show through a dialog or a menu that covers what they belong to.
+- The arrow keys go through the items of a menu, and all four of them change a number.
+- `split_button` closes with Escape and with a click elsewhere, like every menu.
+- Screen readers can set the number of a `Wheel`, a `stepper`, a `DragValue`, a `RangeSlider` and a `Split`.
+- Pasting works in a chosen cell of a `DataGrid`.
+- A limit that is no number no longer ends the program.
+- Shortcuts with Shift work on keyboards without Latin letters, such as a Thai one.
+- Light that follows the pointer, a thrown `Wheel` and pulled cards move alike on every screen, however many
+  pictures it shows in a second.
+- Notifications on Linux show `<`, `>` and `&` as they were written.
+- Hundreds of small things that move at once cost much less: 400 dots in a 4K window took 39 ms per frame,
+  and take 0.2 ms now. Long lists that are searched are only searched again when something changes.
+
 ## 0.6.1
 
 Changed:

@@ -392,6 +392,8 @@ pub struct MenuButton<'a> {
     chevron: bool,
     menu_width: f32,
     min_width: f32,
+    /// Keeps the menu at its own width, however wide the button is.
+    narrow: bool,
     name: Option<Text<'a>>,
 }
 
@@ -404,6 +406,7 @@ impl<'a> MenuButton<'a> {
             chevron: false,
             menu_width: 230.0,
             min_width: 0.0,
+            narrow: false,
             name: None,
         }
     }
@@ -429,6 +432,12 @@ impl<'a> MenuButton<'a> {
     pub fn menu_width(mut self, width: f32) -> Self {
         self.menu_width = width;
         self
+    }
+
+    /// Keeps the menu at this width, even below a wider button.
+    pub(crate) fn exact_menu_width(mut self, width: f32) -> Self {
+        self.narrow = true;
+        self.menu_width(width)
     }
 
     /// Makes the button at least this wide, with the label at its start.
@@ -519,7 +528,8 @@ impl<'a> MenuButton<'a> {
             let node = AccessNode::new(id, role, r.rect, name).expanded(open);
             if self.chevron { node.value(self.label.to_string()) } else { node }
         });
-        popup(ui, popup_id, p.rect, self.menu_width.max(width), menu)
+        let menu_width = if self.narrow { self.menu_width } else { self.menu_width.max(width) };
+        popup(ui, popup_id, p.rect, menu_width, menu)
     }
 }
 

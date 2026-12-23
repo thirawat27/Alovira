@@ -50,9 +50,9 @@ fn order(ui: &mut Ui, o: &mut Order) {
 
 | | |
 |---|---|
-| Choices | `Button` `Toggle` `Segmented` `Slider` `RangeSlider` `ComboBox` `Rating` `Chip` |
-| Text | `TextField` `Autocomplete` `TagField` `RichText` `StyledText` `Markdown` |
-| Numbers and dates | `DragValue` `DatePicker` `DateRangePicker` `TimePicker` `Wheel` |
+| Choices | `Button` `Toggle` `Segmented` `Slider` `RangeSlider` `ComboBox` `MultiSelect` `ColorPicker` `Rating` `Chip` |
+| Text | `TextField` `CodeField` `Autocomplete` `TagField` `RichText` `StyledText` `Markdown` |
+| Numbers and dates | `NumberField` `DragValue` `Stepper` `DatePicker` `DateRangePicker` `TimePicker` `Wheel` |
 | Data | `DataGrid` `Tree` `Chart` `Gauge` `Progress` `Badge` `Avatar` |
 | Places | `Scroll` `Split` `DockArea` `TabBar` `Swipe` `Window` `Panel` `Island` |
 | Above the rest | `MenuButton` `CommandPalette` `Banner`, and the sheets, alerts and toasts of `Widgets` |
