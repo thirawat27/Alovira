@@ -13,6 +13,9 @@ cosmic-text.workspace = true
 unicode-segmentation.workspace = true
 zeno.workspace = true
 
+[target.'cfg(windows)'.dependencies]
+sys-locale.workspace = true
+
 [features]
 # See the features of `alovira`.
 dialogs = []

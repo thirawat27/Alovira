@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+Changed:
+
+- A program on Windows starts sooner. The fonts of the system are read on several threads, which takes
+  about a third of the time on a computer with a thousand of them.
+- Text in a weight or a style that a program did not use before no longer costs a frame. The usual fonts
+  are opened once, on the thread that looks for them, which takes less than a megabyte.
+- The processor needs about half as long to prepare a frame. Large windows gain the most.
+
 ## 0.7.0
 
 Added:

@@ -17,6 +17,8 @@ alovira-icons = { path = "crates/alovira-icons", version = "0.7.0" }
 alovira-core = { path = "crates/alovira-core", version = "0.7.0" }
 bytemuck = { version = "1.25", features = ["derive"] }
 cosmic-text = "0.19"
+# The language of the system, on Windows. The same version as the one of `cosmic-text`.
+sys-locale = "0.3"
 unicode-segmentation = "1"
 zeno = "0.3.3"
 # Without OpenGL and the web, which nothing here uses.

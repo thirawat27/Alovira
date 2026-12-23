@@ -2,6 +2,7 @@
 
 mod layout;
 mod mark;
+mod system;
 
 use std::collections::HashSet;
 use std::hash::Hasher;
@@ -378,7 +379,7 @@ impl TextEngine {
     /// An engine with the fonts of the system. It looks through all of them, so windows do this
     /// on another thread.
     pub fn new() -> Self {
-        let (locale, system) = FontSystem::new().into_locale_and_db();
+        let (locale, system) = system::language_and_fonts();
         // Names such as "Noto Sans Thai" and "PingFang SC" begin with their family.
         let usual = |f: &fontdb::FaceInfo| {
             f.families.iter().any(|(name, _)| {
@@ -401,7 +402,19 @@ impl TextEngine {
         near.set_serif_family("DejaVu Serif");
         let mut engine = Self::with_fonts(FontSystem::new_with_locale_and_db(locale, near));
         engine.others = others;
+        engine.open_fonts();
         engine
+    }
+
+    /// Opens all usual fonts, which then stay open. For every weight and style that it meets for the
+    /// first time, the shaper looks into each of them, and it would open the files again every time.
+    /// That takes longer than a frame.
+    fn open_fonts(&mut self) {
+        let faces: Vec<_> = self.fonts.db().faces().map(|f| (f.id, f.weight)).collect();
+        for (id, weight) in faces {
+            // One that does not open is left out by the shaper as well.
+            _ = self.fonts.get_font(id, weight);
+        }
     }
 
     /// Another engine with the same fonts, for another window. The files are not read again.
@@ -941,6 +954,17 @@ mod tests {
         assert!(many.lines.len() >= 3);
         assert!(many.size.x <= 60.5);
         assert!((many.size.y - many.lines.len() as f32 * 18.0).abs() < 0.1);
+    }
+
+    /// Otherwise the shaper reads all of them again for every new weight.
+    #[test]
+    fn usual_fonts_stay_open() {
+        let engine = TextEngine::new();
+        for fonts in [&engine, &engine.same_fonts()] {
+            let closed = |f: &&fontdb::FaceInfo| matches!(f.source, fontdb::Source::File(_));
+            let closed: Vec<_> = fonts.fonts.db().faces().filter(closed).collect();
+            assert!(closed.is_empty(), "{closed:?}");
+        }
     }
 
     #[test]

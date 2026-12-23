@@ -169,6 +169,7 @@ name = "alovira-core"
 version = "0.7.0"
 dependencies = [
  "cosmic-text",
+ "sys-locale",
  "unicode-segmentation",
  "zeno",
 ]
