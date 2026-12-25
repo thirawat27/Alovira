@@ -50,7 +50,8 @@ impl Pace {
     pub fn follow(&mut self, repaint: Repaint, begin: Instant) {
         match repaint {
             Repaint::Now => self.needed = true,
-            Repaint::After(wait) => self.wake_at = Some(begin + wait),
+            // No clock reaches the end of time, so nothing waits for it.
+            Repaint::After(wait) => self.wake_at = begin.checked_add(wait),
             Repaint::Wait => {}
         }
     }
@@ -201,5 +202,15 @@ mod tests {
         assert!(!p.ask(now, false) && p.waits(), "it was hidden after it asked");
         p.take_turn();
         assert!(!p.waits() && p.is_needed(), "only a frame takes care of it");
+    }
+
+    #[test]
+    fn a_wait_without_an_end_is_no_wait() {
+        let now = Instant::now();
+        let mut p = idle(now);
+        p.follow(Repaint::After(Duration::MAX), now);
+        assert_eq!(p.next_look(now), None);
+        p.tick(now + Duration::from_secs(3600));
+        assert!(!p.is_needed());
     }
 }

@@ -8,6 +8,8 @@ use alovira::input::{Event, Key};
 use alovira::prelude::*;
 use alovira::{AccessNode, Headless, Role};
 
+use crate::apps::club::Club;
+use crate::apps::files;
 use crate::apps::nursery::Nursery;
 use crate::apps::photos::Photos;
 use crate::shell::{PAGES, Showcase};
@@ -18,7 +20,7 @@ pub const FRAME: f64 = 1.0 / 60.0;
 
 /// Every page, with the wallpaper that it is shown on.
 pub fn pages() -> impl Iterator<Item = (&'static str, usize)> {
-    PAGES.iter().map(|p| p.1).zip([0, 1, 3, 2, 5, 0, 4, 2, 0])
+    PAGES.iter().map(|p| p.1).zip([0, 1, 3, 2, 5, 0, 4, 1, 2, 0])
 }
 
 /// Name of a file for a page.
@@ -137,6 +139,7 @@ pub fn run(folder: &Path) -> Result {
     moving_tasks(&mut s)?;
     popups(&mut s)?;
     nursery(&mut s)?;
+    club(&mut s)?;
     more_contrast(&mut s)?;
     every_finish(&mut s)?;
     own_theme(&mut s)?;
@@ -198,7 +201,7 @@ fn music_and_messages(s: &mut Studio<'_>) -> Result {
 }
 
 fn icons(s: &mut Studio<'_>) -> Result {
-    s.app.files.view = 2;
+    s.app.files.view = files::ICONS;
     for (look, name) in [(1, "light"), (2, "dark")] {
         s.app.appearance = look;
         s.open("Files", 5)?;
@@ -210,7 +213,7 @@ fn icons(s: &mut Studio<'_>) -> Result {
     s.send([Event::Text(" nowhere".into())]);
     s.save_after(60, "still-icons-none")?;
     s.app.files = Default::default();
-    s.app.files.view = 3;
+    s.app.files.view = files::LOG;
     for (look, name) in [(1, "light"), (2, "dark")] {
         s.app.appearance = look;
         s.open("Files", 5)?;
@@ -354,6 +357,29 @@ fn nursery(s: &mut Studio<'_>) -> Result {
     Ok(())
 }
 
+/// The views of the club that no other picture shows, each with its name.
+const CLUB: [(usize, &str); 3] = [(1, "members"), (2, "join"), (3, "help")];
+
+/// Every view of the club, and what is known about a member.
+fn club(s: &mut Studio<'_>) -> Result {
+    for (look, name) in [(1, "light"), (2, "dark")] {
+        s.app.appearance = look;
+        for (view, part) in CLUB {
+            s.app.club.view = view;
+            s.open("Club", 1)?;
+            s.save(&format!("club-{part}-{name}"))?;
+        }
+    }
+    s.app.club.view = 1;
+    s.open("Club", 1)?;
+    s.click_on("Suda Klinhom")?;
+    s.save_after(60, "still-drawer")?;
+    s.rests("a drawer")?;
+    s.app.club = Club::default();
+    s.app.appearance = 0;
+    Ok(())
+}
+
 /// Pages with stronger colors, and what the inspector tells about one.
 fn more_contrast(s: &mut Studio<'_>) -> Result {
     s.h.ctx.theme.increase_contrast = true;
@@ -428,10 +454,15 @@ fn small_window(s: &mut Studio<'_>) -> Result {
         s.open("Nursery", 4)?;
         s.save(&format!("small-nursery-{part}"))?;
     }
-    s.app.files.view = 2;
+    for (view, part) in CLUB {
+        s.app.club.view = view;
+        s.open("Club", 1)?;
+        s.save(&format!("small-club-{part}"))?;
+    }
+    s.app.files.view = files::ICONS;
     s.open("Files", 0)?;
     s.save("small-icons")?;
-    s.app.files.view = 3;
+    s.app.files.view = files::LOG;
     s.open("Files", 0)?;
     s.save("small-log")?;
     s.app.commands = true;

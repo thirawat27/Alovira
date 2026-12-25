@@ -7,7 +7,7 @@ use alovira_core::input::Event;
 use alovira_core::{Color, Context, TextEngine};
 use alovira_wgpu::{Gpu, GpuError, Power, Quality, Renderer, Stats, read_pixels, wgpu};
 
-use crate::{Program, viewport};
+use crate::{Program, drawable, viewport};
 
 /// Pixels of a frame: 8 bit RGBA, row by row from the top.
 #[derive(Clone, Debug, PartialEq)]
@@ -82,6 +82,7 @@ impl Headless {
         let mut renderer = new(&gpu.device, &gpu.queue, Self::FORMAT);
         renderer.quality = Quality::Full;
         let target = Self::target(&gpu, width, height);
+        let size = (target.width(), target.height());
         Ok(Self {
             ctx: Context::new(text),
             renderer,
@@ -89,7 +90,7 @@ impl Headless {
             stats: Stats::default(),
             gpu,
             target,
-            viewport: viewport((width, height), scale),
+            viewport: viewport(size, scale),
             time: 0.0,
             repaint: Repaint::Now,
             ready: false,
@@ -97,7 +98,9 @@ impl Headless {
         })
     }
 
+    /// A picture of at least one pixel, and no larger than the graphics card can draw.
     fn target(gpu: &Gpu, width: u32, height: u32) -> wgpu::Texture {
+        let (width, height) = drawable(&gpu.device, (width, height));
         gpu.device.create_texture(&wgpu::TextureDescriptor {
             label: Some("alovira picture"),
             size: wgpu::Extent3d { width, height, depth_or_array_layers: 1 },
@@ -114,7 +117,7 @@ impl Headless {
     /// Changes the size, as when a window is resized.
     pub fn resize(&mut self, width: u32, height: u32, scale: f32) {
         self.target = Self::target(&self.gpu, width, height);
-        self.viewport = viewport((width, height), scale);
+        self.viewport = viewport((self.target.width(), self.target.height()), scale);
     }
 
     /// Name of the graphics card and how it is used.

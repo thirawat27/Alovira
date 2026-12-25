@@ -266,9 +266,7 @@ impl<'a> DatePicker<'a> {
         let before = *self.date;
         let names = self.calendar.names(ui);
         let label = say(&names, before, &names.short_months);
-        let button =
-            MenuButton::new(label).name(&*self.name).icon(Icon::Calendar).exact_menu_width(292.0);
-        let button = button.min_width(self.calendar.width);
+        let button = self.calendar.button(&self.name, label);
         let id = ui.name(("date", &*self.name));
         let picked = button.show(ui, |ui| self.pick(ui, id, before)).flatten();
         if let Some(d) = picked {
@@ -294,6 +292,13 @@ impl<'a> DatePicker<'a> {
 }
 
 impl Calendar {
+    /// The button that opens the calendar and shows what is chosen.
+    fn button<'n>(&self, name: &'n str, label: String) -> MenuButton<'n> {
+        const MENU: f32 = 292.0;
+        let button = MenuButton::new(label).name(name).icon(Icon::Calendar);
+        button.min_width(self.width).exact_menu_width(MENU)
+    }
+
     fn names(&self, ui: &Ui) -> CalendarNames {
         self.names.unwrap_or(ui.ctx.theme.words.calendar)
     }
@@ -419,7 +424,8 @@ impl Calendar {
         ui.describe(|| {
             let name = say(&names, d, &names.months);
             let within = joined != [false; 2];
-            AccessNode::new(id, Role::Button, cell, name).selected(chosen || within)
+            let node = AccessNode::new(id, Role::Button, cell, name).selected(chosen || within);
+            AccessNode { disabled: node.disabled || !allowed, ..node }
         });
         r
     }
@@ -477,9 +483,7 @@ impl<'a> DateRangePicker<'a> {
         let names = self.calendar.names(ui);
         let say = |d| say(&names, d, &names.short_months);
         let label = format!("{} – {}", say(before.0), say(before.1));
-        let button =
-            MenuButton::new(label).name(&*self.name).icon(Icon::Calendar).exact_menu_width(292.0);
-        let button = button.min_width(self.calendar.width);
+        let button = self.calendar.button(&self.name, label);
         let id = ui.name(("date range", &*self.name));
         let picked = button.show(ui, |ui| self.pick(ui, id, before)).flatten();
         if let Some(dates) = picked {

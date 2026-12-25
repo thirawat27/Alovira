@@ -42,6 +42,8 @@ struct Open {
     occluded: bool,
     /// The pointer is over a gap between the widgets, and the window lets it through.
     in_gap: bool,
+    /// The program wants the whole window to let the pointer through.
+    through: bool,
     /// The edge below the pointer, when the system has none to pull.
     edge: Option<ResizeDirection>,
     last_frame: Option<Instant>,
@@ -230,6 +232,7 @@ impl Open {
             dark: None,
             occluded: false,
             in_gap: false,
+            through: false,
             edge: None,
             last_frame: None,
         }

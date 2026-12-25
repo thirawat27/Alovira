@@ -44,7 +44,7 @@ fn without_marks(text: &str) -> String {
 
 impl Shown {
     pub(super) fn command(&mut self, c: &mut Common<impl Program>, command: Command) {
-        let Some(open) = &self.open else { return };
+        let Some(open) = &mut self.open else { return };
         match command {
             Command::Copy(text) => c.clipboard.copy(text),
             Command::Paste => self.paste(c),
@@ -66,6 +66,8 @@ impl Shown {
             Command::ClickThrough(on) => {
                 // Systems without this leave the window as it is.
                 _ = open.window.set_cursor_hittest(!on);
+                // Otherwise the next look at the gaps would take the pointer back.
+                (open.through, open.in_gap) = (on, false);
             }
             Command::SetTitle(title) => {
                 open.window.set_title(&title);

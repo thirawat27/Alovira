@@ -62,7 +62,7 @@ impl Ui<'_> {
     ) -> Rect {
         let across = way == Direction::Right;
         let id = self.name(if across { "columns" } else { "rows" });
-        let (area, gap) = (self.available(), self.spacing);
+        let (area, gap) = (self.part(id), self.spacing);
         let gaps = gap * lengths.len().saturating_sub(1) as f32;
         let whole = if across { area.width() } else { area.height() };
         let mut fixed = gaps;
@@ -112,7 +112,8 @@ impl Ui<'_> {
         }
         let from = if across { area.min.x } else { area.min.y };
         let taken = if lengths.is_empty() { 0.0 } else { start - gap - from };
-        self.allocate(if across { vec2(taken, most) } else { vec2(area.width().max(most), taken) })
+        let size = if across { vec2(taken, most) } else { vec2(area.width().max(most), taken) };
+        self.take_part(id, size)
     }
 }
 

@@ -112,34 +112,31 @@ impl Meter {
         jobs
     }
 
-    /// Does the jobs of a pass, whose backdrop has just been captured.
+    /// Does the jobs of all passes at once, after the last one. Every pass has a backdrop of its
+    /// own, which still shows what its glass saw.
     pub fn measure(
         &self,
         device: &wgpu::Device,
         encoder: &mut wgpu::CommandEncoder,
-        pipeline: &wgpu::ComputePipeline,
+        (pipeline, layout): (&wgpu::ComputePipeline, &wgpu::BindGroupLayout),
         sampler: &wgpu::Sampler,
-        (jobs, pass, backdrop): (&Jobs, usize, &Backdrop),
+        (jobs, backdrops): (&Jobs, &[Option<Backdrop>]),
     ) {
-        let (Some(buffer), Some(&(offset, count))) = (&jobs.buffer, jobs.passes.get(pass)) else {
-            return;
-        };
-        if count == 0 {
-            return;
-        }
-        let size = u64::from(count) * size_of::<GpuJob>() as u64;
-        let jobs = wgpu::BufferBinding { buffer, offset, size: std::num::NonZeroU64::new(size) };
-        let resources = [
-            wgpu::BindingResource::TextureView(&backdrop.view),
-            wgpu::BindingResource::Sampler(sampler),
-            wgpu::BindingResource::Buffer(jobs),
-            self.results.as_entire_binding(),
-        ];
-        let group = bind(device, &pipeline.get_bind_group_layout(0), resources, []);
+        let Some(buffer) = &jobs.buffer else { return };
         let mut cp = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor::default());
         cp.set_pipeline(pipeline);
-        cp.set_bind_group(0, &group, &[]);
-        cp.dispatch_workgroups(count, 1, 1);
+        for (&(offset, count), backdrop) in jobs.passes.iter().zip(backdrops) {
+            let Some(backdrop) = backdrop.as_ref().filter(|_| count > 0) else { continue };
+            let size = std::num::NonZeroU64::new(u64::from(count) * size_of::<GpuJob>() as u64);
+            let resources = [
+                wgpu::BindingResource::TextureView(&backdrop.view),
+                wgpu::BindingResource::Sampler(sampler),
+                wgpu::BindingResource::Buffer(wgpu::BufferBinding { buffer, offset, size }),
+                self.results.as_entire_binding(),
+            ];
+            cp.set_bind_group(0, &bind(device, layout, resources, []), &[]);
+            cp.dispatch_workgroups(count, 1, 1);
+        }
     }
 
     /// Fetches the results after the last pass.

@@ -6,6 +6,7 @@ use alovira_core::access::{AccessNode, Role};
 use alovira_core::input::Key;
 use alovira_core::{Context, Corners, Icon, Id, Rect, Response, Sense, Ui, Vec2, rect, vec2};
 
+use crate::palette::scroll_to_row;
 use crate::scroll::Scroll;
 use crate::util::{Text, fade, medium, turning_arrow};
 
@@ -147,11 +148,7 @@ impl<'a> Tree<'a> {
             if now != before
                 && let Some(row) = now
             {
-                let (top, at) = (row as f32 * Self::ROW, scroll.offset(ui).y);
-                let to = at.min(top).max(top + Self::ROW - height);
-                if to != at {
-                    scroll.scroll_to(ui, vec2(0.0, to));
-                }
+                scroll_to_row(ui, &scroll, (row, Self::ROW, 0.0), height);
             }
             scroll.show_rows(ui, Self::ROW, rows.len(), |ui, visible| {
                 for row in &rows[visible] {

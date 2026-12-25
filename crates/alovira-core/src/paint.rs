@@ -2,6 +2,7 @@
 //!
 //! The list is plain data. A renderer reads it, and tests can look at it without one.
 
+use std::borrow::Cow;
 use std::sync::Arc;
 
 use crate::color::Color;
@@ -458,15 +459,28 @@ impl DrawList {
     pub fn append(&mut self, other: &mut Self) {
         let base = self.masks.len() as u32;
         self.masks.append(&mut other.masks);
-        self.draws.extend(other.draws.drain(..).map(|mut d| {
-            d.masks.0 += base;
-            d.masks.1 += base;
-            d
-        }));
+        let first = self.draws.len();
+        self.draws.append(&mut other.draws);
+        if base > 0 {
+            for d in &mut self.draws[first..] {
+                d.masks = (d.masks.0 + base, d.masks.1 + base);
+            }
+        }
     }
 }
 
 impl DrawList {
+    /// Where these masks are in the list. Neighbors mostly have the same.
+    fn range_of(&mut self, masks: &[Mask]) -> (u32, u32) {
+        let last = self.draws.last().map(|d| d.masks);
+        let of = |(from, to): (u32, u32)| self.masks.get(from as usize..to as usize);
+        last.filter(|r| of(*r) == Some(masks)).unwrap_or_else(|| {
+            let start = self.masks.len() as u32;
+            self.masks.extend_from_slice(masks);
+            (start, self.masks.len() as u32)
+        })
+    }
+
     /// Turns, scales and moves all drawings from `from` on, whose own limit was the rectangle
     /// `within`, and then limits them.
     pub(crate) fn place(&mut self, from: usize, to: &Placement, within: Rect, limits: &Limits) {
@@ -533,31 +547,42 @@ impl Default for Limits {
 /// Adds drawings to a list.
 pub struct Painter<'a> {
     list: &'a mut DrawList,
-    limits: Limits,
+    clip: Rect,
+    /// Borrowed until there is one more, because most widgets have none of their own.
+    masks: Cow<'a, [Mask]>,
+    opacity: f32,
+    hidden: bool,
     range: Option<(u32, u32)>,
 }
 
 impl<'a> Painter<'a> {
     /// A painter for a list.
     pub fn new(list: &'a mut DrawList, limits: Limits) -> Self {
-        Self { list, limits, range: None }
+        let Limits { clip, masks, opacity, hidden } = limits;
+        Self { list, clip, masks: masks.into(), opacity, hidden, range: None }
+    }
+
+    /// A painter with the limits of a region.
+    pub(crate) fn within(list: &'a mut DrawList, limits: &'a Limits) -> Self {
+        let Limits { clip, ref masks, opacity, hidden } = *limits;
+        Self { list, clip, masks: masks.into(), opacity, hidden, range: None }
     }
 
     /// The same painter with its opacity multiplied.
     pub fn faded(mut self, opacity: f32) -> Self {
-        self.limits.opacity *= opacity.clamp(0.0, 1.0);
+        self.opacity *= opacity.clamp(0.0, 1.0);
         self
     }
 
     /// The same painter, also limited to a rectangle.
     pub fn clipped(mut self, clip: Rect) -> Self {
-        self.limits.clip = self.limits.clip.intersect(clip);
+        self.clip = self.clip.intersect(clip);
         self
     }
 
     /// The same painter, also limited by a mask.
     pub fn masked(mut self, mask: Mask) -> Self {
-        self.limits.masks.push(mask);
+        self.masks.to_mut().push(mask);
         self.range = None;
         self
     }
@@ -574,21 +599,16 @@ impl<'a> Painter<'a> {
 
     /// Area the painter can draw in.
     pub fn clip(&self) -> Rect {
-        self.limits.clip
+        self.clip
     }
 
     /// Adds a drawing. Invisible ones are left out.
     pub fn add(&mut self, op: Op) {
-        let l = &self.limits;
-        if l.hidden || l.opacity <= 0.0 || !op.reach().intersects(l.clip) {
+        if self.hidden || self.opacity <= 0.0 || !op.reach().intersects(self.clip) {
             return;
         }
-        let range = *self.range.get_or_insert_with(|| {
-            let start = self.list.masks.len() as u32;
-            self.list.masks.extend_from_slice(&l.masks);
-            (start, self.list.masks.len() as u32)
-        });
-        self.list.draws.push(Draw { op, clip: l.clip, masks: range, opacity: l.opacity });
+        let range = *self.range.get_or_insert_with(|| self.list.range_of(&self.masks));
+        self.list.draws.push(Draw { op, clip: self.clip, masks: range, opacity: self.opacity });
     }
 
     /// Fills a shape.

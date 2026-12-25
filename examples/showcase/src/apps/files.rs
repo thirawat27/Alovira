@@ -15,9 +15,16 @@ const KINDS: [(&str, Icon); 4] = [
     ("Code", Icon::Code),
 ];
 
+const VIEWS: [&str; 4] = ["List", "Sheet", "Icons", "Log"];
+const SHEET: usize = 1;
+/// Index of the view with all icons.
+pub const ICONS: usize = 2;
+/// Index of the view with a long log.
+pub const LOG: usize = 3;
+
 /// The app.
 pub struct Files {
-    /// 0 is the list, 1 the sheet, 2 the icons and 3 the log.
+    /// Index in the list of views.
     pub view: usize,
     icons: Icons,
     log: Log,
@@ -56,56 +63,47 @@ impl Files {
             ui.spacing = 14.0;
             ui.row(|ui| {
                 ui.heading("Files");
-                ui.segmented(&mut self.view, &["List", "Sheet", "Icons", "Log"]);
-                ui.row_right(|ui| {
-                    if self.view == 3 {
-                        ui.toggle("Live", &mut self.log.live);
-                        return;
-                    }
-                    if self.view == 2 {
-                        let field = TextField::new("Search icons", &mut self.icons.search);
-                        ui.add(field.icon(Icon::Search).width(ui.available_width().min(240.0)));
-                        if ui.available_width() > 130.0 {
-                            let lines = Slider::new("Thickness", &mut self.icons.weight, 0.5..=1.5);
-                            ui.add(lines.width(110.0)).tooltip(ui, "How thick the lines are");
-                        }
-                        return;
-                    }
-                    ui.combo_sized("Sort", &mut self.sort, &["Newest", "Oldest"], 130.0);
-                    let back = ui.enabled(!self.history.is_empty(), |ui| {
-                        ui.add(Button::icon_only(Icon::ChevronLeft)).tooltip(ui, "Back")
-                    });
-                    if back.clicked()
-                        && let Some(i) = self.history.pop()
-                    {
-                        self.selected = i;
-                    }
+                ui.segmented(&mut self.view, &VIEWS);
+                ui.row_right(|ui| match self.view {
+                    ICONS => self.icons.tools(ui),
+                    LOG => _ = ui.toggle("Live", &mut self.log.live),
+                    _ => self.order(ui),
                 });
             });
-            if self.view == 1 {
-                sheet(ui);
-                return;
-            }
-            if self.view == 2 {
-                self.icons.ui(ui);
-                return;
-            }
-            if self.view == 3 {
-                self.log.ui(ui);
-                return;
-            }
-            let area = ui.available();
-            // A narrow window only has room for the list.
-            let side = if area.width() > 640.0 { 250.0 } else { -18.0 };
-            let list = Rect::from_min_max(area.min, area.max - vec2(side + 18.0, 0.0));
-            let info = Rect::from_min_max(vec2(area.max.x - side, area.min.y), area.max);
-            ui.at(Id::new("files"), list, |ui| self.list(ui));
-            if side > 0.0 {
-                ui.at(Id::new("details"), info, |ui| {
-                    Scroll::vertical().insets(0.0, DOCK).show(ui, |ui| self.details(ui));
-                });
+            match self.view {
+                SHEET => sheet(ui),
+                ICONS => self.icons.ui(ui),
+                LOG => self.log.ui(ui),
+                _ => self.list_and_details(ui),
             }
         });
+    }
+
+    /// The order of the files, and the way back to the one before.
+    fn order(&mut self, ui: &mut Ui) {
+        ui.combo_sized("Sort", &mut self.sort, &["Newest", "Oldest"], 130.0);
+        let back = ui.enabled(!self.history.is_empty(), |ui| {
+            ui.add(Button::icon_only(Icon::ChevronLeft)).tooltip(ui, "Back")
+        });
+        if back.clicked()
+            && let Some(i) = self.history.pop()
+        {
+            self.selected = i;
+        }
+    }
+
+    fn list_and_details(&mut self, ui: &mut Ui) {
+        let area = ui.available();
+        // A narrow window only has room for the list.
+        let side = if area.width() > 640.0 { 250.0 } else { -18.0 };
+        let list = Rect::from_min_max(area.min, area.max - vec2(side + 18.0, 0.0));
+        let info = Rect::from_min_max(vec2(area.max.x - side, area.min.y), area.max);
+        ui.at(Id::new("files"), list, |ui| self.list(ui));
+        if side > 0.0 {
+            ui.at(Id::new("details"), info, |ui| {
+                Scroll::vertical().insets(0.0, DOCK).show(ui, |ui| self.details(ui));
+            });
+        }
     }
 
     fn list(&mut self, ui: &mut Ui) {
@@ -146,8 +144,7 @@ impl Files {
                     let x = r.rect.max.x - 18.0 - size.size.x;
                     painter.text(vec2(x, y - size.size.y * 0.5), &size, soft);
                     ui.describe(|| {
-                        let node =
-                            alovira::AccessNode::new(id, alovira::Role::ListItem, r.rect, name);
+                        let node = AccessNode::new(id, Role::ListItem, r.rect, name);
                         node.selected(on)
                     });
                     if r.clicked && !on {
@@ -341,6 +338,15 @@ impl Default for Icons {
 }
 
 impl Icons {
+    fn tools(&mut self, ui: &mut Ui) {
+        let field = TextField::new("Search icons", &mut self.search);
+        ui.add(field.icon(Icon::Search).width(ui.available_width().min(240.0)));
+        if ui.available_width() > 130.0 {
+            let lines = Slider::new("Thickness", &mut self.weight, 0.5..=1.5);
+            ui.add(lines.width(110.0)).tooltip(ui, "How thick the lines are");
+        }
+    }
+
     fn ui(&mut self, ui: &mut Ui) {
         let searched = self.found.take().filter(|f| f.0 == self.search);
         let (search, found) = searched.unwrap_or_else(|| (self.search.clone(), find(&self.search)));

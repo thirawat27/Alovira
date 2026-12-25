@@ -53,7 +53,7 @@ pub(crate) fn tooltip(ui: &mut Ui, r: &Response, text: &str) {
     let size = layout.size + padding;
     let center = r.rect.center();
     let mut y = r.rect.min.y - 8.0 - size.y * 0.5;
-    if y - size.y * 0.5 < MARGIN {
+    if y - size.y * 0.5 < screen.min.y {
         y = r.rect.max.y + 8.0 + size.y * 0.5;
     }
     let place = Rect::from_center_size(vec2(center.x, y), size);

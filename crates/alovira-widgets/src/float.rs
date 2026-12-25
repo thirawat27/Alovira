@@ -5,13 +5,12 @@ use alovira_core::access::{AccessNode, Role};
 use alovira_core::context::Command;
 use alovira_core::spring::SpringVec2;
 use alovira_core::{
-    Color, Corners, Cursor, Icon, Id, Material, Motion, Order, Rect, Response, Sense, Ui, Vec2,
-    rect, vec2,
+    Color, Corners, Icon, Id, Material, Motion, Order, Rect, Response, Sense, Ui, Vec2, rect, vec2,
 };
 
 use crate::popup::{popup, presence};
 use crate::press::press;
-use crate::util::{Text, by_hand, entered, glass, one_line, semibold};
+use crate::util::{Text, by_hand, entered, glass, offer_hand, one_line, semibold};
 use crate::window::corner_button;
 
 /// A round button above everything else. The user can drag it anywhere, and it goes to the
@@ -162,9 +161,7 @@ impl<'a> Bubble<'a> {
             let place = Rect::from_center_size(s.center.value(), size);
             let r = ui.interact(id, place, Sense::Drag);
             ui.focusable(&r);
-            if r.hovered {
-                ui.ctx.set_cursor(Cursor::Hand);
-            }
+            offer_hand(ui, &r);
             s.follow(ui, &r, room);
             if (r.clicked && !s.dragged) || entered(ui, &r) {
                 ui.ctx.set_open(popup_id, true);

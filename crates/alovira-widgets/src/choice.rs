@@ -5,13 +5,13 @@ use std::sync::Arc;
 use alovira_core::access::{AccessNode, AccessRequest, Role};
 use alovira_core::input::Key;
 use alovira_core::{
-    Color, Corners, Cursor, Material, Motion, Outline, Rect, Response, Sense, TextLayout, Ui, Vec2,
-    Widget, rect, vec2,
+    Color, Corners, Material, Motion, Outline, Rect, Response, Sense, TextLayout, Ui, Vec2, Widget,
+    rect, vec2,
 };
 
-use crate::press::press;
+use crate::press::{press, pressed_light};
 use crate::thumb::{Flex, Goal, Thumb, thumb_glass};
-use crate::util::{Text, asked, glass, medium, mix, one_line, semibold, wrap_width};
+use crate::util::{Text, asked, glass, medium, mix, offer_hand, one_line, semibold, wrap_width};
 
 /// Farthest movement of a press that still counts as a tap.
 const TAP: f32 = 4.0;
@@ -21,30 +21,26 @@ fn pulled(ui: &Ui, r: &Response) -> f32 {
     r.pointer.map_or(0.0, |p| (p.x - ui.ctx.input.press_origin.x).abs())
 }
 
-/// How the user let go of a row of options.
-pub(crate) enum Release {
-    Tap,
-    Drag,
-}
-
-/// Whether the user let go of it in this frame, in a way that counts.
-pub(crate) fn let_go(ui: &Ui, r: &Response) -> Option<Release> {
-    if ui.ctx.input.canceled {
-        return None;
-    }
-    let far = pulled(ui, r) > TAP;
-    (r.released && (far || r.clicked)).then_some(if far { Release::Drag } else { Release::Tap })
-}
-
-/// Decides which of `count` options is selected, after the pointer turned `before` into `now`. The
-/// arrow keys move the selection, and a screen reader can ask for one.
+/// Decides which of `count` options in a row is selected, where `before` was until now. A thumb that
+/// is dragged and let go settles at the option that is `nearest` to it, and a tap chooses the one
+/// that it is `on`. Both are told how far from the left that is. The arrow keys move the selection,
+/// and a screen reader can ask for one.
 pub(crate) fn choose(
     ui: &mut Ui,
     r: &mut Response,
-    (before, mut now): (usize, usize),
-    count: usize,
+    (before, count): (usize, usize),
     thumb: &mut Thumb,
+    nearest: impl Fn(f32) -> usize,
+    on: impl Fn(f32) -> usize,
 ) -> usize {
+    let mut now = before;
+    if r.released && !ui.ctx.input.canceled {
+        if pulled(ui, r) > TAP {
+            now = nearest(thumb.position());
+        } else if let Some(p) = r.pointer.filter(|_| r.clicked) {
+            now = on(p.x - r.rect.min.x);
+        }
+    }
     if r.focused {
         while ui.ctx.input.take_key(Key::Right) {
             now = (now + 1).min(count.saturating_sub(1));
@@ -116,9 +112,7 @@ impl Widget for Toggle<'_> {
         };
         let mut r = ui.allocate_response(id, vec2(wide, tall), Sense::Drag);
         ui.focusable(&r);
-        if r.hovered {
-            ui.ctx.set_cursor(Cursor::Hand);
-        }
+        offer_hand(ui, &r);
         let y = r.rect.center().y;
         let track = rect(r.rect.max.x - width, y - height * 0.5, width, height);
         let track = track.snap(ui.ctx.pixels_per_point());
@@ -189,9 +183,7 @@ fn marked(ui: &mut Ui, role: Role, label: &str, on: bool) -> (Response, Rect, f3
     let size = vec2(SIDE + GAP + layout.size.x, LINE + layout.size.y - line);
     let r = ui.allocate_response(id, size, Sense::Click);
     ui.focusable(&r);
-    if r.hovered {
-        ui.ctx.set_cursor(Cursor::Hand);
-    }
+    offer_hand(ui, &r);
     let on = if radio { on || r.clicked } else { on ^ r.clicked };
     let p = press(ui, &r, 0.8);
     let motion = if radio { Motion::new(0.34, 0.55) } else { Motion::new(0.32, 0.62) };
@@ -223,7 +215,7 @@ fn marked(ui: &mut Ui, role: Role, label: &str, on: bool) -> (Response, Rect, f3
             ..m
         };
         let mut g = glass(well, corners, m);
-        g.brightness = 0.02 * p.amount.max(0.0);
+        g.brightness = pressed_light(p.amount);
         g.glow = p.glow;
         ui.glass(id, g, true);
     }
@@ -441,20 +433,17 @@ impl<S: AsRef<str>> Widget for Segmented<'_, S> {
 
         let mut r = ui.allocate_response(id, size, Sense::Drag);
         ui.focusable(&r);
-        if r.hovered {
-            ui.ctx.set_cursor(Cursor::Hand);
-        }
+        offer_hand(ui, &r);
         let left = r.rect.min.x;
         let before = (*self.selected).min(n - 1);
         let mut t = Thumb::load(ui.ctx, id, cells.centers[before]);
         let dragged = t.drag(&r, left, cells.ends(), 8.0 * k);
-        let now = match let_go(ui, &r) {
-            Some(Release::Drag) => cells.nearest(t.position()),
-            Some(Release::Tap) => cells.at(r.pointer.map_or(cells.centers[before], |p| p.x - left)),
-            None => before,
-        };
-        let now = choose(ui, &mut r, (before, now), n, &mut t);
-        *self.selected = now;
+        let (nearest, on) = (|x| cells.nearest(x), |x| cells.at(x));
+        let now = choose(ui, &mut r, (before, n), &mut t, nearest, on);
+        // Names that are still loading must not cost the choice.
+        if !names.is_empty() {
+            *self.selected = now;
+        }
 
         let target = dragged.unwrap_or(cells.centers[now]);
         let wide = cells.widths[cells.nearest(target)];

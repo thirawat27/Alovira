@@ -22,6 +22,12 @@ const COLORS: [(u32, u32); 8] = [
     (0xEC4647, 0xEB6263),
 ];
 
+/// The color that something gets by its number, on a dark surface or a light one.
+pub(crate) fn usual_color(i: usize, dark: bool) -> Color {
+    let (on_light, on_dark) = COLORS[i % COLORS.len()];
+    Color::hex(if dark { on_dark } else { on_light })
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Kind {
     Line,
@@ -126,6 +132,8 @@ impl Axis {
 
 /// Writes a number with commas between thousands.
 fn number(v: f32, decimals: usize) -> String {
+    // No number has more of them, and formatting takes no more than 65535.
+    let decimals = decimals.min(149);
     let plain = format!("{:.decimals$}", v.abs());
     let (whole, rest) = plain.split_at(plain.find('.').unwrap_or(plain.len()));
     let mut out = String::new();
@@ -251,8 +259,7 @@ impl<'a> Chart<'a> {
     }
 
     fn color_of(&self, i: usize, dark: bool) -> Color {
-        let (light, other) = COLORS[i % COLORS.len()];
-        self.series[i].color.unwrap_or(Color::hex(if dark { other } else { light }))
+        self.series[i].color.unwrap_or(usual_color(i, dark))
     }
 
     fn axis(&self, values: &[Vec<f32>]) -> Axis {
@@ -575,6 +582,27 @@ impl Chart<'_> {
     }
 }
 
+/// The bars that are seen when `each` of them share a pixel: the one that goes up the most, and the
+/// one that goes down the most.
+fn longest(values: &[f32], each: usize) -> impl Iterator<Item = (usize, f32)> {
+    values.chunks(each).enumerate().flat_map(move |(n, part)| {
+        let mut ends: [Option<(usize, f32)>; 2] = [None; 2];
+        for (i, v) in part.iter().enumerate().filter(|(_, v)| v.is_finite()) {
+            let place = (n * each + i, *v);
+            if ends[0].is_none_or(|e| *v > e.1) {
+                ends[0] = Some(place);
+            }
+            if ends[1].is_none_or(|e| *v < e.1) {
+                ends[1] = Some(place);
+            }
+        }
+        if ends[0] == ends[1] {
+            ends[1] = None;
+        }
+        ends.into_iter().flatten()
+    })
+}
+
 /// Draws the bars of one series, which is the one at `n` of those with bars.
 fn draw_bars(
     ui: &mut Ui,
@@ -590,8 +618,10 @@ fn draw_bars(
     let room = plot.band() * 0.74 / bars - gap;
     let width = room.clamp(1.0 / plot.ppp, MOST);
     let left = (n as f32 - 0.5 * bars) * (width + gap) + 0.5 * gap;
-    for (i, v) in values.iter().enumerate().filter(|(_, v)| v.is_finite()) {
-        let (x, y) = (plot.x(i) + left, plot.y(*v));
+    let pixels = (plot.rect.width() * plot.ppp).max(1.0) as usize;
+    let each = values.len().div_ceil(pixels).max(1);
+    for (i, v) in longest(values, each) {
+        let (x, y) = (plot.x(i) + left, plot.y(v));
         let body = Rect::from_min_max(vec2(x, y.min(base)), vec2(x + width, y.max(base)));
         let body = if width > 3.0 { body.snap(plot.ppp) } else { body };
         if body.height() < 0.5 {
@@ -604,7 +634,7 @@ fn draw_bars(
         } else {
             whole.min.y -= 8.0;
         }
-        let calm = if place.is_some_and(|p| p != i) { 0.55 } else { 1.0 };
+        let calm = if place.is_some_and(|p| p / each != i / each) { 0.55 } else { 1.0 };
         let corners = Corners::Round(4f32.min(width * 0.4));
         let mut painter = ui.painter().clipped(plot.clip().intersect(body));
         painter.fill(whole, corners, color.fade(calm));

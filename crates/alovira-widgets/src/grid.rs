@@ -8,7 +8,7 @@ use alovira_core::{Corners, Cursor, Icon, Id, Rect, Response, Sense, Ui, Vec2, r
 
 use crate::field::{TextField, take_pasted};
 use crate::scroll::Scroll;
-use crate::util::{Text, asked, fade, semibold, turning_arrow};
+use crate::util::{Text, asked, fade, offer_hand, semibold, turning_arrow};
 use crate::widgets::ResponseExt;
 
 /// A column of a [`DataGrid`].
@@ -191,6 +191,8 @@ struct State {
     edit: Option<Edit>,
     /// A title that was clicked while a cell was written into.
     sort: Option<Sort>,
+    /// Keys that wait for the next frame, because the rows change through the one before them.
+    keys: Vec<Key>,
 }
 
 /// A cell that is written into.
@@ -200,8 +202,10 @@ struct Edit {
     /// Stays with the row when that moves.
     key: Option<Id>,
     text: String,
-    /// Frames since it began.
-    age: u32,
+    /// The field over the cell, once it was shown.
+    field: Option<Id>,
+    /// The caret of the field is at the end.
+    ready: bool,
 }
 
 /// Where the columns begin and end, from the start of the content.
@@ -237,7 +241,8 @@ impl Places {
 
     /// The column at a distance from the start.
     fn at(&self, x: f32) -> usize {
-        self.0.iter().skip(1).take_while(|end| x >= **end).count()
+        let last = self.0.len().saturating_sub(2);
+        self.0.iter().skip(1).take_while(|end| x >= **end).count().min(last)
     }
 }
 
@@ -453,6 +458,7 @@ impl<'a> DataGrid<'a> {
         let r = ui.interact(id, body, Sense::Click);
         let before = self.selected.as_deref().copied().flatten();
         let mut at = before.filter(|c| c.row < rows && c.column < self.columns.len());
+        let known = at;
         if let Some((from, to)) = self.follow_row(&mut s, rows) {
             if from == before {
                 at = to;
@@ -461,18 +467,8 @@ impl<'a> DataGrid<'a> {
                 ui.ctx.set_focus(Some(id));
             }
         }
-        let mut event = None;
         let selects = self.selected.is_some();
-        if selects || self.nested.is_some() {
-            event = self.use_pointer(ui, &mut s, &r, (body.min, shown), &table, &mut at);
-        }
-        if selects {
-            ui.focusable(&r);
-            if s.edit.is_none() && rows > 0 {
-                let page = ((body.height() / self.row_height) as usize).max(1);
-                event = event.or(self.use_keys(ui, &mut s, &r, page, &table, &mut at));
-            }
-        }
+        let mut event = self.select(ui, &mut s, &r, shown, &table, &mut at);
         if at != before
             && let Some(c) = at
         {
@@ -518,8 +514,41 @@ impl<'a> DataGrid<'a> {
             s.sort = sorted;
             ui.ctx.request_repaint();
         }
+        let event = edited.or(sorted.map(GridEvent::Sorted)).or(event);
+        // The rows were shown before the program does what it is told, and what is before the grid
+        // was shown with the old selection.
+        if event.is_some() || at != known || !s.keys.is_empty() {
+            ui.ctx.request_repaint();
+        }
         ui.ctx.set(id, s);
-        edited.or(sorted.map(GridEvent::Sorted)).or(event)
+        event
+    }
+
+    /// Lets the pointer and the keys select a cell and do something with it.
+    fn select(
+        &self,
+        ui: &mut Ui,
+        s: &mut State,
+        r: &Response,
+        shown: Vec2,
+        table: &Table,
+        at: &mut Option<GridCell>,
+    ) -> Option<GridEvent> {
+        let selects = self.selected.is_some();
+        let clicked = if selects || self.nested.is_some() {
+            self.use_pointer(ui, s, r, (r.rect.min, shown), table, at)
+        } else {
+            None
+        };
+        if selects {
+            ui.focusable(r);
+        }
+        if !selects || s.edit.is_some() || table.rows == 0 {
+            s.keys.clear();
+            return clicked;
+        }
+        let page = ((r.rect.height() / self.row_height) as usize).max(1);
+        clicked.or(self.use_keys(ui, s, r, page, table, at))
     }
 
     /// Takes the widths that the program keeps.
@@ -561,7 +590,7 @@ impl<'a> DataGrid<'a> {
 
     fn start_edit(&self, s: &mut State, cell: GridCell, text: String) {
         let key = self.keys.as_ref().map(|key| key(cell.row));
-        s.edit = Some(Edit { cell, key, text, age: 0 });
+        s.edit = Some(Edit { cell, key, text, field: None, ready: false });
     }
 
     fn nesting(&self, row: usize) -> Nesting {
@@ -598,9 +627,7 @@ impl<'a> DataGrid<'a> {
                 if c.sortable {
                     let r = ui.interact(title, place, Sense::Click);
                     ui.focusable(&r);
-                    if r.hovered {
-                        ui.ctx.set_cursor(Cursor::Hand);
-                    }
+                    offer_hand(ui, &r);
                     if r.clicked {
                         let descending = sorted.map_or(c.largest_first, |s| !s.descending);
                         asked = Some(Sort { column: i, descending });
@@ -624,12 +651,12 @@ impl<'a> DataGrid<'a> {
                     ui.ctx.set_cursor(Cursor::ResizeHorizontal);
                 }
                 if r.pressed {
-                    s.grabbed = place.width();
+                    (s.grabbed, s.double) = (place.width(), r.double_clicked);
                 }
                 if r.double_clicked {
                     s.widths[i] = None;
                     ui.ctx.request_repaint();
-                } else if r.held && r.delta.x != 0.0 {
+                } else if r.held && r.delta.x != 0.0 && !s.double {
                     let pulled = r.pointer.map_or(0.0, |p| p.x - ui.ctx.input.press_origin.x);
                     s.widths[i] = Some((s.grabbed + pulled).max(Column::LEAST));
                     ui.ctx.request_repaint();
@@ -718,19 +745,22 @@ impl<'a> DataGrid<'a> {
     ) -> Option<GridEvent> {
         // Enter comes as a click once the grid got the focus from the keyboard.
         let mut entered = r.clicked && !r.released;
+        let mut keys = std::mem::take(&mut s.keys);
         if !r.focused && !entered {
             return None;
         }
+        keys.extend(ui.ctx.input.take_keys());
+        let mut keys = keys.into_iter();
         let last = GridCell { row: table.rows - 1, column: self.columns.len().saturating_sub(1) };
         let to_ends = ui.ctx.input.modifiers.command || !self.by_cell;
-        for key in ui.ctx.input.take_keys() {
+        while let Some(key) = keys.next() {
             // In the first column, left and right go through what lies in each other.
             let nests =
                 self.nested.is_some() && (!self.by_cell || at.is_some_and(|c| c.column == 0));
             if let Some(c) = at.filter(|_| nests && matches!(key, Key::Left | Key::Right)) {
                 let n = self.nesting(c.row);
                 if n.open == Some(key == Key::Left) {
-                    ui.ctx.request_repaint();
+                    s.keys = keys.collect();
                     return Some(GridEvent::Turned(c.row));
                 }
                 if key == Key::Left || !self.by_cell {
@@ -745,8 +775,12 @@ impl<'a> DataGrid<'a> {
                 continue;
             }
             match (key, *at) {
-                (Key::Enter, _) => entered = true,
+                (Key::Enter, _) => {
+                    entered = true;
+                    break;
+                }
                 (Key::Delete | Key::Backspace, Some(c)) if self.writes(*at) => {
+                    s.keys = keys.collect();
                     return Some(GridEvent::Edited(c, String::new()));
                 }
                 (Key::Char('c'), Some(c)) if ui.ctx.input.modifiers.command => {
@@ -759,6 +793,7 @@ impl<'a> DataGrid<'a> {
                 }
             }
         }
+        s.keys = keys.collect();
         let cell = (*at)?;
         if self.writes(*at)
             && let Some(text) = take_pasted(ui, false)
@@ -988,10 +1023,13 @@ impl<'a> DataGrid<'a> {
             ui.ctx.set_focus(Some(id));
             return None;
         }
-        if edit.age == 1 {
-            // The caret goes behind what is there.
-            let time = ui.ctx.time();
-            ui.ctx.input.apply(&Event::Key(Key::End), time);
+        if edit.field.is_some() && edit.field == ui.ctx.focus() && !edit.ready {
+            // The caret goes behind what is there, before anything else moves it.
+            edit.ready = true;
+            let (time, input) = (ui.ctx.time(), &mut ui.ctx.input);
+            for key in std::iter::once(Key::End).chain(input.take_keys()) {
+                input.apply(&Event::Key(key), time);
+            }
         }
         let place = self.cell_place(origin, &table.places, cell).shrink(1.0);
         let usual = std::mem::replace(&mut ui.ctx.theme.control_height, place.height());
@@ -999,11 +1037,10 @@ impl<'a> DataGrid<'a> {
         let field = field.width(place.width());
         let r = ui.at(id.with("editor"), place, |ui| ui.add(field)).inner;
         ui.ctx.theme.control_height = usual;
-        if edit.age == 0 {
+        if edit.field.replace(r.id).is_none() {
             ui.ctx.set_focus(Some(r.id));
             ui.ctx.request_repaint();
         }
-        edit.age += 1;
         let entered = r.submitted(ui);
         if !entered && ui.ctx.focus() == Some(r.id) {
             return None;
@@ -1036,5 +1073,6 @@ mod tests {
     fn every_place_belongs_to_one_column() {
         let places = Places(vec![0.0, 10.0, 30.0]);
         assert_eq!([0.0, 9.9, 10.0, 29.9].map(|x| places.at(x)), [0, 0, 1, 1]);
+        assert_eq!([f32::INFINITY, 30.0].map(|x| places.at(x)), [1, 1]);
     }
 }

@@ -621,3 +621,281 @@ fn clipped_glass_looks_like_a_part_of_the_whole() {
         near(b.at(&a, x, 125), [whole[0], whole[1], whole[2]], 3);
     }
 }
+
+/// A window behind another one still prepares its frames, and nothing collects them for it.
+#[test]
+fn frames_that_nobody_sees_do_not_fill_the_memory() {
+    let Some(mut b) = Bench::new(400, 300, 1.0) else { return };
+    let mut hide = |frames: usize| {
+        for n in 0..frames {
+            // All of it moves, so nothing of the last frame can be used again.
+            let out = b.output(|ctx| {
+                let mut p = painter(ctx.draw_list());
+                for i in 0..1500 {
+                    let cell = vec2((i % 40) as f32, (i / 40) as f32) * 7.5;
+                    let place =
+                        Rect::from_min_size(cell + vec2((n % 7) as f32, 0.0), vec2(6.0, 6.0));
+                    p.fill(place, 1.5, Color::BLACK);
+                }
+            });
+            assert!(b.renderer.prepare(b.view, &out, &mut b.ctx.text));
+            b.renderer.take_measurements(|_, _| {});
+            _ = b.gpu.device.poll(wgpu::PollType::wait_indefinitely());
+        }
+        b.gpu.device.generate_allocator_report().map(|r| r.total_allocated_bytes)
+    };
+    let (Some(first), Some(last)) = (hide(12), hide(240)) else {
+        eprintln!("skipped, this driver does not tell how much memory is in use");
+        return;
+    };
+    let grown = last.saturating_sub(first) >> 20;
+    assert!(grown < 8, "{grown} MB more after 240 frames");
+}
+
+/// Glass can show what lies far beside it. Without that in its copy, there would be black in it.
+#[test]
+fn glass_sees_everything_that_it_shows() {
+    let Some(mut b) = Bench::new(900, 240, 1.0) else { return };
+    let plain = Material {
+        blur: 0.0,
+        light_spill: 0.0,
+        dark_edge: 0.0,
+        rim: 0.0,
+        shadow: 0.0,
+        ..Material::CLEAR
+    };
+    let cases = [
+        ("a lens that makes things smaller", Material { magnify: 0.55, ..plain }),
+        ("a bend to the outside", Material { refraction: -70.0, depth: 36.0, ..plain }),
+        ("both", Material { magnify: 0.7, refraction: -40.0, depth: 30.0, ..plain }),
+        ("a bend to the inside", Material { refraction: 70.0, depth: 36.0, ..plain }),
+    ];
+    for (name, material) in cases {
+        b.show(|ctx| {
+            let mut p = painter(ctx.draw_list());
+            p.fill(rect(0.0, 0.0, 900.0, 240.0), 0.0, Color::WHITE);
+            p.glass(Glass::new(Outline::new(rect(230.0, 40.0, 440.0, 160.0), 12.0), material));
+        });
+        let pixels = b.pixels();
+        let darkest = (234..666).map(|x| b.at(&pixels, x, 120)[1]).min();
+        assert!(darkest > Some(250), "{name}: {darkest:?} on nothing but white");
+    }
+}
+
+/// Glass that fades in needs less of the backdrop, but its finish shows the same as ever.
+#[test]
+fn a_faint_finish_shows_what_is_behind_it() {
+    let Some(mut b) = Bench::new(400, 120, 1.0) else { return };
+    let finish = Finish::ALL.map(|f| f.1).into_iter().find(|f| (0.5..1.0).contains(&f.cover));
+    let plain = Material { light_spill: 0.0, dark_edge: 0.0, shadow: 0.0, ..Material::REGULAR };
+    let material = plain.made_of(finish.expect("one that is half clear"));
+    let mut center = |helped: bool| {
+        let mut fresh = b.beside();
+        std::mem::swap(&mut b, &mut fresh);
+        b.show(|ctx| {
+            let mut p = painter(ctx.draw_list());
+            p.fill(rect(0.0, 0.0, 400.0, 120.0), 0.0, Color::WHITE);
+            let glass = |x: f32, m| Glass::new(Outline::new(rect(x, 20.0, 80.0, 80.0), 12.0), m);
+            p.glass(Glass { presence: 0.1, ..glass(20.0, material) });
+            if helped {
+                // It shares its copy of the backdrop, which has every softness then.
+                p.glass(glass(300.0, Material::blurred(40.0)));
+            }
+        });
+        b.at(&b.pixels(), 60, 60)
+    };
+    let [r, g, b, _] = center(true);
+    near(center(false), [r, g, b], 1);
+}
+
+/// A shape without an end looks like a very long one, and what is no number counts as nothing.
+#[test]
+fn endless_and_undefined_numbers_look_like_something() {
+    let Some(mut b) = Bench::new(200, 200, 1.0) else { return };
+    let (end, m) = (f32::INFINITY, Material::REGULAR);
+    let clear = Material { refraction: 0.0, ..m };
+    let flat = Material { depth: 0.0, ..m };
+    let sheet = |wide: f32, high: f32| rect(40.0, 40.0, wide, high);
+    let cases = [
+        ("wide", (m, sheet(end, 60.0)), (m, sheet(9000.0, 60.0))),
+        ("high", (m, sheet(60.0, end)), (m, sheet(60.0, 9000.0))),
+        (
+            "bend",
+            (Material { refraction: f32::NAN, ..m }, sheet(90.0, 90.0)),
+            (clear, sheet(90.0, 90.0)),
+        ),
+        ("edge", (Material { depth: -1e9, ..m }, sheet(90.0, 90.0)), (flat, sheet(90.0, 90.0))),
+    ];
+    let mut picture = |(material, place): (Material, Rect)| {
+        b.show(|ctx| {
+            let mut p = painter(ctx.draw_list());
+            p.fill(rect(0.0, 0.0, 200.0, 200.0), 0.0, Color::WHITE);
+            p.fill(rect(60.0, 60.0, 30.0, 110.0), 0.0, Color::RED);
+            // A blend starts at the edge, so it only has to end somewhere.
+            let paint = Paint::horizontal(Color::BLACK, Color::BLACK);
+            p.fill(rect(0.0, 180.0, place.width(), 10.0), 0.0, paint);
+            p.glass(Glass::new(Outline::new(place, 12.0), material));
+            p.blur(Rect::from_min_max(vec2(120.0, 20.0), place.max), 0.0, 6.0, 1.0);
+        });
+        b.pixels()
+    };
+    for (name, odd, usual) in cases {
+        let (odd, usual) = (picture(odd), picture(usual));
+        let most = odd.iter().zip(&usual).map(|(a, b)| a.abs_diff(*b)).max();
+        assert!(most <= Some(3), "{name}: {most:?}");
+    }
+}
+
+/// Another window can open between two pictures of a film.
+#[test]
+fn a_window_that_opens_later_has_the_newest_picture() {
+    let Some(mut first) = Bench::new(60, 60, 1.0) else { return };
+    let mut second = first.beside();
+    let id = first.ctx.new_image();
+    let colors = [[250, 0, 0], [0, 250, 0], [0, 0, 250], [250, 250, 0]];
+    for [r, g, b] in colors {
+        let rgba = [r, g, b, 255].repeat(75 * 41);
+        first.renderer.apply(&Command::UploadImage { id, width: 75, height: 41, rgba });
+    }
+    second.renderer.copy_images(&first.renderer);
+    for bench in [&mut second, &mut first] {
+        bench.show(|ctx| painter(ctx.draw_list()).image(rect(0.0, 0.0, 60.0, 60.0), 0.0, id));
+        near(bench.at(&bench.pixels(), 31, 31), [250, 250, 0], 1);
+    }
+}
+
+/// The pixels of the largest textures do not fit into one buffer.
+#[test]
+fn a_huge_picture_can_be_read() {
+    const WIDTH: u32 = 8200;
+    const HEIGHT: u32 = 8350;
+    let Some(b) = Bench::new(1, 1, 1.0) else { return };
+    if b.gpu.device.limits().max_texture_dimension_2d < WIDTH.max(HEIGHT) {
+        eprintln!("skipped, this card has no textures of that size");
+        return;
+    }
+    let mut b = Bench::on(b.gpu, WIDTH, HEIGHT, 1.0);
+    let (w, h) = (WIDTH as f32, HEIGHT as f32);
+    b.show(|ctx| {
+        let mut p = painter(ctx.draw_list());
+        p.fill(rect(0.0, 0.0, 6.0, 6.0), 0.0, Color::BLACK);
+        p.fill(rect(w - 6.0, h - 6.0, 6.0, 6.0), 0.0, Color::RED);
+    });
+    let pixels = b.pixels();
+    assert_eq!(pixels.len(), WIDTH as usize * HEIGHT as usize * 4);
+    near(b.at(&pixels, 2, 2), [0, 0, 0], 1);
+    near(b.at(&pixels, WIDTH - 3, HEIGHT - 3), [0xFF, 0x3B, 0x30], 1);
+}
+
+/// A program can ask for more than a shader can be given. The rest is left out, and that is all.
+#[test]
+fn more_shapes_than_fit_do_not_end_the_program() {
+    let Some(mut b) = Bench::new(48, 48, 1.0) else { return };
+    let mut draw = |count: usize| {
+        let stats = b.show(|ctx| {
+            let mut p = painter(ctx.draw_list());
+            p.fill(rect(0.0, 0.0, 48.0, 48.0), 0.0, Color::RED);
+            (0..count).for_each(|_| p.fill(rect(0.0, 40.0, 48.0, 1.0), 0.0, Color::BLACK));
+        });
+        near(b.at(&b.pixels(), 20, 20), [0xFF, 0x3B, 0x30], 1);
+        stats.shapes
+    };
+    assert!(draw(1_200_000) > 1_000_000);
+    assert_eq!(draw(3), 4, "the next frame is like any other");
+}
+
+/// The drawings of a frame that are like those of the last one are taken from there. What lies
+/// behind them, such as pixels or the scale, can still be new.
+#[test]
+fn drawings_that_stay_show_what_is_new_behind_them() {
+    let Some(mut b) = Bench::new(80, 80, 1.0) else { return };
+    let id = b.ctx.new_image();
+    let one_color = |[r, g, b]: [u8; 3]| Command::UploadImage {
+        id,
+        width: 4,
+        height: 4,
+        rgba: [r, g, b, 255].repeat(16),
+    };
+    let show = |b: &mut Bench| {
+        let mut stats = Stats::default();
+        for _ in 0..4 {
+            stats = b.show(|ctx| {
+                let word = ctx.text.layout("Same", &TextStyle::new(16.0), None);
+                let mut p = painter(ctx.draw_list());
+                p.image(rect(0.0, 0.0, 30.0, 30.0), 0.0, id);
+                p.text(vec2(34.0, 40.0), &word, Color::BLACK);
+            });
+        }
+        assert_eq!(stats.redrawn, 0, "it rests");
+        b.pixels()
+    };
+    for color in [[200, 30, 30], [30, 200, 30]] {
+        b.renderer.apply(&one_color(color));
+        let pixels = show(&mut b);
+        near(b.at(&pixels, 15, 15), color, 2);
+    }
+    b.ctx.clear = Color::hex(0x305070);
+    let before = show(&mut b);
+    near(b.at(&before, 70, 10), [0x30, 0x50, 0x70], 2);
+    near(b.at(&before, 15, 15), [30, 200, 30], 2);
+    b.renderer.quality = Quality::Low;
+    assert!(show(&mut b) == before, "there is nothing here that gets worse");
+    b.renderer.quality = Quality::Full;
+    // The same points are more pixels, or fewer.
+    let view = b.view;
+    b.view.pixels_per_point = 2.0;
+    b.view.size = view.size * 0.5;
+    let twice = show(&mut b);
+    near(b.at(&twice, 55, 55), [30, 200, 30], 2);
+    b.view = view;
+    assert!(show(&mut b) == before, "and back");
+    b.renderer.apply(&Command::RemoveImage(id));
+    let without = show(&mut b);
+    assert_ne!(b.at(&without, 15, 15)[..3], [30, 200, 30], "the image is gone");
+}
+
+/// A page that changes in one place, in several, and in its order looks as if it was all new.
+#[test]
+fn a_frame_looks_the_same_whatever_came_before_it() {
+    let Some(mut used) = Bench::new(240, 180, 1.5) else { return };
+    let mut seed = 0x1234_5678_u32;
+    let mut pick = |n: u32| {
+        seed ^= seed << 13;
+        seed ^= seed >> 17;
+        seed ^= seed << 5;
+        seed % n
+    };
+    let mut cells = vec![0_u32; 24];
+    for round in 0..25 {
+        for _ in 0..pick(4) {
+            let (i, kind) = (pick(24) as usize, pick(6));
+            match pick(5) {
+                0 => cells.rotate_left(i),
+                1 => _ = cells.pop().map(|_| cells.insert(i.min(cells.len()), kind)),
+                _ => cells[i] = kind,
+            }
+        }
+        let scene = |ctx: &mut Context| {
+            let word = ctx.text.layout("Ab", &TextStyle::new(13.0), None);
+            for (i, kind) in cells.iter().enumerate() {
+                let at = vec2((i % 6) as f32 * 26.0, (i / 6) as f32 * 29.0);
+                let r = Rect::from_min_size(at, vec2(22.0, 24.0));
+                let mut p = painter(ctx.draw_list());
+                match kind {
+                    0 => p.fill(r, 5.0, Color::BLUE),
+                    1 => p.text(at, &word, Color::BLACK),
+                    2 => p.icon(r.center(), 18.0, Icon::Star, Color::ORANGE),
+                    3 => p.glass(Glass::new(Outline::new(r.expand(4.0), 8.0), Material::REGULAR)),
+                    4 => p.clipped(r.shrink(6.0)).fill(r, 9.0, Color::GREEN),
+                    _ => {}
+                }
+            }
+        };
+        let mut fresh = used.beside();
+        used.show(scene);
+        fresh.show(scene);
+        let (a, b) = (used.pixels(), fresh.pixels());
+        let most = a.iter().zip(&b).map(|(a, b)| a.abs_diff(*b)).max();
+        assert!(most <= Some(2), "round {round} is off by {most:?}: {cells:?}");
+    }
+}

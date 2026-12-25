@@ -20,7 +20,10 @@ impl Shown {
     /// Lets the pointer through where no widget is, and takes it back over widgets. Outside of
     /// the window nothing has to be watched, because the system tells when it enters.
     pub(super) fn watch_gaps(&mut self) {
-        let Some(open) = self.open.as_mut().filter(|_| self.options.gaps) else { return };
+        if !self.options.gaps {
+            return;
+        }
+        let Some(open) = self.open.as_mut().filter(|o| !o.through) else { return };
         let place = display::pointer().zip(open.window.inner_position().ok());
         let Some((pointer, corner)) = place else { return };
         let (size, scale) = (open.window.inner_size(), open.window.scale_factor());

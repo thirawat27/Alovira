@@ -1,5 +1,7 @@
 //! An icon in the tray next to the clock, with a menu.
 
+use std::sync::Arc;
+
 use tray_icon::menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem};
 use tray_icon::{Icon, MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
 
@@ -137,11 +139,11 @@ impl Tray {
             None => Icon::from_rgba(include_bytes!("../icon/32.rgba").to_vec(), 32, 32),
         };
         let (own, tell_menu) = (self.clone(), tell.clone());
-        MenuEvent::set_event_handler(Some(move |e: MenuEvent| {
+        MenuEvent::set_event_handler(Some(Arc::new(move |e: MenuEvent| {
             if let Some(wish) = own.wish(e.id.as_ref()) {
                 tell_menu(wish);
             }
-        }));
+        })));
         TrayIconEvent::set_event_handler(Some(move |e: TrayIconEvent| {
             let shows = matches!(
                 e,

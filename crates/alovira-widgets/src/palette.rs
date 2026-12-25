@@ -2,13 +2,13 @@
 
 use alovira_core::access::{AccessNode, Role};
 use alovira_core::input::Key;
-use alovira_core::{Cursor, Icon, Id, Sense, Ui, Vec2, vec2};
+use alovira_core::{Icon, Id, Sense, Ui, Vec2, vec2};
 
 use crate::dialog::modal;
 use crate::field::TextField;
 use crate::scroll::Scroll;
 use crate::search::{Found, LOOSE};
-use crate::util::{Text, medium};
+use crate::util::{Text, medium, offer_hand};
 
 /// One command in a [`CommandPalette`].
 #[derive(Clone, Debug)]
@@ -256,9 +256,7 @@ fn show_found(
 fn row(ui: &mut Ui, id: Id, item: &PaletteItem, selected: bool) -> alovira_core::Response {
     let size = vec2(ui.available_width(), CommandPalette::ROW);
     let r = ui.allocate_response(id, size, Sense::Click);
-    if r.hovered {
-        ui.ctx.set_cursor(Cursor::Hand);
-    }
+    offer_hand(ui, &r);
     let (s, accent) = (ui.surface, ui.ctx.theme.accent);
     let keys = ui.layout_text(&item.shortcut, &ui.ctx.theme.caption(), None);
     let (y, mut x) = (r.rect.center().y, r.rect.min.x + 14.0);

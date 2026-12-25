@@ -11,7 +11,7 @@
 <p align="center">
   <a href="https://github.com/thirawat27/Alovira/actions/workflows/ci.yml"><img src="https://github.com/thirawat27/Alovira/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="https://github.com/thirawat27/Alovira/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-0f9a6c" alt="License: Apache-2.0"></a>
-  <img src="https://img.shields.io/badge/rust-1.90%2B-0f9a6c" alt="Rust 1.90 or newer">
+  <img src="https://img.shields.io/badge/rust-1.92%2B-0f9a6c" alt="Rust 1.92 or newer">
 </p>
 
 ![Records fly from the shelf to the player in an app made with Alovira](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/motion/records.webp)
@@ -116,7 +116,7 @@ alovira = { git = "https://github.com/thirawat27/Alovira" }
 
 | | |
 |---|---|
-| Rust | 1.90 or newer |
+| Rust | 1.92 or newer |
 | Windows | Windows 11, where Alovira is developed and used |
 | macOS and Linux | Machines test every change on both, also with a real window, but nobody has used it there yet |
 | Graphics | A card with Vulkan, Metal or DirectX 12 |
@@ -295,6 +295,7 @@ Every widget has a short method. Where you need more options, build it and pass 
 | `label` `strong` `secondary` `caption` `heading` `subheading` | `ui.text(text, &style, color)` |
 | `markdown` | `RichText::new("Press ").code("Ctrl+K").bold(" now")`, see [Text with styles](#text-with-styles) |
 | `link` `hyperlink(text, url)` | |
+| `copyable(text)` `keys(&["Ctrl", "K"])` | a text that a click copies, and a shortcut |
 | `button` `prominent_button` `icon_button` | `Button::new("Save").icon(Icon::Check).tinted(Color::TEAL).small()` |
 | `button_group` `split_button` | |
 | `slider` | `Slider::new("Size", &mut v, 0.0..=10.0).step(0.5).width(200.0)` |
@@ -314,15 +315,33 @@ Every widget has a short method. Where you need more options, build it and pass 
 | `text_field` `search_field` | `TextField::new("Password", &mut text).password()`, `.rows(4)`, `.icon(…)` |
 | | `TextField::new("Phone", &mut text).prefix("+66").accept(…).max_length(9).error("Too short")` |
 | | `CodeField::new("Code", &mut code, 6)`, a box for each digit |
+| | `ChoiceCards::new(&mut index).card("By post", "Two days").icon(Icon::Mail).note("฿40")`, one of a few large cards |
+| | `ToggleGroup::new(&mut on, &[(Icon::Sun, "Sunny"), (Icon::Cloud, "Rainy")])`, buttons that stay down, each on its own |
+| | `Tabs::new(&mut index).tab("Open").icon(Icon::Mail).count(3).tab("Done")`, the tabs of a page |
+| | `PageHeader::new("Members").text("Since 1998").show(ui, …)`, a title with buttons at its end |
 | `nav_list` `tab_bar` | `TabBar::new(&mut index, &tabs).center(point).show(ui)` |
 | `breadcrumbs` `pagination` `steps` | |
 | `badge` `skeleton` | `Badge::new("Late").icon(Icon::Clock).tint(Color::RED).solid()` |
 | | `Avatar::new("Ada Lovelace").image(photo).status(Color::GREEN)` |
+| | `AvatarGroup::new(avatars).most(4)`, faces that overlap, and how many more there are |
+| | `ListRow::new("Mali").text("Rayong").avatar(…).detail("Today").arrow()`, a row that can be clicked |
+| | `ChatBubble::new("On my way").mine().note("9:15")` |
+| | `Timeline::new().event("Sent").time("8:30").icon(Icon::Mail).text("…")`, what happened, in order |
+| | `EmptyState::new(Icon::Photo, "No photos yet").text("…").action("Choose a folder")` |
+| | `PriceCard::new("Family", "฿290").per("a month").feature("…").missing("…").action("Join")` |
+| | `Stat::new("Visitors", "1,284").change(4.2).note("since May").values(&visits)`, a number and where it goes |
+| | `Breakdown::new("Disk").part("Photos", 120.0).part("Music", 64.0)`, the parts of a whole |
+| | `Heatmap::new("Visits", &values, 24).rows(&days).columns(&hours)`, a square for each value |
 | | `Banner::warning("You are offline").text("…").action("Try again").show(ui)` |
 | `progress` `gauge` `spinner` | `Progress::new("Copying", 0.4).height(6.0)`, `Gauge::new("54%", 0.54).diameter(90.0)`, `Spinner::new().diameter(18.0)` |
-| `card` `section` `glass_card` `separator` | |
+| `card` `section` `glass_card` `separator` `divider(text)` | |
+| `facts(&[("Lives in", "Rayong")])` | |
 | `setting` | `Setting::new("Wi-Fi").icon(Icon::Wifi, Color::BLUE).show(ui, …)` |
 | `collapsing` `collapsing_open` `table` | |
+| | `Accordion::new(&mut open).show(ui, &titles, …)`, of which one is open at a time |
+| | `Drawer::new("Filters", &mut open).width(320.0).show(ui, …)`, a panel that comes in from the side |
+| | `Carousel::new("Photos", &mut page, count).height(240.0).show(ui, …)`, pages to pull aside |
+| | `FileDrop::new("Drop photos here").show(ui, &mut files)`, takes files from other programs |
 | | `DatePicker::new("Due", &mut date).range(today..=last).show(ui)` |
 | | `TimePicker::new("Alarm", &mut time).step(5).show(ui)`, `Wheel::new("Size", &mut index, &sizes)` |
 | | `Chart::new("Week").line("High", &high).labels(&days).unit("°")`, also `.area(…)` and `.bars(…)` |
@@ -1393,8 +1412,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## Showcase
 
-Nine small apps in one window: music, messages, weather, photos, tasks, files, a
-plant nursery, settings and a studio to play with the glass. [Their code](https://github.com/thirawat27/Alovira/tree/main/examples/showcase/src/apps) is a good place to copy
+Ten small apps in one window: music, messages, weather, photos, tasks, files, a
+plant nursery, a club, settings and a studio to play with the glass. [Their code](https://github.com/thirawat27/Alovira/tree/main/examples/showcase/src/apps) is a good place to copy
 from.
 
 ```sh

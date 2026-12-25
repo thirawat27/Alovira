@@ -3,7 +3,7 @@
 use std::ops::Range;
 use std::sync::Arc;
 
-use cosmic_text::LayoutRun;
+use cosmic_text::{LayoutRun, LineIter};
 
 use super::{Glyph, Span};
 use crate::color::Color;
@@ -59,6 +59,9 @@ impl TextLine {
     }
 }
 
+/// What a text ends with that opens one more line.
+pub(super) const LINE_ENDS: [char; 2] = ['\n', '\r'];
+
 /// Something drawn along with the letters of a [`TextLayout`].
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Decoration {
@@ -95,6 +98,25 @@ impl TextLayout {
             text: text.to_owned(),
             ordered: true,
         }
+    }
+
+    /// The empty lines of a text for which there is no font. The shaper cannot work without any.
+    pub(super) fn without_fonts(text: &str, height: f32) -> Self {
+        let mut out = Self::empty(text);
+        let last = text.is_empty() || text.ends_with(LINE_ENDS);
+        let lines = LineIter::new(text).map(|(line, _)| line);
+        for Range { start, end } in lines.chain(last.then_some(text.len()..text.len())) {
+            out.push_empty_line(start..end, height);
+        }
+        out
+    }
+
+    /// Adds a line without letters below the others.
+    pub(super) fn push_empty_line(&mut self, Range { start, end }: Range<usize>, height: f32) {
+        let area = rect(0.0, self.size.y, 0.0, height);
+        let glyphs = self.glyphs.len()..self.glyphs.len();
+        self.push_line(TextLine { start, end, rect: area, glyphs, clusters: Arc::default() });
+        self.size.y += height;
     }
 
     pub(super) fn push_line(&mut self, line: TextLine) {
@@ -186,7 +208,10 @@ impl TextLayout {
         for c in &mut clusters {
             (c.start, c.end) = (c.start - start, c.end - start);
         }
-        self.size = self.size.max(vec2(run.line_w, run.line_top + run.line_height));
+        // Lines that are read from the right end at the right side of their room.
+        let first_x = clusters.iter().map(|c| c.x).reduce(f32::min).filter(|_| run.rtl);
+        let area = rect(first_x.unwrap_or(0.0), run.line_top, run.line_w, run.line_height);
+        self.size = self.size.max(area.max);
         if self.lines.is_empty() {
             // Most texts have one line, and a list makes room for four on its own.
             self.lines.reserve_exact(1);
@@ -194,7 +219,7 @@ impl TextLayout {
         self.push_line(TextLine {
             start: base + start as usize,
             end: base + end as usize,
-            rect: rect(0.0, run.line_top, run.line_w, run.line_height),
+            rect: area,
             glyphs: first..self.glyphs.len(),
             clusters: clusters.into(),
         });
@@ -216,7 +241,7 @@ impl TextLayout {
             if down != 0.0 {
                 self.glyphs[first..].iter_mut().for_each(|g| g.position.y += down);
             }
-            let area = rect(0.0, top, l.rect.width(), l.rect.height());
+            let area = l.rect.translate(vec2(0.0, down));
             self.size = self.size.max(area.max);
             self.push_line(TextLine {
                 start: moved(l.start),

@@ -10,7 +10,8 @@ pub(super) struct Brush<'a, 'p> {
     pass: &'a mut wgpu::RenderPass<'p>,
     shape_binding: &'a wgpu::BindGroup,
     glass_binding: &'a wgpu::BindGroup,
-    backdrop: Option<&'a Backdrop>,
+    /// What the glass of this pass looks through to.
+    pub backdrop: Option<&'a Backdrop>,
     /// Shapes that were not drawn yet, with their image.
     shapes: Option<(u32, u32, u64)>,
     /// Which pipeline is set.
@@ -25,14 +26,13 @@ impl<'a, 'p> Brush<'a, 'p> {
         renderer: &'a Renderer,
         pass: &'a mut wgpu::RenderPass<'p>,
         (shape_binding, glass_binding): (&'a wgpu::BindGroup, &'a wgpu::BindGroup),
-        backdrop: Option<&'a Backdrop>,
     ) -> Self {
         Self {
             renderer,
             pass,
             shape_binding,
             glass_binding,
-            backdrop,
+            backdrop: None,
             shapes: None,
             glass: false,
             picture: None,

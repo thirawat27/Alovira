@@ -95,6 +95,10 @@ impl Context {
     /// With [`Theme::reduce_motion`](crate::Theme::reduce_motion) it is over at once. Use
     /// [`Track::at`] with [`Context::time`] for what has to move even then.
     pub fn play<T: Blend>(&mut self, id: Id, track: &Track<T>) -> T {
+        if self.is_hidden() {
+            // It waits until somebody sees it.
+            return if self.theme.reduce_motion { track.end() } else { track.at(0.0) };
+        }
         let before = self.try_get::<Playing>(id).filter(|p| p.frame + 1 >= self.frame);
         let mut p = before.unwrap_or(Playing {
             seconds: 0.0,
@@ -148,6 +152,9 @@ impl Context {
         view: impl std::hash::Hash,
         r: Rect,
     ) -> Rect {
+        if self.is_hidden() {
+            return r;
+        }
         let (key, view) = (Id::new(key), Id::new(view));
         let (dt, frame) = (self.dt, self.frame);
         let center = self.motion(Motion::new(0.38, 0.86));

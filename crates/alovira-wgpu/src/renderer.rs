@@ -17,7 +17,7 @@ use self::pace::{Governor, Timer};
 use self::scene::{Scene, scene_format};
 use self::setup::{Layouts, Pipelines, Storage, bind, make_sampler};
 use crate::atlas::Atlas;
-use crate::encode::{Encoded, GpuFrame, Source, Surroundings};
+use crate::encode::{Again, Encoded, GpuFrame, Source, Surroundings};
 use crate::images::Images;
 use crate::plan::{Area, Plan, Planner};
 
@@ -74,6 +74,10 @@ pub struct Renderer {
     scene: Option<Scene>,
     planner: Planner,
     encoded: Encoded,
+    /// What the next frame needs to use the data of this one again.
+    again: Again,
+    /// The queue holds data that goes to the graphics card with the next commands.
+    queued: bool,
     meter: Meter,
     timer: Option<Timer>,
     governor: Governor,
@@ -136,6 +140,8 @@ impl Renderer {
             scene: None,
             planner: Planner::default(),
             encoded: Encoded::default(),
+            again: Again::default(),
+            queued: false,
             meter: Meter::new(device),
             timer: Timer::new(device, queue),
             governor: Governor::default(),
@@ -236,8 +242,12 @@ impl Renderer {
         text: &mut TextEngine,
     ) -> bool {
         if let Some((plan, _)) = self.ready.take() {
-            // Nobody drew the last frame.
-            self.pictures.flush();
+            // Nobody drew the last frame. The queue keeps what it got until there are commands, so
+            // without them it would grow while something moves in a window that is covered.
+            if std::mem::take(&mut self.queued) || self.pictures.is_queued() {
+                self.queue.submit([]);
+                self.pictures.submitted();
+            }
             if !plan.redraw.is_empty() {
                 // Its changes never arrived in the picture.
                 self.planner.invalidate();
@@ -248,7 +258,9 @@ impl Renderer {
             self.planner.invalidate();
         }
         let scale = viewport.pixels_per_point;
-        let px = |v: f32| ((v * scale).round() as u32).max(1);
+        // Nothing is drawn beyond the largest texture.
+        let most = self.device.limits().max_texture_dimension_2d;
+        let px = |v: f32| ((v * scale).round() as u32).clamp(1, most);
         let window = (px(viewport.size.x), px(viewport.size.y));
         self.prepare_scene(window);
         self.pictures.next_frame();
@@ -329,7 +341,7 @@ impl Renderer {
                 thrift,
                 image_version: &|id| self.pictures.get(id).map_or(0, |p| p.version),
             };
-            let full = self.encoded.encode(&output.draws, &mut env).is_err();
+            let full = self.again.encode(&mut self.encoded, &output.draws, &mut env).is_err();
             if !full || attempt == ATTEMPTS {
                 return;
             }
@@ -345,6 +357,7 @@ impl Renderer {
 
     /// The first atlas notes which letters are in the other one, so neither can be emptied alone.
     fn empty_atlases(&mut self) {
+        self.again.forget();
         self.letters.clear();
         self.colored.clear();
     }
@@ -353,6 +366,7 @@ impl Renderer {
         if !changed && self.shape_binding.is_some() && self.glass_binding.is_some() {
             return;
         }
+        self.queued = true;
         let (device, queue, e) = (&self.device, &self.queue, &self.encoded);
         queue.write_buffer(&self.frame, 0, bytemuck::bytes_of(&frame));
         let masks = self.masks.write(device, queue, bytemuck::cast_slice(&e.masks));
@@ -406,6 +420,7 @@ impl Renderer {
             t.finish(slot, &mut encoder, stats.redrawn * 4 >= whole.pixels());
         }
         self.queue.submit([encoder.finish()]);
+        self.queued = false;
         self.pictures.submitted();
         self.meter.submitted();
         if let Some(t) = &mut self.timer {
@@ -432,16 +447,21 @@ impl Renderer {
             return jobs;
         }
         stats.passes = plan.passes.len().max(1) as u32;
-        for pass in 0..plan.passes.len().max(1) {
-            let backdrop = scene.backdrops.get(pass).and_then(Option::as_ref);
-            if let (Some(b), Some(c)) = (backdrop, plan.captures.get(pass))
+        let count = plan.passes.len().max(1);
+        let backdrop = |pass: usize| scene.backdrops.get(pass).and_then(Option::as_ref);
+        let looks = |pass: &usize| plan.captures.get(*pass).is_some_and(|c| !c.areas.is_empty());
+        let mut next = 0;
+        while next < count {
+            let pass = next;
+            // Glass that does not look again needs no pass of the graphics card for itself, and each
+            // of those takes the processor longer than all that is drawn in it.
+            next = (pass + 1..count).find(looks).unwrap_or(count);
+            if let (Some(b), Some(c)) = (backdrop(pass), plan.captures.get(pass))
                 && !c.areas.is_empty()
             {
                 scene.capture(encoder, (&self.pipelines.halve, glass), b, c);
                 let part = if c.sharp { 1 } else { 4 };
                 stats.captured += c.areas.iter().map(|a| a.pixels()).sum::<u64>() / part;
-                let (pipeline, sampler) = (&self.pipelines.measure, &self.sampler);
-                self.meter.measure(&self.device, encoder, pipeline, sampler, (&jobs, pass, b));
             }
 
             // Nothing is cleared by the GPU itself: it may round the color differently than
@@ -453,22 +473,28 @@ impl Renderer {
                 timestamp_writes: timer.filter(|_| pass == 0).map(|t| t.stamp(true, false)),
                 ..Default::default()
             });
-            let items = plan.passes.get(pass).map_or(&[][..], Vec::as_slice);
+            // The areas do not overlap, so each can be finished before the next one.
             for area in &plan.redraw {
                 scissor(&mut rp, *area);
-                let mut brush = Brush::new(self, &mut rp, (shapes, glass), backdrop);
+                let mut brush = Brush::new(self, &mut rp, (shapes, glass));
                 if pass == 0 {
                     brush.wipe();
                 }
-                for &i in items {
-                    if self.encoded.items[i as usize].bounds.overlaps(*area) {
-                        brush.item(self.encoded.sources[i as usize]);
+                for pass in pass..next {
+                    brush.backdrop = backdrop(pass);
+                    for &i in plan.passes.get(pass).map_or(&[][..], Vec::as_slice) {
+                        if self.encoded.items[i as usize].bounds.overlaps(*area) {
+                            brush.item(self.encoded.sources[i as usize]);
+                        }
                     }
                 }
                 brush.flush();
                 stats.shapes += brush.drawn;
             }
         }
+        let measure = (&self.pipelines.measure, &self.layouts.measure);
+        let found = (&jobs, scene.backdrops.as_slice());
+        self.meter.measure(&self.device, encoder, measure, &self.sampler, found);
         jobs
     }
 
@@ -614,6 +640,123 @@ mod tests {
         let pixels = read_pixels(&gpu.device, &gpu.queue, &target).expect("pixels");
         let last = &pixels[(620 * 640 + 620) * 4..][..3];
         assert!(last[1] > 100 && last[1] > last[0], "the last shape is missing: {last:?}");
+    }
+
+    /// However drawings come, go and change, what is used again of the last frame is the same as
+    /// what would be encoded from nothing.
+    #[test]
+    fn data_that_is_used_again_is_the_same_as_new_data() {
+        use alovira_core::paint::{Limits, Mask, Outline, Painter};
+        use alovira_core::{Color, Context, Finish, Glass, Icon, Material, TextStyle, rect, vec2};
+
+        use crate::plan::mix;
+        use crate::{Gpu, Power};
+
+        /// One thing in the window.
+        #[derive(Clone, Copy)]
+        struct Thing {
+            kind: usize,
+            place: usize,
+            color: usize,
+            masked: usize,
+        }
+
+        let Ok(gpu) = pollster::block_on(Gpu::open(&Gpu::instance(), None, Power::Low)) else {
+            eprintln!("skipped, there is no graphics card");
+            return;
+        };
+        let new = || Renderer::new(&gpu.device, &gpu.queue, wgpu::TextureFormat::Rgba8Unorm);
+        let (mut quick, mut thorough) = (new(), new());
+        let mut state = 1;
+        let mut random = |most: usize| {
+            state = mix(state, 13);
+            (state % most as u64) as usize
+        };
+        let mut ctx = Context::default();
+        let image = ctx.new_image();
+        let mut things: Vec<Thing> = Vec::new();
+        let (mut scale, mut fewer) = (1.0, 0);
+        for round in 0..500 {
+            // Most frames change little, and some nothing.
+            for _ in 0..[0, 1, 1, 2, 30][random(5)] {
+                let new = Thing {
+                    kind: random(9),
+                    place: random(40),
+                    color: random(5),
+                    masked: random(4),
+                };
+                let at = random(things.len() + 1);
+                match random(4) {
+                    0 if at < things.len() => _ = things.remove(at),
+                    1 if at < things.len() => things[at].color = new.color,
+                    2 if at < things.len() => things[at] = new,
+                    _ => things.insert(at, new),
+                }
+            }
+            match random(40) {
+                0 => scale = [1.0, 1.5][random(2)],
+                1 => ctx.theme.glass_tint = random(3) as f32 * 0.4,
+                2 if round % 5 == 0 => things.clear(),
+                3 => ctx.remove_image(image),
+                4..8 => _ = ctx.update_image(image, 1, 1, vec![random(255) as u8; 4]),
+                8 => quick.quality = [Quality::Full, Quality::Low][random(2)],
+                _ => {}
+            }
+            thorough.quality = quick.quality;
+            let view = Viewport { size: vec2(640.0, 480.0) / scale, pixels_per_point: scale };
+            let out = ctx.run(view, f64::from(round) * 0.02, [], |ctx| {
+                let text = ctx.text.layout("Same again\nand more", &TextStyle::new(14.0), None);
+                for t in &things {
+                    let r =
+                        rect((t.place % 8) as f32 * 70.0, (t.place / 8) as f32 * 80.0, 60.0, 50.0);
+                    let color = Color::from_hsv(t.color as f32 * 0.2, 0.7, 0.9);
+                    let mut limits = Limits::default();
+                    for m in 0..t.masked.saturating_sub(1) {
+                        limits.masks.push(Mask {
+                            outline: Outline::new(r.expand(4.0 * m as f32), 9.0),
+                            feather: Default::default(),
+                            outside: false,
+                        });
+                    }
+                    let mut p = Painter::new(ctx.draw_list(), limits);
+                    match t.kind {
+                        0 | 1 => p.fill(r, 6.0, color),
+                        2 => p.text(r.min, &text, color),
+                        3 => p.icon(r.center(), 24.0, Icon::ALL[t.color], color),
+                        4 => p.image(r, 4.0, image),
+                        5 => p.line(r.min, r.max, 2.0, color),
+                        6 => {
+                            let glass = Material::REGULAR.made_of(Finish::ALL[t.color].1);
+                            p.glass(Glass::new(Outline::new(r, 12.0), glass));
+                        }
+                        7 => {
+                            let mut glass = Glass::new(Outline::new(r, 12.0), Material::THICK);
+                            glass.measure = Some(Id::new(t.place));
+                            p.glass(glass);
+                        }
+                        _ => p.shadow(r, 5.0, 8.0, color),
+                    }
+                }
+            });
+            for r in [&mut quick, &mut thorough] {
+                out.commands.iter().for_each(|c| r.apply(c));
+            }
+            thorough.again.forget();
+            quick.prepare(view, &out, &mut ctx.text);
+            thorough.prepare(view, &out, &mut ctx.text);
+            let (a, b) = (&quick.encoded, &thorough.encoded);
+            let bytes = |e: &Encoded| {
+                let glasses = bytemuck::cast_slice::<_, u8>(&e.glasses).to_vec();
+                (bytemuck::cast_slice::<_, u8>(&e.shapes).to_vec(), glasses)
+            };
+            assert!(bytes(a) == bytes(b), "round {round}");
+            assert!(a.outlines == b.outlines && a.masks == b.masks, "round {round}");
+            assert_eq!(a.items, b.items, "round {round}");
+            assert_eq!(format!("{:?}", a.sources), format!("{:?}", b.sources), "round {round}");
+            assert_eq!(format!("{:?}", a.measures), format!("{:?}", b.measures), "round {round}");
+            fewer += usize::from(things.len() > 20);
+        }
+        assert!(fewer > 200, "only {fewer} frames had many things");
     }
 
     /// A second window shows the images that the first one got, and keeps them on its own.

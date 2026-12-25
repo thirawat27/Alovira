@@ -39,4 +39,4 @@ The manual shows how to use them: [a first program](https://github.com/thirawat2
 All of them have the same version, and are made to be used together. The [manual](https://github.com/thirawat27/Alovira#readme) shows
 everything with examples, and the [changelog](https://github.com/thirawat27/Alovira/blob/main/CHANGELOG.md) tells what is new.
 
-Rust 1.90 or newer. Licensed under [Apache-2.0](https://github.com/thirawat27/Alovira/blob/main/LICENSE).
+Rust 1.92 or newer. Licensed under [Apache-2.0](https://github.com/thirawat27/Alovira/blob/main/LICENSE).

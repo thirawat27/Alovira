@@ -13,7 +13,7 @@ use crate::color::Color;
 use crate::context::{Context, Order, Response, Sense};
 use crate::finish::Finish;
 use crate::geometry::{Corners, Insets, Rect, Vec2, vec2};
-use crate::id::{Id, IdMap};
+use crate::id::{Id, Names};
 use crate::paint::{Glass, Limits, Mask, Painter};
 use crate::text::{Span, TextLayout, TextStyle};
 use crate::theme::Surface;
@@ -77,7 +77,7 @@ pub struct Ui<'a> {
     first: bool,
     limits: Limits,
     enabled: bool,
-    names: IdMap<Id, u32>,
+    names: Names,
 }
 
 impl<'a> Ui<'a> {
@@ -114,17 +114,19 @@ impl<'a> Ui<'a> {
             first: true,
             limits,
             enabled,
-            names: IdMap::default(),
+            names: Names::default(),
         }
     }
 
     /// Runs code in a part of the window, on the same layer, without taking space.
     pub fn at<R>(&mut self, id: Id, area: Rect, f: impl FnOnce(&mut Ui) -> R) -> Placed<R> {
-        let limits = self.limits.clone();
+        // They are lent, and come back as they were: whatever limits a part more takes that away.
+        let limits = std::mem::take(&mut self.limits);
         let mut ui = Ui::new(self.ctx, id, area, self.surface, limits, self.enabled);
         ui.spacing = self.spacing;
         let inner = f(&mut ui);
         let rect = Rect::from_min_max(area.min, ui.used);
+        self.limits = ui.limits;
         Placed { inner, rect }
     }
 
@@ -160,9 +162,7 @@ impl<'a> Ui<'a> {
     /// the state of others.
     pub fn name(&mut self, name: impl Hash) -> Id {
         let id = self.id.with(name);
-        let used = self.names.entry(id).or_insert(0);
-        let n = *used;
-        *used += 1;
+        let n = self.names.count(id);
         if n == 0 { id } else { id.with(n) }
     }
 
@@ -220,7 +220,16 @@ impl<'a> Ui<'a> {
 
     /// Takes space for something of this size and returns where it goes.
     pub fn allocate(&mut self, size: Vec2) -> Rect {
-        let size = size.max(Vec2::ZERO);
+        /// Nothing on a page is larger, not even a list of millions of rows.
+        const ENDLESS: f32 = 1e12;
+        let mut size = size.max(Vec2::ZERO);
+        // What would go on without an end leaves no place for what comes after it.
+        if size.x > ENDLESS {
+            size.x = self.available_width();
+        }
+        if size.y > ENDLESS {
+            size.y = self.available_height();
+        }
         let r = match self.direction {
             Direction::Down => {
                 let room = self.available_width() - size.x;
@@ -289,6 +298,29 @@ impl<'a> Ui<'a> {
             f(ui)
         });
         (placed.inner, placed.rect.size())
+    }
+
+    /// The room that is left for a part which describes its content before it takes its space. In
+    /// a row such a part lies in the middle like any other widget, so its height of the last frame
+    /// tells where it starts. [`Ui::take_part`] takes the space.
+    fn part(&mut self, id: Id) -> Rect {
+        let mut area = self.available();
+        if self.is_horizontal() {
+            let height = self.remembered(id).unwrap_or_default().y;
+            area.min.y += ((self.row_height - height) * 0.5).max(0.0);
+        }
+        area
+    }
+
+    /// Takes the space of a part, right where [`Ui::part`] let it start.
+    fn take_part(&mut self, id: Id, size: Vec2) -> Rect {
+        if self.is_horizontal() {
+            self.remember(id, size);
+        }
+        let align = std::mem::replace(&mut self.align, Align::Start);
+        let rect = self.allocate(size);
+        self.align = align;
+        rect
     }
 
     /// Reads the size something had in the last frame.
@@ -395,7 +427,7 @@ impl<'a> Ui<'a> {
     pub fn grid(&mut self, columns: usize, gap: f32, mut f: impl FnMut(&mut Ui, usize)) -> Rect {
         let n = columns.max(1);
         let id = self.name("grid");
-        let area = self.available();
+        let area = self.part(id);
         let width = ((area.width() - gap * (n - 1) as f32) / n as f32).max(0.0);
         let mut height = 0.0f32;
         for i in 0..n {
@@ -405,7 +437,7 @@ impl<'a> Ui<'a> {
             let ((), size) = self.nested(id.with(i), cell, Direction::Down, 0.0, |ui| f(ui, i));
             height = height.max(size.y);
         }
-        self.allocate(vec2(area.width(), height))
+        self.take_part(id, vec2(area.width(), height))
     }
 
     /// Places widgets with some space around them.
@@ -416,14 +448,14 @@ impl<'a> Ui<'a> {
     ) -> Placed<R> {
         let p = padding.into();
         let id = self.name("padded");
-        let area = self.available().inset(p);
+        let area = self.part(id).inset(p);
         let align = self.align;
         let (inner, size) = self.nested(id, area, Direction::Down, 0.0, |ui| {
             ui.align = align;
             f(ui)
         });
         let width = if self.is_horizontal() { size.x } else { area.width().max(size.x) };
-        let rect = self.allocate(vec2(width, size.y) + p.size());
+        let rect = self.take_part(id, vec2(width, size.y) + p.size());
         Placed { inner, rect }
     }
 
@@ -620,7 +652,7 @@ impl<'a> Ui<'a> {
 
     /// Draws into this region.
     pub fn painter(&mut self) -> Painter<'_> {
-        Painter::new(self.ctx.draw_list(), self.limits.clone())
+        Painter::within(self.ctx.draw_list(), &self.limits)
     }
 
     /// Lays out text.
@@ -693,7 +725,11 @@ impl<'a> Ui<'a> {
     /// Describes a widget to screen readers. The code only runs while one listens.
     pub fn describe(&mut self, node: impl FnOnce() -> AccessNode) {
         let disabled = !self.enabled;
-        self.ctx.describe(|| AccessNode { disabled, ..node() });
+        self.ctx.describe(|| {
+            let mut node = node();
+            node.disabled |= disabled;
+            node
+        });
     }
 }
 

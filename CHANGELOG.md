@@ -1,5 +1,74 @@
 # Changelog
 
+## Unreleased
+
+Added:
+
+- 21 pieces that pages are put together from. For the page: `PageHeader`, `Tabs`, `Accordion`, `Carousel`,
+  `Drawer` and `ui.divider`. To choose: `ChoiceCards` and `ToggleGroup`. For numbers: `Stat`, `Breakdown` and
+  `Heatmap`. For people and things: `ListRow`, `AvatarGroup`, `ChatBubble`, `Timeline`, `PriceCard`,
+  `EmptyState` and `ui.facts`. For other programs: `FileDrop`, `ui.copyable` and `ui.keys`.
+- The showcase has a tenth app, a club, which is made of them.
+
+Changed:
+
+- Rust 1.92 or newer is needed, as `rfd` 0.18, `tray-icon` 0.29 and `muda` 0.22 ask for it. All other
+  libraries are the newest that fit as well.
+- A frame costs less. What is drawn like in the last frame keeps its data, one drawing at a time, so a list
+  that scrolls below a bar that stands still only pays for the list. A pointer that moves over a still window
+  costs about half of what it did. Regions borrow the limits of what they lie in instead of copying them, and
+  names, springs at rest and long lists of drawings take less work, so a page is described faster too.
+- `Words` has `copy` and `copied`. A language of your own needs them too, unless it ends in
+  `..Words::ENGLISH`.
+- The steps of a `Slider` and a `RangeSlider` hold for every way to change them. Where the range is no whole
+  number of steps, its end is out of reach: from 0 to 10 by 3, the last value is 9.
+- A `Gauge` is known by its place instead of its label, so its ring moves when the label shows the value.
+- A popup closes when its page is gone for a frame. It used to be open when the page came back.
+
+Fixed:
+
+- Some texts ended the program: letters of both directions with a sign between them that ends a paragraph,
+  such as U+2029 in something that was pasted, and any text on a computer without fonts.
+- So did windows and pictures that are larger than the graphics card can draw, a `Headless` without a size,
+  a million shapes in a frame, a next frame at the end of time, a chart or a number with tens of thousands of
+  decimals, and lists that are as long as a number can say.
+- A window that was covered or minimized while something moved in it filled the memory.
+- A list or a table with a million rows, a spring with an endless response time, and light or damping that is
+  no number kept the window awake.
+- Sizes without an end, and places that are no numbers, no longer push away or cover what is around them. A
+  `Window` whose kept place is broken starts anew.
+- Keys, texts and clicks that come in the same frame act in their order. Tab and Enter from a fast hand
+  pressed the button before, a second Space was lost, and a text that was typed right before a click went
+  into the other field.
+- A cell of a `DataGrid` that is left as soon as it opened no longer sends a key to the widget after it.
+- A quick drag counts up to where it was let go, and not what the pointer did before the press.
+- A double click selects the word when it hits above or below its letters, and keeps it when the hand shakes.
+  On the edge of a column it fits the column, also with a hand that shakes.
+- `ui.reorder` moves the right item when the list changes meanwhile.
+- What is hidden no longer pulls a `morph`, plays a `Track` or catches what is dropped.
+- Ctrl+Alt with a letter types nothing on Linux and macOS. On Windows it is AltGr, and only types.
+- `Command::ClickThrough` lasts until it is taken back, with `App::click_through_gaps` too.
+- A new value is shown above its field, number or table at once, and a table shows at once what was deleted,
+  pasted or turned.
+- Glass that makes things smaller or bends its edge outward shows what lies beside it, and glass without a
+  shadow and a soft edge has no black rim. Wide panes had dark ends.
+- A pane of a finish that is fading in or out shows what is behind it now, and not what was there before.
+- Numbers never show `-0`, and a `NumberField` of `f32` never becomes endless.
+- A chart with more bars than pixels draws one for each pixel.
+- Markdown keeps the last sign of a heading such as `# Learning C#`, and brackets in the address of a link.
+- Marked text with the line ends of Windows is marked, and its links are clicked, in the right place.
+- Hebrew and Arabic stay in their place when they are aligned.
+- Pasted lines keep their words apart in a field of one line.
+- `padded`, `columns`, `rows`, `grid` and cards tell where they really are in a row.
+- A tip in a transformed part does not cover what it belongs to.
+- `ColorPicker` leaves a color alone that nobody changed. `ui.segmented` and `TabBar` keep the choice while
+  their list is still empty.
+- A window that opens shows the newest picture of a film.
+- Screen readers hear which days of a calendar and which end of a `pagination` cannot be chosen, know the
+  rows of a `Swipe`, and can click a `Wheel` without turning it.
+- Links open with the program that comes with Windows, and never with one of the same name that somebody put
+  next to yours.
+
 ## 0.7.1
 
 Changed:

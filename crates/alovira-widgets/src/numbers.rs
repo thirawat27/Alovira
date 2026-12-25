@@ -9,9 +9,9 @@ use alovira_core::{
 };
 
 use crate::button::control_surface;
-use crate::press::{brighter, press, rubber};
+use crate::press::{brighter, press, pressed_light, rubber};
 use crate::thumb::{Flex, Goal, Thumb, thumb_glass};
-use crate::util::{Text, asked, medium, one_line, room, smoothstep};
+use crate::util::{Text, asked, medium, offer_hand, one_line, room, smoothstep, usual_width};
 
 /// A number that a slider can change: every number type of Rust.
 pub trait Number: Copy + PartialEq {
@@ -100,6 +100,35 @@ pub(crate) fn steps(ui: &mut Ui, [up, down]: [Key; 2]) -> f64 {
 /// Steps of a page.
 pub(crate) const PAGE: f64 = 10.0;
 
+/// What sliders with one thumb and with two let the program choose in the same way.
+macro_rules! track_options {
+    () => {
+        /// Width in points. Otherwise it fills the space, up to 420.
+        pub fn width(mut self, width: f32) -> Self {
+            self.width = Some(width);
+            self
+        }
+
+        /// Enlarges the track and what is on it.
+        pub fn scale(mut self, scale: f32) -> Self {
+            self.scale = scale.max(0.1);
+            self
+        }
+
+        /// Color of a thumb at rest.
+        pub fn thumb(mut self, color: Color) -> Self {
+            self.thumb = Some(color);
+            self
+        }
+
+        /// Color of the track where it is empty.
+        pub fn track(mut self, color: Color) -> Self {
+            self.track = Some(color);
+            self
+        }
+    };
+}
+
 /// Chooses a number in a range by dragging a thumb. Whole number types move in whole steps.
 #[must_use = "a slider only appears with `ui.add`"]
 pub struct Slider<'a, T> {
@@ -136,35 +165,18 @@ impl<'a, T: Number> Slider<'a, T> {
         self
     }
 
-    /// Width in points. Otherwise it fills the space, up to 420.
-    pub fn width(mut self, width: f32) -> Self {
-        self.width = Some(width);
-        self
-    }
-
-    /// Enlarges track and thumb.
-    pub fn scale(mut self, scale: f32) -> Self {
-        self.scale = scale.max(0.1);
-        self
-    }
+    track_options!();
 
     /// Color of the filled part.
     pub fn tint(mut self, color: Color) -> Self {
         self.tint = Some(color);
         self
     }
+}
 
-    /// Color of the thumb at rest.
-    pub fn thumb(mut self, color: Color) -> Self {
-        self.thumb = Some(color);
-        self
-    }
-
-    /// Color of the empty part.
-    pub fn track(mut self, color: Color) -> Self {
-        self.track = Some(color);
-        self
-    }
+/// Room for a track of a `scale`. A small one can still be hit.
+fn track_height(ui: &Ui, scale: f32) -> f32 {
+    (32.0 * scale).max(ui.ctx.theme.control_height.min(32.0))
 }
 
 /// Replaces what is no number, which would never be equal to itself.
@@ -185,6 +197,12 @@ struct Scale {
 }
 
 impl Scale {
+    /// For a track of this `width`, whose ends a thumb of a `rest` width does not pass.
+    fn new(ends: (f64, f64), step: Option<f64>, (width, rest): (f32, f32)) -> Self {
+        let first = rest * 0.5;
+        Self { ends, track: (first, (width - first).max(first)), step }
+    }
+
     fn span(&self) -> f64 {
         let span = self.ends.1 - self.ends.0;
         if span > 0.0 { span } else { 1.0 }
@@ -197,13 +215,20 @@ impl Scale {
 
     /// The closest value that is allowed at a position.
     fn value(&self, x: f32) -> f64 {
-        let ((lo, hi), (x0, x1)) = (self.ends, self.track);
+        let (x0, x1) = self.track;
         let at = ((x - x0) / (x1 - x0).max(1.0)).clamp(0.0, 1.0) as f64;
-        let v = lo + self.span() * at;
-        match self.step {
-            Some(s) => (lo + ((v - lo) / s).round() * s).clamp(lo, hi),
-            None => v.clamp(lo, hi),
-        }
+        self.allowed(self.ends.0 + self.span() * at)
+    }
+
+    /// The closest value that a step reaches, for the pointer, the keys and screen readers alike.
+    fn allowed(&self, v: f64) -> f64 {
+        /// Of a step. Ten times 0.1 is a little less than one.
+        const SLACK: f64 = 1e-6;
+        let (lo, hi) = self.ends;
+        let v = v.clamp(lo, hi);
+        let Some(step) = self.step else { return v };
+        let most = ((hi - lo) / step + SLACK).floor();
+        (lo + ((v - lo) / step).round().min(most) * step).clamp(lo, hi)
     }
 
     fn clamp(&self, v: f64) -> f64 {
@@ -245,7 +270,7 @@ impl Scale {
         }
         let new = Asked::take(ui, r.id).apply(to, step);
         if new != now {
-            *value = T::from_f64(self.clamp(new));
+            *value = T::from_f64(self.allowed(new));
         }
     }
 
@@ -283,8 +308,8 @@ impl<T: Number> Widget for Slider<'_, T> {
     fn show(self, ui: &mut Ui) -> Response {
         let k = self.scale;
         let id = ui.name(("slider", &*self.name));
-        let width = self.width.unwrap_or(ui.available_width().clamp(80.0, 420.0));
-        let height = (32.0 * k).max(ui.ctx.theme.control_height.min(32.0));
+        let width = self.width.unwrap_or(usual_width(ui, 80.0));
+        let height = track_height(ui, k);
         let (rest, lifted) = (vec2(37.0, 24.0) * k, vec2(50.4, 34.6) * k);
         let mut r = ui.allocate_response(id, vec2(width, height), Sense::Drag);
         ui.focusable(&r);
@@ -292,11 +317,7 @@ impl<T: Number> Widget for Slider<'_, T> {
             ui.ctx.set_cursor(Cursor::Grab);
         }
 
-        let scale = Scale {
-            ends: limits(&self.range),
-            track: (rest.x * 0.5, (width - rest.x * 0.5).max(rest.x * 0.5)),
-            step: self.step,
-        };
+        let scale = Scale::new(limits(&self.range), self.step, (width, rest.x));
         let before = *self.value;
         mend(self.value, scale.ends);
         let mut t = Thumb::load(ui.ctx, id, scale.position(self.value.to_f64()));
@@ -382,33 +403,11 @@ impl<'a, T: Number> RangeSlider<'a, T> {
         self
     }
 
-    /// Width in points. Otherwise it fills the space, up to 420.
-    pub fn width(mut self, width: f32) -> Self {
-        self.width = Some(width);
-        self
-    }
-
-    /// Enlarges track and thumbs.
-    pub fn scale(mut self, scale: f32) -> Self {
-        self.scale = scale.max(0.1);
-        self
-    }
+    track_options!();
 
     /// Color between the thumbs.
     pub fn tint(mut self, color: Color) -> Self {
         self.tint = Some(color);
-        self
-    }
-
-    /// Color of the thumbs at rest.
-    pub fn thumb(mut self, color: Color) -> Self {
-        self.thumb = Some(color);
-        self
-    }
-
-    /// Color of the empty parts.
-    pub fn track(mut self, color: Color) -> Self {
-        self.track = Some(color);
         self
     }
 
@@ -422,18 +421,15 @@ impl<'a, T: Number> RangeSlider<'a, T> {
 impl<T: Number> Widget for RangeSlider<'_, T> {
     fn show(self, ui: &mut Ui) -> Response {
         let id = ui.name(("range slider", &*self.name));
-        let width = self.width.unwrap_or(ui.available_width().clamp(100.0, 420.0));
+        let width = self.width.unwrap_or(usual_width(ui, 100.0));
         let k = self.scale;
-        let height = (32.0 * k).max(ui.ctx.theme.control_height.min(32.0));
+        let height = track_height(ui, k);
         let (rest, lifted) = (vec2(30.0, 24.0) * k, vec2(42.0, 34.6) * k);
         let mut all = ui.allocate_response(id, vec2(width, height), Sense::Hover);
         let area = all.rect;
         let step = self.step.map(T::to_f64).filter(|s| *s > 0.0);
-        let scale = Scale {
-            ends: limits(&self.range),
-            track: (rest.x * 0.5, (width - rest.x * 0.5).max(rest.x * 0.5)),
-            step: step.or(T::WHOLE.then_some(1.0)),
-        };
+        let step = step.or(T::WHOLE.then_some(1.0));
+        let scale = Scale::new(limits(&self.range), step, (width, rest.x));
         let before = *self.value;
         mend(&mut self.value.0, scale.ends);
         mend(&mut self.value.1, scale.ends);
@@ -555,6 +551,9 @@ impl<T: Number> Widget for Stepper<'_, T> {
     }
 }
 
+/// Size of the two halves of a stepper together.
+const STEPPER: Vec2 = vec2(92.0, 32.0);
+
 fn stepper<T: Number>(
     ui: &mut Ui,
     name: &str,
@@ -563,11 +562,12 @@ fn stepper<T: Number>(
     step: f64,
 ) -> Response {
     let id = ui.name(("stepper", name));
-    let mut r = ui.allocate_response(id, vec2(92.0, 32.0), Sense::Hover);
+    let mut r = ui.allocate_response(id, STEPPER, Sense::Hover);
     let (lo, hi) = limits(&range);
     let before = *value;
     mend(value, (lo, hi));
-    let mut now = value.to_f64();
+    let held = *value;
+    let mut now = held.to_f64();
     ui.describe(|| AccessNode::new(id, Role::SpinButton, r.rect, name).number(now, lo, hi, step));
 
     now = Asked::take(ui, id).apply(now, step);
@@ -575,12 +575,10 @@ fn stepper<T: Number>(
     let halves = [(-1.0, words.decrease, Icon::Minus), (1.0, words.increase, Icon::Plus)];
     let pressed = halves.map(|(d, label, _)| {
         let x = if d < 0.0 { r.rect.min.x } else { r.rect.center().x };
-        let half = rect(x, r.rect.min.y, 46.0, 32.0);
+        let half = rect(x, r.rect.min.y, 0.5 * STEPPER.x, STEPPER.y);
         let part = ui.interact(id.with(d > 0.0), half, Sense::Click);
         ui.focusable(&part);
-        if part.hovered {
-            ui.ctx.set_cursor(Cursor::Hand);
-        }
+        offer_hand(ui, &part);
         if part.clicked {
             now += d * step;
         }
@@ -594,6 +592,10 @@ fn stepper<T: Number>(
         *value = T::from_f64(now.clamp(lo, hi));
     }
     r.changed = *value != before;
+    if *value != held {
+        // The number was already shown and described in this frame.
+        ui.ctx.request_repaint();
+    }
 
     let [minus, plus] = [pressed[0].1, pressed[1].1];
     let mut body = r.rect;
@@ -602,7 +604,7 @@ fn stepper<T: Number>(
             body = body.union(p.rect);
         }
     }
-    let light = (0.02 * minus.amount.max(plus.amount), brighter(minus.glow, plus.glow));
+    let light = (pressed_light(minus.amount.max(plus.amount)), brighter(minus.glow, plus.glow));
     let regular = ui.ctx.theme.regular;
     let ink = control_surface(ui, id, body, Corners::Capsule, regular, light).text();
     let mut painter = ui.painter();
@@ -637,11 +639,23 @@ pub struct DragValue<'a, T> {
     width: Option<f32>,
 }
 
+/// Writes a number with some decimals. One that is rounded to zero is not below it.
+pub(crate) fn digits(v: f64, decimals: usize) -> String {
+    // No number has more of them, and formatting takes no more than 65535.
+    let decimals = decimals.min(1074);
+    let mut text = format!("{v:.decimals$}");
+    if text.starts_with('-') && !text.bytes().any(|b| (b'1'..=b'9').contains(&b) || b == b'i') {
+        text.remove(0);
+    }
+    text
+}
+
 /// The smallest and the largest number of a type.
 pub(crate) fn whole_range<T: Number>() -> (f64, f64) {
     // Saturating casts give the limits of the type.
     let range = (T::from_f64(f64::MIN).to_f64(), T::from_f64(f64::MAX).to_f64());
-    if T::WHOLE { range } else { (f64::MIN, f64::MAX) }
+    // The cast makes an `f32` infinite, from where no step leads back.
+    if range.1.is_finite() { range } else { (f32::MIN.into(), f32::MAX.into()) }
 }
 
 impl<'a, T: Number> DragValue<'a, T> {
@@ -702,7 +716,7 @@ impl<T: Number> Widget for DragValue<'_, T> {
         let id = ui.name(("drag value", &*self.name));
         let style = medium(ui.ctx.theme.body_size);
         let (first, last) = (&self.prefix, &self.suffix);
-        let show = |v: T| format!("{first}{:.*}{last}", self.decimals, v.to_f64());
+        let show = |v: T| format!("{first}{}{last}", digits(v.to_f64(), self.decimals));
         let before = *self.value;
         mend(self.value, self.range);
         let held = *self.value;
@@ -736,6 +750,9 @@ impl<T: Number> Widget for DragValue<'_, T> {
             *self.value = T::from_f64(now.clamp(lo, hi));
         }
         r.changed = *self.value != before;
+        if *self.value != held {
+            ui.ctx.request_repaint();
+        }
 
         let p = press(ui, &r, 0.6);
         let shown = show(*self.value);

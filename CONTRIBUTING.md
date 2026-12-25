@@ -8,7 +8,7 @@ has used it there yet.
 
 ## Start
 
-You need Rust 1.90 or newer, and a graphics card with Vulkan, Metal or DirectX 12.
+You need Rust 1.92 or newer, and a graphics card with Vulkan, Metal or DirectX 12.
 
 ```sh
 git clone https://github.com/thirawat27/Alovira

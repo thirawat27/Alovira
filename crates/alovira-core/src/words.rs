@@ -83,6 +83,10 @@ pub struct Words {
     pub brightness: &'static str,
     /// A part of a color.
     pub opacity: &'static str,
+    /// Puts something on the clipboard, whose text follows.
+    pub copy: &'static str,
+    /// It is on the clipboard now.
+    pub copied: &'static str,
 }
 
 impl Words {
@@ -123,6 +127,8 @@ impl Words {
         saturation: "Saturation",
         brightness: "Brightness",
         opacity: "Opacity",
+        copy: "Copy",
+        copied: "Copied",
     };
 
     /// Thai, with years of the Buddhist Era.
@@ -162,6 +168,8 @@ impl Words {
         saturation: "ความอิ่มสี",
         brightness: "ความสว่าง",
         opacity: "ความทึบ",
+        copy: "คัดลอก",
+        copied: "คัดลอกแล้ว",
     };
 }
 

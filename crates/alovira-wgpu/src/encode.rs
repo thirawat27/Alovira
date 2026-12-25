@@ -1,14 +1,17 @@
 //! Turns drawings in points into data for the shaders, in physical pixels.
 
+mod again;
 mod glass;
 
 use alovira_core::context::Look;
 use alovira_core::material::Material;
-use alovira_core::paint::{Draw, DrawList, Glass, Mask, Op, Outline, Paint};
+use alovira_core::paint::{Draw, Glass, Mask, Op, Outline, Paint};
 use alovira_core::text::{Glyph, GlyphKey, TextEngine, TextLayout, TextLine};
 use alovira_core::{Color, Icon, Id, Rect, Vec2, vec2};
 use bytemuck::{Pod, Zeroable};
 
+pub use self::again::Again;
+use self::again::Start;
 use self::glass::GpuGlass;
 use crate::atlas::{Atlas, Full, Key, Slot};
 use crate::plan::{Area, Item, hash_bytes, mix};
@@ -28,7 +31,7 @@ pub struct GpuFrame {
 }
 
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default, Pod, Zeroable)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Pod, Zeroable)]
 pub struct GpuOutline {
     center: [f32; 2],
     half_size: [f32; 2],
@@ -54,6 +57,10 @@ pub struct GpuShape {
     masks: [u32; 2],
     turn: f32,
 }
+
+/// Most shapes of a frame. No more fit into the memory that a shader can read with the usual limits
+/// of wgpu, so what comes later is left out.
+const MOST_SHAPES: usize = (128 << 20) / size_of::<GpuShape>();
 
 const FILL: u32 = 0;
 const STROKE: u32 = 1;
@@ -95,6 +102,8 @@ pub struct Encoded {
     pub items: Vec<Item>,
     pub sources: Vec<Source>,
     pub measures: Vec<Measure>,
+    /// Where the data of each drawing begins.
+    starts: Vec<Start>,
 }
 
 /// What encoding needs besides the drawings.
@@ -111,14 +120,21 @@ pub struct Surroundings<'a> {
     pub image_version: &'a dyn Fn(u64) -> u64,
 }
 
+/// Farthest that something reaches from the window, in pixels. Beyond it, numbers are not exact
+/// enough any more.
+const FARTHEST: f32 = 1e6;
+
 fn px(r: Rect, k: f32) -> [f32; 4] {
-    // Very large clips must stay exact enough in pixels.
-    let c = |v: f32| (v * k).clamp(-1e6, 1e6);
+    let c = |v: f32| (v * k).clamp(-FARTHEST, FARTHEST);
     [c(r.min.x), c(r.min.y), c(r.max.x), c(r.max.y)]
 }
 
+/// The whole pixels that a rectangle touches. Every letter asks for them, and without special
+/// instructions of the processor `f32::floor` would be a call into a library.
 fn outer(r: [f32; 4]) -> Area {
-    Area::new(r[0].floor() as i32, r[1].floor() as i32, r[2].ceil() as i32, r[3].ceil() as i32)
+    let floor = |v: f32| (v as i32).saturating_sub((v < v as i32 as f32).into());
+    let ceil = |v: f32| (v as i32).saturating_add((v > v as i32 as f32).into());
+    Area::new(floor(r[0]), floor(r[1]), ceil(r[2]), ceil(r[3]))
 }
 
 fn cut(a: [f32; 4], b: [f32; 4]) -> [f32; 4] {
@@ -129,9 +145,25 @@ fn grown(a: [f32; 4], d: f32) -> [f32; 4] {
     [a[0] - d, a[1] - d, a[2] + d, a[3] + d]
 }
 
+impl GpuOutline {
+    fn masking(m: &Mask, k: f32) -> Self {
+        let f = m.feather;
+        Self {
+            outside: if m.outside { 1.0 } else { 0.0 },
+            extra: [f.left, f.top, f.right, f.bottom].map(|v| v * k),
+            ..gpu_outline(&m.outline, k)
+        }
+    }
+}
+
 fn gpu_outline(o: &Outline, k: f32) -> GpuOutline {
     let (radii, exponent) = o.curve();
-    let (c, h) = (o.rect.center() * k, o.rect.size() * (0.5 * k));
+    let (mut c, mut h) = (o.rect.center() * k, o.rect.size() * (0.5 * k));
+    if !(h.x < FARTHEST && h.y < FARTHEST) {
+        // It may go on without an end, which has no center.
+        let [x0, y0, x1, y1] = px(o.rect, k);
+        (c, h) = (vec2(x0 + x1, y0 + y1) * 0.5, vec2(x1 - x0, y1 - y0) * 0.5);
+    }
     GpuOutline {
         center: [c.x, c.y],
         half_size: [h.x.max(0.0), h.y.max(0.0)],
@@ -196,8 +228,9 @@ impl Pen {
         match paint {
             Paint::Solid(c) => s.color = self.faded(*c),
             Paint::Linear { from, to, start, end } => {
-                let r = outline.rect;
-                let at = |p: Vec2| (r.min + vec2(p.x * r.width(), p.y * r.height())) * k;
+                let (center, half) = (vec2(s.place[0], s.place[1]), vec2(s.place[2], s.place[3]));
+                let at =
+                    |p: Vec2| center + vec2((2.0 * p.x - 1.0) * half.x, (2.0 * p.y - 1.0) * half.y);
                 let (a, b) = (at(*start), at(*end));
                 (s.color, s.color_end) = (self.faded(*from), self.faded(*to));
                 s.extra = [a.x, a.y, b.x, b.y];
@@ -264,24 +297,13 @@ impl Encoded {
         self.items.clear();
         self.sources.clear();
         self.measures.clear();
+        self.starts.clear();
     }
 
-    /// Encodes a whole frame. Fails when an atlas is full, in which case it has to be emptied
-    /// and everything encoded again.
-    pub fn encode(&mut self, list: &DrawList, env: &mut Surroundings<'_>) -> Result<(), Full> {
-        self.clear();
-        self.masks.extend(list.masks.iter().map(|m: &Mask| {
-            let f = m.feather;
-            GpuOutline {
-                outside: if m.outside { 1.0 } else { 0.0 },
-                extra: [f.left, f.top, f.right, f.bottom].map(|v| v * env.scale),
-                ..gpu_outline(&m.outline, env.scale)
-            }
-        }));
-        for draw in &list.draws {
-            self.draw(draw, env)?;
-        }
-        Ok(())
+    /// Encodes all drawings after the masks. Fails when an atlas is full, in which case it has to
+    /// be emptied and everything encoded again.
+    fn encode(&mut self, draws: &[Draw], env: &mut Surroundings<'_>) -> Result<(), Full> {
+        draws.iter().try_for_each(|draw| self.add(draw, env))
     }
 
     fn mask_hash(&self, (a, b): (u32, u32)) -> u64 {
@@ -289,6 +311,9 @@ impl Encoded {
     }
 
     fn draw(&mut self, draw: &Draw, env: &mut Surroundings<'_>) -> Result<(), Full> {
+        if self.shapes.len() >= MOST_SHAPES {
+            return Ok(());
+        }
         let first = self.shapes.len() as u32;
         let pen = Pen::new(draw, env.scale);
         let mut image = 0;
@@ -396,6 +421,9 @@ impl Encoded {
     }
 
     fn letter(&mut self, min: Vec2, size: Vec2, slot: Slot, atlas: u32, base: GpuShape) {
+        if self.shapes.len() >= MOST_SHAPES {
+            return;
+        }
         let k = 1.0 / atlas as f32;
         // Scaled and turned images need room for their soft edge.
         let exact = size == vec2(slot.width as f32, slot.height as f32) && base.turn == 0.0;
@@ -511,5 +539,21 @@ impl Encoded {
             self.letter(min, size, slot, side, GpuShape { kind, color, ..base });
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn whole_pixels_are_those_of_the_library() {
+        let special = [f32::NAN, f32::INFINITY, f32::NEG_INFINITY, 4e9, -4e9, -0.0, 1e-20, -1e-20];
+        let small = (-900..900).map(|i| i as f32 / 16.0);
+        let large = (-90..90).map(|i| i as f32 * 11_003.7);
+        for v in small.chain(large).chain(special) {
+            let (down, up) = (v.floor() as i32, v.ceil() as i32);
+            assert_eq!(outer([v; 4]), Area::new(down, down, up, up), "{v}");
+        }
     }
 }

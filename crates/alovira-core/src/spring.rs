@@ -68,9 +68,17 @@ impl Spring {
             *self = Self::new(target);
             return false;
         }
+        // Almost every spring of a window rests, so this comes before all that takes time.
+        if self.value == target && self.velocity == 0.0 && precision >= 0.0 {
+            self.value = target;
+            return false;
+        }
         let dt = if dt.is_finite() { dt.max(0.0) } else { 0.0 };
-        let w = std::f32::consts::TAU / motion.response.max(1e-3);
-        let z = motion.damping.max(0.0);
+        // A spring that takes longer, or has more damping, hardly moves. What is computed from both
+        // has to stay a number.
+        let or = |x: f32, usual: f32| if x.is_nan() { usual } else { x };
+        let w = std::f32::consts::TAU / or(motion.response, 1e-3).clamp(1e-3, 1e4);
+        let z = or(motion.damping, 1.0).clamp(0.0, 100.0);
         let (x, v) = (self.value - target, self.velocity);
 
         let (nx, nv) = if (z - 1.0).abs() < 1e-3 {

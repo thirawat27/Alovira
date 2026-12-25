@@ -6,13 +6,11 @@ use std::time::Duration;
 use alovira_core::access::{AccessNode, Role};
 use alovira_core::input::Key;
 use alovira_core::spring::Spring;
-use alovira_core::{
-    Color, Corners, Cursor, Icon, Id, Motion, Rect, Response, Sense, Ui, Vec2, rect, vec2,
-};
+use alovira_core::{Color, Corners, Icon, Id, Motion, Rect, Response, Sense, Ui, Vec2, rect, vec2};
 
 use crate::popup::{MenuItem, context_menu};
 use crate::press::rubber;
-use crate::util::{Text, fade, semibold, speed_by_hand};
+use crate::util::{Text, fade, offer_hand, semibold, speed_by_hand};
 
 /// A row that shows actions when it is pulled to the left, with the pointer or two fingers on a
 /// touch pad. Pulling it all the way does the last one. The same actions are in a menu for the
@@ -116,6 +114,8 @@ impl<'a> Swipe<'a> {
         let r = ui.interact(id, row, Sense::Drag);
         if enabled {
             ui.focusable(&r);
+            // Its actions are in a menu, which a screen reader has to find.
+            ui.describe(|| AccessNode::new(id, Role::ListItem, row, ""));
             if self.pull(ui, &mut s, &r, sideways, pull.x) {
                 chosen = Some(self.actions.len() - 1);
             }
@@ -271,9 +271,7 @@ impl<'a> Swipe<'a> {
             let button = id.with(i);
             let r: Response = ui.interact(button, self.place(row, x, i), Sense::Click);
             ui.focusable(&r);
-            if r.hovered {
-                ui.ctx.set_cursor(Cursor::Hand);
-            }
+            offer_hand(ui, &r);
             if r.clicked {
                 chosen = Some(i);
             }

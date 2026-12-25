@@ -1,5 +1,7 @@
 //! What a renderer makes once: pipelines, the layouts of their bindings, and buffers.
 
+use std::ops::Range;
+
 /// How the resources of the shaders are bound.
 pub(super) struct Layouts {
     pub shape: wgpu::BindGroupLayout,
@@ -48,11 +50,13 @@ pub(super) fn make_sampler(device: &wgpu::Device) -> wgpu::Sampler {
 pub(super) struct Storage {
     label: &'static str,
     pub buffer: wgpu::Buffer,
+    /// What the buffer holds.
+    data: Vec<u8>,
 }
 
 impl Storage {
     pub fn new(device: &wgpu::Device, label: &'static str, size: u64) -> Self {
-        Self { label, buffer: Self::buffer(device, label, size) }
+        Self { label, buffer: Self::buffer(device, label, size), data: Vec::new() }
     }
 
     fn buffer(device: &wgpu::Device, label: &str, size: u64) -> wgpu::Buffer {
@@ -64,18 +68,41 @@ impl Storage {
         })
     }
 
-    /// Writes the data and returns whether the buffer had to be replaced by a larger one.
+    /// Writes what differs from the data of the last call. Returns whether the buffer had to be
+    /// replaced by a larger one.
     pub fn write(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, data: &[u8]) -> bool {
         let grows = data.len() as u64 > self.buffer.size();
         if grows {
             let size = (data.len() as u64).next_power_of_two();
             self.buffer = Self::buffer(device, self.label, size);
+            self.data.clear();
         }
-        if !data.is_empty() {
-            queue.write_buffer(&self.buffer, 0, data);
+        let changed = difference(&self.data, data);
+        if !changed.is_empty() {
+            queue.write_buffer(&self.buffer, changed.start as u64, &data[changed.clone()]);
+            let kept = self.data.len().min(data.len());
+            self.data.truncate(data.len());
+            self.data.extend_from_slice(&data[kept..]);
+            let old = changed.start..changed.end.min(kept);
+            self.data[old.clone()].copy_from_slice(&data[old]);
         }
         grows
     }
+}
+
+/// The part of the new data that has to be written over the old one, in whole blocks.
+fn difference(old: &[u8], new: &[u8]) -> Range<usize> {
+    const BLOCK: usize = 256;
+    let same = |(a, b): &(&[u8], &[u8])| a == b;
+    let both = old.len().min(new.len());
+    // What the buffer holds beyond the new data does not matter.
+    let blocks = old[..both].chunks(BLOCK).zip(new[..both].chunks(BLOCK));
+    let first = (blocks.clone().take_while(same).count() * BLOCK).min(both);
+    if new.len() > both || first == both {
+        return first..new.len();
+    }
+    let last = blocks.rev().take_while(same).count();
+    first..((both.div_ceil(BLOCK) - last) * BLOCK).min(both)
 }
 
 pub(super) struct Pipelines {
@@ -322,4 +349,43 @@ pub(super) fn bind<'a, const N: usize, const M: usize>(
         layout,
         entries: &entries,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Writing only the difference leaves the same in the buffer as writing everything.
+    #[test]
+    fn a_difference_is_all_that_has_to_be_written() {
+        let mut state = 5;
+        let mut random = |most: usize| {
+            state = crate::plan::mix(state, 3);
+            (state % most as u64) as usize
+        };
+        let mut buffer: Vec<u8> = Vec::new();
+        let mut data: Vec<u8> = Vec::new();
+        let mut written = 0;
+        for round in 0..2000 {
+            let old = data.clone();
+            if random(3) == 0 {
+                data.resize(4 * random(600), 1);
+            }
+            for _ in 0..random(3).min(data.len()) {
+                let at = random(data.len());
+                data[at] = random(256) as u8;
+            }
+            let part = difference(&old, &data);
+            assert!(
+                part.start.is_multiple_of(4) && part.len().is_multiple_of(4),
+                "round {round}: {part:?}"
+            );
+            written += part.len();
+            buffer.resize(buffer.len().max(data.len()), 0);
+            buffer[part.clone()].copy_from_slice(&data[part]);
+            assert!(buffer.starts_with(&data), "round {round}");
+        }
+        assert!(written < 2000 * 1000, "{written} bytes are nearly everything");
+        assert!(difference(&data, &data).is_empty());
+    }
 }

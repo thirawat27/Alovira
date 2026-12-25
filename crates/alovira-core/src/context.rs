@@ -10,7 +10,8 @@ mod touch;
 mod windows;
 
 use std::any::{Any, TypeId};
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::cell::Cell;
+use std::collections::{HashSet, VecDeque};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
@@ -419,10 +420,10 @@ pub struct Context {
     retention: (u64, f64),
     pending: VecDeque<Event>,
 
-    layers: HashMap<(Order, Id), Layer>,
+    layers: IdMap<(Order, Id), Layer>,
     layer_order: Vec<(Order, Id)>,
     /// Rank of each layer within its order, and the last frame that used it.
-    raised: HashMap<(Order, Id), (u64, u64)>,
+    raised: IdMap<(Order, Id), (u64, u64)>,
     raise_counter: u64,
     current: (Order, Id),
     turned: Option<Turned>,
@@ -454,10 +455,11 @@ pub struct Context {
     reveal: Option<Id>,
     reveal_rect: Option<Rect>,
 
-    popups: HashSet<Id>,
+    /// Open popups, and the last frame in which somebody asked for each.
+    popups: IdMap<Id, Cell<u64>>,
     drag: Option<Dragged>,
     dropped: bool,
-    morphs: HashMap<Id, Morph>,
+    morphs: IdMap<Id, Morph>,
 
     commands: Vec<Command>,
     repaint: Repaint,
@@ -536,9 +538,9 @@ impl Context {
             state: IdMap::default(),
             retention: (1200, 300.0),
             pending: VecDeque::new(),
-            layers: HashMap::new(),
+            layers: IdMap::default(),
             layer_order: Vec::new(),
-            raised: HashMap::new(),
+            raised: IdMap::default(),
             raise_counter: 0,
             current: root,
             turned: None,
@@ -559,10 +561,10 @@ impl Context {
             kept_focus: Id::new("none"),
             reveal: None,
             reveal_rect: None,
-            popups: HashSet::new(),
+            popups: IdMap::default(),
             drag: None,
             dropped: false,
-            morphs: HashMap::new(),
+            morphs: IdMap::default(),
             commands: Vec::new(),
             repaint: Repaint::Wait,
             relayout: false,
@@ -653,6 +655,9 @@ impl Context {
 
     /// Makes the light on glass lean, as scrolling does. `amount` goes from -1 to 1.
     pub fn swing_light(&mut self, amount: f32) {
+        if !amount.is_finite() {
+            return;
+        }
         self.swing = (self.swing + amount).clamp(-1.0, 1.0);
         self.request_repaint();
     }
@@ -691,12 +696,7 @@ impl Context {
                 n.focusable = focusable.contains(&n.id);
             }
         }
-        let mut draws = DrawList::default();
-        for key in &self.layer_order {
-            if let Some(l) = self.layers.get_mut(key) {
-                draws.append(&mut l.list);
-            }
-        }
+        let draws = self.take_draws();
         if !self.input.down && self.active.is_some() {
             self.active = None;
             // What is hovered changes once the button is free again.
@@ -726,6 +726,8 @@ impl Context {
         }
         let frame = self.frame;
         self.morphs.retain(|_, m| m.frame == frame);
+        // What nobody asks for any more is gone, and must not be open when it comes back.
+        self.popups.retain(|_, asked| frame - asked.get() < 2);
         self.forget();
         self.follow_theme();
 
@@ -742,9 +744,35 @@ impl Context {
             repaint: self.repaint,
             cursor: self.cursor,
             text_caret: self.text_caret,
-            access: self.access_on.then(|| std::mem::take(&mut self.access_nodes)),
+            access: self.access_on.then(|| {
+                // The next frame needs about as much room.
+                let next = Vec::with_capacity(self.access_nodes.len());
+                std::mem::replace(&mut self.access_nodes, next)
+            }),
             focus: self.focus,
         }
+    }
+
+    /// All drawings from back to front.
+    fn take_draws(&mut self) -> DrawList {
+        let mut all = DrawList::default();
+        let lists = || self.layer_order.iter().filter_map(|k| self.layers.get(k)).map(|l| &l.list);
+        let (draws, masks) =
+            lists().fold((0, 0), |n, l| (n.0 + l.draws.len(), n.1 + l.masks.len()));
+        for key in &self.layer_order {
+            let Some(Layer { list, .. }) = self.layers.get_mut(key) else { continue };
+            if all.draws.is_empty() {
+                // The page itself comes first and has nearly everything. Its list is handed on
+                // instead of copied. The next one gets room for the other layers as well, which are
+                // added to it then.
+                let next =
+                    DrawList { draws: Vec::with_capacity(draws), masks: Vec::with_capacity(masks) };
+                all = std::mem::replace(list, next);
+            } else {
+                all.append(list);
+            }
+        }
+        all
     }
 
     fn forget(&mut self) {
@@ -759,7 +787,7 @@ impl Context {
     }
 
     /// Where a layer lies among the others.
-    fn rank(raised: &HashMap<(Order, Id), (u64, u64)>, layer: (Order, Id)) -> (Order, u64) {
+    fn rank(raised: &IdMap<(Order, Id), (u64, u64)>, layer: (Order, Id)) -> (Order, u64) {
         (layer.0, raised.get(&layer).map_or(0, |r| r.0))
     }
 
@@ -1183,12 +1211,17 @@ impl Context {
 
     /// Whether a popup is open.
     pub fn is_open(&self, id: Id) -> bool {
-        self.popups.contains(&id)
+        self.popups.get(&id).inspect(|asked| asked.set(self.frame)).is_some()
     }
 
     /// Opens or closes a popup.
     pub fn set_open(&mut self, id: Id, open: bool) {
-        let changed = if open { self.popups.insert(id) } else { self.popups.remove(&id) };
+        let before = if open {
+            self.popups.insert(id, Cell::new(self.frame))
+        } else {
+            self.popups.remove(&id)
+        };
+        let changed = before.is_some() != open;
         if changed {
             self.request_repaint();
         }

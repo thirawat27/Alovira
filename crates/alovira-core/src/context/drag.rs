@@ -37,7 +37,8 @@ impl Context {
 
     /// Whether a value of this type is dragged over an area.
     pub fn is_dragged_over<T: 'static>(&self, area: Rect) -> bool {
-        self.dragged::<T>().is_some() && self.input.pointer.is_some_and(|p| area.contains(p))
+        let over = |p| area.contains(p);
+        !self.is_hidden() && self.dragged::<T>().is_some() && self.input.pointer.is_some_and(over)
     }
 
     /// Takes a value of this type that was let go over an area in this frame.

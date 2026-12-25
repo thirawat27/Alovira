@@ -7,7 +7,7 @@ use alovira_core::paint::{Draw, Glass};
 use alovira_core::{Id, Theme};
 use bytemuck::{Pod, Zeroable};
 
-use super::{Encoded, Measure, Source, Surroundings, cut, gpu_outline, grown, outer, px};
+use super::{Encoded, FARTHEST, Measure, Source, Surroundings, cut, gpu_outline, grown, outer, px};
 use crate::plan::{Area, Item, Reads, hash_bytes, mix};
 
 /// The layout must match the struct in the shader.
@@ -35,6 +35,26 @@ pub struct GpuGlass {
     weave: [f32; 2],
     contrast: f32,
     spare: [u32; 3],
+}
+
+impl GpuGlass {
+    /// Follows its outlines to another place in their list.
+    pub(super) fn move_outlines(&mut self, by: u32) {
+        self.outlines = self.outlines.map(|i| i.wrapping_add(by));
+    }
+
+    /// Leaves out what is no number, and limits what goes on without an end. One such value would
+    /// spread through everything that is blurred together with the glass.
+    fn rein_in(&mut self) {
+        // The numbers of outlines and masks are not known yet, and zero.
+        for v in bytemuck::cast_slice_mut::<Self, f32>(std::slice::from_mut(self)) {
+            *v = if v.is_nan() { 0.0 } else { v.clamp(-FARTHEST, FARTHEST) };
+        }
+    }
+
+    pub(super) fn set_masks(&mut self, masks: [u32; 2]) {
+        self.masks = masks;
+    }
 }
 
 fn mix_f(a: f32, b: f32, t: f32) -> f32 {
@@ -130,7 +150,7 @@ impl Pane<'_> {
             clip,
             bend: [
                 m.refraction * fit.max(0.35) * presence * k,
-                m.depth * fit * k,
+                m.depth.max(0.0) * fit * k,
                 m.outer_refraction * fit * presence * k,
                 m.outer_depth * fit * k,
             ],
@@ -185,7 +205,13 @@ impl Pane<'_> {
         // The softest look at the backdrop decides how many blur levels are needed, and how far
         // beyond the glass they have to be right. The numbers are those of `glass.wgsl`: they
         // have to change together.
-        let mut softest = blur;
+        let moved = gpu.bend[2].abs() + gpu.bend[0].abs() + 1.6 * gpu.pinch[0].abs();
+        // Where the edge squeezes many pixels into one, it takes them from a smaller level.
+        let mut softest = blur.max((0.4 * moved).min(6.0));
+        // A finish that hides more than half of the glass shows a soft backdrop in the rest.
+        if self.cover >= 0.5 {
+            softest = softest.max(4.0 * k);
+        }
         if spill > 0.0 {
             softest = softest.max(14.0 * k);
         }
@@ -200,16 +226,19 @@ impl Pane<'_> {
             level = level.max((longest / 8.0).max(1.0).log2().ceil().min(4.0));
         }
         let level = level.clamp(0.0, 5.0);
-        let moved = gpu.bend[2] + gpu.bend[0] + 1.6 * gpu.pinch[0];
         let moved = moved * (1.0 + g.material.dispersion.abs());
         let reach = 4.0 * level.exp2() + 0.8 * gpu.bend[1] + moved + 6.0 * k;
+        // Glass that makes things smaller shows more of them than lies below it.
+        let more = 0.5 * (1.0 / gpu.view[2].max(0.05) - 1.0).max(0.0);
+        let (wide, high) = (more * (edges[2] - edges[0]), more * (edges[3] - edges[1]));
+        let [x0, y0, x1, y1] = [seen.x0, seen.y0, seen.x1, seen.y1].map(|v| v as f32);
 
         let mut shade = grown(edges, 0.55 * gpu.shadow[1]);
         shade[3] += gpu.shadow[2];
         Reads {
             body: seen,
             shadow: if shadow > 0.0 { outer(cut(shade, clip)) } else { Area::default() },
-            read: outer(grown([seen.x0, seen.y0, seen.x1, seen.y1].map(|v| v as f32), reach)),
+            read: outer(grown([x0 - wide, y0 - high, x1 + wide, y1 + high], reach)),
             level: level as u32,
             // At its edge, glass blurs least. Below this radius the shader starts to mix in the
             // backdrop in its full size.
@@ -245,6 +274,7 @@ impl Encoded {
             clip: px(draw.clip, k),
         };
         let mut gpu = pane.encode(look);
+        gpu.rein_in();
 
         let mut hash = self.mask_hash(draw.masks);
         hash = mix(hash, g.measure.map_or(0, Id::value));

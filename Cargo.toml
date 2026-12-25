@@ -5,7 +5,7 @@ members = ["crates/*", "examples/*"]
 [workspace.package]
 version = "0.7.1"
 edition = "2024"
-rust-version = "1.90"
+rust-version = "1.92"
 license = "Apache-2.0"
 authors = ["Thirawat27"]
 repository = "https://github.com/thirawat27/Alovira"
@@ -29,11 +29,11 @@ winsafe = { version = "0.0.29", features = ["gdi", "psapi"] }
 accesskit = "0.25"
 accesskit_winit = "0.34.3"
 # Only with the feature of each. They need no libraries of the system to build.
-rfd = "0.17"
-tray-icon = { version = "0.26", default-features = false, features = ["ksni"] }
+rfd = "0.18"
+tray-icon = { version = "0.29", default-features = false, features = ["ksni"] }
 notify-rust = "4"
 # The menu of a program on macOS. The same version as the one of `tray-icon`.
-muda = { version = "0.21", default-features = false }
+muda = { version = "0.22", default-features = false }
 arboard = { version = "3.7", default-features = false, features = ["wayland-data-control"] }
 alovira-wgpu = { path = "crates/alovira-wgpu", version = "0.7.1" }
 alovira-shell = { path = "crates/alovira-shell", version = "0.7.1" }

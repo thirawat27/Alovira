@@ -103,12 +103,17 @@ impl Images {
         let mut encoder =
             self.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label });
         let own = others.pictures.iter().filter(|(id, _)| **id != 0);
-        for (id, from) in own.filter_map(|(id, p)| Some((*id, p.texture.as_ref()?))) {
+        for (id, film, from) in own.filter_map(|(id, p)| Some((*id, &p.film, p.texture.as_ref()?)))
+        {
             let size = (from.width(), from.height());
             let texture = self.new_texture(size);
             // The smaller sizes are drawn anew, because these may not be there yet.
             let (from, to) = (from.as_image_copy(), texture.as_image_copy());
             encoder.copy_texture_to_texture(from, to, texture.size());
+            // Its newest pixels may not be in the texture before the others draw their next frame.
+            if let Some(film) = film {
+                film.copy(&mut encoder, &texture);
+            }
             self.insert(id, texture);
         }
         self.queue.submit([encoder.finish()]);
@@ -192,13 +197,9 @@ impl Images {
         self.insert(id, texture);
     }
 
-    /// Sends pixels on their way without a frame. The queue keeps them until there are commands,
-    /// so without this they would pile up while an image changes that nobody sees.
-    pub fn flush(&mut self) {
-        if self.queued {
-            self.queue.submit([]);
-            self.submitted();
-        }
+    /// Whether the queue holds pixels.
+    pub fn is_queued(&self) -> bool {
+        self.queued
     }
 
     /// Call it once per frame, so that films which have stopped give their memory back.
@@ -221,6 +222,7 @@ impl Images {
             let Some(texture) = &p.texture else { continue };
             if let Some(film) = &mut p.film {
                 film.copy(encoder, texture);
+                film.waits = false;
                 draw_steps(&self.device, &self.layout, &mut self.smaller, encoder, &film.steps);
             } else {
                 let steps = steps(&self.device, &self.layout, texture);
@@ -229,7 +231,7 @@ impl Images {
         }
     }
 
-    /// Call it after the commands of [`Images::finish`] were submitted.
+    /// Call it after commands were submitted. They take all pixels in the queue along.
     pub fn submitted(&mut self) {
         self.queued = false;
         for film in self.pictures.values_mut().filter_map(|p| p.film.as_mut()) {
@@ -284,10 +286,9 @@ impl Film {
         true
     }
 
-    /// Copies the pixels from the buffer into the texture.
-    fn copy(&mut self, encoder: &mut wgpu::CommandEncoder, texture: &wgpu::Texture) {
+    /// Copies pixels that wait in the buffer into a texture.
+    fn copy(&self, encoder: &mut wgpu::CommandEncoder, texture: &wgpu::Texture) {
         let Some(b) = self.buffer.as_ref().filter(|_| self.waits) else { return };
-        self.waits = false;
         encoder.copy_buffer_to_texture(
             wgpu::TexelCopyBufferInfo {
                 buffer: &b.buffer,

@@ -9,6 +9,7 @@ use std::process::{Child, Command, Stdio};
 use alovira::input::{Event, Key, Modifiers, Touch};
 use alovira::prelude::*;
 
+use crate::apps::files;
 use crate::capture::{FRAME, Result, Studio};
 
 /// What is filmed: a name, the place in points, and pixels per point.
@@ -386,7 +387,7 @@ fn queue(c: &mut Camera) -> Result {
 }
 
 fn icons(c: &mut Camera) -> Result {
-    c.studio.app.files.view = 2;
+    c.studio.app.files.view = files::ICONS;
     c.begin("icons", "Files", (5, 1), vec2(700.0, 420.0))?;
     c.click_on("Search icons")?;
     c.type_text("cloud")?;

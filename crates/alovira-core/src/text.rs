@@ -4,20 +4,23 @@ mod layout;
 mod mark;
 mod system;
 
+use std::borrow::Cow;
 use std::collections::HashSet;
 use std::hash::Hasher;
-use std::ops::RangeInclusive;
+use std::ops::{Range, RangeInclusive};
 use std::sync::{Arc, Weak};
 
 use cosmic_text::{
     Attrs, Buffer, CacheKey, CacheKeyFlags, Ellipsize, EllipsizeHeightLimit, Family, FontSystem,
-    LayoutGlyph, Metrics, Shaping, Style, SwashCache, SwashContent, Wrap, fontdb, skrifa,
+    LayoutGlyph, LineEnding, LineIter, Metrics, Shaping, Style, SwashCache, SwashContent, Wrap,
+    fontdb, skrifa,
 };
 
+use self::layout::LINE_ENDS;
 pub use self::layout::{TextLayout, TextLine};
 pub use self::mark::{Mark, Span};
 use crate::color::Color;
-use crate::geometry::{Vec2, rect};
+use crate::geometry::Vec2;
 use crate::id::{IdHasher, IdMap};
 
 /// Thickness of letters.
@@ -237,6 +240,57 @@ fn weights_of(db: &fontdb::Database, face: &fontdb::FaceInfo) -> (f32, f32) {
         Some((axis.min_value(), axis.max_value()))
     });
     variable.flatten().unwrap_or((f32::from(face.weight.0), f32::from(face.weight.0)))
+}
+
+/// Puts spaces in the place of what separates paragraphs without being the end of a line. The shaper
+/// keeps these in the line, and panics when letters of both directions stand around them. Each space
+/// has as many bytes as what it replaces, so every letter keeps its place.
+fn without_separators(text: &str) -> Cow<'_, str> {
+    const fn space(c: char) -> Option<char> {
+        match c {
+            '\u{1c}'..='\u{1e}' => Some(' '),
+            '\u{85}' => Some('\u{a0}'),
+            '\u{2029}' => Some('\u{2002}'),
+            _ => None,
+        }
+    }
+    if text.contains(|c| space(c).is_some()) {
+        text.chars().map(|c| space(c).unwrap_or(c)).collect::<String>().into()
+    } else {
+        text.into()
+    }
+}
+
+/// Cuts the marked parts, which follow each other through the whole text, where a line ends. The
+/// shaper only finds the lines of a marked text when each of them ends in the same way.
+fn cut_at_lines<'t, 'a>(
+    text: &'t str,
+    marked: &[(Range<usize>, Attrs<'a>)],
+) -> Vec<(&'t str, Attrs<'a>)> {
+    let mut out = Vec::with_capacity(marked.len());
+    let mut parts = marked.iter().peekable();
+    for (line, ending) in LineIter::new(text) {
+        let mut at = line.start;
+        while let Some((range, attrs)) = parts.peek() {
+            let end = range.end.min(line.end);
+            if at < end {
+                out.push((&text[at..end], attrs.clone()));
+                at = end;
+            }
+            if range.end > line.end {
+                break;
+            }
+            // The last part also has the end of the last line.
+            if parts.len() == 1 {
+                break;
+            }
+            parts.next();
+        }
+        if let Some((_, attrs)) = parts.peek().filter(|_| ending != LineEnding::None) {
+            out.push(("\n", attrs.clone()));
+        }
+    }
+    out
 }
 
 /// Letters of Thai and of Lao, each with the vowel that consists of two parts.
@@ -741,7 +795,7 @@ impl TextEngine {
         // So it only shortens that line, and does not see what comes before it.
         let all = self.shape_lines(text, parts, &style.max_lines(0), width);
         // A line break at the end does not open another line, as with a limit of one.
-        let ends_open = text.ends_with('\n') && all.lines.len() > 1;
+        let ends_open = text.ends_with(LINE_ENDS) && all.lines.len() > 1;
         let lines = all.lines.len() - usize::from(ends_open);
         if lines <= style.max_lines && !ends_open {
             return all;
@@ -777,18 +831,14 @@ impl TextEngine {
         let size = if style.size.is_finite() { style.size.clamp(0.5, 2000.0) } else { 14.0 };
         let metrics = self.metrics(size, style);
         let row = metrics.line_height;
-        let buffer = self.shape_buffer(text, parts, style, width, metrics);
+        if self.fonts.db().is_empty() {
+            return TextLayout::without_fonts(text, row);
+        }
+        let buffer = self.shape_buffer(&without_separators(text), parts, style, width, metrics);
         let mut out = TextLayout::empty(text);
-        // Where each paragraph starts in the text.
-        let starts: Vec<usize> = buffer
-            .lines
-            .iter()
-            .scan(0, |at, line| {
-                let start = *at;
-                *at += line.text().len() + line.ending().as_str().len();
-                Some(start)
-            })
-            .collect();
+        // Where each paragraph starts in the text, and the empty one after the last line break.
+        let starts = LineIter::new(text).map(|(line, _)| line.start);
+        let starts: Vec<usize> = starts.chain([text.len()]).collect();
         for run in buffer.layout_runs() {
             out.add_run(&run, starts[run.line_i], parts);
         }
@@ -796,20 +846,9 @@ impl TextEngine {
         self.buffer = (text.len() < 1024).then_some(buffer);
         // Text that is empty or ends in a line break still has a line for the caret.
         let ends_open =
-            text.ends_with('\n') && out.lines.last().is_none_or(|l| l.start < text.len());
+            text.ends_with(LINE_ENDS) && out.lines.last().is_none_or(|l| l.start < text.len());
         if out.lines.is_empty() || (ends_open && style.max_lines == 0) {
-            let y = out.size.y;
-            let end = text.len();
-            let area = rect(0.0, y, 0.0, row);
-            let glyphs = out.glyphs.len()..out.glyphs.len();
-            out.push_line(TextLine {
-                start: end,
-                end,
-                rect: area,
-                glyphs,
-                clusters: Arc::default(),
-            });
-            out.size.y = y + row;
+            out.push_empty_line(text.len()..text.len(), row);
         }
         out.decorate(parts, size);
         out
@@ -882,8 +921,7 @@ impl TextEngine {
         if marked.is_empty() {
             buffer.set_text(text, &attrs, Shaping::Advanced, None);
         } else {
-            let marked = marked.iter().map(|(range, a)| (&text[range.clone()], a.clone()));
-            buffer.set_rich_text(marked, &attrs, Shaping::Advanced, None);
+            buffer.set_rich_text(cut_at_lines(text, &marked), &attrs, Shaping::Advanced, None);
         }
         buffer.shape_until_scroll(&mut self.fonts, false);
         if !SPLIT_VOWELS.iter().any(|(_, vowel)| text.contains(*vowel)) {
@@ -895,8 +933,7 @@ impl TextEngine {
             let all = if marked.is_empty() { vec![(0..text.len(), attrs.clone())] } else { marked };
             let font_of = |c: char| torn.iter().position(|(letters, ..)| letters.contains(&c));
             let mut split: Vec<(&str, Attrs<'_>)> = Vec::new();
-            for (range, attrs) in &all {
-                let mut rest = &text[range.clone()];
+            for (mut rest, attrs) in cut_at_lines(text, &all) {
                 while let Some(first) = rest.chars().next() {
                     let font = font_of(first);
                     let end = rest.find(|c| font_of(c) != font).unwrap_or(rest.len());

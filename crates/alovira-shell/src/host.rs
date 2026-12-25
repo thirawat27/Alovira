@@ -406,14 +406,14 @@ impl<P: Program> ApplicationHandler<Message> for Host<P> {
         }
         match self.windows[0].create(&mut self.common, events, loading) {
             Ok(()) => {
-                #[cfg(feature = "tray")]
-                self.put_into_tray();
                 #[cfg(target_os = "macos")]
                 {
                     let proxy = self.common.proxy.clone();
                     // It can only fail when the program is ending anyway.
                     crate::menu::listen(move |c| _ = proxy.send_event(Message::Menu(c)));
                 }
+                #[cfg(feature = "tray")]
+                self.put_into_tray();
                 self.share(0, events);
             }
             Err(e) => self.fail(events, e),

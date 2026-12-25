@@ -22,7 +22,10 @@ fn backed<R>(
     // Beside other widgets it is as wide as its content.
     let in_row = ui.is_horizontal();
     let size = vec2(if in_row { kept.x } else { ui.available_width() }, kept.y);
-    let place = Rect::from_min_size(ui.cursor(), size).snap(ui.ctx.pixels_per_point());
+    // A row puts it in the middle of its height. Elsewhere there is no height of a row.
+    let down = (0.5 * (ui.row_height() - size.y)).max(0.0);
+    let place = Rect::from_min_size(ui.cursor() + vec2(0.0, down), size);
+    let place = place.snap(ui.ctx.pixels_per_point());
     let surface = ui.surface;
     if size.y > 0.0 {
         back(ui, id, place);
@@ -92,8 +95,8 @@ pub(crate) fn glass_card<R>(
 /// Draws an image that fills an area and keeps its proportions. It goes a little past the
 /// area, so glass at the edge of the window has something to bend.
 pub(crate) fn cover(ui: &mut Ui, area: Rect, image: alovira_core::ImageId, size: Vec2) {
-    let area = area.expand(64.0);
-    let k = (area.width() / size.x.max(1.0)).max(area.height() / size.y.max(1.0));
+    let (area, size) = (area.expand(64.0), size.max(Vec2::splat(1.0)));
+    let k = (area.width() / size.x).max(area.height() / size.y);
     let part = vec2(area.width() / (size.x * k), area.height() / (size.y * k));
     let part = Rect::from_center_size(vec2(0.5, 0.5), part);
     ui.painter().image_part(area, alovira_core::Corners::Sharp, image, part, Color::WHITE);

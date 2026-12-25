@@ -4,11 +4,11 @@ use std::f32::consts::TAU;
 
 use alovira_core::access::{AccessNode, Role};
 use alovira_core::{
-    Color, Corners, Cursor, Icon, ImageId, Motion, Paint, Rect, Response, Sense, Spring, Ui, Vec2,
-    Widget, rect, vec2,
+    Color, Corners, Icon, ImageId, Motion, Paint, Rect, Response, Sense, Spring, Ui, Vec2, Widget,
+    rect, vec2,
 };
 
-use crate::util::{Text, fade, follow, medium, one_line, semibold, turning_arrow};
+use crate::util::{Text, fade, medium, offer_hand, one_line, semibold};
 
 /// Shows a thin line across the direction of the layout.
 pub(crate) fn separator(ui: &mut Ui) {
@@ -19,6 +19,26 @@ pub(crate) fn separator(ui: &mut Ui) {
     };
     let (r, color) = (ui.allocate(size), ui.surface.separator());
     ui.painter().fill(r, Corners::Sharp, color);
+}
+
+/// Shows a line with a few words in its middle.
+pub(crate) fn divider(ui: &mut Ui, text: &str) {
+    const GAP: f32 = 12.0;
+    /// What a long text leaves of the line at each side.
+    const LEAST: f32 = 16.0;
+    let id = ui.name(("divider", text));
+    let width = ui.available_width();
+    let label = one_line(ui, text, &medium(12.0), width - 2.0 * (GAP + LEAST));
+    let r = ui.allocate(vec2(width, label.size.y.max(20.0)));
+    let words = if text.is_empty() { 0.0 } else { label.size.x + 2.0 * GAP };
+    let (s, center) = (ui.surface, r.center());
+    let side = (0.5 * (width - words)).max(0.0);
+    let mut painter = ui.painter();
+    for x in [r.min.x, r.max.x - side] {
+        painter.fill(rect(x, center.y - 0.5, side, 1.0), Corners::Sharp, s.separator());
+    }
+    painter.text(center - label.size * 0.5, &label, s.secondary());
+    ui.describe(|| AccessNode::new(id, Role::Label, r, text));
 }
 
 /// Shows an image. Without a name it counts as decoration for screen readers.
@@ -156,7 +176,7 @@ impl<'a> Gauge<'a> {
 
 impl Widget for Gauge<'_> {
     fn show(self, ui: &mut Ui) -> Response {
-        let id = ui.name(("gauge", &*self.label));
+        let id = ui.name("gauge");
         let (d, radius) = (self.diameter, self.diameter * 0.5);
         let r = ui.allocate_response(id, Vec2::splat(d), Sense::Hover);
         let v = ui.ctx.animate(id.with("value"), self.value, Motion::new(0.6, 0.85));
@@ -274,9 +294,7 @@ pub(crate) fn nav_list<S: AsRef<str>>(
         if r.clicked {
             *selected = i;
         }
-        if r.hovered {
-            ui.ctx.set_cursor(Cursor::Hand);
-        }
+        offer_hand(ui, r);
     }
     let changed = *selected != before;
     if changed {
@@ -433,77 +451,4 @@ impl<'a> Setting<'a> {
         ui.ctx.name_described(described, &self.title);
         placed.inner.inner
     }
-}
-
-/// Shows a title that hides or shows what is below it.
-pub(crate) fn collapsing<R>(
-    ui: &mut Ui,
-    title: &str,
-    open_at_first: bool,
-    content: impl FnOnce(&mut Ui) -> R,
-) -> Option<R> {
-    let id = ui.name(("collapsing", title));
-    let mut open: bool = ui.ctx.try_get(id).unwrap_or(open_at_first);
-    let spacing = std::mem::replace(&mut ui.spacing, 0.0);
-    let r = ui.allocate_response(id, vec2(ui.available_width(), 30.0), Sense::Click);
-    ui.focusable(&r);
-    if r.hovered {
-        ui.ctx.set_cursor(Cursor::Hand);
-    }
-    open ^= r.clicked;
-    ui.ctx.set(id, open);
-    let goal = if open { 1.0 } else { 0.0 };
-    let motion = ui.ctx.motion(Motion::new(0.40, 0.84));
-    let t = follow(ui.ctx, id.with("open"), goal, goal, motion, Spring::PRECISION);
-
-    let s = ui.surface;
-    let style = semibold(ui.ctx.theme.body_size);
-    let layout = one_line(ui, title, &style, r.rect.width() - 22.0);
-    let center = vec2(r.rect.min.x + 8.0, r.rect.center().y);
-    let mut painter = ui.painter();
-    turning_arrow(&mut painter, center, t, (5.0, 2.1), s.secondary());
-    let at = vec2(r.rect.min.x + 22.0, r.rect.center().y - layout.size.y * 0.5);
-    painter.text(at, &layout, s.text());
-    ui.focus_ring(id, r.rect.shrink(3.5), 4.5);
-    ui.describe(|| AccessNode::new(id, Role::Button, r.rect, title).expanded(open));
-
-    let height_id = id.with("height");
-    let known: Option<f32> = ui.ctx.try_get(height_id);
-    let mut inner = None;
-    if t > 0.002 || (known.is_none() && open) {
-        let height = known.unwrap_or_else(|| {
-            ui.ctx.request_relayout();
-            0.0
-        });
-        let shown = height * t.max(0.0);
-        let top = ui.cursor();
-        let width = ui.available_width();
-        let room = if t > 0.98 { 40.0 } else { 0.0 };
-        let clip = rect(top.x, top.y, width, shown).expand(room);
-        let clip = Rect::from_min_max(vec2(clip.min.x - 8.0, top.y), clip.max + vec2(8.0, 0.0));
-        let limit = (ui.area().max.y - top.y).max(0.0);
-        let area = rect(top.x + 22.0, top.y + 4.0, (width - 22.0).max(0.0), limit);
-        let seen = ((t - 0.15) / 0.85).clamp(0.0, 1.0);
-        let placed = ui.faded(seen, |ui| {
-            ui.clipped(clip, |ui| {
-                ui.at(id.with("content"), area, |ui| {
-                    ui.spacing = spacing;
-                    content(ui)
-                })
-            })
-        });
-        let new = placed.rect.height() + 4.0;
-        if known.is_none_or(|k| (k - new).abs() > 0.5) {
-            ui.ctx.set(height_id, new);
-            ui.ctx.request_relayout();
-        }
-        ui.allocate(vec2(width, shown));
-        inner = Some(placed.inner);
-    }
-    ui.spacing = spacing;
-    // The gap to the next widget, which was left out above.
-    let next = ui.cursor() + vec2(0.0, spacing);
-    let used = ui.cursor();
-    ui.advance_to(next, vec2(r.rect.max.x, used.y));
-    inner
 }

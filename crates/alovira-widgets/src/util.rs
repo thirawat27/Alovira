@@ -3,13 +3,15 @@
 use std::borrow::Cow;
 use std::sync::Arc;
 
-use alovira_core::access::AccessRequest;
+use alovira_core::access::{AccessNode, AccessRequest, Role};
 use alovira_core::input::Key;
 use alovira_core::spring::Spring;
 use alovira_core::{
-    Color, Context, Corners, Glass, Id, Material, Motion, Outline, Painter, Rect, Response,
+    Color, Context, Corners, Cursor, Glass, Id, Material, Motion, Outline, Painter, Rect, Response,
     Surface, TextLayout, TextStyle, Theme, Ui, Vec2, Weight, vec2,
 };
+
+use crate::numbers::steps;
 
 /// Text of a widget: `"text"`, a `String` or a `&String`.
 pub type Text<'a> = Cow<'a, str>;
@@ -99,16 +101,37 @@ pub(crate) fn on_glass(theme: &Theme) -> Surface {
     Surface::glass(theme.content().darkness)
 }
 
+/// Shows that something can be clicked while the pointer is over it.
+pub(crate) fn offer_hand(ui: &mut Ui, r: &Response) {
+    if r.hovered {
+        ui.ctx.set_cursor(Cursor::Hand);
+    }
+}
+
+/// Width of a field or slider without one of its own. It fills the space up to where it would only
+/// be harder to use.
+pub(crate) fn usual_width(ui: &Ui, least: f32) -> f32 {
+    ui.available_width().clamp(least, 420.0)
+}
+
+/// Text of which every line is in the middle.
+pub(crate) fn centered_text(ui: &mut Ui, text: &str, style: &TextStyle, color: Color) {
+    let width = ui.available_width();
+    let layout = ui.layout_text(text, style, Some(width.max(10.0)));
+    let r = ui.allocate(vec2(width, layout.size.y));
+    for line in &layout.lines {
+        let words = ui.layout_text(text[line.start..line.end].trim_end(), style, None);
+        let at = vec2(r.center().x - words.size.x * 0.5, r.min.y + line.rect.min.y);
+        ui.painter().text(at, &words, color);
+    }
+    let id = ui.name(text);
+    ui.describe(|| AccessNode::new(id, Role::Label, r, text));
+}
+
 /// How many steps the arrow keys move a line between two panes that has the focus.
 pub(crate) fn line_steps(ui: &mut Ui, stacked: bool) -> f32 {
     let (back, on) = if stacked { (Key::Up, Key::Down) } else { (Key::Left, Key::Right) };
-    let mut steps = 0.0;
-    for (key, by) in [(back, -1.0), (on, 1.0)] {
-        while ui.ctx.input.take_key(key) {
-            steps += by;
-        }
-    }
-    steps
+    steps(ui, [on, back]) as f32
 }
 
 /// The arrow of something that opens. It points down when `turned` is one.
@@ -135,6 +158,12 @@ pub(crate) fn room(ui: &Ui) -> f32 {
     const LEAST: f32 = 48.0;
     // A region without a width is only a place to start from.
     if ui.area().width() < 1.0 { f32::INFINITY } else { ui.available_width().max(LEAST) }
+}
+
+/// Those of some texts that are not empty, for a screen reader.
+pub(crate) fn joined<const N: usize>(texts: [&str; N]) -> String {
+    let there: Vec<&str> = texts.into_iter().filter(|t| !t.is_empty()).collect();
+    there.join(", ")
 }
 
 /// Text in one line, which ends in dots where it finds less room than it needs.

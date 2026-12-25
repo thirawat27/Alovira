@@ -1,16 +1,17 @@
 //! The window around the apps: wallpaper, top bar, dock and the change between pages.
 
+use std::sync::LazyLock;
 use std::sync::mpsc::{Receiver, channel};
 
 use alovira::paint::{Mask, Outline};
 use alovira::prelude::*;
 use alovira::{Context, Spring};
 
-use crate::apps::{files, glass, messages, music, nursery, photos, settings, tasks, weather};
+use crate::apps::{club, files, glass, messages, music, nursery, photos, settings, tasks, weather};
 use crate::art;
 
 /// The apps, in the order of the dock.
-pub const PAGES: [(Icon, &str); 9] = [
+pub const PAGES: [(Icon, &str); 10] = [
     (Icon::Music, "Music"),
     (Icon::Chat, "Messages"),
     (Icon::Cloud, "Weather"),
@@ -18,6 +19,7 @@ pub const PAGES: [(Icon, &str); 9] = [
     (Icon::Check, "Tasks"),
     (Icon::Folder, "Files"),
     (Icon::Leaf, "Nursery"),
+    (Icon::Team, "Club"),
     (Icon::Gear, "Settings"),
     (Icon::Drop, "Glass"),
 ];
@@ -34,6 +36,48 @@ pub struct Wallpaper {
     image: ImageId,
     size: Vec2,
 }
+
+/// What an entry of the commands does. The numbers are places in their lists.
+enum Does {
+    Open(usize),
+    Note,
+    FindIcon,
+    Appear(usize),
+    MakeOf(Finish),
+    Hang(usize),
+}
+
+/// Everything that can be done from the keyboard, and what each entry does. It is always the same, so
+/// it is only put together once.
+static COMMANDS: LazyLock<(Vec<Does>, Vec<PaletteItem>)> = LazyLock::new(|| {
+    const LOOKS: [(Icon, &str); 3] = [
+        (Icon::Photo, "Appearance: follow the wallpaper"),
+        (Icon::Sun, "Appearance: light"),
+        (Icon::Moon, "Appearance: dark"),
+    ];
+    let mut commands = Vec::new();
+    for (i, (icon, name)) in PAGES.into_iter().enumerate() {
+        commands.push((Does::Open(i), PaletteItem::new(format!("Go to {name}")).icon(icon)));
+    }
+    let note = PaletteItem::new("Show or hide the note").icon(Icon::Pencil);
+    commands.push((Does::Note, note));
+    let icons = PaletteItem::new("Find an icon").icon(Icon::Search).keywords("symbol");
+    commands.push((Does::FindIcon, icons));
+    for (i, (icon, name)) in LOOKS.into_iter().enumerate() {
+        let look = PaletteItem::new(name).icon(icon).keywords("theme");
+        commands.push((Does::Appear(i), look));
+    }
+    for (name, finish) in Finish::ALL {
+        let made = PaletteItem::new(format!("Made of {}", name.to_lowercase()));
+        let made = made.icon(Icon::Palette).keywords("surface material");
+        commands.push((Does::MakeOf(finish), made));
+    }
+    for (i, wallpaper) in art::WALLPAPERS.iter().enumerate() {
+        let paper = PaletteItem::new(format!("Wallpaper: {}", wallpaper.0)).icon(Icon::Photo);
+        commands.push((Does::Hang(i), paper));
+    }
+    commands.into_iter().unzip()
+});
 
 /// The whole program.
 #[derive(Default)]
@@ -64,6 +108,8 @@ pub struct Showcase {
     pub files: files::Files,
     /// The shop for plants.
     pub nursery: nursery::Nursery,
+    /// The club of people who paddle.
+    pub club: club::Club,
     settings: settings::Settings,
     /// Whether the commands are shown.
     pub commands: bool,
@@ -91,6 +137,9 @@ impl Program for Showcase {
         let wallpapers = self.wallpapers.iter_mut().filter_map(Option::take);
         for old in wallpapers.chain(self.dropped.take()) {
             ctx.remove_image(old.image);
+        }
+        if self.wallpaper >= art::WALLPAPERS.len() {
+            self.wallpaper = 0;
         }
         let mark = include_bytes!("../../../assets/icon/alovira-256.png");
         if let (Some(id), Ok(mark)) = (self.mark, image::load_from_memory(mark)) {
@@ -171,10 +220,23 @@ impl Showcase {
     fn hang(&mut self, ctx: &mut Context, index: usize, pixels: Vec<u8>) {
         let (w, h) = art::SIZE;
         let size = vec2(w as f32, h as f32);
+        // It is there already when all pictures were lost while a thread computed this one.
+        if let Some(old) = self.wallpapers[index].take() {
+            ctx.remove_image(old.image);
+        }
         self.wallpapers[index] = ctx.add_image(w, h, pixels).map(|image| Wallpaper { image, size });
     }
 
+    /// Whether the open page takes dropped files itself.
+    fn keeps_files(&self) -> bool {
+        PAGES[self.page].1 == "Club" && self.club.view == club::HELP
+    }
+
+    /// Hangs a dropped picture behind the pages.
     fn take_dropped_files(&mut self, ui: &mut Ui) {
+        if self.keeps_files() {
+            return;
+        }
         for path in std::mem::take(&mut ui.ctx.input.files) {
             match image::open(&path) {
                 Ok(picture) => {
@@ -218,7 +280,8 @@ impl Showcase {
                 4 => sheet(ui, |ui| self.tasks.ui(ui)),
                 5 => sheet(ui, |ui| self.files.ui(ui)),
                 6 => sheet(ui, |ui| self.nursery.ui(ui)),
-                7 => self.settings.ui(ui),
+                7 => sheet(ui, |ui| self.club.ui(ui)),
+                8 => self.settings.ui(ui),
                 _ => self.glass.ui(ui, self.mark),
             })
         });
@@ -267,56 +330,23 @@ impl Showcase {
         });
     }
 
-    /// Everything that can be done from the keyboard.
+    /// Finds and does one of the [`COMMANDS`].
     fn find_command(&mut self, ui: &mut Ui) {
         if ui.ctx.input.take_shortcut('k') {
             self.commands ^= true;
         }
-        const LOOKS: [(Icon, &str); 3] = [
-            (Icon::Photo, "Appearance: follow the wallpaper"),
-            (Icon::Sun, "Appearance: light"),
-            (Icon::Moon, "Appearance: dark"),
-        ];
-        let pages = PAGES.iter().map(|p| PaletteItem::new(format!("Go to {}", p.1)).icon(p.0));
-        let looks = LOOKS.iter().map(|l| PaletteItem::new(l.1).icon(l.0).keywords("theme"));
-        let made_of = Finish::ALL.iter().map(|f| {
-            PaletteItem::new(format!("Made of {}", f.0.to_lowercase()))
-                .icon(Icon::Palette)
-                .keywords("surface material")
-        });
-        let papers = art::WALLPAPERS
-            .iter()
-            .map(|w| PaletteItem::new(format!("Wallpaper: {}", w.0)).icon(Icon::Photo));
-        let note = PaletteItem::new("Show or hide the note").icon(Icon::Pencil);
-        let icons = PaletteItem::new("Find an icon").icon(Icon::Search).keywords("symbol");
-        let items: Vec<_> =
-            pages.chain([note, icons]).chain(looks).chain(made_of).chain(papers).collect();
         let palette = CommandPalette::new("What do you want to do?");
-        let Some(mut i) = palette.show(ui, &mut self.commands, &items) else { return };
-        // The items come in groups, one after the other.
-        if i < PAGES.len() {
-            self.page = i;
-            return;
-        }
-        i -= PAGES.len();
-        if i == 0 {
-            self.noting ^= true;
-            return;
-        }
-        if i == 1 {
-            self.page = PAGES.iter().position(|p| p.1 == "Files").unwrap_or(0);
-            self.files.view = 2;
-            return;
-        }
-        i -= 2;
-        if i < LOOKS.len() {
-            self.appearance = i;
-            return;
-        }
-        i -= LOOKS.len();
-        match Finish::ALL.get(i) {
-            Some(f) => ui.ctx.theme = ui.ctx.theme.clone().made_of(f.1),
-            None => self.wallpaper = i - Finish::ALL.len(),
+        let Some(chosen) = palette.show(ui, &mut self.commands, &COMMANDS.1) else { return };
+        match COMMANDS.0[chosen] {
+            Does::Open(page) => self.page = page,
+            Does::Note => self.noting ^= true,
+            Does::FindIcon => {
+                self.page = PAGES.iter().position(|p| p.1 == "Files").unwrap_or(0);
+                self.files.view = files::ICONS;
+            }
+            Does::Appear(look) => self.appearance = look,
+            Does::MakeOf(finish) => ui.ctx.theme = ui.ctx.theme.clone().made_of(finish),
+            Does::Hang(wallpaper) => self.wallpaper = wallpaper,
         }
     }
 
@@ -363,4 +393,31 @@ pub fn over_wallpaper(ui: &mut Ui, content: impl FnOnce(&mut Ui)) {
             content(ui);
         });
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn something_hangs_behind_the_pages_after_a_dropped_picture_is_lost() {
+        let (mut ctx, mut app) = (Context::default(), Showcase::default());
+        app.setup(&mut ctx);
+        let image = ctx.add_image(1, 1, vec![255; 4]).expect("one pixel");
+        app.dropped = Some(Wallpaper { image, size: vec2(1.0, 1.0) });
+        app.wallpaper = art::WALLPAPERS.len();
+        assert_eq!(app.current_wallpaper(&mut ctx).map(|w| w.image), Some(image));
+        app.images_lost(&mut ctx);
+        assert!(app.current_wallpaper(&mut ctx).is_some_and(|w| w.image != image));
+    }
+
+    #[test]
+    fn only_the_club_keeps_dropped_photos() {
+        let mut app = Showcase::default();
+        assert!(!app.keeps_files());
+        app.page = PAGES.iter().position(|p| p.1 == "Club").expect("the club");
+        assert!(!app.keeps_files(), "its first view has no place for them");
+        app.club.view = club::HELP;
+        assert!(app.keeps_files());
+    }
 }

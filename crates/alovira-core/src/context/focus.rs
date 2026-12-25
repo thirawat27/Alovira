@@ -52,7 +52,8 @@ impl Context {
         if elsewhere && self.focus != self.hot {
             self.focus = None;
         }
-        if self.input.composition.is_empty() && self.input.take_key(Key::Tab) {
+        // Somebody may press it more than once before the next frame.
+        while self.input.composition.is_empty() && self.input.take_key(Key::Tab) {
             let (n, back) = (self.focus_order.len(), self.input.modifiers.shift);
             let at = self.focus.and_then(|f| self.focus_order.iter().position(|i| i.0 == f));
             let next = match at {

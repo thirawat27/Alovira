@@ -9,8 +9,8 @@ use alovira_core::{
 };
 
 use crate::field::{TextField, draw_caret, field_surface, submitted_key, take_pasted};
-use crate::numbers::{Asked, Number, PAGE, limits, mend, steps, whole_range};
-use crate::util::{Text, asked, fade, semibold};
+use crate::numbers::{Asked, Number, PAGE, digits, limits, mend, steps, whole_range};
+use crate::util::{Text, asked, fade, offer_hand, semibold};
 
 /// A digit of the keyboard, also of a Thai one, as one of `0` to `9`.
 fn digit(c: char) -> Option<char> {
@@ -108,13 +108,12 @@ impl<'a, T: Number> NumberField<'a, T> {
     }
 
     fn write(&self) -> String {
-        // Zero has no sign.
-        let v = self.value.to_f64() + 0.0;
+        let v = self.value.to_f64();
         match self.decimals {
-            Some(n) => format!("{v:.n$}"),
-            None if T::WHOLE => format!("{v:.0}"),
+            Some(n) => digits(v, n),
+            None if T::WHOLE => digits(v, 0),
             None => {
-                let long = format!("{v:.6}");
+                let long = digits(v, 6);
                 long.trim_end_matches('0').trim_end_matches('.').into()
             }
         }
@@ -143,9 +142,7 @@ impl<'a, T: Number> NumberField<'a, T> {
             let top = if by > 0.0 { area.min.y } else { area.center().y };
             let place = rect(area.max.x - Self::ARROWS - 6.0, top, Self::ARROWS, half);
             let r = ui.interact(id, place, Sense::Click);
-            if r.hovered {
-                ui.ctx.set_cursor(Cursor::Hand);
-            }
+            offer_hand(ui, &r);
             if r.clicked {
                 steps += by;
             }
@@ -179,6 +176,7 @@ impl<T: Number> Widget for NumberField<'_, T> {
         let mut draft: Draft = ui.ctx.take(key).unwrap_or_default();
         let before = *self.value;
         mend(self.value, self.range);
+        let held = *self.value;
         let focused = draft.field.is_some() && ui.ctx.focus() == draft.field;
         let mut by_keys = 0.0;
         if focused && ui.is_enabled() && ui.ctx.input.composition.is_empty() {
@@ -227,6 +225,9 @@ impl<T: Number> Widget for NumberField<'_, T> {
         draft.field = Some(r.id);
         ui.ctx.set(key, draft);
         r.changed = *self.value != before;
+        if *self.value != held {
+            ui.ctx.request_repaint();
+        }
         r
     }
 }
@@ -365,6 +366,7 @@ impl Widget for CodeField<'_> {
         r.changed = *self.code != before;
         if r.changed || r.clicked {
             since = ui.ctx.time();
+            ui.ctx.request_repaint();
         }
         ui.ctx.set(id, since);
         if r.changed && self.code.chars().count() == self.length {

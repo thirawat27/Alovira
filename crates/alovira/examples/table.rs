@@ -22,6 +22,9 @@ struct Tea {
 struct Shop {
     teas: Vec<Tea>,
     search: String,
+    /// The rows that fit the search, until it or the teas change. To look at all names takes
+    /// longer than to show the table.
+    found: Option<Vec<usize>>,
     sort: Option<Sort>,
     at: Option<GridCell>,
     /// What the user made of the columns. A program can store it.
@@ -35,7 +38,13 @@ impl Shop {
             Tea { name: format!("{name} {}", i + 1), origin, grams: (i as u32 * 37) % 900 + 50 }
         };
         let teas = (0..20_000).map(tea).collect();
-        Self { teas, search: String::new(), sort: None, at: None, widths: Vec::new() }
+        Self { teas, search: String::new(), found: None, sort: None, at: None, widths: Vec::new() }
+    }
+
+    fn find(&self) -> Vec<usize> {
+        let wanted = self.search.to_lowercase();
+        let fits = |i: &usize| self.teas[*i].name.to_lowercase().contains(&wanted);
+        (0..self.teas.len()).filter(fits).collect()
     }
 
     fn sort_by(&mut self, s: Sort) {
@@ -54,11 +63,10 @@ impl Shop {
 impl Program for Shop {
     fn ui(&mut self, ui: &mut Ui) {
         ui.padded(20.0, |ui| {
-            ui.search_field("Search", &mut self.search);
-
-            let wanted = self.search.to_lowercase();
-            let fits = |i: &usize| self.teas[*i].name.to_lowercase().contains(&wanted);
-            let rows: Vec<usize> = (0..self.teas.len()).filter(fits).collect();
+            if ui.search_field("Search", &mut self.search).changed {
+                self.found = None;
+            }
+            let rows = self.found.take().unwrap_or_else(|| self.find());
 
             let columns = [
                 Column::new("Tea").fill().sortable().editable(),
@@ -78,7 +86,7 @@ impl Program for Shop {
             match event {
                 Some(GridEvent::Sorted(sort)) => self.sort_by(sort),
                 Some(GridEvent::Edited(c, name)) => self.teas[rows[c.row]].name = name,
-                _ => {}
+                _ => self.found = Some(rows),
             }
         });
     }

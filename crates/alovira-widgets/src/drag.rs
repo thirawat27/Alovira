@@ -208,7 +208,6 @@ pub(crate) fn drop_zone<T: 'static, R>(
 /// Payload of an item that is dragged within its list.
 struct Moved {
     list: Id,
-    from: usize,
 }
 
 /// Shows a list whose items can be dragged into another order. Returns whether the order
@@ -221,9 +220,11 @@ pub(crate) fn reorder<T: Hash>(
 ) -> bool {
     let id = ui.name(("reorder", Id::new(key)));
     let spacing = ui.spacing;
-    let dragged = ui.ctx.dragged::<Moved>().filter(|m| m.list == id).map(|m| m.from);
-    let dragged = dragged.filter(|i| *i < items.len());
     let item_id = |t: &T| id.with(t);
+    // It is looked for by what it is, because the program may change the list during a drag.
+    let own = ui.ctx.dragged::<Moved>().is_some_and(|m| m.list == id);
+    let moved = ui.ctx.drag_source().filter(|_| own);
+    let dragged = moved.and_then(|m| items.iter().position(|t| item_id(t) == m));
     let slot_id = |slot: usize| id.with(("gap", slot));
 
     // Which gap is open, from where everything was in the last frame.
@@ -257,7 +258,7 @@ pub(crate) fn reorder<T: Hash>(
             slot += 1;
         }
         let cursor = ui.cursor();
-        let payload = Moved { list: id, from: i };
+        let payload = Moved { list: id };
         draggable(ui, item_id(item), payload, 0.0, |ui| content(ui, item));
         let size = vec2(ui.available_width(), ui.cursor().y - cursor.y - spacing);
         places.push(Rect::from_min_size(vec2(cursor.x, plain), size));

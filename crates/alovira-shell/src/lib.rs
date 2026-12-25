@@ -73,6 +73,13 @@ fn viewport((width, height): (u32, u32), scale: f32) -> Viewport {
     Viewport { size: vec2(width as f32, height as f32) / scale, pixels_per_point: scale }
 }
 
+/// The part of a window or picture that a graphics card can draw, which is at least one pixel. A
+/// window over several screens may be larger, and a minimized one has no size at all.
+fn drawable(device: &alovira_wgpu::wgpu::Device, (width, height): (u32, u32)) -> (u32, u32) {
+    let most = device.limits().max_texture_dimension_2d;
+    (width.clamp(1, most), height.clamp(1, most))
+}
+
 /// Colors of the title bar for light and dark windows, where the system can change them.
 pub type TitleBarColors = [Color; 2];
 

@@ -1,5 +1,8 @@
 //! What winit reports, in the words of Alovira, and what else two kinds of hosts share.
 
+use std::ffi::OsStr;
+use std::path::{Path, PathBuf};
+
 use alovira_core::input::{Event, Key, Modifiers, Touch};
 use alovira_core::{Cursor, Vec2, vec2};
 use winit::dpi::PhysicalPosition;
@@ -91,22 +94,27 @@ impl Translator {
         if e.state != ElementState::Pressed {
             return false;
         }
-        let modifiers = self.modifiers;
-        let key = meant(&e.logical_key, &plain(e), e.physical_key, modifiers.command);
-        if modifiers.command && key == Some(Key::Char('v')) {
+        let shortcut = makes_shortcut(self.modifiers, cfg!(windows));
+        let key = meant(&e.logical_key, &plain(e), e.physical_key, shortcut);
+        if shortcut && key == Some(Key::Char('v')) {
             return true;
         }
         if let Some(k) = key {
             push(Event::Key(k));
         }
-        // AltGr is reported as Control and Alt together, and does type text.
-        let shortcut = modifiers.command && !modifiers.alt;
         let text = e.text.as_ref().filter(|t| !shortcut && t.chars().any(|c| !c.is_control()));
         if let Some(t) = text {
             push(Event::Text(t.to_string()));
         }
         false
     }
+}
+
+/// Whether keys are parts of shortcuts while these are held, and type nothing. Windows reports AltGr,
+/// which many keyboards need for some letters, as Control and Alt together. Elsewhere those two are
+/// as good for a shortcut as any others.
+fn makes_shortcut(held: Modifiers, windows: bool) -> bool {
+    held.command && !(windows && held.alt)
 }
 
 /// The pointer of winit with this shape.
@@ -141,13 +149,20 @@ fn opener(url: &str) -> std::process::Command {
     use std::process::Command;
     if cfg!(windows) {
         // Not `explorer`, whose own options have commas between them, as an address may.
-        let mut c = Command::new("rundll32");
+        let root = std::env::var_os("SystemRoot");
+        let mut c = Command::new(program_of_windows(root.as_deref(), "rundll32.exe"));
         c.args(["url.dll,FileProtocolHandler", url]);
         return c;
     }
     let mut c = Command::new(if cfg!(target_os = "macos") { "open" } else { "xdg-open" });
     c.arg(url);
     c
+}
+
+/// The full path of a program of Windows. A bare name would first be looked for next to this program,
+/// where somebody may have put another one.
+fn program_of_windows(root: Option<&OsStr>, name: &str) -> PathBuf {
+    root.map_or_else(|| name.into(), |root| Path::new(root).join("System32").join(name))
 }
 
 /// Spells out what has no place in an address, and could end the argument of a program that reads
@@ -313,6 +328,26 @@ mod tests {
         assert_eq!(azerty, Some(Key::Char('w')));
         let enter = WinitKey::Named(NamedKey::Enter);
         assert_eq!(meant(&enter, &enter, place(KeyCode::Enter), true), Some(Key::Enter));
+    }
+
+    #[test]
+    fn control_and_alt_are_altgr_on_windows_alone() {
+        let held = |command, alt| Modifiers { command, alt, ..Modifiers::default() };
+        let cases = [(true, false), (false, true), (true, true)].map(|(c, a)| held(c, a));
+        assert_eq!(cases.map(|m| makes_shortcut(m, true)), [true, false, false]);
+        assert_eq!(cases.map(|m| makes_shortcut(m, false)), [true, false, true]);
+        // AltGr and A type a letter in Poland, which selects nothing.
+        let (typed, plain) = (WinitKey::Character("ą".into()), WinitKey::Character("a".into()));
+        let place = PhysicalKey::Code(KeyCode::KeyA);
+        let shortcut = makes_shortcut(held(true, true), true);
+        assert_eq!(meant(&typed, &plain, place, shortcut), Some(Key::Char('ą')));
+    }
+
+    #[test]
+    fn a_program_of_windows_has_its_full_path() {
+        let whole = program_of_windows(Some(OsStr::new("W")), "x.exe");
+        assert_eq!(whole.iter().collect::<Vec<_>>(), ["W", "System32", "x.exe"]);
+        assert_eq!(program_of_windows(None, "x.exe"), Path::new("x.exe"));
     }
 
     #[test]

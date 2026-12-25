@@ -50,12 +50,13 @@ fn order(ui: &mut Ui, o: &mut Order) {
 
 | | |
 |---|---|
-| Choices | `Button` `Toggle` `Segmented` `Slider` `RangeSlider` `ComboBox` `MultiSelect` `ColorPicker` `Rating` `Chip` |
+| Choices | `Button` `Toggle` `Segmented` `Slider` `RangeSlider` `ComboBox` `MultiSelect` `ColorPicker` `Rating` `Chip` `ChoiceCards` `ToggleGroup` |
 | Text | `TextField` `CodeField` `Autocomplete` `TagField` `RichText` `StyledText` `Markdown` |
 | Numbers and dates | `NumberField` `DragValue` `Stepper` `DatePicker` `DateRangePicker` `TimePicker` `Wheel` |
-| Data | `DataGrid` `Tree` `Chart` `Gauge` `Progress` `Badge` `Avatar` |
-| Places | `Scroll` `Split` `DockArea` `TabBar` `Swipe` `Window` `Panel` `Island` |
-| Above the rest | `MenuButton` `CommandPalette` `Banner`, and the sheets, alerts and toasts of `Widgets` |
+| Data | `DataGrid` `Tree` `Chart` `Heatmap` `Breakdown` `Stat` `Gauge` `Progress` `Timeline` |
+| People and things | `ListRow` `Avatar` `AvatarGroup` `ChatBubble` `Badge` `PriceCard` `EmptyState` `FileDrop` |
+| Places | `Scroll` `Split` `DockArea` `TabBar` `Tabs` `PageHeader` `Accordion` `Carousel` `Swipe` `Window` `Panel` `Island` |
+| Above the rest | `MenuButton` `CommandPalette` `Drawer` `Banner`, and the sheets, alerts and toasts of `Widgets` |
 
 Screen readers see the widgets, and the Tab key reaches them.
 
@@ -72,4 +73,4 @@ Screen readers see the widgets, and the Tab key reaches them.
 All of them have the same version, and are made to be used together. The [manual](https://github.com/thirawat27/Alovira#readme) shows
 everything with examples, and the [changelog](https://github.com/thirawat27/Alovira/blob/main/CHANGELOG.md) tells what is new.
 
-Rust 1.90 or newer. Licensed under [Apache-2.0](https://github.com/thirawat27/Alovira/blob/main/LICENSE).
+Rust 1.92 or newer. Licensed under [Apache-2.0](https://github.com/thirawat27/Alovira/blob/main/LICENSE).

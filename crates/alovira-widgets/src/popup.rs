@@ -4,14 +4,14 @@ use alovira_core::access::{AccessNode, Role};
 use alovira_core::input::Key;
 use alovira_core::spring::{Spring, SpringRect};
 use alovira_core::{
-    Context, Corners, Cursor, Icon, Id, Motion, Order, Rect, Response, Sense, Ui, Vec2, Widget,
-    vec2,
+    Context, Corners, Icon, Id, Motion, Order, Rect, Response, Sense, Ui, Vec2, Widget, vec2,
 };
 
 use crate::press::press;
 use crate::scroll::{fitted, start_at};
 use crate::util::{
-    Text, fade, glass, keep_inside, medium, mix, on_glass, one_line, room, semibold, smoothstep,
+    Text, fade, glass, keep_inside, medium, mix, offer_hand, on_glass, one_line, room, semibold,
+    smoothstep,
 };
 
 #[derive(Clone, Copy)]
@@ -198,7 +198,7 @@ fn full_place(screen: Rect, anchor: Rect, size: Vec2, beside: bool) -> Rect {
         vec2(anchor.center().x - 0.5 * size.x, y)
     } else {
         let fits_below = anchor.max.y + 6.0 + size.y <= screen.max.y - GAP;
-        let fits_above = anchor.max.y - size.y >= GAP;
+        let fits_above = anchor.max.y - size.y >= screen.min.y + GAP;
         let y = if fits_below || !fits_above { anchor.min.y } else { anchor.max.y - size.y };
         let left = anchor.center().x < screen.center().x;
         let x = if left { anchor.min.x } else { anchor.max.x - size.x };
@@ -322,9 +322,7 @@ impl Widget for MenuItem<'_> {
         let id = ui.name(("item", &*self.label));
         let mut r = ui.allocate_response(id, vec2(ui.available_width(), 36.0), Sense::Click);
         ui.focusable(&r);
-        if r.hovered {
-            ui.ctx.set_cursor(Cursor::Hand);
-        }
+        offer_hand(ui, &r);
         let menu = ui.ctx.try_get::<Shown>(shown_key());
         // Press on the menu button, slide to an item and let go there.
         if ui.is_enabled()
@@ -472,9 +470,7 @@ impl<'a> MenuButton<'a> {
         };
         let r = ui.allocate_response(id, vec2(width, height), Sense::Click);
         ui.focusable(&r);
-        if r.hovered {
-            ui.ctx.set_cursor(Cursor::Hand);
-        }
+        offer_hand(ui, &r);
         let popup_id = id.with("popup");
         let enabled = ui.is_enabled();
         let p = press(ui, &r, if enabled { 1.0 } else { 0.0 });

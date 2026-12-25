@@ -1,7 +1,7 @@
 //! Tells developers what the pointer is on.
 
 use alovira_core::access::AccessNode;
-use alovira_core::{Color, Corners, Id, Order, Rect, Surface, TextStyle, Ui, rect, vec2};
+use alovira_core::{Color, Corners, Id, Order, Surface, TextStyle, Ui, rect, vec2};
 
 /// Outlines what the pointer is on, and writes down what it is and how long the last frame took.
 ///
@@ -64,10 +64,9 @@ pub(crate) fn show(ui: &mut Ui) {
             painter.fill(n.rect, Corners::Sharp, blue.alpha(0.16));
             painter.stroke(n.rect, Corners::Sharp, 1.5, blue);
         }
-        let card: Rect = place;
-        painter.fill(card, 8.0, Color::gray(0.09).alpha(0.94));
-        painter.stroke(card, 8.0, 1.0, Color::WHITE.alpha(0.2));
-        painter.text(card.min + vec2(10.0, 8.0), &layout, Color::gray(0.95));
+        painter.fill(place, 8.0, Color::gray(0.09).alpha(0.94));
+        painter.stroke(place, 8.0, 1.0, Color::WHITE.alpha(0.2));
+        painter.text(place.min + vec2(10.0, 8.0), &layout, Color::gray(0.95));
     });
 }
 

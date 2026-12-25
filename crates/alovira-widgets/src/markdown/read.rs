@@ -50,7 +50,13 @@ fn heading(line: &str) -> Option<(usize, &str)> {
     let level = line.bytes().take_while(|b| *b == b'#').count();
     let rest = &line[level..];
     let fits = (1..=6).contains(&level) && (rest.is_empty() || rest.starts_with([' ', '\t']));
-    fits.then(|| (level, rest.trim().trim_end_matches('#').trim_end()))
+    fits.then(|| (level, without_end(rest.trim())))
+}
+
+/// A title without the signs that may close it. They stand apart from it, unlike those of `C#`.
+fn without_end(title: &str) -> &str {
+    let left = title.trim_end_matches('#');
+    if left.is_empty() || left.ends_with([' ', '\t']) { left.trim_end() } else { title }
 }
 
 fn is_rule(line: &str) -> bool {
@@ -248,8 +254,31 @@ struct Dead {
     signs: [bool; SIGNS.len()],
     code: Vec<usize>,
     link: bool,
+    /// An address has a bracket that nothing closes, so that no other one is searched for pairs.
+    unpaired: bool,
     /// Where the next text of a link ends, once it was looked for.
     middle: usize,
+}
+
+/// Where an address ends that `text` begins with. It may have pairs of brackets of its own, as many
+/// names of articles do.
+fn address_end(text: &str, dead: &mut Dead) -> Option<usize> {
+    let mut from = 0;
+    if !dead.unpaired {
+        let mut open = 0_usize;
+        let end = text.find(|c: char| {
+            match c {
+                '(' => open += 1,
+                ')' if open > 0 => open -= 1,
+                _ => return c == ')' || c.is_whitespace(),
+            }
+            false
+        });
+        dead.unpaired = end.is_none();
+        // Behind a space comes a title.
+        from = end.unwrap_or(0);
+    }
+    text[from..].find(')').map(|i| from + i)
 }
 
 /// A link or a picture, which only leaves its text.
@@ -272,7 +301,7 @@ fn link_at<'a>(text: &'a str, at: usize, dead: &mut Dead) -> Option<Found<'a>> {
     if inside.contains('[') {
         return None;
     }
-    let Some(end) = text[m + 2..].find(')').map(|i| m + 2 + i) else {
+    let Some(end) = address_end(&text[m + 2..], dead).map(|i| m + 2 + i) else {
         dead.link = true;
         return None;
     };

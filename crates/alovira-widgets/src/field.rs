@@ -6,7 +6,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use alovira_core::access::{AccessNode, AccessRequest, NumericValue, Role};
-use alovira_core::input::{Event, Key};
+use alovira_core::input::{Event, Input, Key};
 use alovira_core::{
     Color, Corners, Cursor, Icon, Id, Mark, Motion, Rect, Response, Sense, Span, Surface,
     TextLayout, TextStyle, Ui, Vec2, Widget, Words, rect, vec2,
@@ -15,7 +15,7 @@ use alovira_core::{
 use crate::editor::{Editor, Step};
 use crate::rich::written;
 use crate::styled::StyledText;
-use crate::util::{Text, asked, fade, glass, one_line, readable};
+use crate::util::{Text, asked, fade, glass, one_line, readable, usual_width};
 
 const BULLET: char = '\u{2022}';
 /// Height of the row with the styles, in points.
@@ -89,7 +89,8 @@ struct State {
     scroll: Vec2,
     /// When the caret last did something.
     active: f64,
-    /// The finger that is on the field tapped it just before.
+    /// What is on the field pressed it just before too. The word that this selects stays selected
+    /// until the pointer has really moved.
     tapped: bool,
     /// What was copied here last with its marks, which the clipboard does not keep.
     copied: (String, Vec<Span>),
@@ -431,6 +432,8 @@ impl<'a> TextField<'a> {
         } else if r.pressed {
             s.editor.go(at, ui.ctx.input.modifiers.shift);
             s.active = time;
+        } else if s.tapped && !left_its_place(&ui.ctx.input, pointer) {
+            // Still a double click.
         } else if r.delta != Vec2::ZERO || !form.inner.contains(pointer) {
             // Going on past the edge keeps scrolling.
             s.editor.go(at, true);
@@ -710,6 +713,57 @@ impl TextField<'_> {
     }
 }
 
+impl TextField<'_> {
+    /// Takes everything that changes the text or the selection: keys, a screen reader, and the
+    /// pointer, or a finger that just `tapped`. Returns what an input method composes.
+    fn take_all(
+        &mut self,
+        ui: &mut Ui,
+        s: &mut State,
+        r: &Response,
+        form: &Form,
+        tapped: bool,
+    ) -> String {
+        let writes = r.focused && !self.password && !self.read_only;
+        let composition = if writes { ui.ctx.input.composition.clone() } else { String::new() };
+        let composing = !composition.is_empty();
+        if r.focused {
+            self.take_input(ui, s, form.wrap, composing);
+        }
+        let wanted = |q: &AccessRequest| matches!(q, AccessRequest::SetText(_));
+        if let Some(AccessRequest::SetText(new)) = asked(ui, r.id, wanted)
+            && !self.read_only
+        {
+            let new = self.taken(&clean(&new, self.rows > 1), 0..self.text.len());
+            self.replace_all(s, &new, ui.ctx.time());
+        }
+        if composing {
+            return composition;
+        }
+        if tapped {
+            let press = Response { pressed: true, double_clicked: s.tapped, ..*r };
+            self.point(ui, s, &press, form);
+        } else if r.held && !ui.ctx.has_finger() {
+            self.point(ui, s, r, form);
+        }
+        composition
+    }
+
+    /// Writes what is wrong below the field.
+    fn draw_error(&self, ui: &mut Ui, id: Id, area: Rect, error: &Arc<TextLayout>) {
+        let place =
+            Rect::from_min_size(area.min + vec2(14.0, area.height() + ERROR_GAP), error.size);
+        let ink = readable(ui, ui.ctx.theme.danger);
+        ui.painter().text(place.min, error, ink);
+        ui.describe(|| AccessNode::new(id.with("error"), Role::Label, place, &*self.error));
+    }
+}
+
+/// Whether the pointer went farther from where it was pressed than an unsteady hand does.
+pub(crate) fn left_its_place(input: &Input, pointer: Vec2) -> bool {
+    pointer.distance(input.press_origin) > Input::DOUBLE_CLICK_DISTANCE
+}
+
 impl Widget for TextField<'_> {
     fn show(mut self, ui: &mut Ui) -> Response {
         let id = ui.name(("field", self.name.as_ref().unwrap_or(&self.hint)));
@@ -720,7 +774,7 @@ impl Widget for TextField<'_> {
         } else {
             ui.ctx.theme.control_height
         };
-        let width = self.width.unwrap_or(ui.available_width().clamp(80.0, 420.0));
+        let width = self.width.unwrap_or(usual_width(ui, 80.0));
         let sense = ui.ctx.drag_sense();
         let error = self.lay_out_error(ui, width);
         let below = error.as_ref().map_or(0.0, |e| ERROR_GAP + e.size.y);
@@ -751,28 +805,8 @@ impl Widget for TextField<'_> {
         let form = self.form(ui, area, tools, clear && !self.text.is_empty());
         let inner = form.inner;
 
-        let composition = if r.focused && !self.password && !self.read_only {
-            ui.ctx.input.composition.clone()
-        } else {
-            String::new()
-        };
+        let composition = self.take_all(ui, &mut s, &r, &form, tapped);
         let composing = !composition.is_empty();
-        if r.focused {
-            self.take_input(ui, &mut s, form.wrap, composing);
-        }
-        let wanted = |q: &AccessRequest| matches!(q, AccessRequest::SetText(_));
-        if let Some(AccessRequest::SetText(new)) = asked(ui, id, wanted)
-            && !self.read_only
-        {
-            let new = self.taken(&new, 0..self.text.len());
-            self.replace_all(&mut s, &new, ui.ctx.time());
-        }
-        if !composing && tapped {
-            let press = Response { pressed: true, double_clicked: s.tapped, ..r };
-            self.point(ui, &mut s, &press, &form);
-        } else if r.held && !composing && !finger {
-            self.point(ui, &mut s, &r, &form);
-        }
 
         let content = self.lay_out(ui, &s, &form, &composition);
         s.show_caret(&content, inner.size(), many, r.focused);
@@ -795,13 +829,13 @@ impl Widget for TextField<'_> {
             marks.clone_from(&s.editor.marks);
         }
         r.changed |= *self.text != before;
+        if r.changed {
+            // Whatever shows the text before the field in the layout is a frame behind.
+            ui.ctx.request_repaint();
+        }
         ui.ctx.set(id, s);
         if let Some(error) = error {
-            let at = vec2(area.min.x + 14.0, area.max.y + ERROR_GAP);
-            let ink = readable(ui, ui.ctx.theme.danger);
-            ui.painter().text(at, &error, ink);
-            let place = Rect::from_min_size(at, error.size);
-            ui.describe(|| AccessNode::new(id.with("error"), Role::Label, place, &*self.error));
+            self.draw_error(ui, id, area, &error);
         }
         ui.describe(|| {
             let name = self.name.as_ref().unwrap_or(&self.hint).clone();
@@ -822,14 +856,20 @@ fn outer(c: Corners) -> Corners {
 
 /// Takes what was pasted, as text of one or `many` lines.
 pub(crate) fn take_pasted(ui: &mut Ui, many: bool) -> Option<String> {
-    let mut pasted = ui.ctx.input.paste.take()?.replace("\r\n", "\n");
+    Some(clean(&ui.ctx.input.paste.take()?, many))
+}
+
+/// Text from another program without what a field cannot show, in one or `many` lines.
+fn clean(text: &str, many: bool) -> String {
+    // Lines end in one of three ways, and the one of old Macs is a return alone.
+    let mut text = text.replace("\r\n", "\n").replace('\r', "\n");
     if !many {
         // Tabs and ends of lines part words, so they must not just go.
-        let parts = pasted.split(['\t', '\n']).filter(|p| !p.is_empty());
-        pasted = parts.collect::<Vec<_>>().join(" ");
+        let parts = text.split(['\t', '\n']).filter(|p| !p.is_empty());
+        text = parts.collect::<Vec<_>>().join(" ");
     }
-    pasted.retain(|c| !c.is_control() || matches!(c, '\t' | '\n'));
-    Some(pasted)
+    text.retain(|c| !c.is_control() || matches!(c, '\t' | '\n'));
+    text
 }
 
 /// Where a field notes the frame in which Enter was pressed.

@@ -12,7 +12,7 @@ use alovira_core::{
 use crate::press::press;
 use crate::scroll::fitted;
 use crate::util::{
-    Text, follow, glass, keep_inside, mix, one_line, scale_about, semibold, smoothstep,
+    Text, follow, glass, keep_inside, mix, offer_hand, one_line, scale_about, semibold, smoothstep,
 };
 
 /// A window inside of the window. It can be dragged by its title and folded, and when asked for
@@ -146,7 +146,9 @@ impl<'a> Window<'a> {
         if !open && k < 0.005 {
             return None;
         }
-        let mut s = self.load(ui, id, kept.as_deref().filter(|r| !r.is_empty()));
+        // It may come from a file, and be no place at all.
+        let is_place = |r: &&Rect| !r.is_empty() && r.min.is_finite() && r.max.is_finite();
+        let mut s = self.load(ui, id, kept.as_deref().filter(is_place));
         let goal = if s.folded { 1.0 } else { 0.0 };
         let fold = ui.ctx.animate(id.with("fold"), goal, Motion::new(0.40, 0.80));
         let (screen, ppp) = (ui.ctx.screen(), ui.ctx.pixels_per_point());
@@ -426,9 +428,7 @@ pub(crate) fn corner_button(ui: &mut Ui, id: Id, center: Vec2, icon: Icon, name:
     let place = Rect::from_center_size(center, Vec2::splat(24.0));
     let r = ui.interact(id, place, Sense::Click);
     ui.focusable(&r);
-    if r.hovered {
-        ui.ctx.set_cursor(Cursor::Hand);
-    }
+    offer_hand(ui, &r);
     let p = press(ui, &r, 1.0);
     let s = ui.surface;
     let mut painter = ui.painter();

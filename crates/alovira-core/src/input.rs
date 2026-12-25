@@ -170,16 +170,27 @@ impl Input {
     /// Whether `event` has to wait for the next frame, because this one already holds something
     /// that it would hide or change. Widgets only see the sum of a frame, and not its order.
     pub fn must_defer(&self, event: &Event) -> bool {
+        let clicked = self.pressed || self.released || self.secondary_clicked;
         match event {
+            // A press can take the focus from what was written into.
+            Event::PointerDown | Event::Touch(Touch::Down, _) | Event::SecondaryClick
+                if self.is_typed() =>
+            {
+                true
+            }
+            // And what is written after it belongs to what it chose or opened.
+            Event::Key(_) | Event::Text(_) | Event::Compose(..) | Event::Paste(_) if clicked => {
+                true
+            }
             Event::PointerDown
             | Event::PointerMoved(_)
             | Event::PointerLeft
-            | Event::Touch(Touch::Down | Touch::Moved, _) => {
-                self.pressed || self.released || self.secondary_clicked
-            }
-            Event::PointerUp | Event::Touch(Touch::Up | Touch::Canceled, _) => self.released,
-            // Widgets handle keys before text.
-            Event::Key(k) => self.acts(*k) && (!self.text.is_empty() || self.paste.is_some()),
+            | Event::Touch(Touch::Down | Touch::Moved, _) => clicked,
+            // Only a pointer that is down drags something, so what it moved in this frame has to
+            // arrive before it is let go.
+            Event::PointerUp => self.released || (self.down && self.pointer_delta != Vec2::ZERO),
+            Event::Touch(Touch::Up | Touch::Canceled, _) => self.released,
+            Event::Key(k) => self.comes_after_others(*k),
             Event::Text(_) | Event::Compose(..) => self.paste.is_some() || self.has_acting_key(),
             Event::Paste(_) => self.paste.is_some() || self.has_acting_key(),
             Event::Modifiers(m) => self.used_modifiers(*m),
@@ -191,6 +202,40 @@ impl Input {
     /// Whether a key does something itself, instead of only typing a letter.
     fn acts(&self, key: Key) -> bool {
         self.modifiers.command || !matches!(key, Key::Char(_) | Key::Space)
+    }
+
+    /// Whether something was typed in this frame.
+    fn is_typed(&self) -> bool {
+        !self.keys.is_empty() || !self.text.is_empty() || self.paste.is_some()
+    }
+
+    /// Whether a key would come too early together with what was typed before it. Each key may
+    /// move the focus, open something, or be at an end, and the next one starts from there. Only
+    /// the same key again can be counted.
+    fn comes_after_others(&self, key: Key) -> bool {
+        let written = !self.text.is_empty() || self.paste.is_some();
+        if key == Key::Space && !self.modifiers.command {
+            // Between words it is a letter. Otherwise it may press something each time.
+            let alone = self.text.trim().is_empty() && self.paste.is_none();
+            return self.has_acting_key() || (alone && self.keys.contains(&key));
+        }
+        if !self.acts(key) {
+            return self.has_acting_key();
+        }
+        // The Tab key counts how often it was pressed.
+        let elsewhere =
+            |old: &Key| Self::leads_elsewhere(*old) && (*old != Key::Tab || key != Key::Tab);
+        // Widgets handle keys before text.
+        if written || self.keys.iter().any(elsewhere) {
+            return true;
+        }
+        // A shortcut goes well with what moves inside of a widget.
+        !matches!(key, Key::Char(_)) && self.keys.iter().any(|old| *old != key)
+    }
+
+    /// Whether what comes after a key may belong to another widget than the key itself.
+    fn leads_elsewhere(key: Key) -> bool {
+        matches!(key, Key::Tab | Key::Enter | Key::Escape)
     }
 
     fn has_acting_key(&self) -> bool {
@@ -267,6 +312,8 @@ impl Input {
         self.last_press = (!self.double_clicked).then_some((time, p));
         self.down = true;
         self.pressed = true;
+        // The way to where it was pressed belongs to no drag.
+        self.pointer_delta = Vec2::ZERO;
         self.press_origin = p;
     }
 
@@ -357,6 +404,29 @@ mod tests {
         i.apply(&Event::PointerUp, 0.0);
         assert!(i.must_defer(&Event::PointerDown));
         assert!(i.must_defer(&Event::PointerMoved(Vec2::ZERO)));
+    }
+
+    #[test]
+    fn what_follows_a_key_waits_when_it_may_belong_elsewhere() {
+        let waits = |before: Event, then: Event| {
+            let mut i = Input::new();
+            i.apply(&before, 0.0);
+            i.must_defer(&then)
+        };
+        let key = Event::Key;
+        for k in [Key::Tab, Key::Enter, Key::Escape, Key::Space] {
+            assert!(waits(key(k), key(Key::Enter)), "{k:?}");
+            assert!(waits(key(k), key(Key::Down)), "{k:?}");
+        }
+        assert!(waits(key(Key::Space), key(Key::Space)));
+        assert!(waits(key(Key::PageUp), key(Key::PageDown)));
+        assert!(waits(Event::PointerDown, Event::Text("a".into())));
+        assert!(waits(Event::Text("a".into()), Event::PointerDown));
+        // A held key moves far in one frame, and words are written at once.
+        assert!(!waits(key(Key::Tab), key(Key::Tab)));
+        assert!(!waits(key(Key::Down), key(Key::Down)));
+        assert!(!waits(Event::Text("a".into()), Event::Text("b".into())));
+        assert!(!waits(Event::Text("a".into()), key(Key::Space)));
     }
 
     #[test]

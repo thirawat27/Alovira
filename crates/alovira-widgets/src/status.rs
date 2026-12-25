@@ -5,14 +5,13 @@ use std::f32::consts::TAU;
 use alovira_core::access::{AccessNode, Role};
 use alovira_core::input::Key;
 use alovira_core::{
-    Color, Corners, Cursor, Icon, Id, ImageId, Rect, Response, Sense, Theme, Ui, Vec2, Widget,
-    rect, vec2,
+    Color, Corners, Icon, Id, ImageId, Rect, Response, Sense, Theme, Ui, Vec2, Widget, rect, vec2,
 };
 
 use crate::button::Button;
 use crate::numbers::{Asked, arrows};
 use crate::press::press;
-use crate::util::{Text, fade, medium, one_line, readable, room, semibold};
+use crate::util::{Text, fade, medium, offer_hand, one_line, readable, room, semibold};
 use crate::window::corner_button;
 
 /// A short word or number on a small plate, such as a state or how many are new.
@@ -142,9 +141,7 @@ impl Widget for Chip<'_> {
         let size = size.min(vec2(room(ui), size.y));
         let mut r = ui.allocate_response(id, size, Sense::Click);
         ui.focusable(&r);
-        if r.hovered {
-            ui.ctx.set_cursor(Cursor::Hand);
-        }
+        offer_hand(ui, &r);
         let on = fade(ui.ctx, id.with("on"), self.selected == Some(true));
         let p = press(ui, &r, 0.5);
         let (s, accent) = (ui.surface, self.tint.unwrap_or(ui.ctx.theme.accent));
@@ -252,40 +249,64 @@ fn initials(name: &str) -> String {
     start.into_iter().chain(words.next_back()).flat_map(char::to_uppercase).collect()
 }
 
-impl Widget for Avatar<'_> {
-    fn show(self, ui: &mut Ui) -> Response {
-        const COLORS: [Color; 8] = [
-            Color::BLUE,
-            Color::INDIGO,
-            Color::PURPLE,
-            Color::PINK,
-            Color::ORANGE,
-            Color::BROWN,
-            Color::TEAL,
-            Color::GREEN,
-        ];
-        let id = ui.name(("avatar", &*self.name));
-        let d = self.diameter;
-        let r = ui.allocate_response(id, Vec2::splat(d), Sense::Hover);
+impl Avatar<'_> {
+    const COLORS: [Color; 8] = [
+        Color::BLUE,
+        Color::INDIGO,
+        Color::PURPLE,
+        Color::PINK,
+        Color::ORANGE,
+        Color::BROWN,
+        Color::TEAL,
+        Color::GREEN,
+    ];
+
+    /// Whose it is.
+    pub(crate) fn name(&self) -> &str {
+        &self.name
+    }
+
+    /// The color behind the letters, which is always the same for a name. It is dark enough for
+    /// white ones.
+    fn color(&self) -> Color {
         let sum: usize = self.name.bytes().map(usize::from).sum();
-        // Dark enough for white letters.
-        let tint = self.tint.unwrap_or(COLORS[sum % COLORS.len()].lerp(Color::BLACK, 0.28));
-        let place =
-            Rect::from_center_size(r.rect.center() + Vec2::splat(0.35 * d), vec2(d, d) * 0.3);
+        let usual = Self::COLORS[sum % Self::COLORS.len()];
+        self.tint.unwrap_or(usual.lerp(Color::BLACK, 0.28))
+    }
+
+    /// Draws it into a square of any size.
+    pub(crate) fn draw(&self, ui: &mut Ui, place: Rect) {
+        let d = place.width();
         if let Some(image) = self.image {
-            ui.painter().image(r.rect, self.corners, image);
+            ui.painter().image(place, self.corners, image);
         } else {
             let text = ui.layout_text(&initials(&self.name), &semibold(0.38 * d), None);
+            let color = self.color();
             let mut painter = ui.painter();
-            painter.fill(r.rect, self.corners, tint);
-            painter.text_centered(r.rect, &text, tint.contrasting(), 1.0);
+            painter.fill(place, self.corners, color);
+            painter.text_centered(place, &text, color.contrasting(), 1.0);
         }
-        if let Some(color) = self.status {
-            let paper = if ui.surface.darkness > 0.5 { Color::gray(0.12) } else { Color::WHITE };
+        if let Some(status) = self.status {
+            let center = place.center() + Vec2::splat(0.35 * d);
+            let dot = Rect::from_center_size(center, Vec2::splat(0.3 * d));
+            let paper = paper(ui);
             let mut painter = ui.painter();
-            painter.fill(place.expand(0.05 * d), Corners::Capsule, paper);
-            painter.fill(place, Corners::Capsule, color);
+            painter.fill(dot.expand(0.05 * d), Corners::Capsule, paper);
+            painter.fill(dot, Corners::Capsule, status);
         }
+    }
+}
+
+/// What seems to be behind everything, for a gap around something that lies on a picture.
+pub(crate) fn paper(ui: &Ui) -> Color {
+    if ui.surface.darkness > 0.5 { Color::gray(0.12) } else { Color::WHITE }
+}
+
+impl Widget for Avatar<'_> {
+    fn show(self, ui: &mut Ui) -> Response {
+        let id = ui.name(("avatar", &*self.name));
+        let r = ui.allocate_response(id, Vec2::splat(self.diameter), Sense::Hover);
+        self.draw(ui, r.rect);
         ui.describe(|| AccessNode::new(id, Role::Image, r.rect, self.name));
         r
     }
@@ -550,9 +571,7 @@ impl Widget for Rating<'_> {
             *self.value = now;
             r.changed = true;
         }
-        if r.hovered {
-            ui.ctx.set_cursor(Cursor::Hand);
-        }
+        offer_hand(ui, &r);
         // What a click would give.
         let preview = under.filter(|_| r.hovered && !ui.ctx.input.touch);
         self.draw(ui, id, r.rect, (now, preview));

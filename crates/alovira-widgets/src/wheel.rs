@@ -162,7 +162,8 @@ impl State {
             // It rolls on for a while.
             self.target = stops.limit((self.pos.value + 0.16 * self.speed).round() as i64);
             self.pos.velocity = self.speed;
-        } else if r.clicked {
+        } else if r.clicked && r.released {
+            // A click of a key has no place.
             let turn = ((p.y - r.rect.center().y) * TURN / PITCH).clamp(-1.0, 1.0).asin();
             self.target = stops.limit((self.pos.value + turn / TURN).round() as i64);
         }
@@ -185,8 +186,10 @@ impl State {
             }
         }
         let now = self.target.rem_euclid(stops.count);
-        let wanted = Asked::take(ui, r.id).apply(now as f64, 1.0).round() as i64;
-        self.target = stops.limit(self.target + (wanted - now));
+        // A screen reader may ask for any number, and more than one turn is never needed.
+        let (now, most) = (now as f64, stops.count as f64);
+        let way = (Asked::take(ui, r.id).apply(now, 1.0).round() - now).clamp(-most, most);
+        self.target = stops.limit(self.target + way as i64);
     }
 }
 

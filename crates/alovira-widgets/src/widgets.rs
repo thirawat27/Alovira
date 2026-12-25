@@ -13,7 +13,8 @@ use crate::util::semibold;
 use crate::{
     Badge, Button, Chip, ColorPicker, Gauge, MenuButton, MenuItem, Number, Progress, Scroll,
     Segmented, Setting, Slider, Spinner, Stepper, TabBar, Text, TextField, Toggle, button, card,
-    choice, dialog, drag, field, float, inspect, navigate, popup, show, status, toast, tooltip,
+    choice, dialog, drag, exchange, field, float, fold, inspect, navigate, popup, rows, show,
+    status, toast, tooltip,
 };
 
 /// Runs a program for one frame and draws the messages it wants to show.
@@ -62,6 +63,10 @@ pub trait Widgets {
     fn markdown<'t>(&mut self, text: impl Into<Text<'t>>);
     /// Text that opens a web address.
     fn hyperlink<'t>(&mut self, text: impl Into<Text<'t>>, url: &str) -> Response;
+    /// Text that is copied with a click, such as the number of an order.
+    fn copyable<'t>(&mut self, text: impl Into<Text<'t>>) -> Response;
+    /// Keys that are pressed together, each drawn like one, such as `ui.keys(&["Ctrl", "K"])`.
+    fn keys<S: AsRef<str>>(&mut self, keys: &[S]) -> Response;
 
     // ---- Buttons ----
 
@@ -182,6 +187,10 @@ pub trait Widgets {
     fn flow(&mut self, count: usize, content: impl FnMut(&mut Ui, usize)) -> Rect;
     /// A line between things.
     fn separator(&mut self);
+    /// A line between things with a few words in it, such as "or".
+    fn divider<'t>(&mut self, text: impl Into<Text<'t>>);
+    /// Names with their values, such as what is known about a file.
+    fn facts<N: AsRef<str>, V: AsRef<str>>(&mut self, facts: &[(N, V)]);
     /// Groups content on a surface.
     fn card<R>(&mut self, content: impl FnOnce(&mut Ui) -> R) -> Placed<R>;
     /// A card with a title.
@@ -322,6 +331,14 @@ impl Widgets for Ui<'_> {
             self.ctx.open_url(url);
         }
         r
+    }
+
+    fn copyable<'t>(&mut self, text: impl Into<Text<'t>>) -> Response {
+        exchange::copyable(self, &text.into())
+    }
+
+    fn keys<S: AsRef<str>>(&mut self, keys: &[S]) -> Response {
+        exchange::keys(self, keys)
     }
 
     fn markdown<'t>(&mut self, text: impl Into<Text<'t>>) {
@@ -507,6 +524,14 @@ impl Widgets for Ui<'_> {
         show::separator(self);
     }
 
+    fn divider<'t>(&mut self, text: impl Into<Text<'t>>) {
+        show::divider(self, &text.into());
+    }
+
+    fn facts<N: AsRef<str>, V: AsRef<str>>(&mut self, facts: &[(N, V)]) {
+        rows::facts(self, facts);
+    }
+
     fn card<R>(&mut self, content: impl FnOnce(&mut Ui) -> R) -> Placed<R> {
         card::card(self, content)
     }
@@ -540,7 +565,7 @@ impl Widgets for Ui<'_> {
         title: impl Into<Text<'t>>,
         content: impl FnOnce(&mut Ui) -> R,
     ) -> Option<R> {
-        show::collapsing(self, &title.into(), false, content)
+        fold::collapsing(self, &title.into(), false, content)
     }
 
     fn collapsing_open<'t, R>(
@@ -548,7 +573,7 @@ impl Widgets for Ui<'_> {
         title: impl Into<Text<'t>>,
         content: impl FnOnce(&mut Ui) -> R,
     ) -> Option<R> {
-        show::collapsing(self, &title.into(), true, content)
+        fold::collapsing(self, &title.into(), true, content)
     }
 
     fn scroll<R>(&mut self, content: impl FnOnce(&mut Ui) -> R) -> R {

@@ -2,13 +2,13 @@
 
 use alovira_core::access::{AccessNode, Role};
 use alovira_core::{
-    Color, Corners, Cursor, Glass, Icon, Id, Insets, Mask, Material, Motion, Order, Outline,
-    Painter, Rect, Response, Sense, Spring, Ui, Vec2, vec2,
+    Color, Corners, Glass, Icon, Id, Insets, Mask, Material, Motion, Order, Outline, Painter, Rect,
+    Response, Sense, Spring, Ui, Vec2, vec2,
 };
 
-use crate::choice::{Release, choose, let_go};
+use crate::choice::choose;
 use crate::thumb::{Flex, Goal, Thumb};
-use crate::util::{follow, glass, mix, on_glass, one_line, semibold};
+use crate::util::{follow, glass, mix, offer_hand, on_glass, one_line, semibold};
 
 /// A floating bar of tabs. The selection lifts into a drop of clear glass while it is held or
 /// on its way.
@@ -98,19 +98,15 @@ impl<'a, S: AsRef<str>> TabBar<'a, S> {
         let id = self.id;
         let mut r = ui.interact(id, bar, Sense::Drag);
         ui.focusable(&r);
-        if r.hovered {
-            ui.ctx.set_cursor(Cursor::Hand);
-        }
+        offer_hand(ui, &r);
         let before = (*self.selected).min(tabs.count - 1);
         let mut t = Thumb::load(ui.ctx, id, tabs.home(before));
         let dragged = t.drag(&r, bar.min.x, (tabs.home(0), tabs.home(tabs.count - 1)), 10.0);
-        let now = match let_go(ui, &r) {
-            Some(Release::Drag) => tabs.nearest(t.position()),
-            Some(Release::Tap) => tabs.nearest(r.pointer.map_or(t.position(), |p| p.x - bar.min.x)),
-            None => before,
-        };
-        let now = choose(ui, &mut r, (before, now), tabs.count, &mut t);
-        *self.selected = now;
+        let nearest = |x| tabs.nearest(x);
+        let now = choose(ui, &mut r, (before, tabs.count), &mut t, nearest, nearest);
+        if !self.tabs.is_empty() {
+            *self.selected = now;
+        }
         let follow = if dragged.is_some() && !r.pressed {
             Motion::new(0.12, 0.94)
         } else {

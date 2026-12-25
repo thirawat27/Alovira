@@ -23,11 +23,16 @@ pub struct Press {
     pub glow: Option<(Vec2, f32)>,
 }
 
+/// How much light is added to glass that is pressed by an `amount`.
+pub(crate) fn pressed_light(amount: f32) -> f32 {
+    0.02 * amount.max(0.0)
+}
+
 impl Press {
     /// Makes glass react. Its shape has to be [`Press::rect`] already.
     pub fn apply(&self, glass: &mut Glass) {
         let a = self.amount.max(0.0);
-        glass.brightness = 0.02 * a;
+        glass.brightness = pressed_light(a);
         glass.glow = self.glow;
         glass.highlight_angle = self.bend;
         glass.material.refraction *= 1.0 + 0.25 * a;

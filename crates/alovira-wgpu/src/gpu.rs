@@ -229,29 +229,41 @@ pub fn read_pixels(
     let size = texture.size();
     let row = size.width * 4;
     let stride = row.next_multiple_of(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT);
+    // The largest textures do not fit into one buffer, so they are read strip by strip.
+    let most = device.limits().max_buffer_size / u64::from(stride);
+    let strip = u32::try_from(most).unwrap_or(u32::MAX).clamp(1, size.height);
     let buffer = device.create_buffer(&wgpu::BufferDescriptor {
         label: Some("alovira pixels"),
-        size: u64::from(stride) * u64::from(size.height),
+        size: u64::from(stride) * u64::from(strip),
         usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
         mapped_at_creation: false,
     });
-    let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
-    encoder.copy_texture_to_buffer(
-        texture.as_image_copy(),
-        wgpu::TexelCopyBufferInfo {
-            buffer: &buffer,
-            layout: wgpu::TexelCopyBufferLayout {
-                offset: 0,
-                bytes_per_row: Some(stride),
-                rows_per_image: None,
+    let layout = wgpu::TexelCopyBufferLayout {
+        offset: 0,
+        bytes_per_row: Some(stride),
+        rows_per_image: None,
+    };
+    let mut pixels = Vec::with_capacity(row as usize * size.height as usize);
+    for y in (0..size.height).step_by(strip as usize) {
+        let height = strip.min(size.height - y);
+        let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
+        encoder.copy_texture_to_buffer(
+            wgpu::TexelCopyTextureInfo {
+                origin: wgpu::Origin3d { x: 0, y, z: 0 },
+                ..texture.as_image_copy()
             },
-        },
-        size,
-    );
-    queue.submit([encoder.finish()]);
-    buffer.map_async(wgpu::MapMode::Read, .., |_| {});
-    device.poll(wgpu::PollType::wait_indefinitely()).ok()?;
-    let data = buffer.get_mapped_range(..).ok()?;
-    let rows = data.chunks_exact(stride as usize);
-    Some(rows.flat_map(|r| &r[..row as usize]).copied().collect())
+            wgpu::TexelCopyBufferInfo { buffer: &buffer, layout },
+            wgpu::Extent3d { height, ..size },
+        );
+        queue.submit([encoder.finish()]);
+        buffer.map_async(wgpu::MapMode::Read, .., |_| {});
+        device.poll(wgpu::PollType::wait_indefinitely()).ok()?;
+        let data = buffer.get_mapped_range(..).ok()?;
+        for line in data.chunks_exact(stride as usize).take(height as usize) {
+            pixels.extend_from_slice(&line[..row as usize]);
+        }
+        drop(data);
+        buffer.unmap();
+    }
+    Some(pixels)
 }

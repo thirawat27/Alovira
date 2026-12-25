@@ -196,9 +196,10 @@ impl Scroll {
         s.content.y = total + inset + self.insets.bottom;
         ui.ctx.set(id, s);
         self.show_view(ui, |ui, view, offset| {
-            let first = ((offset.y - inset).max(0.0) / stride).floor() as usize;
+            let first = (f64::from(offset.y - inset).max(0.0) / f64::from(stride)) as usize;
             let first = first.min(count);
-            let last = (first + (view.height() / stride).ceil() as usize + 2).min(count);
+            let seen = (view.height() / stride).ceil() as usize;
+            let last = first.saturating_add(seen).saturating_add(2).min(count);
             let start = ui.cursor();
             // Far down in a long list, only the way from the edge of the area is a precise number.
             let hidden = f64::from(offset.y - inset) - first as f64 * f64::from(stride);
@@ -368,7 +369,9 @@ impl Scroll {
             content_size.y += self.insets.top + self.insets.bottom;
         }
         let d = (content_size - s.content).abs();
-        if d.x > 0.5 || d.y > 0.5 {
+        // The last digits of a very large size differ from frame to frame, which is no change.
+        let least = (s.content * (4.0 * f32::EPSILON)).max(Vec2::splat(0.5));
+        if d.x > least.x || d.y > least.y {
             s.content = content_size;
             ui.ctx.request_repaint();
         }

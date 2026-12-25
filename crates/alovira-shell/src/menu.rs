@@ -3,7 +3,7 @@
 use alovira_core::access::{AccessNode, Role};
 use alovira_core::input::Key;
 use alovira_core::{Cursor, Id, Rect, Response, Sense, TextStyle, Ui, Weight, vec2};
-use alovira_widgets::{MenuItem, Scroll, Widgets, popup};
+use alovira_widgets::{MenuItem, Widgets, popup};
 
 /// Menus of a program, for [`App::menu_bar`](crate::App::menu_bar). On macOS they are at the top of
 /// the screen, next to the one with the name of the program. On other systems they are a bar at the
@@ -155,18 +155,10 @@ fn show_menu(ui: &mut Ui, ids: &[Id], i: usize, label: &str, items: &[Entry]) {
     // The menu begins below the name, which stays in sight.
     let below = vec2(r.rect.min.x, r.rect.max.y + BAR_SPACE);
     let below = Rect::from_min_size(below, vec2(r.rect.width(), 1.0));
-    let room = ui.ctx.screen().max.y - below.max.y - 32.0;
     let width = if open { width_of(ui, items) } else { ui.ctx.get(id.with("width")) };
     ui.ctx.set(id.with("width"), width);
-    popup(ui, opened_by(id), below, width, |ui| {
-        let lines = items.iter().filter(|e| matches!(e, Entry::Item { .. })).count();
-        // A long menu in a low window scrolls.
-        if lines as f32 * ITEM_HEIGHT > room {
-            Scroll::vertical().height(room.max(ITEM_HEIGHT)).show(ui, |ui| show_items(ui, items));
-        } else {
-            show_items(ui, items);
-        }
-    });
+    // A menu that is too long for the window scrolls on its own.
+    popup(ui, opened_by(id), below, width, |ui| show_items(ui, items));
 }
 
 /// Width of a menu in which no label touches the keys behind it.
@@ -189,9 +181,6 @@ fn width_of(ui: &mut Ui, items: &[Entry]) -> f32 {
 fn keys_of(key: Option<char>) -> String {
     key.map(|k| format!("Ctrl+{}", k.to_ascii_uppercase())).unwrap_or_default()
 }
-
-/// Height of an item with the space to the next one.
-const ITEM_HEIGHT: f32 = 38.0;
 
 /// Lets the name of a menu open and close it.
 fn open_or_close(ui: &mut Ui, r: &Response, ids: &[Id], i: usize) {
@@ -241,6 +230,8 @@ pub use system::{Choice, install, listen};
 
 #[cfg(target_os = "macos")]
 mod system {
+    use std::sync::Arc;
+
     use muda::accelerator::{Accelerator, Code, Modifiers};
     use muda::{Menu, MenuEvent, MenuItem, PredefinedMenuItem, Submenu};
 
@@ -317,14 +308,14 @@ mod system {
         Ok(all)
     }
 
-    /// Calls `tell` with what the user chooses. Only the first handler of all menus counts, so this
-    /// comes after the one of the tray, which knows these items as well.
+    /// Calls `tell` with what the user chooses. Only the last handler of all menus counts, so this
+    /// comes before the one of the tray, which knows these items as well.
     pub fn listen(tell: impl Fn(Choice) + Send + Sync + 'static) {
-        MenuEvent::set_event_handler(Some(move |e: MenuEvent| {
+        MenuEvent::set_event_handler(Some(Arc::new(move |e: MenuEvent| {
             if let Some(choice) = choice(e.id.as_ref()) {
                 tell(choice);
             }
-        }));
+        })));
     }
 
     #[cfg(test)]

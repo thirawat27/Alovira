@@ -44,13 +44,15 @@ pub mod prelude {
     };
     pub use alovira_shell::{App, Error, Program};
     pub use alovira_widgets::{
-        Autocomplete, Avatar, Badge, Banner, Bubble, Button, CalendarNames, Chart, Chip, CodeField,
-        ColorPicker, Column, ComboBox, CommandPalette, DataGrid, Date, DatePicker, DateRangePicker,
-        Dock, DockArea, DragValue, Gauge, GridCell, GridEvent, Island, Markdown, MenuButton,
-        MenuItem, MultiSelect, Nesting, NumberField, PaletteItem, Pane, Panel, Progress,
-        RangeSlider, Rating, ResponseExt, RichText, Scroll, Segmented, Setting, Slider, Sort,
-        Spinner, Split, Stage, Stepper, StyledText, Swipe, TabBar, TagField, TextField, Time,
-        TimePicker, TitleBar, Toggle, Tree, Wheel, Widgets, Window,
+        Accordion, Autocomplete, Avatar, AvatarGroup, Badge, Banner, Breakdown, Bubble, Button,
+        CalendarNames, Carousel, Chart, ChatBubble, Chip, ChoiceCards, CodeField, ColorPicker,
+        Column, ComboBox, CommandPalette, DataGrid, Date, DatePicker, DateRangePicker, Dock,
+        DockArea, DragValue, Drawer, EmptyState, FileDrop, Gauge, GridCell, GridEvent, Heatmap,
+        Island, ListRow, Markdown, MenuButton, MenuItem, MultiSelect, Nesting, NumberField,
+        PageHeader, PaletteItem, Pane, Panel, PriceCard, Progress, RangeSlider, Rating,
+        ResponseExt, RichText, Scroll, Segmented, Setting, Slider, Sort, Spinner, Split, Stage,
+        Stat, Stepper, StyledText, Swipe, TabBar, Tabs, TagField, TextField, Time, TimePicker,
+        Timeline, TitleBar, Toggle, ToggleGroup, Tree, Wheel, Widgets, Window,
     };
 }
 

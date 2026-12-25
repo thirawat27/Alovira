@@ -4,8 +4,8 @@
 //! everything below. Things that do not overlap share a pass, which keeps passes few.
 //! Nothing in here needs a GPU.
 
-use std::collections::HashSet;
 use std::ops::Range;
+use std::sync::Arc;
 
 /// A rectangle in whole pixels.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -71,7 +71,7 @@ impl Area {
 }
 
 /// What the planner knows about something to draw.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Item {
     /// Pixels it can change.
     pub bounds: Area,
@@ -82,7 +82,7 @@ pub struct Item {
 }
 
 /// How glass uses what lies below.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Reads {
     /// The glass without its shadow.
     pub body: Area,
@@ -124,6 +124,25 @@ pub const fn mix(hash: u64, value: u64) -> u64 {
     x ^ (x >> 29)
 }
 
+/// Folds a hash into another one, in an order that matters. Processors do this for several tiles
+/// at once, which they cannot do with [`mix`]. It takes values that are mixed well already.
+const fn follow(hash: u64, value: u64) -> u64 {
+    hash.wrapping_add(hash << 3).wrapping_add(value)
+}
+
+/// Hash of a row of tiles.
+fn digest(tiles: &[u64]) -> u64 {
+    const LANES: usize = 4;
+    let (blocks, rest) = tiles.as_chunks::<LANES>();
+    let mut lanes = [tiles.len() as u64; LANES];
+    for block in blocks {
+        for (lane, t) in lanes.iter_mut().zip(block) {
+            *lane = follow(*lane, *t);
+        }
+    }
+    lanes.iter().chain(rest).fold(0, |all, v| mix(all, *v))
+}
+
 /// Hash of raw data.
 pub fn hash_bytes(seed: u64, bytes: &[u8]) -> u64 {
     let mut h = mix(seed, bytes.len() as u64);
@@ -138,10 +157,10 @@ pub fn hash_bytes(seed: u64, bytes: &[u8]) -> u64 {
 }
 
 /// What to draw in a frame.
-#[derive(Debug, Default)]
+#[derive(Debug, Default, PartialEq)]
 pub struct Plan {
     /// Items of each pass, in drawing order.
-    pub passes: Vec<Vec<u32>>,
+    pub passes: Arc<Vec<Vec<u32>>>,
     /// Parts of the window to draw again. They do not overlap.
     pub redraw: Vec<Area>,
     /// For each pass what to copy for its glass.
@@ -154,9 +173,14 @@ pub struct Plan {
 #[derive(Default)]
 pub struct Planner {
     size: (i32, i32),
+    /// The items of the last frame, and the passes they came into.
+    items: Vec<Item>,
+    passes: Arc<Vec<Vec<u32>>>,
     tiles: Vec<u64>,
     old_tiles: Vec<u64>,
-    looks: HashSet<u64>,
+    /// What each glass and all below it looked like, in order.
+    looks: Vec<u64>,
+    old_looks: Vec<u64>,
     /// How many passes have drawn into each cell.
     drawn: Vec<u8>,
     /// The last pass with a shadow over each cell.
@@ -167,18 +191,30 @@ impl Planner {
     /// Forgets the last frame, so the next one is drawn in full.
     pub fn invalidate(&mut self) {
         self.old_tiles.clear();
-        self.looks.clear();
     }
 
     /// Plans a frame. `size` is a multiple of [`TILE`].
     pub fn plan(&mut self, size: (i32, i32), items: &[Item]) -> Plan {
         if self.size != size {
             self.size = size;
+            self.items.clear();
             self.invalidate();
         }
-        let mut plan = Plan { rereads: vec![false; items.len()], ..Plan::default() };
-        self.assign_passes(items, &mut plan);
+        // The passes only depend on the places, and most frames change nothing but a few colors.
+        let stays = |(old, new): (&Item, &Item)| old.bounds == new.bounds && old.glass == new.glass;
+        let placed = self.items.len() == items.len() && self.items.iter().zip(items).all(stays);
+        let rereads = vec![false; items.len()];
+        if placed && !self.old_tiles.is_empty() && self.items == items {
+            let captures = vec![Capture::default(); self.passes.len()];
+            return Plan { passes: self.passes.clone(), captures, rereads, redraw: Vec::new() };
+        }
+        if !placed {
+            self.passes = Arc::new(self.assign_passes(items));
+        }
+        let mut plan = Plan { passes: self.passes.clone(), rereads, ..Plan::default() };
         self.find_changes(items, &mut plan);
+        self.items.clear();
+        self.items.extend_from_slice(items);
         plan
     }
 
@@ -190,11 +226,12 @@ impl Planner {
         rows(a, CELL, self.size.0)
     }
 
-    fn tiles_in(&self, a: Area) -> impl Iterator<Item = usize> + use<> {
-        rows(a, TILE, self.size.0).flatten()
+    fn tiles_in(&self, a: Area) -> impl Iterator<Item = Range<usize>> + use<> {
+        rows(a, TILE, self.size.0)
     }
 
-    fn assign_passes(&mut self, items: &[Item], plan: &mut Plan) {
+    fn assign_passes(&mut self, items: &[Item]) -> Vec<Vec<u32>> {
+        let mut passes: Vec<Vec<u32>> = Vec::new();
         let count = ((self.size.0 / CELL) * (self.size.1 / CELL)) as usize;
         for cells in [&mut self.drawn, &mut self.shadows] {
             cells.clear();
@@ -238,11 +275,12 @@ impl Planner {
                     pass
                 }
             } as usize;
-            if plan.passes.len() <= pass {
-                plan.passes.resize_with(pass + 1, Vec::new);
+            if passes.len() <= pass {
+                passes.resize_with(pass + 1, Vec::new);
             }
-            plan.passes[pass].push(index as u32);
+            passes[pass].push(index as u32);
         }
+        passes
     }
 
     fn find_changes(&mut self, items: &[Item], plan: &mut Plan) {
@@ -251,7 +289,7 @@ impl Planner {
         self.tiles.clear();
         self.tiles.resize(count, 0);
         let full = self.old_tiles.len() != count;
-        let mut looks = HashSet::with_capacity(self.looks.len());
+        self.looks.clear();
         let mut dirty = vec![false; count];
         // Glass that changed, by its area. Glass above it has to look again.
         let mut changed: Vec<Area> = Vec::new();
@@ -263,26 +301,26 @@ impl Planner {
                 let Some(g) = item.glass else { continue };
                 let read = g.read.intersect(screen);
                 let mut below = mix(item.hash, pass as u64);
-                for t in self.tiles_in(read) {
-                    below = mix(below, self.tiles[t]);
+                for row in self.tiles_in(read) {
+                    below = mix(below, digest(&self.tiles[row]));
                 }
-                looks.insert(below);
+                self.looks.push(below);
                 let again = full
-                    || !self.looks.contains(&below)
+                    || self.old_looks.binary_search(&below).is_err()
                     || changed[..before].iter().any(|a| a.overlaps(read));
                 if again {
                     plan.rereads[i as usize] = true;
                     let bounds = item.bounds.intersect(screen);
                     changed.push(bounds);
-                    for t in self.tiles_in(read).chain(self.tiles_in(bounds)) {
-                        dirty[t] = true;
+                    for row in self.tiles_in(read).chain(self.tiles_in(bounds)) {
+                        dirty[row].fill(true);
                     }
                 }
             }
             for &i in list {
                 let item = &items[i as usize];
-                for t in self.tiles_in(item.bounds.intersect(screen)) {
-                    self.tiles[t] = mix(self.tiles[t], item.hash);
+                for row in self.tiles_in(item.bounds.intersect(screen)) {
+                    self.tiles[row].iter_mut().for_each(|t| *t = follow(*t, item.hash));
                 }
             }
         }
@@ -296,7 +334,7 @@ impl Planner {
             plan.redraw = areas(&mut dirty, self.size.0 / TILE);
         }
 
-        for list in &plan.passes {
+        for list in plan.passes.iter() {
             let mut capture = Capture::default();
             for &i in list.iter().filter(|i| plan.rereads[**i as usize]) {
                 if let Some(g) = items[i as usize].glass {
@@ -304,7 +342,8 @@ impl Planner {
                     capture.sharp |= g.sharp;
                     // What is copied has to be drawn again in this frame, or it would show
                     // things that lie above the glass.
-                    let read = g.read.align(TILE).intersect(screen);
+                    // The window ends at whole tiles, and glass may be larger than numbers can say.
+                    let read = g.read.intersect(screen).align(TILE);
                     if !read.is_empty() {
                         join(&mut capture.areas, read, &plan.redraw);
                     }
@@ -313,7 +352,8 @@ impl Planner {
             plan.captures.push(capture);
         }
         std::mem::swap(&mut self.tiles, &mut self.old_tiles);
-        self.looks = looks;
+        self.looks.sort_unstable();
+        std::mem::swap(&mut self.looks, &mut self.old_looks);
     }
 }
 
@@ -352,6 +392,14 @@ fn neighbours(found: &[Area], stride: i32, rows: i32) -> Vec<Area> {
     parts.into_iter().filter(|a| !a.is_empty()).collect()
 }
 
+/// How much more one area has to cover than two. Those that overlap must always be merged.
+fn waste(a: Area, b: Area) -> i64 {
+    if a.overlaps(b) {
+        return i64::MIN;
+    }
+    a.union(b).pixels() as i64 - a.pixels() as i64 - b.pixels() as i64
+}
+
 /// Covers the marked tiles with a few areas that do not overlap.
 fn areas(dirty: &mut [bool], stride: i32) -> Vec<Area> {
     let mut found: Vec<Area> = Vec::new();
@@ -380,27 +428,30 @@ fn areas(dirty: &mut [bool], stride: i32) -> Vec<Area> {
     if found.len() > MANY_AREAS {
         found = neighbours(&found, stride, rows);
     }
-    loop {
-        // Merges what overlaps, and what is cheapest to merge when there are too many.
-        let waste =
-            |a: Area, b: Area| a.union(b).pixels() as i64 - a.pixels() as i64 - b.pixels() as i64;
-        let mut best: Option<(i64, usize, usize)> = None;
-        for i in 0..found.len() {
-            for j in 0..i {
-                let cost =
-                    if found[i].overlaps(found[j]) { i64::MIN } else { waste(found[i], found[j]) };
-                if best.is_none_or(|b| cost < b.0) {
-                    best = Some((cost, i, j));
-                }
+    // What costs nothing to merge goes first, which mostly leaves only a few.
+    let mut i = 0;
+    while i < found.len() {
+        match (0..i).find(|j| waste(found[i], found[*j]) <= 0) {
+            Some(j) => {
+                // The larger one may touch others that were already compared.
+                found[j] = found[j].union(found[i]);
+                found.swap_remove(i);
+                i = j;
             }
+            None => i += 1,
         }
-        match best {
-            Some((cost, i, j)) if cost <= 0 || found.len() > MAX_AREAS => {
-                let a = found.swap_remove(i);
-                found[j] = found[j].union(a);
-            }
-            _ => break,
+    }
+    while found.len() > MAX_AREAS {
+        let pairs = (0..found.len()).flat_map(|i| (0..i).map(move |j| (i, j)));
+        let cheapest = pairs.min_by_key(|(i, j)| waste(found[*i], found[*j]));
+        let Some((i, j)) = cheapest else { break };
+        let mut both = found[j].union(found[i]);
+        found.swap_remove(i);
+        found.swap_remove(j);
+        while let Some(i) = found.iter().position(|a| waste(*a, both) <= 0) {
+            both = both.union(found.swap_remove(i));
         }
+        found.push(both);
     }
     let to_px = |a: Area| Area::new(a.x0 * TILE, a.y0 * TILE, a.x1 * TILE, a.y1 * TILE);
     found.into_iter().map(to_px).collect()
@@ -426,7 +477,7 @@ mod tests {
     }
 
     fn passes(items: &[Item]) -> Vec<Vec<u32>> {
-        Planner::default().plan(SIZE, items).passes
+        Planner::default().plan(SIZE, items).passes.to_vec()
     }
 
     #[test]
@@ -537,7 +588,7 @@ mod tests {
                 })
                 .collect();
             // The same planner every time, which must not remember the cells of the last frame.
-            assert_eq!(planner.plan(SIZE, &items).passes, passes_by_cell(&items), "round {round}");
+            assert_eq!(*planner.plan(SIZE, &items).passes, passes_by_cell(&items), "round {round}");
         }
     }
 
@@ -548,6 +599,68 @@ mod tests {
         assert_eq!(p.plan(SIZE, &items).redraw, [Area::new(0, 0, 640, 640)]);
         let again = p.plan(SIZE, &items);
         assert!(again.redraw.is_empty() && again.captures.iter().all(|c| c.areas.is_empty()));
+    }
+
+    /// A planner that remembers its last frame plans the same as one that forgets its items, and
+    /// only knows what the tiles looked like.
+    #[test]
+    fn remembering_the_items_changes_no_plan() {
+        let mut state = 9;
+        let mut random = |most: usize| {
+            state = mix(state, 5);
+            (state % most as u64) as usize
+        };
+        let mut items: Vec<Item> = (0..36)
+            .map(|i| {
+                let (x, y) = (i % 6 * 100, i / 6 * 95);
+                let hash = mix(1, i as u64);
+                if i % 4 == 0 { glass(x, y, 70, 50, hash) } else { shape(x, y, 130, 80, hash) }
+            })
+            .collect();
+        let (mut quick, mut thorough) = (Planner::default(), Planner::default());
+        let (mut still, mut moved) = (0, 0);
+        for round in 0..600 {
+            let (a, b) = (random(items.len()), random(items.len()));
+            match random(7) {
+                0 => items[a].hash = mix(2, random(6) as u64),
+                1 => {
+                    let by = random(50) as i32 - 25;
+                    let area = &mut items[a].bounds;
+                    (area.y0, area.y1) = (area.y0 + by, area.y1 + by);
+                }
+                2 => items.swap(a, b),
+                3 if items.len() > 12 => _ = items.remove(a),
+                4 => items.insert(a, items[b]),
+                5 if round % 4 == 0 => {
+                    quick.invalidate();
+                    thorough.invalidate();
+                }
+                _ => {}
+            }
+            thorough.items.clear();
+            let plan = quick.plan(SIZE, &items);
+            assert_eq!(plan, thorough.plan(SIZE, &items), "round {round}");
+            if plan.redraw.is_empty() { still += 1 } else { moved += 1 }
+        }
+        assert!(still > 60 && moved > 200, "{still} {moved}");
+    }
+
+    #[test]
+    fn endless_glass_copies_the_whole_window() {
+        let mut item = glass(0, 0, 640, 640, 1);
+        item.bounds = Area::new(i32::MIN, i32::MIN, i32::MAX, i32::MAX);
+        item.glass = item.glass.map(|g| Reads { read: item.bounds, ..g });
+        let plan = Planner::default().plan(SIZE, &[shape(0, 0, 640, 640, 2), item]);
+        assert_eq!(plan.captures[1].areas, [Area::new(0, 0, 640, 640)]);
+    }
+
+    #[test]
+    fn the_order_of_what_lies_on_a_tile_matters() {
+        let items = [shape(0, 0, 20, 20, mix(1, 1)), shape(0, 0, 20, 20, mix(1, 2))];
+        let mut p = Planner::default();
+        p.plan(SIZE, &items);
+        let swapped = [items[1], items[0]];
+        assert_eq!(p.plan(SIZE, &swapped).redraw, [Area::new(0, 0, 32, 32)]);
     }
 
     #[test]

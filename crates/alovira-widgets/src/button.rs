@@ -4,14 +4,14 @@ use std::hash::Hash;
 
 use alovira_core::access::{AccessNode, Role};
 use alovira_core::{
-    Color, Corners, Cursor, Glass, Icon, Id, Material, Motion, Outline, Rect, Response, Sense,
-    Spring, Surface, Ui, Vec2, Widget, rect, vec2,
+    Color, Corners, Glass, Icon, Id, Material, Motion, Outline, Rect, Response, Sense, Spring,
+    Surface, Ui, Vec2, Widget, rect, vec2,
 };
 
-use crate::press::{brighter, press};
+use crate::press::{brighter, press, pressed_light};
 use crate::tooltip::tooltip;
 use crate::util::{
-    Text, fade, follow, glass, medium, one_line, room, semibold, smoothstep, wrap_width,
+    Text, fade, follow, glass, medium, offer_hand, one_line, room, semibold, smoothstep, wrap_width,
 };
 
 /// Glass colored like a traffic light behind it.
@@ -181,9 +181,7 @@ impl Widget for Button<'_> {
 
         let r = ui.allocate_response(id, vec2(width, height), Sense::Click);
         ui.focusable(&r);
-        if r.hovered {
-            ui.ctx.set_cursor(Cursor::Hand);
-        }
+        offer_hand(ui, &r);
         let p = press(ui, &r, if ui.is_enabled() { 1.0 } else { 0.0 });
 
         let corners = self.corners.unwrap_or(ui.ctx.theme.corners(Corners::Capsule, p.rect.size()));
@@ -255,9 +253,7 @@ pub(crate) fn button_group(ui: &mut Ui, items: &[(Icon, &str)]) -> Option<usize>
         let place = rect(bar.min.x + cell * i as f32, bar.min.y, cell, height);
         let r = ui.interact(id.with(i), place, Sense::Click);
         ui.focusable(&r);
-        if r.hovered {
-            ui.ctx.set_cursor(Cursor::Hand);
-        }
+        offer_hand(ui, &r);
         if r.clicked {
             clicked = Some(i);
         }
@@ -324,9 +320,7 @@ impl Drop {
         } else {
             Response::idle(id, place(t, c))
         };
-        if r.hovered {
-            ui.ctx.set_cursor(Cursor::Hand);
-        }
+        offer_hand(ui, &r);
         (Self { t, c, hovered: r.hovered, press: press(ui, &r, target) }, r.clicked)
     }
 }
@@ -372,9 +366,7 @@ pub(crate) fn split_button(ui: &mut Ui, icon: Icon, items: &[(Icon, Color)]) -> 
     let main = ui.interact(id, place, Sense::Click);
     ui.focusable(&main);
     ui.describe(|| AccessNode::new(id, Role::Button, place, icon.label()).expanded(was_open));
-    if main.hovered {
-        ui.ctx.set_cursor(Cursor::Hand);
-    }
+    offer_hand(ui, &main);
     open ^= main.clicked;
     if was_open {
         let over = main.hovered || drops.iter().any(|d| d.hovered);
@@ -393,7 +385,7 @@ pub(crate) fn split_button(ui: &mut Ui, icon: Icon, items: &[(Icon, Color)]) -> 
     }
     let mut g = Glass::group(shapes, ui.ctx.theme.regular);
     g.fuse = fuse(lead, tail);
-    g.brightness = 0.02 * p.amount.max(0.0);
+    g.brightness = pressed_light(p.amount);
     g.glow = glow;
     let ink = ui.glass(id, g, true).text();
 
@@ -421,9 +413,7 @@ pub(crate) fn link(ui: &mut Ui, label: &str) -> Response {
     let layout = ui.layout_text(label, &medium(ui.ctx.theme.body_size), wrap);
     let r = ui.allocate_response(id, layout.size, Sense::Click);
     ui.focusable(&r);
-    if r.hovered {
-        ui.ctx.set_cursor(Cursor::Hand);
-    }
+    offer_hand(ui, &r);
     let accent = ui.ctx.theme.accent;
     let u = fade(ui.ctx, id.with("hover"), r.hovered);
     let mut painter = ui.painter();

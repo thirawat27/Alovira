@@ -2,15 +2,15 @@
 
 use alovira_core::access::{AccessNode, Role};
 use alovira_core::{
-    Align, Color, Corners, Cursor, Id, Insets, Motion, Outline, Paint, Rect, Response, Sense, Ui,
-    Vec2, Widget, rect, vec2,
+    Align, Color, Corners, Id, Insets, Motion, Outline, Paint, Rect, Response, Sense, Ui, Vec2,
+    Widget, rect, vec2,
 };
 
 use crate::field::TextField;
 use crate::numbers::Asked;
 use crate::popup::popup;
-use crate::press::press;
-use crate::util::{Text, glass, line_steps};
+use crate::press::{press, pressed_light};
+use crate::util::{Text, glass, line_steps, offer_hand};
 
 /// Height of the pad, and of the bars below it.
 const PAD: f32 = 140.0;
@@ -83,7 +83,8 @@ impl<'a> ColorPicker<'a> {
 
     /// Width of the pad in points.
     pub fn width(mut self, width: f32) -> Self {
-        self.width = width.clamp(120.0, 600.0);
+        // What is no number stays none in `clamp`.
+        self.width = if width.is_nan() { 120.0 } else { width.clamp(120.0, 600.0) };
         self
     }
 }
@@ -99,9 +100,7 @@ impl Widget for ColorPicker<'_> {
         }
         let mut r = ui.allocate_response(id, vec2(46.0, 30.0), Sense::Click);
         ui.focusable(&r);
-        if r.hovered {
-            ui.ctx.set_cursor(Cursor::Hand);
-        }
+        offer_hand(ui, &r);
         let popup_id = id.with("popup");
         if r.clicked {
             let open = ui.ctx.is_open(popup_id);
@@ -113,7 +112,7 @@ impl Widget for ColorPicker<'_> {
         (m.tint, m.tint_follow) = (before.alpha(0.95 * seen), 0.4);
         let corners = ui.ctx.theme.corners(Corners::Capsule, p.rect.size());
         let mut g = glass(p.rect, corners, m);
-        (g.brightness, g.glow) = (0.02 * p.amount.max(0.0), p.glow);
+        (g.brightness, g.glow) = (pressed_light(p.amount), p.glow);
         ui.glass(id, g, true);
         ui.focus_ring(id, p.rect, corners);
 
@@ -222,6 +221,9 @@ impl ColorPicker<'_> {
         let part = |v: f32| if v.is_nan() { 0.0 } else { v.clamp(0.0, 1.0) };
         let [r, g, b, a] = self.color.to_array().map(part);
         let color = Color::rgba(r, g, b, a);
+        if self.color.to_array().iter().any(|v| v.is_nan()) {
+            *self.color = color;
+        }
         let mut hsv = Kept::of(color, ui.ctx.try_get(kept_id));
         let start = (hsv, color.a);
         ui.align = Align::Center;
@@ -231,7 +233,9 @@ impl ColorPicker<'_> {
         let words = ui.ctx.theme.words;
         let hue = Bar::take(ui, id.with("bar"), self.width, hsv[0], words.hue, (360.0, 5.0));
         // A whole turn would be the same as none, and the knob would jump.
-        hsv[0] = hue.at.min(0.999);
+        if hue.at != hsv[0] {
+            hsv[0] = hue.at.min(0.999);
+        }
         draw_hues(ui, hue.track());
         hue.draw_knob(ui);
         let mut alpha = color.a;
@@ -321,9 +325,7 @@ impl ColorPicker<'_> {
             let place = Rect::from_min_size(area.min + at, Vec2::splat(size));
             let r = ui.interact(id.with(("choice", i)), place, Sense::Click);
             ui.focusable(&r);
-            if r.hovered {
-                ui.ctx.set_cursor(Cursor::Hand);
-            }
+            offer_hand(ui, &r);
             if r.clicked {
                 chosen = Some(*color);
             }

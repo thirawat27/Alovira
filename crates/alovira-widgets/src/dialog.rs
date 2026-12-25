@@ -11,10 +11,10 @@ use alovira_core::{
 use crate::button::Button;
 use crate::press::rubber;
 use crate::scroll::fitted;
-use crate::util::{follow, glass, mix, on_glass, scale_about, semibold, smoothstep};
+use crate::util::{centered_text, follow, glass, mix, on_glass, scale_about, semibold, smoothstep};
 
 /// Distance from the edge of the window.
-const MARGIN: f32 = 14.0;
+pub(crate) const MARGIN: f32 = 14.0;
 
 /// Shows a panel in the middle of the window that has to be dealt with first. Returns what
 /// the content returned while it is visible.
@@ -123,19 +123,6 @@ pub(crate) fn alert(
     let clicked = clicked.flatten()?;
     *open = false;
     Some(clicked)
-}
-
-/// Text whose lines are all in the middle.
-fn centered_text(ui: &mut Ui, text: &str, style: &TextStyle, color: Color) {
-    let layout = ui.layout_text(text, style, Some(ui.available_width().max(10.0)));
-    let r = ui.allocate(vec2(ui.available_width(), layout.size.y));
-    for line in &layout.lines {
-        let part = ui.layout_text(text[line.start..line.end].trim_end(), style, None);
-        let at = vec2(r.center().x - part.size.x * 0.5, r.min.y + line.rect.min.y);
-        ui.painter().text(at, &part, color);
-    }
-    let id = ui.name(text);
-    ui.describe(|| alovira_core::AccessNode::new(id, alovira_core::access::Role::Label, r, text));
 }
 
 /// Lets the user pull a sheet down by its upper edge, which closes it after a part of its height.

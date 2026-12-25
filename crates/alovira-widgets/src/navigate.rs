@@ -9,7 +9,7 @@ use alovira_core::{
 use crate::field::TextField;
 use crate::popup::{MenuButton, MenuItem};
 use crate::status::Chip;
-use crate::util::{Text, fade, medium, one_line, semibold};
+use crate::util::{Text, fade, medium, offer_hand, one_line, semibold};
 use crate::widgets::ResponseExt;
 
 /// The largest width that makes all of these fit into `room`, when wider ones are cut off there.
@@ -107,9 +107,7 @@ pub(crate) fn breadcrumbs<S: AsRef<str>>(ui: &mut Ui, names: &[S]) -> Option<usi
         } else {
             let r = ui.interact(own, place.expand2(vec2(4.0, 5.0)), Sense::Click);
             ui.focusable(&r);
-            if r.hovered {
-                ui.ctx.set_cursor(Cursor::Hand);
-            }
+            offer_hand(ui, &r);
             if r.clicked {
                 clicked = Some(i);
             }

@@ -9,7 +9,7 @@ use winit::dpi::PhysicalSize;
 use winit::window::Window;
 
 use super::Error;
-use crate::Options;
+use crate::{Options, drawable};
 
 /// Why a frame could not be shown.
 pub enum Missed {
@@ -43,8 +43,9 @@ impl Picture {
         size: PhysicalSize<u32>,
         (vsync, quality, see_through): (bool, Quality, bool),
     ) -> Result<Self, Error> {
+        let (width, height) = drawable(&gpu.device, size.into());
         let mut config = surface
-            .get_default_config(&gpu.adapter, size.width.max(1), size.height.max(1))
+            .get_default_config(&gpu.adapter, width, height)
             .ok_or_else(|| Error("the graphics card cannot draw into this window".into()))?;
         // Colors are mixed as they are, so the surface must not convert them.
         let formats = surface.get_capabilities(&gpu.adapter).formats;
@@ -104,8 +105,9 @@ impl Picture {
 
     /// Makes the surface as large as the window.
     pub fn fit(&mut self, size: PhysicalSize<u32>) {
-        if self.stale || (self.config.width, self.config.height) != (size.width, size.height) {
-            (self.config.width, self.config.height) = (size.width, size.height);
+        let size = drawable(&self.gpu.device, size.into());
+        if self.stale || (self.config.width, self.config.height) != size {
+            (self.config.width, self.config.height) = size;
             self.surface.configure(&self.gpu.device, &self.config);
             (self.stale, self.expose) = (false, true);
         }
