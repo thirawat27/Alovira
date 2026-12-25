@@ -178,9 +178,9 @@ pub(crate) fn pagination(ui: &mut Ui, page: &mut usize, count: usize) -> bool {
         let fill = if on { ui.ctx.theme.accent } else { fill };
         ui.painter().fill(disc, Corners::Capsule, fill);
         ui.focus_ring(r.id, disc.shrink(2.0), Corners::Capsule);
-        ui.describe(|| AccessNode {
-            disabled: target.is_none(),
-            ..AccessNode::new(r.id, Role::Button, place, name).selected(on)
+        ui.describe(|| {
+            let node = AccessNode::new(r.id, Role::Button, place, name).selected(on);
+            node.disabled(target.is_none())
         });
         disc.center()
     };

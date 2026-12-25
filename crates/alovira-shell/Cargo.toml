@@ -37,6 +37,7 @@ muda.workspace = true
 dialogs = ["dep:rfd", "alovira-core/dialogs"]
 tray = ["dep:tray-icon", "alovira-core/tray"]
 notifications = ["dep:notify-rust", "alovira-core/notifications"]
+unstable = []
 
 [package.metadata.docs.rs]
 all-features = true

@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.9.0
+
+Programs look and work as before. This version changes how some code is written, so that later ones can add
+things without breaking it. [Upgrading](docs/upgrading.md) shows the code before and after.
+
+Added:
+
+- `Error::kind` tells the program what went wrong: the window system, the window or the graphics card.
+- `AccessNode::disabled` describes a widget that cannot be used now.
+- The README says what stays the same between versions.
+
+Changed:
+
+- What belongs to wgpu and winit needs the feature `unstable`: `Embedded`, `Painted`, `cursor_icon`,
+  `Program::window_created`, `alovira::wgpu` and `alovira::winit`.
+- Structs and enums that may grow are `#[non_exhaustive]`, such as `Words`, `Theme`, `Material`, `Response`,
+  `Key` and `GridEvent`. Change the fields of a preset instead of writing `..Words::ENGLISH`, and end a
+  `match` with `_`.
+- `alovira` names only what programs need. `DrawList`, `Op`, glyphs and other insides are in
+  `alovira::internals` with the feature `unstable`.
+- `Headless::new` returns `Error` instead of `GpuError`, and `Headless::renderer` is a method that needs the
+  feature `unstable`.
+- The crates of Alovira ask for each other in the very same version.
+
 ## 0.8.0
 
 Added:

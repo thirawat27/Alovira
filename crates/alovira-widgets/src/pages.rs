@@ -13,7 +13,7 @@ use crate::numbers::steps;
 use crate::press::rubber;
 use crate::scroll::Scroll;
 use crate::status::paper;
-use crate::util::{Text, fade, medium, offer_hand, semibold, speed_by_hand};
+use crate::util::{Text, fade, medium, offer_hand, semibold, speed_by_hand, with};
 use crate::window::corner_button;
 
 /// What stands above everything on a page: its title, a few words about it, and what one can do
@@ -303,7 +303,7 @@ impl Widget for Tabs<'_> {
         if changed {
             ui.ctx.request_repaint();
         }
-        Response { changed, ..Response::idle(id, area) }
+        with(Response::idle(id, area), |r| r.changed = changed)
     }
 }
 

@@ -5,6 +5,7 @@ use crate::geometry::{Rect, vec2};
 
 /// How much of the room a column of [`Ui::columns`] or a row of [`Ui::rows`] takes.
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum Length {
     /// This many points.
     Fixed(f32),

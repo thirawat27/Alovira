@@ -100,7 +100,7 @@ fn measure_pages(s: &mut Studio<'_>, out: &mut String) -> Result {
     for (page, wallpaper) in pages() {
         s.open(page, wallpaper)?;
         for full in [true, false] {
-            s.h.renderer.full_redraw = full;
+            s.h.renderer().full_redraw = full;
             s.frames(4);
             s.h.ctx.performance = Performance::default();
             let mut samples = Samples::default();
@@ -117,7 +117,7 @@ fn measure_pages(s: &mut Studio<'_>, out: &mut String) -> Result {
 fn measure_finishes(s: &mut Studio<'_>, out: &mut String) -> Result {
     const TURNS: usize = 8;
     s.open("Settings", 2)?;
-    s.h.renderer.full_redraw = true;
+    s.h.renderer().full_redraw = true;
     let mut finishes = Finish::ALL.map(|f| (f, Samples::default()));
     for _ in 0..TURNS {
         for ((_, finish), samples) in &mut finishes {
@@ -130,7 +130,7 @@ fn measure_finishes(s: &mut Studio<'_>, out: &mut String) -> Result {
     for ((name, _), samples) in &mut finishes {
         writeln!(out, "{}", samples.row(&format!("made of {}", name.to_lowercase())))?;
     }
-    s.h.renderer.full_redraw = false;
+    s.h.renderer().full_redraw = false;
     s.h.ctx.theme = s.h.ctx.theme.clone().made_of(Finish::GLASS);
     Ok(())
 }

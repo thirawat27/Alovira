@@ -26,6 +26,7 @@ impl ImageId {
 
 /// How an area is colored.
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum Paint {
     /// One color.
     Solid(Color),
@@ -156,6 +157,7 @@ impl Mask {
 
 /// Glass made of one or more shapes that flow into each other.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct Glass {
     /// The shapes, each with its own tint. A transparent tint uses the one of the material.
     pub shapes: Vec<(Outline, Color)>,
@@ -217,6 +219,7 @@ impl Glass {
 
 /// One kind of drawing.
 #[derive(Clone, Debug, PartialEq)]
+#[doc(hidden)]
 pub enum Op {
     /// A filled shape.
     Fill {
@@ -421,6 +424,7 @@ impl Op {
 
 /// A drawing with everything that limits it.
 #[derive(Clone, Debug, PartialEq)]
+#[doc(hidden)]
 pub struct Draw {
     /// What is drawn.
     pub op: Op,
@@ -441,6 +445,7 @@ impl Draw {
 
 /// Drawings from back to front.
 #[derive(Clone, Debug, Default, PartialEq)]
+#[doc(hidden)]
 pub struct DrawList {
     /// The drawings.
     pub draws: Vec<Draw>,
@@ -603,6 +608,7 @@ impl<'a> Painter<'a> {
     }
 
     /// Adds a drawing. Invisible ones are left out.
+    #[doc(hidden)]
     pub fn add(&mut self, op: Op) {
         if self.hidden || self.opacity <= 0.0 || !op.reach().intersects(self.clip) {
             return;

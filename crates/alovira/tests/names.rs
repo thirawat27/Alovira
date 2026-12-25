@@ -1,0 +1,36 @@
+//! What programs may name without the feature `unstable`. A line may only go with a major version.
+
+#![allow(unused_imports)]
+
+use alovira::access::{AccessNode, AccessRequest, NumericValue, Role};
+use alovira::context::{
+    Command, Context, Cursor, FrameOutput, Look, NewWindow, Order, Performance, Repaint, Response,
+    Sense, Viewport, Waker,
+};
+use alovira::geometry::rounded_distance;
+use alovira::input::{Event, Input, Key, Modifiers, Touch};
+use alovira::paint::{Glass, ImageId, Limits, Mask, Outline, Paint, Painter};
+use alovira::prelude::*;
+use alovira::text::{Mark, Span, TextEngine, TextLayout, TextLine, TextStyle, Weight};
+use alovira::{
+    Blend, ErrorKind, Headless, Layer, MenuBar, OwnIcon, Picture, Placed, Power, Press, Quality,
+    Spring, SpringRect, SpringVec2, Stats, Surface, Text, TitleBarColors, TreeRows, popup, press,
+    rubber, run, tinted_glass, toast,
+};
+
+/// Languages and looks of a program stay constants.
+#[test]
+fn what_may_grow_is_still_made_in_constants() {
+    static OWN: Words = {
+        let mut words = Words::ENGLISH;
+        words.search = "Suchen";
+        words
+    };
+    const ICE: Material = {
+        let mut ice = Material::CLEAR;
+        ice.blur = 1.5;
+        ice
+    };
+    assert_eq!((OWN.search, OWN.close), ("Suchen", Words::ENGLISH.close));
+    assert_eq!((ICE.blur, ICE.depth), (1.5, Material::CLEAR.depth));
+}

@@ -11,7 +11,7 @@ use alovira_core::{
 use crate::button::control_surface;
 use crate::press::{brighter, press, pressed_light, rubber};
 use crate::thumb::{Flex, Goal, Thumb, thumb_glass};
-use crate::util::{Text, asked, medium, offer_hand, one_line, room, smoothstep, usual_width};
+use crate::util::{Text, asked, medium, offer_hand, one_line, room, smoothstep, usual_width, with};
 
 /// A number that a slider can change: every number type of Rust.
 pub trait Number: Copy + PartialEq {
@@ -447,7 +447,7 @@ impl<T: Number> Widget for RangeSlider<'_, T> {
                 0 => Rect::from_min_max(area.min, vec2(middle, area.max.y)),
                 _ => Rect::from_min_max(vec2(middle, area.min.y), area.max),
             };
-            let r = Response { rect: area, ..ui.interact(part, half, Sense::Drag) };
+            let r = with(ui.interact(part, half, Sense::Drag), |r| r.rect = area);
             ui.focusable(&r);
             if r.hovered || r.held {
                 ui.ctx.set_cursor(Cursor::Grab);

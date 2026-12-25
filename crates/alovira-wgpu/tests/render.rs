@@ -9,6 +9,12 @@ use alovira_core::{
 };
 use alovira_wgpu::{Gpu, Power, Quality, Renderer, Stats, read_pixels, wgpu};
 
+/// A value with some of its fields changed.
+fn with<T>(mut value: T, change: impl FnOnce(&mut T)) -> T {
+    change(&mut value);
+    value
+}
+
 struct Bench {
     gpu: Gpu,
     renderer: Renderer,
@@ -656,19 +662,29 @@ fn frames_that_nobody_sees_do_not_fill_the_memory() {
 #[test]
 fn glass_sees_everything_that_it_shows() {
     let Some(mut b) = Bench::new(900, 240, 1.0) else { return };
-    let plain = Material {
-        blur: 0.0,
-        light_spill: 0.0,
-        dark_edge: 0.0,
-        rim: 0.0,
-        shadow: 0.0,
-        ..Material::CLEAR
-    };
+    let plain = with(Material::CLEAR, |m| {
+        m.blur = 0.0;
+        m.light_spill = 0.0;
+        m.dark_edge = 0.0;
+        m.rim = 0.0;
+        m.shadow = 0.0;
+    });
     let cases = [
-        ("a lens that makes things smaller", Material { magnify: 0.55, ..plain }),
-        ("a bend to the outside", Material { refraction: -70.0, depth: 36.0, ..plain }),
-        ("both", Material { magnify: 0.7, refraction: -40.0, depth: 30.0, ..plain }),
-        ("a bend to the inside", Material { refraction: 70.0, depth: 36.0, ..plain }),
+        (
+            "a lens that makes things smaller",
+            with(plain, |m| {
+                m.magnify = 0.55;
+            }),
+        ),
+        (
+            "a bend to the outside",
+            with(plain, |m| {
+                m.refraction = -70.0;
+                m.depth = 36.0;
+            }),
+        ),
+        ("both", with(plain, |m| (m.magnify, m.refraction, m.depth) = (0.7, -40.0, 30.0))),
+        ("a bend to the inside", with(plain, |m| (m.refraction, m.depth) = (70.0, 36.0))),
     ];
     for (name, material) in cases {
         b.show(|ctx| {
@@ -687,7 +703,11 @@ fn glass_sees_everything_that_it_shows() {
 fn a_faint_finish_shows_what_is_behind_it() {
     let Some(mut b) = Bench::new(400, 120, 1.0) else { return };
     let finish = Finish::ALL.map(|f| f.1).into_iter().find(|f| (0.5..1.0).contains(&f.cover));
-    let plain = Material { light_spill: 0.0, dark_edge: 0.0, shadow: 0.0, ..Material::REGULAR };
+    let plain = with(Material::REGULAR, |m| {
+        m.light_spill = 0.0;
+        m.dark_edge = 0.0;
+        m.shadow = 0.0;
+    });
     let material = plain.made_of(finish.expect("one that is half clear"));
     let mut center = |helped: bool| {
         let mut fresh = b.beside();
@@ -696,7 +716,7 @@ fn a_faint_finish_shows_what_is_behind_it() {
             let mut p = painter(ctx.draw_list());
             p.fill(rect(0.0, 0.0, 400.0, 120.0), 0.0, Color::WHITE);
             let glass = |x: f32, m| Glass::new(Outline::new(rect(x, 20.0, 80.0, 80.0), 12.0), m);
-            p.glass(Glass { presence: 0.1, ..glass(20.0, material) });
+            p.glass(with(glass(20.0, material), |g| g.presence = 0.1));
             if helped {
                 // It shares its copy of the backdrop, which has every softness then.
                 p.glass(glass(300.0, Material::blurred(40.0)));
@@ -713,18 +733,31 @@ fn a_faint_finish_shows_what_is_behind_it() {
 fn endless_and_undefined_numbers_look_like_something() {
     let Some(mut b) = Bench::new(200, 200, 1.0) else { return };
     let (end, m) = (f32::INFINITY, Material::REGULAR);
-    let clear = Material { refraction: 0.0, ..m };
-    let flat = Material { depth: 0.0, ..m };
+    let clear = with(m, |m| {
+        m.refraction = 0.0;
+    });
+    let flat = with(m, |m| {
+        m.depth = 0.0;
+    });
     let sheet = |wide: f32, high: f32| rect(40.0, 40.0, wide, high);
     let cases = [
         ("wide", (m, sheet(end, 60.0)), (m, sheet(9000.0, 60.0))),
         ("high", (m, sheet(60.0, end)), (m, sheet(60.0, 9000.0))),
         (
             "bend",
-            (Material { refraction: f32::NAN, ..m }, sheet(90.0, 90.0)),
+            (with(m, |m| m.refraction = f32::NAN), sheet(90.0, 90.0)),
             (clear, sheet(90.0, 90.0)),
         ),
-        ("edge", (Material { depth: -1e9, ..m }, sheet(90.0, 90.0)), (flat, sheet(90.0, 90.0))),
+        (
+            "edge",
+            (
+                with(m, |m| {
+                    m.depth = -1e9;
+                }),
+                sheet(90.0, 90.0),
+            ),
+            (flat, sheet(90.0, 90.0)),
+        ),
     ];
     let mut picture = |(material, place): (Material, Rect)| {
         b.show(|ctx| {

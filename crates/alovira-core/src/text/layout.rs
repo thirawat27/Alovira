@@ -41,6 +41,7 @@ pub struct TextLine {
     /// Area of the line, relative to the layout.
     pub rect: Rect,
     /// Which of the glyphs of the layout are on this line.
+    #[doc(hidden)]
     pub glyphs: Range<usize>,
     pub(super) clusters: Arc<[Cluster]>,
 }
@@ -80,6 +81,7 @@ pub struct TextLayout {
     /// Lines from top to bottom. Never empty.
     pub lines: Vec<TextLine>,
     /// Glyphs in drawing order.
+    #[doc(hidden)]
     pub glyphs: Vec<Glyph>,
     pub(crate) decorations: Vec<Decoration>,
     pub(super) text: String,

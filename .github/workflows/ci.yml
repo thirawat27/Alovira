@@ -91,6 +91,22 @@ jobs:
       - if: runner.os == 'Windows'
         run: cargo test -p alovira-shell --all-features --locked -- --ignored an_address_reaches_the_browser
 
+  promises:
+    name: Nothing breaks without a new version
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Compares with the last version on crates.io. `alovira-wgpu` promises nothing, and the
+      # feature `unstable` is left out because of its name.
+      - uses: obi1kenobi/cargo-semver-checks-action@ca1782ea2c032f531b2c3fc696c447fa4962536d # v2.10
+        with:
+          exclude: alovira-wgpu, showcase
+      # The names that `alovira` hands on from the other crates.
+      - run: cargo test -p alovira --test names --locked
+
   oldest:
     name: Oldest supported Rust
     runs-on: windows-latest

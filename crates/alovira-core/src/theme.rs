@@ -10,6 +10,7 @@ use crate::words::Words;
 
 /// The look of the whole window.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct Theme {
     /// Dark content. Small glass decides for itself from what lies behind it.
     pub dark: bool,

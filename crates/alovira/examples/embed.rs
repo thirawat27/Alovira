@@ -1,7 +1,7 @@
 //! A game with its own window and its own wgpu, and a menu made with Alovira on top. The glass of
 //! the menu bends the picture of the game.
 //!
-//! `cargo run --release -p alovira --example embed`
+//! `cargo run --release -p alovira --example embed --features unstable`
 
 use std::error::Error;
 use std::sync::Arc;

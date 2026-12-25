@@ -4,6 +4,7 @@ use std::fmt;
 
 /// Which graphics card to use on machines with two.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Power {
     /// The one that the screen is connected to, so that no picture has to be copied from one
     /// card to the other. Where that cannot be told, the one that saves energy.
@@ -25,6 +26,7 @@ pub struct Card {
 
 /// Why no graphics card could be used.
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub enum GpuError {
     /// There is none that fits.
     NoAdapter(String),

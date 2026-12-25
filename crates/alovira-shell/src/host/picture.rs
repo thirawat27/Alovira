@@ -8,7 +8,7 @@ use alovira_wgpu::{Gpu, Quality, Renderer, Stats, wgpu};
 use winit::dpi::PhysicalSize;
 use winit::window::Window;
 
-use super::Error;
+use super::{Error, ErrorKind};
 use crate::{Options, drawable};
 
 /// Why a frame could not be shown.
@@ -44,9 +44,11 @@ impl Picture {
         (vsync, quality, see_through): (bool, Quality, bool),
     ) -> Result<Self, Error> {
         let (width, height) = drawable(&gpu.device, size.into());
-        let mut config = surface
-            .get_default_config(&gpu.adapter, width, height)
-            .ok_or_else(|| Error("the graphics card cannot draw into this window".into()))?;
+        let mut config =
+            surface.get_default_config(&gpu.adapter, width, height).ok_or_else(|| {
+                let text = "the graphics card cannot draw into this window";
+                Error::new(ErrorKind::GraphicsCard, text)
+            })?;
         // Colors are mixed as they are, so the surface must not convert them.
         let formats = surface.get_capabilities(&gpu.adapter).formats;
         let wanted = [wgpu::TextureFormat::Bgra8Unorm, wgpu::TextureFormat::Rgba8Unorm];
@@ -70,7 +72,7 @@ impl Picture {
     pub fn beside(&self, window: &Arc<Window>, o: &Options) -> Result<Self, Error> {
         let gpu = self.gpu.clone();
         let surface = gpu.instance.create_surface(window.clone());
-        let surface = surface.map_err(|e| Error(e.to_string()))?;
+        let surface = surface.map_err(|e| Error::new(ErrorKind::GraphicsCard, e))?;
         let kind = (o.vsync, o.quality, o.see_through);
         let mut new = Self::new(surface, gpu, window.inner_size(), kind)?;
         new.renderer.copy_images(&self.renderer);

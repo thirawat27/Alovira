@@ -8,7 +8,7 @@ use alovira_core::{
 
 use crate::choice::choose;
 use crate::thumb::{Flex, Goal, Thumb};
-use crate::util::{follow, glass, mix, offer_hand, on_glass, one_line, semibold};
+use crate::util::{follow, glass, mix, offer_hand, on_glass, one_line, semibold, with};
 
 /// A floating bar of tabs. The selection lifts into a drop of clear glass while it is held or
 /// on its way.
@@ -148,18 +148,16 @@ impl<'a, S: AsRef<str>> TabBar<'a, S> {
         let veil =
             if theme.reduce_transparency { 1.0 } else { 0.75 * theme.glass_tint.clamp(0.0, 1.0) };
         let accent = theme.accent.lerp(Color::WHITE, if dark > 0.5 { 0.15 } else { 0.0 });
-        let lens = Material {
-            refraction: theme.blob.refraction * (1.0 - 0.55 * veil),
-            pinch: theme.blob.pinch * (1.0 - 0.6 * veil),
-            dispersion: theme.blob.dispersion * (1.0 - 0.7 * veil),
-            inner_glow: theme.blob.inner_glow + 0.10 * veil,
-            ..theme.blob
-        };
-        let warp = Material {
-            refraction: theme.blob_labels.refraction * (1.0 - 0.55 * veil),
-            dispersion: theme.blob_labels.dispersion * (1.0 - 0.7 * veil),
-            ..theme.blob_labels
-        };
+        let lens = with(theme.blob, |m| {
+            m.refraction = theme.blob.refraction * (1.0 - 0.55 * veil);
+            m.pinch = theme.blob.pinch * (1.0 - 0.6 * veil);
+            m.dispersion = theme.blob.dispersion * (1.0 - 0.7 * veil);
+            m.inner_glow = theme.blob.inner_glow + 0.10 * veil;
+        });
+        let warp = with(theme.blob_labels, |m| {
+            m.refraction = theme.blob_labels.refraction * (1.0 - 0.55 * veil);
+            m.dispersion = theme.blob_labels.dispersion * (1.0 - 0.7 * veil);
+        });
 
         let shade = Color::BLACK.alpha(mix(0.09, 0.50, dark) * (1.0 - 1.5 * lift).max(0.0));
         let milk = Color::WHITE.lerp(Color::gray(0.30), dark).alpha(0.85 * veil * lift);

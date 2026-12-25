@@ -30,6 +30,12 @@ dialogs = ["alovira-core/dialogs", "alovira-shell/dialogs"]
 tray = ["alovira-core/tray", "alovira-shell/tray"]
 # Messages of the system.
 notifications = ["alovira-core/notifications", "alovira-shell/notifications"]
+# What belongs to wgpu and winit or to the inside of Alovira. It may change in every version.
+unstable = ["alovira-shell/unstable"]
+
+[[example]]
+name = "embed"
+required-features = ["unstable"]
 
 [[example]]
 name = "desktop"

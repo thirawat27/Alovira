@@ -5,6 +5,7 @@ mod clipboard;
 #[cfg(feature = "dialogs")]
 mod dialogs;
 mod display;
+#[cfg(feature = "unstable")]
 mod embedded;
 mod events;
 mod headless;
@@ -18,14 +19,17 @@ use std::path::PathBuf;
 
 use alovira_core::context::Viewport;
 use alovira_core::{Color, Context, NewWindow, Theme, Ui, vec2};
-pub use alovira_wgpu::{Power, Quality};
+pub use alovira_wgpu::{Power, Quality, Stats};
+#[cfg(feature = "unstable")]
 pub use embedded::{Embedded, Painted};
+#[cfg(feature = "unstable")]
 pub use events::cursor_icon;
 pub use headless::{Headless, Picture};
-pub use host::{App, Error};
+pub use host::{App, Error, ErrorKind};
 pub use menu::MenuBar;
 #[cfg(feature = "tray")]
 pub use tray::Tray;
+#[cfg(feature = "unstable")]
 pub use winit;
 
 /// A program with a user interface.
@@ -59,6 +63,9 @@ pub trait Program {
     ///
     /// On macOS the menu of the program is there too. One of your own takes its place, but
     /// [`App::menu_bar`] is simpler.
+    ///
+    /// The window is one of winit, so this needs the feature `unstable`.
+    #[cfg(feature = "unstable")]
     fn window_created(&mut self, _window: &winit::window::Window) {}
 }
 

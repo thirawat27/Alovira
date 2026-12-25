@@ -490,7 +490,8 @@ impl Canvas {
 }
 
 fn main() -> Result<(), Error> {
-    let theme = Theme { accent: ALOE, ..Theme::default() };
+    let mut theme = Theme::default();
+    theme.accent = ALOE;
     App::new("Greenhouse")
         .size(920.0, 680.0)
         .min_size(560.0, 420.0)

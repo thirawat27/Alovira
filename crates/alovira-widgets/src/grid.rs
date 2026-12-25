@@ -109,6 +109,7 @@ pub struct Nesting {
 
 /// What the user did with a [`DataGrid`].
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum GridEvent {
     /// The rows have to be put in another order. The program does that.
     Sorted(Sort),

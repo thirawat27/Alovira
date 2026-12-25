@@ -26,6 +26,7 @@ use crate::id::{IdHasher, IdMap};
 /// Thickness of letters.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 #[allow(missing_docs)]
+#[non_exhaustive]
 pub enum Weight {
     Light,
     #[default]
@@ -49,6 +50,7 @@ impl Weight {
 
 /// How text looks and what happens when it does not fit.
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct TextStyle {
     /// Font size in points.
     pub size: f32,
@@ -86,6 +88,7 @@ impl TextStyle {
 
 /// One glyph of a [`TextLayout`].
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[doc(hidden)]
 pub struct Glyph {
     /// Place on the baseline, relative to the top left corner of the layout.
     pub position: Vec2,
@@ -101,6 +104,7 @@ pub struct Glyph {
 
 /// Identifies the pixels of a glyph at one size and sub-pixel offset.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[doc(hidden)]
 pub struct GlyphKey(CacheKey);
 
 impl Glyph {
@@ -123,6 +127,7 @@ impl Glyph {
 
 /// Pixels of a glyph.
 #[derive(Clone, Debug, PartialEq)]
+#[doc(hidden)]
 pub struct GlyphImage {
     /// Width in pixels.
     pub width: u32,
@@ -631,6 +636,7 @@ impl TextEngine {
 
     /// Starts a frame at `now` seconds and drops layouts that were not used for long. Lines
     /// are a whole number of physical pixels high, so `pixels_per_point` is needed too.
+    #[doc(hidden)]
     pub fn begin_frame(&mut self, now: f64, pixels_per_point: f32) {
         if self.pixels != pixels_per_point && pixels_per_point > 0.0 {
             self.pixels = pixels_per_point;
@@ -953,6 +959,7 @@ impl TextEngine {
     }
 
     /// Draws one glyph into pixels. `None` for glyphs without any, such as a space.
+    #[doc(hidden)]
     pub fn rasterize(&mut self, key: GlyphKey) -> Option<GlyphImage> {
         let image = self.raster.get_image_uncached(&mut self.fonts, key.0)?;
         let (width, height) = (image.placement.width, image.placement.height);

@@ -36,6 +36,7 @@ pub use self::windows::NewWindow;
 /// Which layers lie above others. Later ones cover earlier ones.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[allow(missing_docs)]
+#[non_exhaustive]
 pub enum Order {
     Background,
     #[default]
@@ -50,6 +51,7 @@ pub enum Order {
 
 /// What a widget reacts to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Sense {
     /// Nothing, but it still covers what lies below.
     Hover,
@@ -64,6 +66,7 @@ pub enum Sense {
 /// Shape of the pointer.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[allow(missing_docs)]
+#[non_exhaustive]
 pub enum Cursor {
     #[default]
     Arrow,
@@ -82,6 +85,7 @@ pub enum Cursor {
 
 /// What happened to a widget in this frame.
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct Response {
     /// The widget.
     pub id: Id,
@@ -242,6 +246,7 @@ impl Viewport {
 
 /// Settings of a frame that apply to the whole window.
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct Look {
     /// Color behind everything.
     pub clear: Color,
@@ -279,6 +284,7 @@ impl std::fmt::Debug for Waker {
 
 /// What the last frames took. Filled in by the window.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[non_exhaustive]
 pub struct Performance {
     /// Milliseconds of the interface code.
     pub ui_ms: f32,
@@ -302,8 +308,10 @@ pub struct Performance {
 
 /// Result of a frame.
 #[derive(Debug)]
+#[non_exhaustive]
 pub struct FrameOutput {
     /// What to draw, from back to front.
+    #[doc(hidden)]
     pub draws: DrawList,
     /// Settings for the whole window.
     pub look: Look,
@@ -1087,6 +1095,7 @@ impl Context {
     }
 
     /// Drawings of the current layer.
+    #[doc(hidden)]
     pub fn draw_list(&mut self) -> &mut DrawList {
         &mut self.layer().list
     }

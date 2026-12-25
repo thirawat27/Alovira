@@ -7,6 +7,7 @@ use crate::id::Id;
 /// What kind of thing a node is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[allow(missing_docs)]
+#[non_exhaustive]
 pub enum Role {
     Label,
     Heading,
@@ -47,6 +48,7 @@ pub struct NumericValue {
 
 /// Description of one widget.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct AccessNode {
     /// The widget.
     pub id: Id,
@@ -117,6 +119,12 @@ impl AccessNode {
         self
     }
 
+    /// Sets whether it cannot be used now.
+    pub fn disabled(mut self, on: bool) -> Self {
+        self.disabled = on;
+        self
+    }
+
     /// Sets whether it is open.
     pub fn expanded(mut self, on: bool) -> Self {
         self.expanded = Some(on);
@@ -126,6 +134,7 @@ impl AccessNode {
 
 /// Something a screen reader asks a widget to do.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum AccessRequest {
     /// Press it.
     Click,

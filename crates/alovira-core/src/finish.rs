@@ -16,6 +16,7 @@ use crate::color::Color;
 /// Lengths are in points. Nothing is copied or blurred for finishes that hide what is behind
 /// them, so most are cheaper to draw than glass.
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct Finish {
     /// How much of the glass it covers. 0 is only glass, 1 hides what lies behind.
     pub cover: f32,

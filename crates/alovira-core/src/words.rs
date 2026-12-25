@@ -5,13 +5,20 @@
 /// ```
 /// use alovira_core::{Theme, Words};
 ///
-/// let theme = Theme { words: &Words::THAI, ..Theme::default() };
+/// let mut theme = Theme::default();
+/// theme.words = &Words::THAI;
 ///
 /// // Another language. What is missing here stays English.
-/// static GERMAN: Words = Words { search: "Suchen", close: "Schließen", ..Words::ENGLISH };
-/// let theme = Theme { words: &GERMAN, ..theme };
+/// static GERMAN: Words = {
+///     let mut words = Words::ENGLISH;
+///     words.search = "Suchen";
+///     words.close = "Schließen";
+///     words
+/// };
+/// theme.words = &GERMAN;
 /// ```
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Words {
     /// Months and days, and how years are counted.
     pub calendar: CalendarNames,
@@ -175,6 +182,7 @@ impl Words {
 
 /// Words of a calendar, and how it counts years.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct CalendarNames {
     /// Months, from January.
     pub months: [&'static str; 12],

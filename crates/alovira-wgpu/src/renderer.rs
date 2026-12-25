@@ -23,6 +23,7 @@ use crate::plan::{Area, Plan, Planner};
 
 /// How much work glass may be.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Quality {
     /// Full quality, with less as long as the GPU cannot keep up.
     #[default]
@@ -37,6 +38,7 @@ pub enum Quality {
 
 /// What a frame took.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[non_exhaustive]
 pub struct Stats {
     /// Times the window was drawn over, one more than the deepest stack of glass.
     pub passes: u32,

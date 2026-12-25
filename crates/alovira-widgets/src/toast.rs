@@ -5,11 +5,10 @@ use std::time::Duration;
 use alovira_core::access::{AccessNode, Role};
 use alovira_core::spring::Spring;
 use alovira_core::{
-    Color, Context, Corners, Glass, Icon, Id, Material, Motion, Order, Outline, Rect, Surface, Ui,
-    vec2,
+    Color, Context, Corners, Glass, Icon, Id, Motion, Order, Outline, Rect, Surface, Ui, vec2,
 };
 
-use crate::util::{mix, semibold, smoothstep};
+use crate::util::{mix, semibold, smoothstep, with};
 
 #[derive(Clone)]
 struct Toast {
@@ -90,7 +89,10 @@ pub(crate) fn show(ui: &mut Ui) {
         let center = vec2(screen.center().x, mix(-30.0, t.y.value + 0.5 * height, p));
         pieces.push((Rect::from_center_size(center, size), layout, icon, t.icon, p, t.number));
     }
-    let material = Material { shadow_radius: 22.0, blur: 6.0, ..ui.ctx.theme.thick };
+    let material = with(ui.ctx.theme.thick, |m| {
+        m.shadow_radius = 22.0;
+        m.blur = 6.0;
+    });
     ui.layer(Order::Toast, key(), screen, Surface::glass(0.0), |ui| {
         let theme = ui.ctx.theme.clone();
         // As round as one line would be.

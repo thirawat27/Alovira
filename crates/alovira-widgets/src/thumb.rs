@@ -5,12 +5,10 @@
 //! acceleration, so a thumb at constant speed has its normal shape.
 
 use alovira_core::spring::Spring;
-use alovira_core::{
-    Color, Context, Glass, Id, Material, Motion, Rect, Response, Theme, Ui, Vec2, vec2,
-};
+use alovira_core::{Color, Context, Glass, Id, Motion, Rect, Response, Theme, Ui, Vec2, vec2};
 
 use crate::press::rubber;
-use crate::util::{by_hand, glass, mix};
+use crate::util::{by_hand, glass, mix, with};
 
 /// How a thumb deforms.
 #[derive(Clone, Copy)]
@@ -203,31 +201,29 @@ pub(crate) fn thumb_glass(ui: &Ui, t: &Thumb, r: Rect, k: f32, knob: Color) -> G
     let theme = &ui.ctx.theme;
     let base = theme.lens.scaled(k);
     let veil = 0.75 * theme.extra_tint();
-    let lens = Material {
-        light_range: (mix(base.light_range.0, 0.62, veil), base.light_range.1),
-        dark_range: (mix(base.dark_range.0, 0.30, veil), base.dark_range.1),
-        refraction: base.refraction * (1.0 - 0.35 * veil),
-        dispersion: base.dispersion * (1.0 - 0.6 * veil),
-        ..base
-    };
-    let rest = Material {
-        refraction: 0.0,
-        outer_refraction: 0.0,
-        dispersion: 0.0,
-        inner_glow: 0.0,
-        inner_shadow: 0.0,
-        dark_edge: 0.0,
-        light_spill: 0.0,
-        blur: 9.0,
-        rim: 1.0,
-        rim_base: 0.3,
-        rim_width: 0.6 * k.max(1.0).sqrt(),
-        shadow: 0.15,
-        shadow_radius: 9.0 * k,
-        shadow_offset: 2.5 * k,
-        shadow_tint: 0.0,
-        ..base
-    };
+    let lens = with(base, |m| {
+        m.light_range = (mix(base.light_range.0, 0.62, veil), base.light_range.1);
+        m.dark_range = (mix(base.dark_range.0, 0.30, veil), base.dark_range.1);
+        m.refraction = base.refraction * (1.0 - 0.35 * veil);
+        m.dispersion = base.dispersion * (1.0 - 0.6 * veil);
+    });
+    let rest = with(base, |m| {
+        m.refraction = 0.0;
+        m.outer_refraction = 0.0;
+        m.dispersion = 0.0;
+        m.inner_glow = 0.0;
+        m.inner_shadow = 0.0;
+        m.dark_edge = 0.0;
+        m.light_spill = 0.0;
+        m.blur = 9.0;
+        m.rim = 1.0;
+        m.rim_base = 0.3;
+        m.rim_width = 0.6 * k.max(1.0).sqrt();
+        m.shadow = 0.15;
+        m.shadow_radius = 9.0 * k;
+        m.shadow_offset = 2.5 * k;
+        m.shadow_tint = 0.0;
+    });
     let lift = t.lift().clamp(0.0, 1.0);
     let mut m = rest.lerp(lens, lift);
     m.blur = mix(9.0, lens.blur, (1.1 * lift).min(1.0));
@@ -266,7 +262,7 @@ mod tests {
             lifted: vec2(52.0, 35.0),
             flex: Flex::thumb(23.0),
         };
-        let slow = Theme { motion_speed: 0.2, ..Theme::default() };
+        let slow = with(Theme::default(), |t| t.motion_speed = 0.2);
         let after = |theme: &Theme, raised| {
             let mut t = Thumb::new(0.0);
             (0..5).for_each(|_| t.step(&goal(100.0, raised), theme, 1.0 / 60.0));

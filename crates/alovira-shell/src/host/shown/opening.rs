@@ -13,7 +13,7 @@ use winit::window::Window;
 use super::super::kept::Kept;
 use super::super::picture::Picture;
 use super::super::window::{attributes, beside, bytes, card_of, fit, is_dark, set_title_bar};
-use super::super::{Error, Loading, Message, error};
+use super::super::{Error, ErrorKind, Loading, Message, no_window};
 use super::{Common, Open, Shown};
 use crate::{Options, Program, display};
 
@@ -34,7 +34,7 @@ impl Shown {
         if let Some(s) = shape.filter(|_| o.resizable) {
             o.size = (s.size.0.max(o.min_size.0), s.size.1.max(o.min_size.1));
         }
-        let window = events.create_window(attributes(o)).map_err(|e| error("no window", e))?;
+        let window = events.create_window(attributes(o)).map_err(no_window)?;
         let window = Arc::new(window);
         // This has to happen before the window is shown.
         let access = Adapter::with_event_loop_proxy(events, &window, c.proxy.clone());
@@ -42,6 +42,7 @@ impl Shown {
         if shape.is_some_and(|s| s.maximized && o.resizable) {
             window.set_maximized(true);
         }
+        #[cfg(feature = "unstable")]
         c.program.window_created(&window);
 
         // Drivers for Windows take most of a second. The window already appears in its color.
@@ -70,15 +71,18 @@ impl Shown {
         events: &ActiveEventLoop,
         new: NewWindow,
     ) -> Result<Self, Error> {
-        let picture = self.picture.as_ref().ok_or_else(|| Error("no graphics card".into()))?;
+        let picture = self
+            .picture
+            .as_ref()
+            .ok_or_else(|| Error::new(ErrorKind::GraphicsCard, "no graphics card"))?;
         let options = Options::beside(&self.options, &new);
-        let window =
-            events.create_window(attributes(&options)).map_err(|e| error("no window", e))?;
+        let window = events.create_window(attributes(&options)).map_err(no_window)?;
         let window = Arc::new(window);
         // This has to happen before the window is shown.
         let access = Adapter::with_event_loop_proxy(events, &window, c.proxy.clone());
         fit(&window, options.position, self.window().and_then(|w| beside(w, &window)));
         set_title_bar(&window, c.theme.0.dark, options.title_bar);
+        #[cfg(feature = "unstable")]
         c.program.window_created(&window);
 
         let picture = picture.beside(&window, &options)?;
@@ -174,7 +178,7 @@ impl Shown {
         let o = &self.options;
         let card = card_of(window);
         let open = Gpu::for_window(instance, window.clone(), o.power, card, o.see_through);
-        let (surface, gpu) = pollster::block_on(open).map_err(|e| Error(e.to_string()))?;
+        let (surface, gpu) = pollster::block_on(open)?;
         Picture::new(surface, gpu, window.inner_size(), (o.vsync, o.quality, o.see_through))
     }
 

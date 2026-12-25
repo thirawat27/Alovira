@@ -36,7 +36,8 @@ fn kind(role: Role) -> Kind {
         Role::ColorWell => Kind::ColorWell,
         Role::Image => Kind::Image,
         Role::ListItem => Kind::ListItem,
-        Role::Group => Kind::Group,
+        // A role that is new needs a line here.
+        _ => Kind::Group,
     }
 }
 

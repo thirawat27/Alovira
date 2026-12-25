@@ -10,7 +10,7 @@ use crate::field::TextField;
 use crate::numbers::Asked;
 use crate::popup::popup;
 use crate::press::{press, pressed_light};
-use crate::util::{Text, glass, line_steps, offer_hand};
+use crate::util::{Text, glass, line_steps, offer_hand, with};
 
 /// Height of the pad, and of the bars below it.
 const PAD: f32 = 140.0;
@@ -96,7 +96,7 @@ impl Widget for ColorPicker<'_> {
         if self.inline {
             let placed = ui.column(self.width, |ui| self.parts(ui, id));
             ui.describe(|| AccessNode::new(id, Role::Group, placed.rect, &*self.name));
-            return Response { changed: placed.inner != before, ..Response::idle(id, placed.rect) };
+            return with(Response::idle(id, placed.rect), |r| r.changed = placed.inner != before);
         }
         let mut r = ui.allocate_response(id, vec2(46.0, 30.0), Sense::Click);
         ui.focusable(&r);
@@ -271,7 +271,10 @@ impl ColorPicker<'_> {
         let area = pad.rect;
         // Two numbers in one place. A screen reader knows them as a slider each.
         let up = id.with("brightness");
-        let up = Response { id: up, focused: ui.ctx.focus() == Some(up), ..pad };
+        let up = with(pad, |r| {
+            r.id = up;
+            r.focused = ui.ctx.focus() == Some(up);
+        });
         ui.focusable(&pad);
         ui.focusable(&up);
         let [hue, s, v] = hsv;

@@ -7,6 +7,7 @@ use crate::geometry::Vec2;
 /// Keys that widgets react to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[allow(missing_docs)]
+#[non_exhaustive]
 pub enum Key {
     /// A printable key, in lower case.
     Char(char),
@@ -54,6 +55,7 @@ pub enum Touch {
 
 /// Something that happened in the window.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum Event {
     /// The pointer moved to a position in points.
     PointerMoved(Vec2),
@@ -90,6 +92,7 @@ pub enum Event {
 
 /// Input of one frame, plus what is held.
 #[derive(Clone, Debug, Default)]
+#[non_exhaustive]
 pub struct Input {
     /// Pointer position, or `None` outside the window.
     pub pointer: Option<Vec2>,

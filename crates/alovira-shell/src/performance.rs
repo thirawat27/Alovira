@@ -16,17 +16,15 @@ pub fn record(p: &mut Performance, ui: Duration, encode: Duration, interval: f64
     let ms = |d: Duration| d.as_secs_f32() * 1000.0;
     let smooth = |old: f32, new: f32| if old == 0.0 { new } else { old * 0.9 + new * 0.1 };
     let interval = interval as f32 * 1000.0;
-    *p = Performance {
-        ui_ms: smooth(p.ui_ms, ms(ui)),
-        encode_ms: smooth(p.encode_ms, ms(encode)),
-        gpu_ms: s.gpu_ms,
-        interval_ms: if interval == 0.0 { 0.0 } else { smooth(p.interval_ms, interval) },
-        passes: s.passes,
-        shapes: s.shapes,
-        glass: s.glass,
-        redrawn: s.redrawn,
-        thrift: s.thrift,
-    };
+    p.ui_ms = smooth(p.ui_ms, ms(ui));
+    p.encode_ms = smooth(p.encode_ms, ms(encode));
+    p.gpu_ms = s.gpu_ms;
+    p.interval_ms = if interval == 0.0 { 0.0 } else { smooth(p.interval_ms, interval) };
+    p.passes = s.passes;
+    p.shapes = s.shapes;
+    p.glass = s.glass;
+    p.redrawn = s.redrawn;
+    p.thrift = s.thrift;
 }
 
 /// Writes a line about a frame.

@@ -11,7 +11,9 @@ use alovira_core::{
 
 use crate::press::{press, pressed_light};
 use crate::thumb::{Flex, Goal, Thumb, thumb_glass};
-use crate::util::{Text, asked, glass, medium, mix, offer_hand, one_line, semibold, wrap_width};
+use crate::util::{
+    Text, asked, glass, medium, mix, offer_hand, one_line, semibold, with, wrap_width,
+};
 
 /// Farthest movement of a press that still counts as a tap.
 const TAP: f32 = 4.0;
@@ -204,16 +206,15 @@ fn marked(ui: &mut Ui, role: Role, label: &str, on: bool) -> (Response, Rect, f3
         ui.painter().fill(well, corners, fill);
     } else {
         let m = ui.ctx.theme.regular;
-        let m = Material {
-            refraction: 8.0,
-            depth: 7.0,
-            shadow: 0.8 * m.shadow,
-            shadow_radius: 6.0,
-            shadow_offset: 2.0,
-            dark_edge: 0.24,
-            tint: accent.alpha(0.92 * seen),
-            ..m
-        };
+        let m = with(m, |new| {
+            new.refraction = 8.0;
+            new.depth = 7.0;
+            new.shadow = 0.8 * m.shadow;
+            new.shadow_radius = 6.0;
+            new.shadow_offset = 2.0;
+            new.dark_edge = 0.24;
+            new.tint = accent.alpha(0.92 * seen);
+        });
         let mut g = glass(well, corners, m);
         g.brightness = pressed_light(p.amount);
         g.glow = p.glow;

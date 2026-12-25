@@ -235,6 +235,8 @@ impl Pen {
                 (s.color, s.color_end) = (self.faded(*from), self.faded(*to));
                 s.extra = [a.x, a.y, b.x, b.y];
             }
+            // `Paint` may get more kinds, and this has to learn each of them.
+            _ => debug_assert!(false, "a paint that cannot be drawn: {paint:?}"),
         }
         s
     }

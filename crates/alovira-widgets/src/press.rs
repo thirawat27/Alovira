@@ -8,6 +8,7 @@ use crate::util::{by_hand, catch_up};
 
 /// Look of a pressed surface in this frame.
 #[derive(Clone, Copy, Debug)]
+#[non_exhaustive]
 pub struct Press {
     /// Where to draw the surface. Exactly the place of the widget while nothing moves.
     pub rect: Rect,

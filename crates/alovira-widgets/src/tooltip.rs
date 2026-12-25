@@ -2,9 +2,9 @@
 
 use std::time::Duration;
 
-use alovira_core::{Corners, Material, Order, Rect, Response, Surface, Ui, vec2};
+use alovira_core::{Corners, Order, Rect, Response, Surface, Ui, vec2};
 
-use crate::util::{glass, keep_inside, medium, smoothstep};
+use crate::util::{glass, keep_inside, medium, smoothstep, with};
 
 const WAIT: f64 = 0.45;
 const FADE: f64 = 0.16;
@@ -60,7 +60,10 @@ pub(crate) fn tooltip(ui: &mut Ui, r: &Response, text: &str) {
     let place = keep_inside(place, screen);
     let scale = 0.9 + 0.1 * t;
     let bubble = Rect::from_center_size(place.center(), size * scale);
-    let material = Material { shadow_radius: 14.0, shadow_offset: 5.0, ..ui.ctx.theme.thick };
+    let material = with(ui.ctx.theme.thick, |m| {
+        m.shadow_radius = 14.0;
+        m.shadow_offset = 5.0;
+    });
     ui.layer(Order::Tooltip, id, place, Surface::glass(0.0), |ui| {
         // Round ends would cut off the corners of several lines.
         let corners = if layout.lines.len() > 1 { Corners::Smooth(14.0) } else { Corners::Capsule };

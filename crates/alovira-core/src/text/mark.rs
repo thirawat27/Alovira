@@ -14,6 +14,7 @@ use crate::color::Color;
 /// assert!(warning.weight.is_some() && warning.color.is_some());
 /// ```
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[non_exhaustive]
 pub struct Mark {
     /// Another thickness of the letters.
     pub weight: Option<Weight>,

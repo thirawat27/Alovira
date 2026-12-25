@@ -15,7 +15,7 @@ or without any window for tests and pictures.
 | | |
 |---|---|
 | `App` | A window with its size, icon and theme. It sleeps while nothing moves |
-| `Embedded` | Draws into the window of another program, such as a game with its own `wgpu` |
+| `Embedded` | Draws into the window of another program, such as a game with its own `wgpu`. Needs the feature `unstable` |
 | `Headless` | The same program with a simulated clock and real pictures, but no window |
 | `Program` | The trait of a program that keeps its state in a struct. A function is one as well |
 | `MenuBar` | Menus at the top of the window, or of the screen on macOS |
@@ -23,8 +23,8 @@ or without any window for tests and pictures.
 The manual shows how to use them: [a first program](https://github.com/thirawat27/Alovira#first-program),
 [inside of a game](https://github.com/thirawat27/Alovira#inside-of-a-game),
 [menus](https://github.com/thirawat27/Alovira#menus) and
-[testing](https://github.com/thirawat27/Alovira#testing). The features `dialogs`, `tray` and
-`notifications` are those of `alovira`.
+[testing](https://github.com/thirawat27/Alovira#testing). The features `dialogs`, `tray`,
+`notifications` and `unstable` are those of `alovira`.
 
 ## The other crates
 

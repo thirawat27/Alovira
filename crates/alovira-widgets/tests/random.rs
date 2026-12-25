@@ -164,6 +164,7 @@ fn everything(ui: &mut Ui, s: &mut Everything) {
             Some(GridEvent::Edited(..)) => s.rows += 7,
             Some(GridEvent::Opened(row)) => s.rows = row,
             Some(GridEvent::Turned(row)) => s.rows = row + 2,
+            Some(e) => panic!("an event that this test does not know: {e:?}"),
             None => {}
         }
         Tree::new("Tree").height(120.0).show(ui, &mut s.leaf, |t| {

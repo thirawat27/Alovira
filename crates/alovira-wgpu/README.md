@@ -10,6 +10,8 @@ Draws the interfaces of the [Alovira](https://github.com/thirawat27/Alovira) UI 
 > **Making an app? Use [`alovira`](https://crates.io/crates/alovira) instead.** To draw Alovira inside of a
 > game, its `Embedded` does all of this for you, and takes the input as well.
 >
+> This crate may change in every version, because wgpu does.
+>
 > This crate is for you if your program has its own `wgpu` and its own input, and you want to decide
 > yourself when and where Alovira is drawn.
 

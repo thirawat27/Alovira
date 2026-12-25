@@ -139,7 +139,7 @@ impl Studio {
             ];
             for (name, material) in presets {
                 if ui.add(Button::new(name).small()).clicked() {
-                    self.material = Material { finish: self.material.finish, ..material };
+                    self.material = material.made_of(self.material.finish);
                 }
             }
         });

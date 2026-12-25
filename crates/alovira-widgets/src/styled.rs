@@ -2,6 +2,7 @@
 
 use std::ops::Range;
 
+use crate::util::with;
 use alovira_core::{Mark, Span};
 
 /// A text whose parts the user can make bold and so on, for
@@ -69,16 +70,16 @@ pub(crate) fn has(all: Mark, one: Mark) -> bool {
 
 /// A mark without what another one has.
 fn without(all: Mark, one: Mark) -> Mark {
-    Mark {
-        weight: all.weight.filter(|_| one.weight.is_none()),
-        italic: all.italic && !one.italic,
-        monospace: all.monospace && !one.monospace,
-        scale: all.scale.filter(|_| one.scale.is_none()),
-        color: all.color.filter(|_| one.color.is_none()),
-        background: all.background.filter(|_| one.background.is_none()),
-        underline: all.underline && !one.underline,
-        strike: all.strike && !one.strike,
-    }
+    with(all, |m| {
+        m.weight = all.weight.filter(|_| one.weight.is_none());
+        m.italic = all.italic && !one.italic;
+        m.monospace = all.monospace && !one.monospace;
+        m.scale = all.scale.filter(|_| one.scale.is_none());
+        m.color = all.color.filter(|_| one.color.is_none());
+        m.background = all.background.filter(|_| one.background.is_none());
+        m.underline = all.underline && !one.underline;
+        m.strike = all.strike && !one.strike;
+    })
 }
 
 /// A mark with another one added, or taken away when it is there already.

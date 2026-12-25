@@ -6,6 +6,7 @@ use alovira_core::access::{AccessNode, Role};
 use alovira_core::{Cursor, Mark, Response, Sense, Span, Surface, TextStyle, Ui, Widget};
 
 use crate::styled::StyledText;
+use crate::util::with;
 
 /// What a part of a [`RichText`] is.
 #[derive(Clone, Debug, PartialEq)]
@@ -120,12 +121,15 @@ impl RichText {
                 Part::Marked(m) => *m,
                 Part::Written(m) => written(*m, s),
                 Part::Code => {
-                    Mark { background: Some(s.fill()), ..Mark::MONOSPACE }.and(Mark::scale(0.92))
+                    with(Mark::MONOSPACE, |m| m.background = Some(s.fill())).and(Mark::scale(0.92))
                 }
                 Part::Link(_, m) => {
                     // Not by the color alone, for those who cannot tell it apart.
                     let underline = m.underline || s.contrast || hovered == Some(i);
-                    Mark { color: Some(accent), underline, ..*m }
+                    with(*m, |m| {
+                        m.color = Some(accent);
+                        m.underline = underline;
+                    })
                 }
             };
             Span::new(range.clone(), mark)

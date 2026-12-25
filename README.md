@@ -97,6 +97,7 @@ Cards that move between lists, and a timer that opens from a bubble:
 [Testing](#testing) ·
 [Showcase](#showcase) ·
 [Troubleshooting](#troubleshooting) ·
+[Versions](#versions) ·
 [Contributing](#contributing)
 
 ## Install
@@ -106,8 +107,7 @@ cargo add alovira
 ```
 
 To follow the development, put this into your `Cargo.toml` instead. The
-[changelog](https://github.com/thirawat27/Alovira/blob/main/CHANGELOG.md) tells what is new there, and
-what to change when you update:
+[changelog](https://github.com/thirawat27/Alovira/blob/main/CHANGELOG.md) tells what is new there:
 
 ```toml
 [dependencies]
@@ -925,7 +925,9 @@ frame is ready, light or dark like the theme from `App::theme`:
 use alovira::prelude::*;
 
 fn main() -> Result<(), Error> {
-    let theme = Theme { accent: Color::hex(0x0F9A6C), body_size: 15.0, ..Theme::dark() };
+    let mut theme = Theme::dark();
+    theme.accent = Color::hex(0x0F9A6C);
+    theme.body_size = 15.0;
     App::new("Green").theme(theme).run(|ui| {
         let mut dark = ui.ctx.theme.dark;
         if ui.toggle("Dark", &mut dark).changed() {
@@ -961,13 +963,12 @@ your own.
 use alovira::prelude::*;
 
 fn own_look() -> Theme {
-    Theme {
-        accent: Color::hex(0xB4552D),
-        success: Color::hex(0x5E7F3A),
-        roundness: 0.25,
-        font: Some("Georgia".into()),
-        ..Theme::default()
-    }
+    let mut theme = Theme::default();
+    theme.accent = Color::hex(0xB4552D);
+    theme.success = Color::hex(0x5E7F3A);
+    theme.roundness = 0.25;
+    theme.font = Some("Georgia".into());
+    theme
 }
 ```
 
@@ -982,7 +983,12 @@ say. They are English, or Thai with `Words::THAI`. For another language change t
 ```rust
 use alovira::prelude::*;
 
-static GERMAN: Words = Words { search: "Suchen", close: "Schließen", ..Words::ENGLISH };
+static GERMAN: Words = {
+    let mut words = Words::ENGLISH;
+    words.search = "Suchen";
+    words.close = "Schließen";
+    words
+};
 
 fn speak_german(ui: &mut Ui) {
     ui.ctx.theme.words = &GERMAN;
@@ -997,7 +1003,12 @@ A `Material` describes glass. Start from a preset and change what you need. The 
 ```rust
 use alovira::prelude::*;
 
-const ICE: Material = Material { blur: 1.5, refraction: 30.0, ..Material::CLEAR };
+const ICE: Material = {
+    let mut ice = Material::CLEAR;
+    ice.blur = 1.5;
+    ice.refraction = 30.0;
+    ice
+};
 
 fn card(ui: &mut Ui) {
     ui.glass_card(ICE, |ui| ui.strong("Cold"));
@@ -1119,7 +1130,8 @@ Files that were dropped on the window are in `ui.ctx.input.files`.
 ## Inside of a game
 
 A program that already draws with wgpu can put Alovira on top. `Embedded` takes the events, the
-picture of the program and a place to draw, and leaves the window to you:
+picture of the program and a place to draw, and leaves the window to you. It needs the feature
+`unstable`, see [Versions](#versions):
 
 ![A menu of glass that bends the hills behind it](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/pictures/embed.png)
 
@@ -1153,7 +1165,7 @@ fn draw(ui: &mut Embedded, game: &wgpu::TextureView, screen: &wgpu::TextureView)
 - `ui.renderer.set_texture(image, &view)` shows any other texture of yours in a widget. The name
   comes from `ui.ctx.new_image()`.
 
-`cargo run --release -p alovira --example embed` is a whole program with its own window.
+`cargo run --release -p alovira --example embed --features unstable` is a whole program with its own window.
 
 ## Keyboard
 
@@ -1456,12 +1468,28 @@ them as well.
 
 | | |
 |---|---|
-| The window does not open | `run` returns an error that says why. Most often the driver of the graphics card is too old |
+| The window does not open | `run` returns an error that says why, and `Error::kind` tells it to the program. Most often the driver of the graphics card is too old |
 | It is slow while I develop | Optimize the dependencies, see [Install](#install), or use `--release` |
 | A widget loses its state, or two share it | Put it into `ui.keyed(key, …)`, or give a button with a changing label an `.id(…)` |
 | Glass looks flat | It needs something behind it, see [Images](#images) |
 | New data only shows when the mouse moves | Wake the window, see [Background work](#background-work) |
 | The processor is busy while nothing moves | Something asks for frames all the time. Set the environment variable `ALOVIRA_TRACE` to a file name to get one line per frame with its cost, and the input that led to it if there was any. It also tells when the graphics card was gone |
+
+## Versions
+
+[Upgrading](https://github.com/thirawat27/Alovira/blob/main/docs/upgrading.md) shows what to change in a program
+when it moves to a new version, with the code before and after.
+
+- Until 1.0, a new number in the middle may break programs, such as 0.9 to 0.10. The last number never does.
+- From 1.0 on, only a new first number may. What is about to go is marked as deprecated in an earlier
+  version, and says what to use instead.
+- This holds for everything that `alovira` shows. New fields and values are not a break, which is why some
+  structs and enums are `#[non_exhaustive]`.
+- It does not hold for the feature `unstable`, which has what belongs to wgpu and winit and the insides of
+  Alovira, nor for `alovira-wgpu`. They may change in every version. The other crates have hidden parts for
+  which the same is true.
+- How something looks, moves or is worded may get better in every version.
+- A newer Rust may be needed when one of the numbers in front changes, but not for the last one.
 
 ## Crates
 

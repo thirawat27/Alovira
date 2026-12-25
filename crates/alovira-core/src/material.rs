@@ -9,9 +9,15 @@ use crate::finish::Finish;
 ///
 /// ```
 /// use alovira_core::Material;
-/// const ICE: Material = Material { blur: 1.5, refraction: 30.0, ..Material::CLEAR };
+/// const ICE: Material = {
+///     let mut ice = Material::CLEAR;
+///     ice.blur = 1.5;
+///     ice.refraction = 30.0;
+///     ice
+/// };
 /// ```
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct Material {
     /// How far the edge bends what lies behind towards the middle.
     pub refraction: f32,

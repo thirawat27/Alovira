@@ -12,7 +12,7 @@ use crate::card::card;
 use crate::press::press;
 use crate::status::Badge;
 use crate::tooltip::tooltip;
-use crate::util::{Text, fade, joined, offer_hand, one_line, room, semibold};
+use crate::util::{Text, fade, joined, offer_hand, one_line, room, semibold, with};
 
 /// Radio buttons as large as cards, for a choice that needs more than a word.
 ///
@@ -198,7 +198,7 @@ impl Widget for ChoiceCards<'_> {
             // The one that was chosen may be drawn already.
             ui.ctx.request_relayout();
         }
-        Response { changed, ..Response::idle(id, area) }
+        with(Response::idle(id, area), |r| r.changed = changed)
     }
 }
 
@@ -404,8 +404,7 @@ impl<'a> PriceCard<'a> {
         painter.text(r.min + vec2(INSET, 0.0), &layout, ink);
         ui.describe(|| {
             // One that cannot be changed.
-            let node = AccessNode::new(id, Role::CheckBox, r, text).toggled(there);
-            AccessNode { disabled: true, ..node }
+            AccessNode::new(id, Role::CheckBox, r, text).toggled(there).disabled(true)
         });
     }
 }

@@ -9,7 +9,7 @@ use crate::chart::{Chart, usual_color};
 use crate::navigate::flow;
 use crate::numbers::digits;
 use crate::tooltip::tooltip;
-use crate::util::{Text, fade, medium, one_line, readable, semibold};
+use crate::util::{Text, fade, medium, one_line, readable, semibold, with};
 
 /// One important number: what it is called, how it changed, and how it got there.
 ///
@@ -342,7 +342,7 @@ impl Widget for Breakdown<'_> {
             ui.ctx.set(id, under);
             ui.ctx.request_repaint();
         }
-        Response { rect: r.rect.union(names), ..r }
+        with(r, |new| new.rect = r.rect.union(names))
     }
 }
 
@@ -580,7 +580,14 @@ impl Widget for Heatmap<'_> {
         {
             let (place, ink) = (squares.place(i), ui.surface.text());
             ui.painter().stroke(place, corners, 1.5, ink);
-            tooltip(ui, &Response { id: id.with(i), rect: place, ..r }, &about);
+            tooltip(
+                ui,
+                &with(r, |r| {
+                    r.id = id.with(i);
+                    r.rect = place;
+                }),
+                &about,
+            );
         }
         r
     }

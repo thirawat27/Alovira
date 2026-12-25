@@ -5,9 +5,9 @@ use std::time::Instant;
 use alovira_core::context::{Command, FrameOutput, Repaint, Viewport};
 use alovira_core::input::Event;
 use alovira_core::{Color, Context, TextEngine};
-use alovira_wgpu::{Gpu, GpuError, Power, Quality, Renderer, Stats, read_pixels, wgpu};
+use alovira_wgpu::{Gpu, Power, Quality, Renderer, Stats, read_pixels, wgpu};
 
-use crate::{Program, drawable, viewport};
+use crate::{Error, Program, drawable, viewport};
 
 /// Pixels of a frame: 8 bit RGBA, row by row from the top.
 #[derive(Clone, Debug, PartialEq)]
@@ -35,8 +35,7 @@ impl Picture {
 pub struct Headless {
     /// State of the interface.
     pub ctx: Context,
-    /// Draws the frames.
-    pub renderer: Renderer,
+    renderer: Renderer,
     /// Commands for the window that nobody carried out.
     pub commands: Vec<Command>,
     /// What the last frame took.
@@ -56,24 +55,19 @@ impl Headless {
     const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 
     /// Prepares pictures of this size in pixels, with `scale` pixels per point.
-    pub fn new(width: u32, height: u32, scale: f32) -> Result<Self, GpuError> {
+    pub fn new(width: u32, height: u32, scale: f32) -> Result<Self, Error> {
         Self::with_opacity(width, height, scale, false)
     }
 
     /// Like [`Headless::new`], for pictures that are transparent where nothing is drawn. Their
     /// colors are multiplied with their opacity.
-    pub fn transparent(width: u32, height: u32, scale: f32) -> Result<Self, GpuError> {
+    pub fn transparent(width: u32, height: u32, scale: f32) -> Result<Self, Error> {
         let mut new = Self::with_opacity(width, height, scale, true)?;
         new.ctx.clear = Color::TRANSPARENT;
         Ok(new)
     }
 
-    fn with_opacity(
-        width: u32,
-        height: u32,
-        scale: f32,
-        see_through: bool,
-    ) -> Result<Self, GpuError> {
+    fn with_opacity(width: u32, height: u32, scale: f32, see_through: bool) -> Result<Self, Error> {
         // Fonts and graphics card take their time, so they start together.
         let text = std::thread::spawn(TextEngine::new);
         let gpu = pollster::block_on(Gpu::without_window(Power::Low))?;
@@ -118,6 +112,12 @@ impl Headless {
     pub fn resize(&mut self, width: u32, height: u32, scale: f32) {
         self.target = Self::target(&self.gpu, width, height);
         self.viewport = viewport((self.target.width(), self.target.height()), scale);
+    }
+
+    /// Draws the frames.
+    #[cfg(feature = "unstable")]
+    pub fn renderer(&mut self) -> &mut Renderer {
+        &mut self.renderer
     }
 
     /// Name of the graphics card and how it is used.

@@ -15,7 +15,7 @@ use alovira_core::{
 use crate::editor::{Editor, Step};
 use crate::rich::written;
 use crate::styled::StyledText;
-use crate::util::{Text, asked, fade, glass, one_line, readable, usual_width};
+use crate::util::{Text, asked, fade, glass, one_line, readable, usual_width, with};
 
 const BULLET: char = '\u{2022}';
 /// Height of the row with the styles, in points.
@@ -741,7 +741,10 @@ impl TextField<'_> {
             return composition;
         }
         if tapped {
-            let press = Response { pressed: true, double_clicked: s.tapped, ..*r };
+            let press = with(*r, |r| {
+                r.pressed = true;
+                r.double_clicked = s.tapped;
+            });
             self.point(ui, s, &press, form);
         } else if r.held && !ui.ctx.has_finger() {
             self.point(ui, s, r, form);
@@ -840,7 +843,7 @@ impl Widget for TextField<'_> {
         ui.describe(|| {
             let name = self.name.as_ref().unwrap_or(&self.hint).clone();
             let node = AccessNode::new(id, self.role(), area, name).value(self.shown());
-            AccessNode { number: self.number, ..node }
+            with(node, |n| n.number = self.number)
         });
         r
     }

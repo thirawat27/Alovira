@@ -26,14 +26,63 @@
 //! The window sleeps while nothing moves. [`App`] sets its size and theme, and [`Headless`]
 //! runs the same program without a window, for tests and pictures.
 //!
-//! [`Embedded`] draws Alovira inside of another program, such as a game.
+//! With the feature `unstable`, `Embedded` draws Alovira inside of another program, such as a game.
+//! What that feature adds may change in every version, because it belongs to wgpu and winit.
 
-pub use alovira_core::*;
+// What is named here stays as it is until the next major version. The parts behind `unstable` do
+// not, and neither does what the other crates have besides.
+#[cfg(feature = "unstable")]
+pub use alovira_core as internals;
+pub use alovira_core::{
+    AccessNode, Align, Blend, CalendarNames, Color, Context, Corners, Cursor, Easing, Finish,
+    Glass, Icon, Id, ImageId, Insets, Layer, Length, Mark, Mask, Material, Motion, NewWindow,
+    Order, Outline, OwnIcon, Paint, Painter, Placed, Rect, Response, Role, Sense, Span, Spring,
+    SpringRect, SpringVec2, Surface, TextEngine, TextLayout, TextStyle, Theme, Track, Transform,
+    Ui, Vec2, Weight, Widget, Words, rect, vec2,
+};
+#[cfg(feature = "dialogs")]
+pub use alovira_core::{FileChoice, FileDialog};
 #[cfg(feature = "icons")]
 pub use alovira_icons as icons;
 pub use alovira_shell::*;
+#[cfg(feature = "unstable")]
 pub use alovira_wgpu as wgpu;
 pub use alovira_widgets::*;
+
+/// What screen readers and other assistive technology see.
+pub mod access {
+    pub use alovira_core::access::{AccessNode, AccessRequest, NumericValue, Role};
+}
+
+/// State of the interface, and what goes in and out of a frame.
+pub mod context {
+    pub use alovira_core::context::{
+        Command, Context, Cursor, FrameOutput, Look, NewWindow, Order, Performance, Repaint,
+        Response, Sense, Viewport, Waker,
+    };
+    #[cfg(feature = "dialogs")]
+    pub use alovira_core::context::{FileChoice, FileDialog};
+}
+
+/// Distances of shapes, for widgets that paint and measure.
+pub mod geometry {
+    pub use alovira_core::geometry::{Corners, Insets, Rect, Vec2, rect, rounded_distance, vec2};
+}
+
+/// What the user did since the last frame.
+pub mod input {
+    pub use alovira_core::input::{Event, Input, Key, Modifiers, Touch};
+}
+
+/// What widgets paint with.
+pub mod paint {
+    pub use alovira_core::paint::{Glass, ImageId, Limits, Mask, Outline, Paint, Painter};
+}
+
+/// Text that is shaped, wrapped and measured.
+pub mod text {
+    pub use alovira_core::text::{Mark, Span, TextEngine, TextLayout, TextLine, TextStyle, Weight};
+}
 
 /// Everything most programs need.
 pub mod prelude {
@@ -65,3 +114,8 @@ pub fn run(title: &str, ui: impl FnMut(&mut Ui)) -> Result<(), Error> {
 #[cfg(doctest)]
 #[doc = include_str!("../../../README.md")]
 struct Readme;
+
+/// The examples of the upgrade guide.
+#[cfg(doctest)]
+#[doc = include_str!("../../../docs/upgrading.md")]
+struct Upgrading;

@@ -3,7 +3,7 @@
 mod common;
 
 use alovira_core::paint::{Op, Paint};
-use alovira_core::{Color, Context, Corners, Icon, Surface, Theme, Ui, Words, vec2};
+use alovira_core::{Color, Context, Corners, Icon, Surface, Ui, Words, vec2};
 use alovira_widgets::{
     Banner, Bubble, Button, Chip, Column, ComboBox, DataGrid, Date, DatePicker, Pane, Setting,
     Split, Swipe, TextField, Time, TimePicker, Widgets, Window,
@@ -208,7 +208,7 @@ fn what_lies_on_a_bright_color_is_dark() {
 fn a_theme_can_be_square() {
     let round = |roundness: f32| {
         let mut ctx = Context::default();
-        ctx.theme = Theme { roundness, ..Theme::default() };
+        ctx.theme.roundness = roundness;
         let s = Sim::start(ctx, 1, new_page(), |ui, p| {
             ui.button("a");
             ui.add(TextField::new("b", &mut p.text));

@@ -16,6 +16,12 @@ use crate::numbers::steps;
 /// Text of a widget: `"text"`, a `String` or a `&String`.
 pub type Text<'a> = Cow<'a, str>;
 
+/// A value with some of its fields changed, for types that may get more of them.
+pub(crate) fn with<T>(mut value: T, change: impl FnOnce(&mut T)) -> T {
+    change(&mut value);
+    value
+}
+
 /// A number that follows a target from a given start, with the exact motion it is given.
 pub(crate) fn follow(
     ctx: &mut Context,

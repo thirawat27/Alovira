@@ -425,7 +425,7 @@ impl Calendar {
             let name = say(&names, d, &names.months);
             let within = joined != [false; 2];
             let node = AccessNode::new(id, Role::Button, cell, name).selected(chosen || within);
-            AccessNode { disabled: node.disabled || !allowed, ..node }
+            node.disabled(!allowed)
         });
         r
     }

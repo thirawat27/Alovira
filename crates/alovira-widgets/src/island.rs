@@ -10,7 +10,7 @@ use alovira_core::{
 };
 
 use crate::press::{Press, press};
-use crate::util::{Text, glass, mix, smoothstep};
+use crate::util::{Text, glass, mix, smoothstep, with};
 
 /// What an [`Island`] shows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -167,7 +167,7 @@ impl<'a> Island<'a> {
             let body = place(s.size.value().max(Vec2::splat(8.0)));
             let body = if grows { body } else { body.snap(ui.ctx.pixels_per_point()) };
             // The large one is a surface to work on, and stays where it is under the pointer.
-            let p = press(ui, &Response { rect: body, ..r }, 1.0 - t);
+            let p = press(ui, &with(r, |r| r.rect = body), 1.0 - t);
             let round = (body.height() * 0.5).min(mix(compact.y * 0.5, 34.0, t));
             let corners = Corners::Smooth(round);
             let surface = self.draw_body(ui, id, &p, corners, t);

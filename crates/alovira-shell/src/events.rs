@@ -120,7 +120,6 @@ fn makes_shortcut(held: Modifiers, windows: bool) -> bool {
 /// The pointer of winit with this shape.
 pub fn cursor_icon(cursor: Cursor) -> CursorIcon {
     match cursor {
-        Cursor::Arrow => CursorIcon::Default,
         Cursor::Hand => CursorIcon::Pointer,
         Cursor::Grab => CursorIcon::Grab,
         Cursor::Text => CursorIcon::Text,
@@ -130,6 +129,8 @@ pub fn cursor_icon(cursor: Cursor) -> CursorIcon {
         Cursor::ResizeAntiDiagonal => CursorIcon::NeswResize,
         Cursor::Crosshair => CursorIcon::Crosshair,
         Cursor::Forbidden => CursorIcon::NotAllowed,
+        // The arrow. A shape that is new needs a line here.
+        _ => CursorIcon::Default,
     }
 }
 

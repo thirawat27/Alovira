@@ -11,18 +11,18 @@ use alovira_core::{
 use crate::press::{brighter, press, pressed_light};
 use crate::tooltip::tooltip;
 use crate::util::{
-    Text, fade, follow, glass, medium, offer_hand, one_line, room, semibold, smoothstep, wrap_width,
+    Text, fade, follow, glass, medium, offer_hand, one_line, room, semibold, smoothstep, with,
+    wrap_width,
 };
 
 /// Glass colored like a traffic light behind it.
 pub fn tinted_glass(material: Material, color: Color) -> Material {
-    Material {
-        tint: color.alpha(0.86 * color.a),
-        inner_glow: 0.15,
-        rim: 0.8,
-        shadow_tint: 0.7,
-        ..material
-    }
+    with(material, |m| {
+        m.tint = color.alpha(0.86 * color.a);
+        m.inner_glow = 0.15;
+        m.rim = 0.8;
+        m.shadow_tint = 0.7;
+    })
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]

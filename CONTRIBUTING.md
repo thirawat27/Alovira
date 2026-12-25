@@ -17,8 +17,8 @@ cargo run --release -p showcase
 cargo run --release -p alovira --example table
 ```
 
-The other examples are `form`, `dock`, `greenhouse`, `island`, `live_image`, `motion` and `embed`, and
-`desktop`, which needs `--all-features`.
+The other examples are `form`, `dock`, `greenhouse`, `island`, `live_image`, `motion`, and
+`embed` and `desktop`, which need `--all-features`.
 
 ## Where things are
 
@@ -55,7 +55,10 @@ cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
 cargo test --workspace --all-features --locked
 cargo doc --workspace --no-deps --all-features --locked
 python crates/alovira-icons/convert.py --check
+cargo semver-checks --workspace --exclude alovira-wgpu --exclude showcase
 ```
+
+The last one finds what would break programs. `cargo install cargo-semver-checks --locked` gets it.
 
 These run for every pull request on Windows, Linux and macOS. Tests that draw need a graphics card
 and are skipped without one. The examples of the README are compiled as well.
@@ -83,6 +86,10 @@ cargo test -p alovira-shell --all-features --locked -- --ignored an_address_reac
 
 - A bug that is fixed gets a test that fails without the fix.
 - There is no `unsafe` code, and everything public has documentation.
+- What `alovira` names without the feature `unstable` stays, see [Versions](README.md#versions).
+  `crates/alovira/tests/names.rs` lists it. A struct or enum that may grow is `#[non_exhaustive]`, and what
+  comes from wgpu or winit goes behind `unstable`.
+- A change that breaks programs shows the code before and after in `docs/upgrading.md`.
 - New dependencies and changes that break programs are talked about first.
 - Sentences are short, in plain English. Comments tell why, not what.
 - Changes that users notice go into `CHANGELOG.md` under `Unreleased`.

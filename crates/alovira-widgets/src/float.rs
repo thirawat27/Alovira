@@ -10,7 +10,7 @@ use alovira_core::{
 
 use crate::popup::{popup, presence};
 use crate::press::press;
-use crate::util::{Text, by_hand, entered, glass, offer_hand, one_line, semibold};
+use crate::util::{Text, by_hand, entered, glass, offer_hand, one_line, semibold, with};
 use crate::window::corner_button;
 
 /// A round button above everything else. The user can drag it anywhere, and it goes to the
@@ -169,11 +169,11 @@ impl<'a> Bubble<'a> {
             // A screen reader may click it later.
             s.dragged &= r.held;
             let center = s.center.value();
-            let now = Response { rect: Rect::from_center_size(center, size), ..r };
-            let now = Response { rect: now.rect.snap(ui.ctx.pixels_per_point()), ..now };
+            let now = with(r, |r| r.rect = Rect::from_center_size(center, size));
+            let now = with(now, |r| r.rect = now.rect.snap(ui.ctx.pixels_per_point()));
             // It swells while it is held. Following the pointer is enough of a pull.
             let held = now.held && !s.dragged;
-            let p = press(ui, &Response { held, ..now }, 1.0);
+            let p = press(ui, &with(now, |r| r.held = held), 1.0);
 
             let fade = 1.0 - presence(ui.ctx, popup_id);
             let mut m = self.material.unwrap_or(ui.ctx.theme.regular);

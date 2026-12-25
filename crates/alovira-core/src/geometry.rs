@@ -314,6 +314,7 @@ impl Rect {
 
 /// How the corners of a shape are rounded.
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum Corners {
     /// Square corners.
     Sharp,

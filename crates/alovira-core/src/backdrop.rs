@@ -8,6 +8,7 @@ use crate::theme::Surface;
 
 /// What the renderer measured behind a piece of glass.
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[doc(hidden)]
 pub struct Measurement {
     /// Mean brightness, 0 to 1.
     pub mean: f32,
@@ -26,6 +27,7 @@ struct Appearance {
 impl Context {
     /// Takes a measurement from the renderer. Returns whether it changes how the glass
     /// looks, so that a frame is needed.
+    #[doc(hidden)]
     pub fn set_measurement(&mut self, id: Id, new: Measurement) -> bool {
         let Some(mut a) = self.try_get::<Appearance>(id) else { return false };
         let changed = match a.measured {

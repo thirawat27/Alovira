@@ -47,6 +47,7 @@ pub struct Embedded {
 
 /// What came out of a frame, for the program around.
 #[derive(Debug)]
+#[non_exhaustive]
 pub struct Painted {
     /// When the interface needs its next frame. A program that draws all the time may ignore it.
     pub repaint: Repaint,
