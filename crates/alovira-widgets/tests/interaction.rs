@@ -333,8 +333,8 @@ fn a_menu_opens_by_holding_and_letting_go_on_an_item() {
     let mut s = Sim::new(Form::default(), |ui, s| {
         region(ui, |ui| {
             MenuButton::new("File").show(ui, |ui| {
-                s.clicks += u32::from(ui.item("New"));
-                s.index += usize::from(ui.item("Open"));
+                s.clicks += u32::from(ui.item("New").clicked);
+                s.index += usize::from(ui.item("Open").clicked);
             });
         });
     });
@@ -969,7 +969,7 @@ fn finder() -> Sim<Finder> {
         }
         let names: Vec<String> = (0..50).map(|i| format!("Command {i}")).collect();
         let items: Vec<_> = names.iter().map(|n| PaletteItem::new(n.as_str())).collect();
-        let chosen = CommandPalette::new("Find").show(ui, &mut s.open, &items);
+        let chosen = CommandPalette::new("Find", &mut s.open).show(ui, &items);
         s.chosen = chosen.or(s.chosen);
     })
 }
@@ -1176,7 +1176,7 @@ fn a_press_that_leaves_changes_neither_switch_nor_choice() {
             s.rects.push(ui.segmented(&mut s.index, &["One", "Two"]).rect);
         });
         let tabs = [(Icon::Star, "A"), (Icon::Star, "B")];
-        s.changes += u32::from(ui.tab_bar(&mut 0, &tabs));
+        s.changes += u32::from(ui.tab_bar(&mut 0, &tabs).changed);
     });
     let second = s.state.rects[1];
     let choice = vec2(second.max.x - 20.0, second.center().y);

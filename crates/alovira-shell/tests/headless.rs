@@ -64,9 +64,9 @@ fn a_small_chart_can_name_its_colors() {
     };
     let mut reds = |named: bool| {
         let mut program = |ui: &mut Ui| {
-            let chart = Chart::new("Load").line("All", &[1.0, 1.0]).color(Color::BLUE);
+            let chart = Chart::new("Load").line("All", &[1.0, 1.0]).tint(Color::BLUE);
             let chart = chart.line("A name too long for this chart by far", &[0.0, 0.0]);
-            let chart = chart.color(Color::hex(0xFF0000)).plain().live().height(80.0);
+            let chart = chart.tint(Color::hex(0xFF0000)).plain().live().height(80.0);
             ui.add(if named { chart.legend() } else { chart });
         };
         h.settle(&mut program, 1.0);

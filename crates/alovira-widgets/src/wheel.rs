@@ -13,7 +13,7 @@ use alovira_core::{
 use crate::numbers::Asked;
 use crate::popup::MenuButton;
 use crate::press::rubber;
-use crate::util::{Text, medium, speed_by_hand};
+use crate::util::{Text, changed, medium, speed_by_hand};
 
 /// A drum that turns to one of many options. Drag it, scroll over it, click an option, or use the
 /// arrow keys.
@@ -83,11 +83,8 @@ impl<'a, S: AsRef<str>> Wheel<'a, S> {
         let band = Rect::from_center_size(center, vec2(self.width, PITCH));
         let corners = ui.ctx.theme.corners(Corners::Smooth(10.0), band.size());
         ui.painter().fill(band, corners, ink.fill());
-        let mask = Mask {
-            outline: Outline::new(r, Corners::Sharp),
-            feather: Insets::symmetric(0.0, if self.rows > 1 { 0.5 * PITCH } else { 0.0 }),
-            outside: false,
-        };
+        let mask = Mask::inside(Outline::new(r, Corners::Sharp))
+            .feather(Insets::symmetric(0.0, if self.rows > 1 { 0.5 * PITCH } else { 0.0 }));
         let style = medium(ui.ctx.theme.body_size + 3.0).max_lines(1);
         let (middle, reach) = (pos.round() as i64, (1.5 / TURN) as i64);
         for i in middle - reach..=middle + reach {
@@ -338,17 +335,18 @@ impl<'a> TimePicker<'a> {
         }
     }
 
-    /// Shows the button. Returns whether the time changed.
-    pub fn show(self, ui: &mut Ui) -> bool {
+    /// Shows the button. The response tells whether the time changed.
+    pub fn show(self, ui: &mut Ui) -> Response {
         let before = *self.time;
         let width = if self.halves.is_some() { 248.0 } else { 184.0 };
         let button = MenuButton::new(self.say(before)).name(&*self.name).icon(Icon::Clock);
-        let picked = button.menu_width(width).show(ui, |ui| self.wheels(ui, before));
+        let button = button.menu_width(width);
+        let (r, picked) = button.show_with_button(ui, |ui| self.wheels(ui, before));
         if let Some(t) = picked.filter(|t| *t != before) {
             *self.time = t;
             ui.ctx.request_repaint();
         }
-        *self.time != before
+        changed(r, *self.time != before)
     }
 
     fn wheels(&self, ui: &mut Ui, mut t: Time) -> Time {
@@ -382,6 +380,12 @@ impl<'a> TimePicker<'a> {
             }
         });
         t
+    }
+}
+
+impl Widget for TimePicker<'_> {
+    fn show(self, ui: &mut Ui) -> Response {
+        Self::show(self, ui)
     }
 }
 

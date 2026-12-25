@@ -292,7 +292,7 @@ mod tests {
 
         fn frame(&mut self, events: &[Event], mut f: impl FnMut(&mut Ui)) -> FrameOutput {
             self.frame += 1;
-            let view = Viewport { size: vec2(400.0, 300.0), pixels_per_point: 1.0 };
+            let view = Viewport::new(vec2(400.0, 300.0), 1.0);
             let time = f64::from(self.frame) / 60.0;
             self.ctx.run(view, time, events.iter().cloned(), |ctx| Ui::root(ctx, &mut f))
         }

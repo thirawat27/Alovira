@@ -152,7 +152,7 @@ const DAYS: [&str; 5] = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"]
 fn several_options_are_chosen() {
     let mut s = Sim::new((vec![3, 0], 0), |ui, s| {
         let select = MultiSelect::new("Days", &mut s.0, &DAYS).hint("No day yet");
-        s.1 += u32::from(select.show(ui));
+        s.1 += u32::from(select.show(ui).changed);
     });
     assert_eq!(s.value("Days"), "Monday, Thursday", "in the order of the options");
     s.click_on("Days");

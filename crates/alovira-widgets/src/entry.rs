@@ -204,7 +204,7 @@ impl<T: Number> Widget for NumberField<'_, T> {
             .width(self.width);
         field.end = Self::ARROWS;
         let (min, max) = self.range;
-        let number = NumericValue { now: self.value.to_f64(), min, max, step: self.step };
+        let number = NumericValue::new(self.value.to_f64(), min, max, self.step);
         field.number = Some(number);
         let mut r = ui.add(field);
         if r.changed

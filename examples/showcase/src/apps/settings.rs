@@ -112,7 +112,7 @@ fn appearance(ui: &mut Ui) {
     let now = ui.ctx.theme.regular.finish;
     let mut made_of = Finish::ALL.iter().position(|f| f.1 == now).unwrap_or(0);
     ui.setting("Everything is made of", |ui| {
-        if ui.combo("Everything is made of", &mut made_of, &names) {
+        if ui.combo("Everything is made of", &mut made_of, &names).changed() {
             ui.ctx.theme = ui.ctx.theme.clone().made_of(Finish::ALL[made_of].1);
         }
     });

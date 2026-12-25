@@ -335,8 +335,8 @@ impl Showcase {
         if ui.ctx.input.take_shortcut('k') {
             self.commands ^= true;
         }
-        let palette = CommandPalette::new("What do you want to do?");
-        let Some(chosen) = palette.show(ui, &mut self.commands, &COMMANDS.1) else { return };
+        let palette = CommandPalette::new("What do you want to do?", &mut self.commands);
+        let Some(chosen) = palette.show(ui, &COMMANDS.1) else { return };
         match COMMANDS.0[chosen] {
             Does::Open(page) => self.page = page,
             Does::Note => self.noting ^= true,
@@ -379,7 +379,7 @@ fn sheet(ui: &mut Ui, content: impl FnOnce(&mut Ui)) {
     let color = if ui.ctx.theme.dark { Color::hex(0x161A19) } else { Color::hex(0xF8F9F5) };
     ui.painter().fill(area, 26.0, color);
     let outline = Outline::new(area, 26.0);
-    let mask = Mask { outline, feather: Insets::default(), outside: false };
+    let mask = Mask::inside(outline);
     let id = Id::new("sheet");
     ui.clipped(area, |ui| ui.masked(mask, |ui| ui.at(id, area, content)));
 }

@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.10.0
+
+Programs look and work as before. This version puts right what cannot change any more after 1.0.
+[Upgrading](docs/upgrading.md) shows the code before and after.
+
+Added:
+
+- `TextField::accept` takes closures that use what is around them, such as a list of allowed letters.
+- `ComboBox`, `MultiSelect`, `DatePicker`, `DateRangePicker`, `TimePicker`, `TabBar` and `Banner` can be shown
+  with `ui.add` as well.
+- `Nesting::leaf`, `Nesting::branch`, `Sort::new`, `Mask::inside`, `Mask::outside`, `Mask::feather`,
+  `Outline::turned`, `Surface::solid`, `Viewport::new` and `NumericValue::new`.
+
+Changed:
+
+- Every widget with a value returns a `Response`. `ui.combo`, `ui.item`, `ui.tab_bar`, `ui.nav_list`,
+  `ui.pagination`, `ui.reorder`, `ComboBox`, `MultiSelect`, `Accordion`, `Carousel`, `Split`, `Banner` and the
+  pickers of dates and times returned a `bool`.
+- `CommandPalette::new` and `Island::new` take `open`, as `Drawer::new` does, and not `show`.
+- More structs and enums that may grow are `#[non_exhaustive]`: `Nesting`, `Sort`, `Surface`, `Mask`, `Outline`,
+  `Transform`, `Viewport`, `NumericValue`, `Limits`, `Placed`, `Picture`, `Stage` and `Dock`.
+- Only Alovira can implement `Widgets`, `ResponseExt` and `Number`, so that new versions can add widgets.
+
+Deprecated:
+
+- `Button::tinted`, `Bubble::tinted`, `Chart::color`, `Breakdown::color` and `Island::color` are `tint`.
+- `ui.link` is `ui.text_button`, and `Context::reveal` is `Context::scroll_target`.
+
 ## 0.9.0
 
 Programs look and work as before. This version changes how some code is written, so that later ones can add

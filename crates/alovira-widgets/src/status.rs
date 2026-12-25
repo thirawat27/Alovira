@@ -320,7 +320,7 @@ impl Widget for Avatar<'_> {
 ///
 /// fn offline(ui: &mut Ui, shown: &mut bool) -> bool {
 ///     let banner = Banner::warning("You are offline").text("Changes are sent later.");
-///     banner.action("Try again").dismissible(shown).show(ui)
+///     banner.action("Try again").dismissible(shown).show(ui).clicked()
 /// }
 /// ```
 #[derive(Debug)]
@@ -410,10 +410,11 @@ impl<'a> Banner<'a> {
         self
     }
 
-    /// Shows it. Returns whether its button was clicked.
-    pub fn show(self, ui: &mut Ui) -> bool {
+    /// Shows it. The response tells whether its button was clicked.
+    pub fn show(self, ui: &mut Ui) -> Response {
         if self.shown.as_ref().is_some_and(|s| !**s) {
-            return false;
+            let place = Rect::from_min_size(ui.cursor(), Vec2::ZERO);
+            return Response::idle(ui.id().with(("banner", &*self.title)), place);
         }
         let id = ui.name(("banner", &*self.title));
         let width = ui.available_width();
@@ -453,7 +454,7 @@ impl<'a> Banner<'a> {
             if self.text.is_empty() { node } else { node.value(self.text.to_string()) }
         });
 
-        let mut clicked = false;
+        let mut response = Response::idle(id, r);
         if let Some(label) = self.action {
             let h = ui.ctx.theme.control_height;
             let place = if below {
@@ -462,7 +463,7 @@ impl<'a> Banner<'a> {
                 rect(r.max.x - 10.0 - cross - button, r.center().y - h * 0.5, button, h)
             };
             let add = |ui: &mut Ui| ui.row(|ui| ui.add(Button::new(label))).inner;
-            clicked = ui.at(id.with("action"), place, add).inner.clicked;
+            response.clicked = ui.at(id.with("action"), place, add).inner.clicked;
         }
         if let Some(shown) = self.shown {
             let y = if below { top + title.size.y * 0.5 } else { r.center().y };
@@ -473,7 +474,13 @@ impl<'a> Banner<'a> {
                 *shown = false;
             }
         }
-        clicked
+        response
+    }
+}
+
+impl Widget for Banner<'_> {
+    fn show(self, ui: &mut Ui) -> Response {
+        Self::show(self, ui)
     }
 }
 

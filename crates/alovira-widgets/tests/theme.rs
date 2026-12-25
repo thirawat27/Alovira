@@ -157,7 +157,7 @@ fn what_lies_on_a_bright_color_is_dark() {
     let mut s = Sim::start(ctx, 60, new_page(), |ui, p| {
         let parts = |ui: &mut Ui| {
             ui.prominent_button("Go");
-            ui.add(Button::new("Own").tinted(Color::YELLOW).icon(Icon::Star));
+            ui.add(Button::new("Own").tint(Color::YELLOW).icon(Icon::Star));
             ui.checkbox("Check", &mut true);
             ui.radio("Pick", &mut 1, 1);
         };
@@ -168,7 +168,7 @@ fn what_lies_on_a_bright_color_is_dark() {
         ui.pagination(&mut p.page, 9);
         ui.steps(&["One", "Two", "Three"], 1);
         DatePicker::new("Day", &mut p.date).show(ui);
-        Bubble::new("Bubble", Icon::Star).tinted(Color::YELLOW).show(ui, |ui| ui.label("x"));
+        Bubble::new("Bubble", Icon::Star).tint(Color::YELLOW).show(ui, |ui| ui.label("x"));
         ui.at(ui.id().with("split"), alovira_core::rect(500.0, 20.0, 200.0, 60.0), |ui| {
             ui.split_button(Icon::Plus, &[(Icon::Star, Color::YELLOW)]);
         });

@@ -7,7 +7,7 @@ use alovira_core::access::{AccessNode, Role};
 use alovira_core::{Corners, Cursor, Id, Motion, Rect, Response, Sense, Ui, Vec2, rect};
 
 use crate::numbers::Asked;
-use crate::util::{fade, line_steps, mix};
+use crate::util::{changed, fade, line_steps, mix};
 
 /// One of the two parts of a [`Split`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -95,8 +95,8 @@ impl<'a> Split<'a> {
     }
 
     /// Shows both panes in all the space that is left. `content` runs for each pane that can be
-    /// seen. Returns whether the size changed, or the pane closed.
-    pub fn show(mut self, ui: &mut Ui, mut content: impl FnMut(&mut Ui, Pane)) -> bool {
+    /// seen. The response tells whether the size changed, or the pane closed.
+    pub fn show(mut self, ui: &mut Ui, mut content: impl FnMut(&mut Ui, Pane)) -> Response {
         let id = ui.name(("split", self.name));
         let area = ui.allocate(ui.available().size());
         let frame = Frame { area, stacked: self.stacked, sized: self.sized };
@@ -162,7 +162,7 @@ impl<'a> Split<'a> {
                 node.number(shown.into(), low.into(), high.into(), KEY_STEP.into())
             });
         }
-        shown != before || closed
+        changed(Response::idle(id, area), shown != before || closed)
     }
 }
 

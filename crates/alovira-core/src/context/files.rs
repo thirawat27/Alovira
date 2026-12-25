@@ -147,7 +147,7 @@ mod tests {
     use crate::context::Viewport;
     use crate::vec2;
 
-    const VIEW: Viewport = Viewport { size: vec2(200.0, 100.0), pixels_per_point: 1.0 };
+    const VIEW: Viewport = Viewport::new(vec2(200.0, 100.0), 1.0);
 
     #[test]
     fn answers_arrive_once_and_by_name() {

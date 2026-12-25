@@ -210,14 +210,14 @@ struct Moved {
     list: Id,
 }
 
-/// Shows a list whose items can be dragged into another order. Returns whether the order
-/// changed.
+/// Shows a list whose items can be dragged into another order. The response tells whether that
+/// happened.
 pub(crate) fn reorder<T: Hash>(
     ui: &mut Ui,
     key: impl Hash,
     items: &mut Vec<T>,
     mut content: impl FnMut(&mut Ui, &T),
-) -> bool {
+) -> Response {
     let id = ui.name(("reorder", Id::new(key)));
     let spacing = ui.spacing;
     let item_id = |t: &T| id.with(t);
@@ -278,6 +278,8 @@ pub(crate) fn reorder<T: Hash>(
         ui.ctx.set(id, i);
     }
     ui.ctx.set(id, places);
+    let end = vec2(start.x + ui.available_width(), (ui.cursor().y - spacing).max(start.y));
+    let mut r = Response::idle(id, Rect::from_min_max(start, end));
 
     // The list is drawn with its gaps until the item has moved, then at once without them.
     if let (Some(from), Some(to)) = (dragged, target)
@@ -287,9 +289,9 @@ pub(crate) fn reorder<T: Hash>(
         let item = items.remove(from);
         items.insert(to.min(items.len()), item);
         ui.ctx.request_relayout();
-        return true;
+        r.changed = true;
     }
-    false
+    r
 }
 
 fn open_gap(ui: &mut Ui, id: Id, open: bool, height: f32, at_once: bool) {

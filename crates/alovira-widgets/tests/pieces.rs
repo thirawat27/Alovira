@@ -357,7 +357,7 @@ fn a_stat_says_all_of_it() {
 fn a_breakdown_says_the_shares_and_fades_the_others() {
     let mut s = Sim::new([3.0, 1.0, 0.004], |ui, parts| {
         let trip = Breakdown::new("Trip").part("Bus", parts[0]).part("Food", parts[1]);
-        on_page(ui, |ui| _ = ui.add(trip.part("Tips", parts[2]).color(Color::PINK)));
+        on_page(ui, |ui| _ = ui.add(trip.part("Tips", parts[2]).tint(Color::PINK)));
     });
     assert_eq!(s.says("Trip"), "Bus 75%, Food 25%, Tips <1%");
     let last_bar = |s: &Sim<_>| {

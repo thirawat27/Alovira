@@ -559,7 +559,7 @@ mod tests {
         }
 
         fn run(&mut self, events: &[Event], frames: usize) {
-            let view = Viewport { size: vec2(800.0, 600.0), pixels_per_point: 1.0 };
+            let view = Viewport::new(vec2(800.0, 600.0), 1.0);
             for i in 0..frames {
                 self.time += 1.0 / 60.0;
                 let events = if i == 0 { events } else { &[] };

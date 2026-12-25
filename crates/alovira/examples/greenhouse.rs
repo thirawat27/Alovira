@@ -215,7 +215,7 @@ fn details(ui: &mut Ui, plant: &mut Plant, room: f32, view: &mut usize, toggled:
     let (size, at) = if wide { (hero.height() - 20.0, 0.7) } else { (190.0, 0.83) };
     scene(ui, plant, hero, 26.0, size, at);
     let id = ui.id();
-    let light = Surface { glass: false, ..Surface::glass(1.0) };
+    let light = Surface::solid(1.0);
     ui.at(id.with("bar"), hero.inset(Insets::all(16.0)), |ui| {
         ui.row(|ui| {
             let button = ui.icon_button(Icon::Sidebar);
@@ -272,8 +272,8 @@ fn climate(ui: &mut Ui, plant: &Plant, height: f32, view: &mut usize) {
         let chart =
             Chart::new("This week").labels(&DAYS).unit("%").range(0.0..=100.0).height(height);
         ui.add(match view {
-            0 => chart.area("Moisture", &plant.moisture).color(ALOE),
-            _ => chart.area("Light", &plant.light).color(SUN),
+            0 => chart.area("Moisture", &plant.moisture).tint(ALOE),
+            _ => chart.area("Light", &plant.light).tint(SUN),
         });
     });
 }
@@ -287,7 +287,7 @@ fn water(ui: &mut Ui, plant: &Plant, height: f32) {
             let total = plant.water.iter().sum::<f32>() / 1000.0;
             ui.secondary(format!("{total:.1} l this week"));
         });
-        let chart = Chart::new("Water").bars("Water", &plant.water).color(WATER);
+        let chart = Chart::new("Water").bars("Water", &plant.water).tint(WATER);
         ui.add(chart.labels(&DAYS).unit(" ml").height(height));
     });
 }

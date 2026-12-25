@@ -202,7 +202,7 @@ fn transformations_add_up() {
 #[test]
 fn odd_transformations_do_no_harm() {
     for v in [0.0, -3.0, f32::NAN, f32::INFINITY, 1e30] {
-        let t = Transform { angle: v, scale: v, shift: vec2(v, v), pivot: vec2(v, v) };
+        let t = Transform::turn(v).scaled(v).shifted(vec2(v, v)).around(vec2(v, v));
         let mut s = sim(t, buttons);
         s.click(vec2(250.0, 220.0));
         assert!(s.out.draws.draws.iter().all(|d| d.reach().min.is_finite()), "{v}");

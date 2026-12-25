@@ -4,8 +4,8 @@ use alovira_core::context::{Repaint, Viewport};
 use alovira_core::input::{Event, Key};
 use alovira_core::paint::{Mask, Outline};
 use alovira_core::{
-    Align, Color, Context, Easing, Id, Insets, Length, Motion, Rect, Sense, Spring, TextEngine,
-    Track, Ui, Vec2, rect, vec2,
+    Align, Color, Context, Easing, Id, Length, Motion, Rect, Sense, Spring, TextEngine, Track, Ui,
+    Vec2, rect, vec2,
 };
 
 /// A window of 400 by 300 points without letters, 60 times in a second.
@@ -21,7 +21,7 @@ impl Window {
 
     fn show(&mut self, events: &[Event], mut page: impl FnMut(&mut Ui)) -> Repaint {
         self.frames += 1;
-        let view = Viewport { size: vec2(400.0, 300.0), pixels_per_point: 1.0 };
+        let view = Viewport::new(vec2(400.0, 300.0), 1.0);
         let (time, events) = (f64::from(self.frames) / 60.0, events.iter().cloned());
         self.ctx.run(view, time, events, |ctx| Ui::root(ctx, &mut page)).repaint
     }
@@ -182,8 +182,7 @@ fn numbers_that_are_none_come_to_rest() {
 fn parts_of_a_region_share_its_limits() {
     let mut ctx = Context::new(TextEngine::from_fonts([]));
     let room = rect(10.0, 10.0, 200.0, 200.0);
-    let hole =
-        |r| Mask { outline: Outline::new(r, 8.0), feather: Insets::default(), outside: false };
+    let hole = |r| Mask::inside(Outline::new(r, 8.0));
     let square = |ui: &mut Ui| {
         let r = Rect::from_min_size(ui.area().min, vec2(20.0, 20.0));
         ui.painter().fill(r, 0.0, Color::RED);
@@ -202,7 +201,7 @@ fn parts_of_a_region_share_its_limits() {
         });
         square(ui);
     };
-    let view = Viewport { size: vec2(400.0, 300.0), pixels_per_point: 1.0 };
+    let view = Viewport::new(vec2(400.0, 300.0), 1.0);
     let out = ctx.run(view, 0.0, [], |ctx| Ui::root(ctx, page));
     let (draws, masks) = (&out.draws.draws, &out.draws.masks);
     let of = |i: usize| &masks[draws[i].masks.0 as usize..draws[i].masks.1 as usize];

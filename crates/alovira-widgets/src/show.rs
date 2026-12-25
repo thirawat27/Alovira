@@ -273,13 +273,13 @@ fn spinner(ui: &mut Ui, diameter: f32, ink: Color) -> Response {
     r
 }
 
-/// Shows rows with a sliding highlight, for side bars. Returns whether another row was
-/// chosen.
+/// Shows rows with a sliding highlight, for side bars. The response tells whether
+/// another row was chosen.
 pub(crate) fn nav_list<S: AsRef<str>>(
     ui: &mut Ui,
     selected: &mut usize,
     rows: &[(Icon, S)],
-) -> bool {
+) -> Response {
     const ROW: f32 = 38.0;
     const PITCH: f32 = 40.0;
     let id = ui.name(("navigation", rows.len()));
@@ -335,7 +335,7 @@ pub(crate) fn nav_list<S: AsRef<str>>(
         ui.focus_ring(r.id, row.shrink(3.5), Corners::Capsule);
         ui.describe(|| AccessNode::new(r.id, Role::Tab, row, label).selected(on));
     }
-    changed
+    crate::util::changed(Response::idle(id, area), changed)
 }
 
 /// Shows a table whose columns are equally wide.

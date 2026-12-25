@@ -11,6 +11,7 @@ use crate::{Error, Program, drawable, viewport};
 
 /// Pixels of a frame: 8 bit RGBA, row by row from the top.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct Picture {
     /// Width in pixels.
     pub width: u32,

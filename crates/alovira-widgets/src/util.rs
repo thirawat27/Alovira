@@ -13,6 +13,11 @@ use alovira_core::{
 
 use crate::numbers::steps;
 
+/// Keeps a trait to the types that have it here, so that it may get more methods.
+pub(crate) mod sealed {
+    pub trait Sealed {}
+}
+
 /// Text of a widget: `"text"`, a `String` or a `&String`.
 pub type Text<'a> = Cow<'a, str>;
 
@@ -20,6 +25,12 @@ pub type Text<'a> = Cow<'a, str>;
 pub(crate) fn with<T>(mut value: T, change: impl FnOnce(&mut T)) -> T {
     change(&mut value);
     value
+}
+
+/// A response that tells whether the value changed.
+pub(crate) fn changed(mut r: Response, changed: bool) -> Response {
+    r.changed = changed;
+    r
 }
 
 /// A number that follows a target from a given start, with the exact motion it is given.

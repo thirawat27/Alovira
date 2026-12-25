@@ -99,9 +99,15 @@ impl<'a> Button<'a> {
     }
 
     /// Glass in a color.
-    pub fn tinted(mut self, color: Color) -> Self {
+    pub fn tint(mut self, color: Color) -> Self {
         self.kind = Kind::Tinted(color);
         self
+    }
+
+    /// The old name of `tint`.
+    #[deprecated(since = "0.10.0", note = "it has the name `tint` now")]
+    pub fn tinted(self, color: Color) -> Self {
+        self.tint(color)
     }
 
     /// Only a label, without a surface.

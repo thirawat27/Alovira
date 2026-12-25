@@ -169,7 +169,7 @@ fn a_title_sorts_also_while_a_cell_is_written_into() {
     let title = s.rect("Number").center();
     s.click(title);
     s.click(title);
-    let down = |descending| GridEvent::Sorted(Sort { column: 1, descending });
+    let down = |descending| GridEvent::Sorted(Sort::new(1, descending));
     assert_eq!(s.state.events, [down(false), down(true)]);
     assert_eq!(s.find("Number").and_then(|n| n.value.as_deref()), Some("descending"));
 
@@ -263,8 +263,8 @@ fn shelves(ui: &mut Ui, s: &mut Shelves) {
     let columns = [Column::new("Name").width(200.0), Column::new("Size").largest_first()];
     let open = s.open.clone();
     let mut grid = DataGrid::new("Shelves", &columns).sort(s.sort).nested(|row| match rows[row] {
-        (shelf, None) => Nesting { depth: 0, open: Some(open.contains(&shelf)) },
-        _ => Nesting { depth: 1, open: None },
+        (shelf, None) => Nesting::branch(0, open.contains(&shelf)),
+        _ => Nesting::leaf(1),
     });
     if !s.fixed {
         grid = grid.selected(&mut s.at);
@@ -368,7 +368,7 @@ fn a_column_can_begin_with_the_largest() {
     let mut s = Sim::new(Shelves::default(), shelves);
     for descending in [true, false, true] {
         s.click_on("Size");
-        assert_eq!(s.state.sort, Some(Sort { column: 1, descending }));
+        assert_eq!(s.state.sort, Some(Sort::new(1, descending)));
     }
 }
 
@@ -692,7 +692,7 @@ fn the_line_between_panes_is_pulled() {
     let mut s = docked();
     let part = |s: &Sim<Desk>| match s.state.dock {
         Dock::Split { part, .. } => part * 792.0,
-        Dock::Tabs { .. } => panic!("it was divided"),
+        _ => panic!("it was divided"),
     };
     let line = s.rect("Divider").center();
     s.drag(line, line + vec2(100.0, 0.0));

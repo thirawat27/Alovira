@@ -126,9 +126,15 @@ impl<'a> Bubble<'a> {
     }
 
     /// Gives it a color.
-    pub fn tinted(mut self, color: Color) -> Self {
+    pub fn tint(mut self, color: Color) -> Self {
         self.color = Some(color);
         self
+    }
+
+    /// The old name of `tint`.
+    #[deprecated(since = "0.10.0", note = "it has the name `tint` now")]
+    pub fn tinted(self, color: Color) -> Self {
+        self.tint(color)
     }
 
     /// Changes the material. The regular one of the theme is used otherwise.
@@ -312,7 +318,7 @@ mod tests {
 
     impl Bench {
         fn run(&mut self, events: &[Event], frames: usize) -> Vec<Command> {
-            let view = Viewport { size: vec2(400.0, 300.0), pixels_per_point: 1.0 };
+            let view = Viewport::new(vec2(400.0, 300.0), 1.0);
             let mut commands = Vec::new();
             for i in 0..frames {
                 self.time += 1.0 / 60.0;

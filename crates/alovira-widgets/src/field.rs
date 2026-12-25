@@ -72,7 +72,7 @@ pub struct TextField<'a> {
     width: Option<f32>,
     name: Option<Text<'a>>,
     most: Option<usize>,
-    accept: Option<fn(char) -> bool>,
+    accept: Option<Box<dyn Fn(char) -> bool + 'a>>,
     read_only: bool,
     error: Text<'a>,
     /// What stands before and after the text.
@@ -218,8 +218,8 @@ impl<'a> TextField<'a> {
     ///     ui.add(field.prefix("+66").max_length(9).error(error));
     /// }
     /// ```
-    pub fn accept(mut self, wanted: fn(char) -> bool) -> Self {
-        self.accept = Some(wanted);
+    pub fn accept(mut self, wanted: impl Fn(char) -> bool + 'a) -> Self {
+        self.accept = Some(Box::new(wanted));
         self
     }
 
@@ -253,7 +253,7 @@ impl<'a> TextField<'a> {
         let left = |most: usize| {
             most.saturating_sub(count(self.text) - count(&self.text[replaced.clone()]))
         };
-        let wanted = |c: &char| self.accept.is_none_or(|f| f(*c));
+        let wanted = |c: &char| self.accept.as_ref().is_none_or(|f| f(*c));
         new.chars().filter(wanted).take(self.most.map_or(usize::MAX, left)).collect()
     }
 

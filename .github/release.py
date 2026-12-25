@@ -31,6 +31,12 @@ def is_published(name, version):
 
 
 def check(version):
+    if version == "1.0.0":
+        with open("docs/1.0.md", encoding="utf-8") as f:
+            lines = f.read().splitlines()
+        left = [line for line in lines if line.startswith("- [ ]")]
+        if left or not any(line.startswith("- [x]") for line in lines):
+            sys.exit("\n".join(["docs/1.0.md is not done:", *left]))
     for name, found in crates().items():
         if found != version:
             sys.exit(f"{name} has version {found}, but the tag says {version}")

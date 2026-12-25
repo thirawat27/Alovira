@@ -82,11 +82,19 @@ impl<'a> Column<'a> {
 
 /// What a [`DataGrid`] is sorted by.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Sort {
     /// Index of the column.
     pub column: usize,
     /// The largest comes first.
     pub descending: bool,
+}
+
+impl Sort {
+    /// Sorted by a column, with the largest first if it is `descending`.
+    pub const fn new(column: usize, descending: bool) -> Self {
+        Self { column, descending }
+    }
 }
 
 /// A cell of a [`DataGrid`].
@@ -100,11 +108,24 @@ pub struct GridCell {
 
 /// How a row of a [`DataGrid`] lies in the ones above it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Nesting {
     /// How many rows it lies in.
     pub depth: usize,
     /// Whether it is open, for a row that can have others in it.
     pub open: Option<bool>,
+}
+
+impl Nesting {
+    /// A row that lies in `depth` others, and has none in it.
+    pub const fn leaf(depth: usize) -> Self {
+        Self { depth, open: None }
+    }
+
+    /// A row that lies in `depth` others, and shows the ones in it while it is `open`.
+    pub const fn branch(depth: usize, open: bool) -> Self {
+        Self { depth, open: Some(open) }
+    }
 }
 
 /// What the user did with a [`DataGrid`].
@@ -370,8 +391,8 @@ impl<'a> DataGrid<'a> {
     ///     }
     ///     let columns = [Column::new("Name")];
     ///     let grid = DataGrid::new("Library", &columns).nested(|row| match rows[row] {
-    ///         (i, None) => Nesting { depth: 0, open: Some(shelves[i].open) },
-    ///         _ => Nesting { depth: 1, open: None },
+    ///         (i, None) => Nesting::branch(0, shelves[i].open),
+    ///         _ => Nesting::leaf(1),
     ///     });
     ///     let event = grid.show(ui, rows.len(), |c| match rows[c.row] {
     ///         (i, None) => shelves[i].name.into(),
@@ -631,7 +652,7 @@ impl<'a> DataGrid<'a> {
                     offer_hand(ui, &r);
                     if r.clicked {
                         let descending = sorted.map_or(c.largest_first, |s| !s.descending);
-                        asked = Some(Sort { column: i, descending });
+                        asked = Some(Sort::new(i, descending));
                     }
                 }
                 ui.describe(|| {

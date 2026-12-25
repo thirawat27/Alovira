@@ -175,7 +175,7 @@ mod tests {
     fn the_tree_is_complete_and_has_no_duplicates() {
         let id = Id::new("a");
         let n = AccessNode::new(id, Role::Button, rect(0.0, 0.0, 9.0, 9.0), "Play");
-        let view = Viewport { size: vec2(10.0, 10.0), pixels_per_point: 2.0 };
+        let view = Viewport::new(vec2(10.0, 10.0), 2.0);
         let t = tree("Player", view, &[n.clone(), n], Some(id));
         assert_eq!(t.nodes.len(), 3, "the widget, its layer and the window");
         assert_eq!(t.focus, NodeId(id.value()));

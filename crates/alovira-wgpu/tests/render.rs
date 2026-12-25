@@ -57,8 +57,7 @@ impl Bench {
         });
         let mut renderer = Renderer::new(&gpu.device, &gpu.queue, FORMAT);
         renderer.quality = Quality::Full;
-        let view =
-            Viewport { size: vec2(width as f32, height as f32) / scale, pixels_per_point: scale };
+        let view = Viewport::new(vec2(width as f32, height as f32) / scale, scale);
         let ctx = Context::new(TextEngine::new());
         Self { gpu, renderer, ctx, target, view, frame: 0 }
     }
@@ -256,11 +255,10 @@ fn masks_and_clips_limit_drawing() {
         painter(ctx.draw_list())
             .clipped(rect(0.0, 0.0, 128.0, 100.0))
             .outside(hole)
-            .masked(Mask {
-                outline: Outline::new(r, 0.0),
-                feather: Insets { left: 40.0, ..Default::default() },
-                outside: false,
-            })
+            .masked(
+                Mask::inside(Outline::new(r, 0.0))
+                    .feather(Insets { left: 40.0, ..Default::default() }),
+            )
             .fill(r, 0.0, Color::BLACK);
     });
     let p = b.pixels();

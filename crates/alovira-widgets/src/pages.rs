@@ -13,7 +13,7 @@ use crate::numbers::steps;
 use crate::press::rubber;
 use crate::scroll::Scroll;
 use crate::status::paper;
-use crate::util::{Text, fade, medium, offer_hand, semibold, speed_by_hand, with};
+use crate::util::{Text, changed, fade, medium, offer_hand, semibold, speed_by_hand, with};
 use crate::window::corner_button;
 
 /// What stands above everything on a page: its title, a few words about it, and what one can do
@@ -358,12 +358,13 @@ impl<'a> Carousel<'a> {
     }
 
     /// Shows it. `content` runs with the index of the page in sight, and while they move also with
-    /// that of its neighbor. Returns whether the user went to another page.
-    pub fn show(self, ui: &mut Ui, mut content: impl FnMut(&mut Ui, usize)) -> bool {
+    /// that of its neighbor. The response tells whether the user went to another page.
+    pub fn show(self, ui: &mut Ui, mut content: impl FnMut(&mut Ui, usize)) -> Response {
         let id = ui.name(("carousel", &*self.name));
         let below = if self.count > 1 { Self::BELOW } else { 0.0 };
         let area = ui.allocate(vec2(ui.available_width(), self.height + below));
-        let Some(last) = self.count.checked_sub(1) else { return false };
+        let r = Response::idle(id, area);
+        let Some(last) = self.count.checked_sub(1) else { return r };
         let frame = rect(area.min.x, area.min.y, area.width(), self.height);
         let dots = Rect::from_min_max(vec2(area.min.x, frame.max.y), area.max);
         let before = (*self.page).min(last);
@@ -388,7 +389,7 @@ impl<'a> Carousel<'a> {
         if now != before {
             ui.ctx.request_repaint();
         }
-        now != before
+        changed(r, now != before)
     }
 
     fn show_pages(

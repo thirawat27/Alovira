@@ -5,7 +5,7 @@ use alovira_core::input::Event;
 use alovira_core::{Context, Ui, Vec2, vec2};
 use alovira_widgets::run;
 
-pub const VIEWPORT: Viewport = Viewport { size: vec2(800.0, 600.0), pixels_per_point: 1.0 };
+pub const VIEWPORT: Viewport = Viewport::new(vec2(800.0, 600.0), 1.0);
 
 /// A window with a page that shows and changes `state`.
 pub struct Sim<S> {

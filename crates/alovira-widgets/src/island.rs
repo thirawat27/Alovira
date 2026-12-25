@@ -14,6 +14,7 @@ use crate::util::{Text, glass, mix, smoothstep, with};
 
 /// What an [`Island`] shows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Stage {
     /// The small piece.
     Compact,
@@ -32,16 +33,17 @@ pub enum Stage {
 /// use alovira_widgets::{Island, Stage, Widgets};
 ///
 /// fn player(ui: &mut Ui, open: &mut bool, playing: &mut bool) {
-///     Island::new("Player").expanded(320.0, 120.0).show(ui, open, |ui, stage| match stage {
-///         Stage::Compact => _ = ui.label("Aloe, 2:10"),
+///     Island::new("Player", open).expanded(320.0, 120.0).show(ui, |ui, stage| match stage {
 ///         Stage::Expanded => _ = ui.toggle("Playing", playing),
+///         _ => _ = ui.label("Aloe, 2:10"),
 ///     });
 /// }
 /// ```
-#[derive(Clone, Debug)]
+#[derive(Debug)]
 #[must_use = "an island only appears with `show`"]
 pub struct Island<'a> {
     name: Text<'a>,
+    open: &'a mut bool,
     top: f32,
     compact: Vec2,
     expanded: Vec2,
@@ -62,10 +64,12 @@ struct State {
 }
 
 impl<'a> Island<'a> {
-    /// An island with a name that no other one has.
-    pub fn new(name: impl Into<Text<'a>>) -> Self {
+    /// An island with a name that no other one has. `open` turns true with a click, and false
+    /// with Escape or a click elsewhere.
+    pub fn new(name: impl Into<Text<'a>>, open: &'a mut bool) -> Self {
         Self {
             name: name.into(),
+            open,
             top: 10.0,
             compact: vec2(210.0, 38.0),
             expanded: vec2(360.0, 160.0),
@@ -94,9 +98,15 @@ impl<'a> Island<'a> {
     }
 
     /// Color of the piece. Its text turns light or dark to fit.
-    pub fn color(mut self, color: Color) -> Self {
+    pub fn tint(mut self, color: Color) -> Self {
         self.color = color;
         self
+    }
+
+    /// The old name of `tint`.
+    #[deprecated(since = "0.10.0", note = "it has the name `tint` now")]
+    pub fn color(self, color: Color) -> Self {
+        self.tint(color)
     }
 
     /// Makes it of glass, or of something else.
@@ -113,14 +123,11 @@ impl<'a> Island<'a> {
     }
 
     /// Shows it. `content` runs for the stage that can be seen, and for both while one melts into
-    /// the other. `open` turns true with a click and false with Escape or a click elsewhere.
-    /// The response has the place of the piece.
-    pub fn show(
-        self,
-        ui: &mut Ui,
-        open: &mut bool,
-        mut content: impl FnMut(&mut Ui, Stage),
-    ) -> Response {
+    /// the other. The response has the place of the piece.
+    pub fn show(self, ui: &mut Ui, mut content: impl FnMut(&mut Ui, Stage)) -> Response {
+        // The rest of it is still needed below.
+        let mut is_open = *self.open;
+        let open = &mut is_open;
         let id = Id::new(("island", &*self.name));
         let screen = ui.ctx.screen();
         let now = ui.ctx.time();
@@ -200,6 +207,7 @@ impl<'a> Island<'a> {
             ui.ctx.request_repaint();
         }
         s.was_open = *open;
+        *self.open = *open;
         ui.ctx.set(id, s);
         result.inner
     }
@@ -248,11 +256,8 @@ impl<'a> Island<'a> {
         ui.painter().blur(r.shrink(1.0), corners, soft, 1.0);
         if self.material.is_none() && soft > 0.0 {
             // At the edge, the blur brings in what lies around.
-            let mask = Mask {
-                outline: Outline::new(r.shrink(soft), Corners::Smooth(round - soft)),
-                feather: Insets::all(soft),
-                outside: true,
-            };
+            let mask = Mask::outside(Outline::new(r.shrink(soft), Corners::Smooth(round - soft)))
+                .feather(Insets::all(soft));
             ui.painter().masked(mask).fill(r, corners, self.color);
         }
     }

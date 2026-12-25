@@ -193,7 +193,7 @@ impl Widget for Stat<'_> {
         if !self.values.is_empty() {
             let place = rect(corner.x, corner.y + top, r.rect.width(), Self::PICTURE);
             ui.at(id.with("values"), place, |ui| {
-                let chart = Chart::new(&*self.name).area(&*self.name, self.values).color(tint);
+                let chart = Chart::new(&*self.name).area(&*self.name, self.values).tint(tint);
                 ui.add(chart.plain().height(Self::PICTURE))
             });
         }
@@ -210,7 +210,7 @@ impl Widget for Stat<'_> {
 ///
 /// fn day(ui: &mut Ui) {
 ///     let day = Breakdown::new("Day").part("Sleep", 8.0).part("Work", 7.5);
-///     ui.add(day.part("Everything else", 8.5).color(Color::gray(0.5)));
+///     ui.add(day.part("Everything else", 8.5).tint(Color::gray(0.5)));
 /// }
 /// ```
 #[derive(Clone, Debug)]
@@ -241,11 +241,17 @@ impl<'a> Breakdown<'a> {
     }
 
     /// Gives the last part a color of its own.
-    pub fn color(mut self, color: Color) -> Self {
+    pub fn tint(mut self, color: Color) -> Self {
         if let Some(part) = self.parts.last_mut() {
             part.color = Some(color);
         }
         self
+    }
+
+    /// The old name of `tint`.
+    #[deprecated(since = "0.10.0", note = "it has the name `tint` now")]
+    pub fn color(self, color: Color) -> Self {
+        self.tint(color)
     }
 
     /// Height of the bar in points.

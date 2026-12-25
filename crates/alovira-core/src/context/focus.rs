@@ -145,9 +145,15 @@ impl Context {
         self.focus_from_keyboard(here[(from + i64::from(by)).rem_euclid(count) as usize]);
     }
 
+    /// The old name of [`Context::scroll_target`].
+    #[deprecated(since = "0.10.0", note = "it has the name `scroll_target` now")]
+    pub fn reveal(&self) -> Option<Rect> {
+        self.scroll_target()
+    }
+
     /// Place of a widget that got the focus in this frame and should scroll into view. It
     /// is known once the widget was placed.
-    pub fn reveal(&self) -> Option<Rect> {
+    pub fn scroll_target(&self) -> Option<Rect> {
         self.reveal_rect
     }
 

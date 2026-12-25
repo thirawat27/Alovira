@@ -294,9 +294,9 @@ Every widget has a short method. Where you need more options, build it and pass 
 |---|---|
 | `label` `strong` `secondary` `caption` `heading` `subheading` | `ui.text(text, &style, color)` |
 | `markdown` | `RichText::new("Press ").code("Ctrl+K").bold(" now")`, see [Text with styles](#text-with-styles) |
-| `link` `hyperlink(text, url)` | |
+| `text_button` `hyperlink(text, url)` | |
 | `copyable(text)` `keys(&["Ctrl", "K"])` | a text that a click copies, and a shortcut |
-| `button` `prominent_button` `icon_button` | `Button::new("Save").icon(Icon::Check).tinted(Color::TEAL).small()` |
+| `button` `prominent_button` `icon_button` | `Button::new("Save").icon(Icon::Check).tint(Color::TEAL).small()` |
 | `button_group` `split_button` | |
 | `slider` | `Slider::new("Size", &mut v, 0.0..=10.0).step(0.5).width(200.0)` |
 | `stepper` | `Stepper::new("Minutes", &mut v, 0..=60).step(15)` |
@@ -525,8 +525,8 @@ fn library(ui: &mut Ui, shelves: &mut [Shelf], at: &mut Option<GridCell>) {
     }
     let columns = [Column::new("Name")];
     let grid = DataGrid::new("Library", &columns).selected(at).nested(|row| match rows[row] {
-        (i, None) => Nesting { depth: 0, open: Some(shelves[i].open) },
-        _ => Nesting { depth: 1, open: None },
+        (i, None) => Nesting::branch(0, shelves[i].open),
+        _ => Nesting::leaf(1),
     });
     let event = grid.show(ui, rows.len(), |c| match rows[c.row] {
         (i, None) => shelves[i].name.into(),
@@ -600,7 +600,7 @@ fn toolbar(ui: &mut Ui, ask: &mut bool, tools: &mut bool, grid: &mut bool) {
 | `ui.toast(text)` | A short message at the top |
 | `Window::new(title)` | A window inside of the window, see [Floating](#floating) |
 | `Bubble::new(name, icon)` | A round button above everything, which can be put anywhere |
-| `CommandPalette::new(hint)` | A field that finds and runs commands from the keyboard |
+| `CommandPalette::new(hint, &mut open)` | A field that finds and runs commands from the keyboard |
 | `Panel::new(name, rect)` | Glass at a fixed place, for tool bars and side bars |
 
 A command palette takes a list and tells which item was chosen:
@@ -616,7 +616,7 @@ fn commands(ui: &mut Ui, open: &mut bool, page: &mut usize) {
         PaletteItem::new("Go to the inbox").icon(Icon::Mail),
         PaletteItem::new("Go to the calendar").icon(Icon::Calendar).keywords("date appointment"),
     ];
-    if let Some(i) = CommandPalette::new("Search commands").show(ui, open, &items) {
+    if let Some(i) = CommandPalette::new("Search commands", open).show(ui, &items) {
         *page = i;
     }
 }
@@ -692,10 +692,10 @@ fn main() -> Result<(), Error> {
     let (mut open, mut plays) = (false, true);
     let app = App::new("Player").size(440.0, 240.0).top_center(0.0).floating();
     app.fixed_size().click_through_gaps().run(move |ui| {
-        let island = Island::new("Player").compact(190.0, 38.0).expanded(380.0, 120.0);
-        island.close_after(1.5).show(ui, &mut open, |ui, stage| match stage {
-            Stage::Compact => _ = ui.strong("Aloe"),
+        let island = Island::new("Player", &mut open).compact(190.0, 38.0).expanded(380.0, 120.0);
+        island.close_after(1.5).show(ui, |ui, stage| match stage {
             Stage::Expanded => _ = ui.toggle("Playing", &mut plays),
+            _ => _ = ui.strong("Aloe"),
         });
     })
 }
@@ -1481,6 +1481,7 @@ them as well.
 when it moves to a new version, with the code before and after.
 
 - Until 1.0, a new number in the middle may break programs, such as 0.9 to 0.10. The last number never does.
+- [The way to 1.0](https://github.com/thirawat27/Alovira/blob/main/docs/1.0.md) lists what has to be true before that version.
 - From 1.0 on, only a new first number may. What is about to go is marked as deprecated in an earlier
   version, and says what to use instead.
 - This holds for everything that `alovira` shows. New fields and values are not a break, which is why some

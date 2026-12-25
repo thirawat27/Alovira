@@ -346,7 +346,7 @@ impl Scroll {
         let clip = view.expand2(room);
         let mask = self.mask(clip, offset, most);
 
-        let revealed = ui.ctx.reveal();
+        let revealed = ui.ctx.scroll_target();
         let inside = |ui: &mut Ui| {
             ui.at(id, area, |ui| {
                 if self.axes == Axes::Horizontal {
@@ -384,7 +384,7 @@ impl Scroll {
         s.stay_at_end(ui, at_end, scrolls, most);
         // A widget in this area got the focus from the keyboard.
         if revealed.is_none()
-            && let Some(r) = ui.ctx.reveal()
+            && let Some(r) = ui.ctx.scroll_target()
         {
             self.reveal(ui, &mut s, r, view, offset + vec2(0.0, shift));
         }
@@ -436,15 +436,13 @@ impl Scroll {
             if part(most, axis) > 0.5 { edge * (hidden / 24.0).clamp(0.0, 1.0) } else { 0.0 }
         };
         let f = self.fade;
-        (f != Insets::default()).then(|| Mask {
-            outline: Outline::new(clip, Corners::Sharp),
-            feather: Insets {
+        (f != Insets::default()).then(|| {
+            Mask::inside(Outline::new(clip, Corners::Sharp)).feather(Insets {
                 left: feather(f.left, offset.x, 0),
                 right: feather(f.right, most.x - offset.x, 0),
                 top: feather(f.top, offset.y, 1),
                 bottom: feather(f.bottom, most.y - offset.y, 1),
-            },
-            outside: false,
+            })
         })
     }
 

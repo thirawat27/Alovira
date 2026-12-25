@@ -103,7 +103,7 @@ mod tests {
 
     fn darkness(ctx: &mut Context, frame: u32) -> f32 {
         let mut out = 0.0;
-        let view = Viewport { size: vec2(100.0, 100.0), pixels_per_point: 1.0 };
+        let view = Viewport::new(vec2(100.0, 100.0), 1.0);
         ctx.run(view, frame as f64 / 60.0, [], |ctx| {
             let shape = Outline::new(rect(0.0, 0.0, 50.0, 20.0), 4.0);
             let mut g = Glass::new(shape, Material::REGULAR);

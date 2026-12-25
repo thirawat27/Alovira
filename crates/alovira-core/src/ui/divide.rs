@@ -130,7 +130,7 @@ mod tests {
         let mut ctx = Context::new(TextEngine::from_fonts([]));
         let (mut cells, mut whole) = (Vec::new(), Rect::ZERO);
         for frame in 0..4 {
-            let view = Viewport { size: vec2(width, 300.0), pixels_per_point: 1.0 };
+            let view = Viewport::new(vec2(width, 300.0), 1.0);
             let out = ctx.run(view, f64::from(frame) / 60.0, [], |ctx| {
                 Ui::root(ctx, |ui| {
                     ui.spacing = 10.0;
@@ -200,7 +200,7 @@ mod tests {
     #[test]
     fn nothing_is_filled_where_the_height_has_no_end() {
         let mut ctx = Context::new(TextEngine::from_fonts([]));
-        let view = Viewport { size: vec2(400.0, 300.0), pixels_per_point: 1.0 };
+        let view = Viewport::new(vec2(400.0, 300.0), 1.0);
         let mut whole = Rect::ZERO;
         ctx.run(view, 0.0, [], |ctx| {
             Ui::root(ctx, |ui| {

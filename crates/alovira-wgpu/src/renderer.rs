@@ -566,7 +566,7 @@ mod tests {
             view_formats: &[],
             texture_binding_view_dimension: None,
         });
-        let view = Viewport { size: vec2(64.0, 64.0), pixels_per_point: 1.0 };
+        let view = Viewport::new(vec2(64.0, 64.0), 1.0);
         let mut renderer = Renderer::new(&gpu.device, &gpu.queue, format);
         // Room for one emoji at a time.
         renderer.colored = Atlas::new(&gpu.device, format, 64, 64);
@@ -617,7 +617,7 @@ mod tests {
         renderer.letters = Atlas::new(&gpu.device, wgpu::TextureFormat::R8Unorm, 64, 256);
         renderer.colored = Atlas::new(&gpu.device, format, 64, 1024);
         let mut ctx = Context::default();
-        let view = Viewport { size: vec2(640.0, 640.0), pixels_per_point: 1.0 };
+        let view = Viewport::new(vec2(640.0, 640.0), 1.0);
         let smile = ctx.text.layout("\u{1F600}", &TextStyle::new(120.0), None);
         let smile = smile.glyphs.first().and_then(|g| ctx.text.rasterize(g.key(1.0)));
         // Without a font for them, only the letters are tested.
@@ -705,7 +705,7 @@ mod tests {
                 _ => {}
             }
             thorough.quality = quick.quality;
-            let view = Viewport { size: vec2(640.0, 480.0) / scale, pixels_per_point: scale };
+            let view = Viewport::new(vec2(640.0, 480.0) / scale, scale);
             let out = ctx.run(view, f64::from(round) * 0.02, [], |ctx| {
                 let text = ctx.text.layout("Same again\nand more", &TextStyle::new(14.0), None);
                 for t in &things {
@@ -714,11 +714,9 @@ mod tests {
                     let color = Color::from_hsv(t.color as f32 * 0.2, 0.7, 0.9);
                     let mut limits = Limits::default();
                     for m in 0..t.masked.saturating_sub(1) {
-                        limits.masks.push(Mask {
-                            outline: Outline::new(r.expand(4.0 * m as f32), 9.0),
-                            feather: Default::default(),
-                            outside: false,
-                        });
+                        limits
+                            .masks
+                            .push(Mask::inside(Outline::new(r.expand(4.0 * m as f32), 9.0)));
                     }
                     let mut p = Painter::new(ctx.draw_list(), limits);
                     match t.kind {
@@ -786,7 +784,7 @@ mod tests {
             view_formats: &[],
             texture_binding_view_dimension: None,
         });
-        let view = Viewport { size: vec2(64.0, 64.0), pixels_per_point: 1.0 };
+        let view = Viewport::new(vec2(64.0, 64.0), 1.0);
         let new = || Renderer::new(&gpu.device, &gpu.queue, format);
         let (mut first, mut second, mut without) = (new(), new(), new());
         let mut ctx = Context::default();

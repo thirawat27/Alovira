@@ -3,12 +3,16 @@
 mod common;
 mod person;
 
+use alovira_core::access::{AccessNode, Role};
 use alovira_core::input::{Event, Key};
 use alovira_core::paint::Op;
-use alovira_core::{Align, Color, Icon, Id, Mark, Rect, Span, Transform, Ui, Vec2, rect, vec2};
+use alovira_core::{
+    Align, Color, Icon, Id, Mark, Rect, Response, Span, Transform, Ui, Vec2, rect, vec2,
+};
 use alovira_widgets::{
-    Button, ColorPicker, Date, DatePicker, DragValue, Gauge, ResponseExt, RichText, Slider,
-    StyledText, Swipe, TextField, Widgets,
+    Accordion, Banner, Breakdown, Button, Carousel, Chart, ColorPicker, ComboBox, Date, DatePicker,
+    DateRangePicker, DragValue, Gauge, MultiSelect, ResponseExt, RichText, Slider, StyledText,
+    Swipe, TextField, Time, TimePicker, Widgets,
 };
 use common::Sim;
 
@@ -155,7 +159,7 @@ fn a_choice_is_kept_until_its_list_is_there() {
         |ui, at, names| ui.segmented(at, names).changed,
         |ui, at, names| {
             let tabs: Vec<_> = names.iter().map(|n| (Icon::Star, *n)).collect();
-            ui.tab_bar(at, &tabs)
+            ui.tab_bar(at, &tabs).changed
         },
     ];
     for show in pages {
@@ -342,4 +346,109 @@ fn quick_hands_change_only_what_they_meant() {
         s.idle(1);
         assert_eq!(s.state.0, n);
     }
+}
+
+// ---- What widgets tell ----
+
+/// Shows widgets that open or hold something. Returns their responses.
+fn tellers(ui: &mut Ui, s: &mut (usize, Option<usize>, bool)) -> Vec<Response> {
+    let sizes = ["Small", "Large"];
+    let mut day = Date::new(2026, 5, 4).unwrap();
+    let mut time = Time::new(7, 30).unwrap();
+    vec![
+        ui.combo("Size", &mut s.0, &sizes),
+        ui.add(ComboBox::new("Long", &mut s.0, &sizes)),
+        ui.add(MultiSelect::new("Many", &mut vec![1], &sizes)),
+        ui.add(DatePicker::new("Day", &mut day)),
+        ui.add(DateRangePicker::new("Days", &mut (day, day))),
+        ui.add(TimePicker::new("Time", &mut time)),
+        ui.pagination(&mut s.0, 2),
+        ui.nav_list(&mut s.0, &[(Icon::Home, "Home"), (Icon::User, "Me")]),
+        ui.reorder("order", &mut vec![1, 2], |ui, i| _ = ui.label(i.to_string())),
+        Accordion::new(&mut s.1).show(ui, &sizes, |ui, _| _ = ui.label("Inside")),
+        ui.add(Banner::info("News").dismissible(&mut s.2)),
+        Carousel::new("Pages", &mut s.0, 2).height(50.0).show(ui, |_, _| ()),
+    ]
+}
+
+#[test]
+fn every_widget_tells_its_place() {
+    let mut s = Sim::new((0, Some(0), true), |ui, s| {
+        ui.at(Id::new("all"), rect(20.0, 0.0, 500.0, 2000.0), |ui| {
+            let mut end = 0.0;
+            for (i, r) in tellers(ui, s).iter().enumerate() {
+                assert!(r.rect.min.x >= 20.0 && r.rect.max.x <= 520.5, "{i}: {:?}", r.rect);
+                assert!(r.rect.width() > 60.0 && r.rect.height() > 20.0, "{i}: {:?}", r.rect);
+                assert!(r.rect.min.y >= end, "{i} begins in the one before: {:?}", r.rect);
+                assert!(!r.changed && !r.clicked, "{i}: nobody did anything");
+                end = r.rect.max.y;
+            }
+        });
+    });
+    s.idle(60);
+    s.state.2 = false;
+    s.page = |ui, s| {
+        let r = ui.add(Banner::info("News").dismissible(&mut s.2));
+        assert_eq!((r.rect.size(), r.clicked), (vec2(0.0, 0.0), false));
+    };
+    s.idle(2);
+}
+
+#[test]
+fn a_choice_can_have_a_tooltip_and_tells_a_change_once() {
+    let mut s = Sim::new((0, 0), |ui, (size, changes)| {
+        on_page(ui, |ui| {
+            let r = ui.combo("Size", size, &["Small", "Large"]).tooltip(ui, "Of the pot");
+            *changes += u32::from(r.changed());
+        });
+    });
+    let button = s.rect("Size").center();
+    s.frame([Event::PointerMoved(button)]);
+    s.idle(120);
+    assert!(texts(&s).iter().any(|t| t.0 == "Of the pot"));
+    s.click(button);
+    s.idle(30);
+    s.click(s.rect("Large").center());
+    s.idle(30);
+    assert_eq!(s.state, (1, 1));
+    s.click(button);
+    s.idle(30);
+    let large = |n: &&AccessNode| n.name == "Large" && n.role == Role::MenuItem;
+    let same = s.out.access.iter().flatten().find(large).expect("the menu is open").rect;
+    s.click(same.center());
+    s.idle(30);
+    assert_eq!(s.state, (1, 1), "the same one again changes nothing");
+}
+
+#[test]
+fn a_field_accepts_what_a_closure_says() {
+    let mut s = Sim::new((String::new(), "abc".to_owned()), |ui, (text, allowed)| {
+        on_page(ui, |ui| {
+            let field = TextField::new("Code", text).accept(|c| allowed.contains(c));
+            ui.add(field);
+        });
+    });
+    s.click(s.rect("Code").center());
+    s.frame([Event::Text("cXab9".into())]);
+    assert_eq!(s.state.0, "cab");
+    s.state.1 = "9".into();
+    s.frame([Event::Text("a9".into())]);
+    assert_eq!(s.state.0, "cab9");
+}
+
+/// The old names do the same until they go.
+#[test]
+#[allow(deprecated)]
+fn old_names_still_work() {
+    let mut s = Sim::new(0, |ui, clicks| {
+        on_page(ui, |ui| {
+            *clicks += u32::from(ui.link("Old").clicked());
+            ui.add(Button::new("Red").tinted(Color::RED));
+            ui.add(Chart::new("Load").line("All", &[1.0, 2.0]).color(Color::RED));
+            ui.add(Breakdown::new("Costs").part("Rent", 1.0).color(Color::RED));
+            assert_eq!(ui.ctx.reveal(), ui.ctx.scroll_target());
+        });
+    });
+    s.click(s.rect("Old").center());
+    assert_eq!(s.state, 1);
 }

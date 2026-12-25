@@ -45,6 +45,7 @@ enum Direction {
 
 /// Result of a layout: what the code returned and the area it took.
 #[derive(Clone, Copy, Debug)]
+#[non_exhaustive]
 pub struct Placed<R> {
     /// What the code returned.
     pub inner: R,
@@ -753,7 +754,7 @@ mod tests {
 
         fn run(&mut self, events: &[Event], mut f: impl FnMut(&mut Ui)) -> FrameOutput {
             self.frame += 1;
-            let view = Viewport { size: vec2(400.0, 300.0), pixels_per_point: 1.0 };
+            let view = Viewport::new(vec2(400.0, 300.0), 1.0);
             let t = self.frame as f64 / 60.0;
             self.ctx.run(view, t, events.iter().cloned(), |ctx| Ui::root(ctx, &mut f))
         }

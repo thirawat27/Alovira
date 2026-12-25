@@ -13,6 +13,7 @@ use crate::geometry::{Rect, Vec2, vec2};
 /// let door = Transform::scale(0.5).around(vec2(0.0, 0.5));
 /// ```
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct Transform {
     /// Turns clockwise, in radians.
     pub angle: f32,

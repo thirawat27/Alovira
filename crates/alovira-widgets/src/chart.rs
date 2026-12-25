@@ -201,11 +201,17 @@ impl<'a> Chart<'a> {
     }
 
     /// Color of the series that was added last.
-    pub fn color(mut self, color: Color) -> Self {
+    pub fn tint(mut self, color: Color) -> Self {
         if let Some(s) = self.series.last_mut() {
             s.color = Some(color);
         }
         self
+    }
+
+    /// The old name of `tint`.
+    #[deprecated(since = "0.10.0", note = "it has the name `tint` now")]
+    pub fn color(self, color: Color) -> Self {
+        self.tint(color)
     }
 
     /// Names of the places from left to right. Those that find no room are left out.

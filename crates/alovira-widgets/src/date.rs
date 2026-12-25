@@ -5,11 +5,11 @@ use std::ops::RangeInclusive;
 use alovira_core::access::{AccessNode, Role};
 use alovira_core::input::Key;
 use alovira_core::{
-    CalendarNames, Corners, Cursor, Icon, Id, Rect, Response, Sense, Ui, Vec2, vec2,
+    CalendarNames, Corners, Cursor, Icon, Id, Rect, Response, Sense, Ui, Vec2, Widget, vec2,
 };
 
 use crate::popup::{MenuButton, close_shown};
-use crate::util::{Text, fade, medium, semibold};
+use crate::util::{Text, changed, fade, medium, semibold};
 use crate::window::corner_button;
 
 /// A day of the Gregorian calendar, from the year 1 to 9999.
@@ -261,19 +261,19 @@ impl<'a> DatePicker<'a> {
 
     calendar_options!();
 
-    /// Shows the button. Returns whether another day was picked.
-    pub fn show(self, ui: &mut Ui) -> bool {
+    /// Shows the button. The response tells whether another day was picked.
+    pub fn show(self, ui: &mut Ui) -> Response {
         let before = *self.date;
         let names = self.calendar.names(ui);
         let label = say(&names, before, &names.short_months);
         let button = self.calendar.button(&self.name, label);
         let id = ui.name(("date", &*self.name));
-        let picked = button.show(ui, |ui| self.pick(ui, id, before)).flatten();
-        if let Some(d) = picked {
+        let (r, picked) = button.show_with_button(ui, |ui| self.pick(ui, id, before));
+        if let Some(d) = picked.flatten() {
             *self.date = d;
             ui.ctx.request_repaint();
         }
-        *self.date != before
+        changed(r, *self.date != before)
     }
 
     fn pick(&self, ui: &mut Ui, id: Id, date: Date) -> Option<Date> {
@@ -288,6 +288,12 @@ impl<'a> DatePicker<'a> {
             close_shown(ui);
         }
         clicked.or((now != date).then_some(now))
+    }
+}
+
+impl Widget for DatePicker<'_> {
+    fn show(self, ui: &mut Ui) -> Response {
+        Self::show(self, ui)
     }
 }
 
@@ -477,20 +483,20 @@ impl<'a> DateRangePicker<'a> {
 
     calendar_options!();
 
-    /// Shows the button. Returns whether another range was picked.
-    pub fn show(self, ui: &mut Ui) -> bool {
+    /// Shows the button. The response tells whether another range was picked.
+    pub fn show(self, ui: &mut Ui) -> Response {
         let before = *self.dates;
         let names = self.calendar.names(ui);
         let say = |d| say(&names, d, &names.short_months);
         let label = format!("{} – {}", say(before.0), say(before.1));
         let button = self.calendar.button(&self.name, label);
         let id = ui.name(("date range", &*self.name));
-        let picked = button.show(ui, |ui| self.pick(ui, id, before)).flatten();
-        if let Some(dates) = picked {
+        let (r, picked) = button.show_with_button(ui, |ui| self.pick(ui, id, before));
+        if let Some(dates) = picked.flatten() {
             *self.dates = dates;
             ui.ctx.request_repaint();
         }
-        *self.dates != before
+        changed(r, *self.dates != before)
     }
 
     fn pick(&self, ui: &mut Ui, id: Id, dates: (Date, Date)) -> Option<(Date, Date)> {
@@ -543,6 +549,12 @@ impl<'a> DateRangePicker<'a> {
         }
         ui.ctx.set(id, p);
         done
+    }
+}
+
+impl Widget for DateRangePicker<'_> {
+    fn show(self, ui: &mut Ui) -> Response {
+        Self::show(self, ui)
     }
 }
 

@@ -225,6 +225,7 @@ pub enum Repaint {
 
 /// Window the frame is made for.
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct Viewport {
     /// Size in points.
     pub size: Vec2,
@@ -233,6 +234,11 @@ pub struct Viewport {
 }
 
 impl Viewport {
+    /// A window with a size in points.
+    pub const fn new(size: Vec2, pixels_per_point: f32) -> Self {
+        Self { size, pixels_per_point }
+    }
+
     /// One that can be laid out, also when the window has no size or scale yet.
     fn usable(self) -> Self {
         let side = |v: f32| if v.is_finite() { v.max(0.0) } else { 0.0 };
@@ -538,7 +544,7 @@ impl Context {
             system_dark: None,
             light: Spring::new(0.0),
             swing: 0.0,
-            viewport: Viewport { size: vec2(800.0, 600.0), pixels_per_point: 1.0 },
+            viewport: Viewport::new(vec2(800.0, 600.0), 1.0),
             time: 0.0,
             dt: 0.0,
             frame: 0,

@@ -49,7 +49,7 @@ fn shapes(ui: &mut Ui) {
     p.shadow(at(98.0, 40.0, 14.0, 30.0), 5.0, 6.0, Color::BLACK);
     let feather = Insets { left: 12.0, ..Insets::default() };
     let outline = Outline::new(at(94.0, 10.0, 20.0, 24.0), Corners::Round(5.0));
-    let mut masked = p.masked(Mask { outline, feather, outside: false });
+    let mut masked = p.masked(Mask::inside(outline).feather(feather));
     masked.fill(at(90.0, 0.0, 30.0, 40.0), 0.0, Color::hex(0x66DDCC));
 }
 
@@ -167,7 +167,7 @@ fn everything_can_be_turned_without_a_card_that_complains() {
             });
         });
         ui.painter().add(Op::Fill {
-            outline: Outline { angle: 0.4, ..Outline::new(rect(5.0, 5.0, 20.0, 9.0), 3.0) },
+            outline: Outline::new(rect(5.0, 5.0, 20.0, 9.0), 3.0).turned(0.4),
             paint: Paint::Solid(Color::RED),
         });
     };

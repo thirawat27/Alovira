@@ -76,6 +76,7 @@ impl From<Color> for Paint {
 
 /// Outline of a shape.
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct Outline {
     /// Place and size.
     pub rect: Rect,
@@ -128,6 +129,12 @@ impl Outline {
         }
     }
 
+    /// Turns it clockwise around its center, in radians.
+    pub const fn turned(mut self, angle: f32) -> Self {
+        self.angle += angle;
+        self
+    }
+
     /// A capsule made for `base` and stretched to `rect`.
     pub const fn stretched_capsule(rect: Rect, base: Vec2, exponent: f32) -> Self {
         Self { rect, corners: Corners::Capsule, stretched: Some((base, exponent)), angle: 0.0 }
@@ -136,6 +143,7 @@ impl Outline {
 
 /// Limits drawing to a shape, or to everything outside of it.
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct Mask {
     /// The shape.
     pub outline: Outline,
@@ -146,6 +154,22 @@ pub struct Mask {
 }
 
 impl Mask {
+    /// Keeps what is inside of a shape.
+    pub fn inside(outline: Outline) -> Self {
+        Self { outline, feather: Insets::default(), outside: false }
+    }
+
+    /// Keeps what is outside of a shape.
+    pub fn outside(outline: Outline) -> Self {
+        Self { outside: true, ..Self::inside(outline) }
+    }
+
+    /// Dissolves each side over a distance.
+    pub fn feather(mut self, feather: impl Into<Insets>) -> Self {
+        self.feather = feather.into();
+        self
+    }
+
     fn place(self, to: &Placement) -> Self {
         let f = self.feather;
         let k = to.scale;
@@ -532,6 +556,7 @@ impl DrawList {
 
 /// What limits a [`Painter`].
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct Limits {
     /// Nothing is drawn outside of this rectangle.
     pub clip: Rect,
@@ -594,12 +619,12 @@ impl<'a> Painter<'a> {
 
     /// The same painter, limited to the inside of a shape.
     pub fn inside(self, outline: Outline) -> Self {
-        self.masked(Mask { outline, feather: Insets::default(), outside: false })
+        self.masked(Mask::inside(outline))
     }
 
     /// The same painter, limited to the outside of a shape.
     pub fn outside(self, outline: Outline) -> Self {
-        self.masked(Mask { outline, feather: Insets::default(), outside: true })
+        self.masked(Mask::outside(outline))
     }
 
     /// Area the painter can draw in.

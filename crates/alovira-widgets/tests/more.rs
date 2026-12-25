@@ -200,13 +200,13 @@ struct Isle {
 
 fn isle(ui: &mut Ui, s: &mut Isle) {
     s.stages.clear();
-    let island = Island::new("Music").compact(200.0, 40.0).expanded(360.0, 180.0);
+    let island = Island::new("Music", &mut s.open).compact(200.0, 40.0).expanded(360.0, 180.0);
     let island = if s.leave { island.close_after(1.0) } else { island };
-    let r = island.show(ui, &mut s.open, |ui, stage| {
+    let r = island.show(ui, |ui, stage| {
         s.stages.push(stage);
         match stage {
-            Stage::Compact => _ = ui.label("Song"),
             Stage::Expanded => s.taps += u32::from(ui.button("Next").clicked),
+            _ => _ = ui.label("Song"),
         }
     });
     s.rect = r.rect;
@@ -337,7 +337,7 @@ fn a_time_is_picked() {
     let mut s = Sim::new((start, 0), |ui, (time, changes)| {
         ui.at(Id::new("at"), rect(50.0, 250.0, 300.0, 40.0), |ui| {
             let picker = TimePicker::new("Alarm", time).step(5);
-            *changes += u32::from(picker.show(ui));
+            *changes += u32::from(picker.show(ui).changed);
         });
     });
     let button = s.rect("Alarm").center();
@@ -550,7 +550,7 @@ fn a_choice_in_a_popover_leaves_it_open() {
 #[test]
 fn a_menu_in_an_island_leaves_it_open() {
     let mut s = Sim::new(Nested { open: true, ..Nested::default() }, |ui, s| {
-        Island::new("i").expanded(320.0, 90.0).show(ui, &mut s.open, |ui, stage| {
+        Island::new("i", &mut s.open).expanded(320.0, 90.0).show(ui, |ui, stage| {
             if stage == Stage::Expanded {
                 ui.combo("Size", &mut s.choice, &SIZES);
             }

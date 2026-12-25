@@ -147,7 +147,7 @@ impl Studio {
         let now = self.material.finish;
         let mut made_of = Finish::ALL.iter().position(|f| f.1 == now).unwrap_or(0);
         let width = ui.available_width();
-        if ui.combo_sized("Made of", &mut made_of, &names, width) {
+        if ui.combo_sized("Made of", &mut made_of, &names, width).changed() {
             self.material.finish = Finish::ALL[made_of].1;
         }
         let height = (ui.available_height() - 44.0).max(60.0);

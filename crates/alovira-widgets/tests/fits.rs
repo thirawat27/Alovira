@@ -257,7 +257,7 @@ fn long_names_stay_in_their_region() {
     type Page = fn(&mut Ui, &mut Values);
     let pages: [(&str, Page); 28] = [
         ("label", |ui, _| _ = ui.label(LONG)),
-        ("link", |ui, _| _ = ui.link(LONG)),
+        ("link", |ui, _| _ = ui.text_button(LONG)),
         ("button", |ui, _| _ = ui.button(LONG)),
         ("button with an icon", |ui, _| _ = ui.add(Button::new(LONG).icon(Icon::Star))),
         ("button of a fixed width", |ui, _| _ = ui.add(Button::new(LONG).width(110.0))),

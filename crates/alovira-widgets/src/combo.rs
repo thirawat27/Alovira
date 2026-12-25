@@ -7,7 +7,7 @@ use crate::palette::{Keys, say_empty, scroll_to_row};
 use crate::popup::{MenuButton, MenuItem, close_shown, popup_beside};
 use crate::scroll::Scroll;
 use crate::search::{Found, LOOSE};
-use crate::util::Text;
+use crate::util::{Text, changed};
 
 const ROW: f32 = 36.0;
 const GAP: f32 = 2.0;
@@ -142,8 +142,8 @@ impl<'a, S: AsRef<str>> ComboBox<'a, S> {
         self
     }
 
-    /// Shows it. Returns whether another option was chosen.
-    pub fn show(self, ui: &mut Ui) -> bool {
+    /// Shows it. The response tells whether another option was chosen.
+    pub fn show(self, ui: &mut Ui) -> Response {
         let now = Some(*self.selected).filter(|i| *i < self.options.len());
         let label = now.map_or("", |i| self.options[i].as_ref());
         let id = ui.name(("combo box", &*self.name));
@@ -152,14 +152,19 @@ impl<'a, S: AsRef<str>> ComboBox<'a, S> {
         let start = now.unwrap_or(0);
         let (hint, empty) = (self.hint.as_deref(), self.empty.as_deref());
         let menu = Menu { options: self.options, hint, empty, stays: false };
-        let chosen = button.show(ui, |ui| menu.show(ui, id, start, |i| now == Some(i))).flatten();
-        match chosen {
-            Some(i) if i != *self.selected => {
-                *self.selected = i;
-                true
-            }
-            _ => false,
+        let (mut r, chosen) =
+            button.show_with_button(ui, |ui| menu.show(ui, id, start, |i| now == Some(i)));
+        if let Some(i) = chosen.flatten().filter(|i| i != self.selected) {
+            *self.selected = i;
+            r.changed = true;
         }
+        r
+    }
+}
+
+impl<S: AsRef<str>> Widget for ComboBox<'_, S> {
+    fn show(self, ui: &mut Ui) -> Response {
+        Self::show(self, ui)
     }
 }
 
@@ -276,8 +281,9 @@ impl<'a, S: AsRef<str>> MultiSelect<'a, S> {
         self
     }
 
-    /// Shows it. Returns whether an option was added or taken away. The indices are in order then.
-    pub fn show(self, ui: &mut Ui) -> bool {
+    /// Shows it. The response tells whether an option was added or taken away. The indices are in
+    /// order then.
+    pub fn show(self, ui: &mut Ui) -> Response {
         let id = ui.name(("multi select", &*self.name));
         let mut on = vec![false; self.options.len()];
         for i in &*self.selected {
@@ -293,8 +299,8 @@ impl<'a, S: AsRef<str>> MultiSelect<'a, S> {
         let start = on.iter().position(|on| *on).unwrap_or(0);
         let menu =
             Menu { options: self.options, hint: None, empty: self.empty.as_deref(), stays: true };
-        let turned = button.show(ui, |ui| menu.show(ui, id, start, |i| on[i])).flatten();
-        let Some(i) = turned else { return false };
+        let (r, turned) = button.show_with_button(ui, |ui| menu.show(ui, id, start, |i| on[i]));
+        let Some(i) = turned.flatten() else { return r };
         if on[i] {
             self.selected.retain(|s| *s != i);
         } else {
@@ -303,7 +309,13 @@ impl<'a, S: AsRef<str>> MultiSelect<'a, S> {
         self.selected.sort_unstable();
         self.selected.dedup();
         ui.ctx.request_repaint();
-        true
+        changed(r, true)
+    }
+}
+
+impl<S: AsRef<str>> Widget for MultiSelect<'_, S> {
+    fn show(self, ui: &mut Ui) -> Response {
+        Self::show(self, ui)
     }
 }
 

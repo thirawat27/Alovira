@@ -452,6 +452,15 @@ impl<'a> MenuButton<'a> {
 
     /// Shows the button and, while it is open, the menu. Returns what the menu returned.
     pub fn show<R>(self, ui: &mut Ui, menu: impl FnOnce(&mut Ui) -> R) -> Option<R> {
+        self.show_with_button(ui, menu).1
+    }
+
+    /// The same, with the response of the button.
+    pub(crate) fn show_with_button<R>(
+        self,
+        ui: &mut Ui,
+        menu: impl FnOnce(&mut Ui) -> R,
+    ) -> (Response, Option<R>) {
         let key = self.name.as_deref().unwrap_or(&self.label);
         let id = ui.name(("menu", key, self.icon));
         let height = ui.ctx.theme.control_height;
@@ -525,23 +534,24 @@ impl<'a> MenuButton<'a> {
             if self.chevron { node.value(self.label.to_string()) } else { node }
         });
         let menu_width = if self.narrow { self.menu_width } else { self.menu_width.max(width) };
-        popup(ui, popup_id, p.rect, menu_width, menu)
+        let shown = popup(ui, popup_id, p.rect, menu_width, menu);
+        (r, shown)
     }
 }
 
-/// Shows a choice of options in a menu. Returns whether another one was chosen.
+/// Shows a choice of options in a menu.
 pub(crate) fn combo<S: AsRef<str>>(
     ui: &mut Ui,
     name: &str,
     selected: &mut usize,
     options: &[S],
     width: f32,
-) -> bool {
+) -> Response {
     let now = (*selected).min(options.len().saturating_sub(1));
     let label = options.get(now).map_or("", AsRef::as_ref);
     let width = width.min(room(ui));
     let button = MenuButton::new(label).name(name).chevron().min_width(width).menu_width(width);
-    let chosen = button.show(ui, |ui| {
+    let (mut r, chosen) = button.show_with_button(ui, |ui| {
         let mut chosen = None;
         for (i, o) in options.iter().enumerate() {
             if ui.add(MenuItem::new(o.as_ref()).checked(i == now)).clicked {
@@ -550,13 +560,11 @@ pub(crate) fn combo<S: AsRef<str>>(
         }
         chosen
     });
-    match chosen.flatten() {
-        Some(i) if i != *selected => {
-            *selected = i;
-            true
-        }
-        _ => false,
+    if let Some(i) = chosen.flatten().filter(|i| i != selected) {
+        *selected = i;
+        r.changed = true;
     }
+    r
 }
 
 /// Shows a menu where a widget was clicked with the secondary button.

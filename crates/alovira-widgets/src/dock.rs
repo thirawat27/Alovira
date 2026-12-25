@@ -15,6 +15,7 @@ use crate::util::{Text, entered, fade, glass, line_steps, medium, on_glass};
 
 /// An arrangement of tabs in panes. [`DockArea`] shows it.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum Dock<T> {
     /// One pane.
     Tabs {

@@ -169,7 +169,7 @@ impl Photos {
         Window::new("Filters").position(at).width(236.0).open(&mut self.filters).show(ui, |ui| {
             const TINTS: [Color; 4] = [Color::RED, Color::ORANGE, Color::TEAL, Color::INDIGO];
             ui.grid(4, 8.0, |ui, i| {
-                if ui.add(Button::icon_only(Icon::Drop).tinted(TINTS[i])).clicked() {
+                if ui.add(Button::icon_only(Icon::Drop).tint(TINTS[i])).clicked() {
                     photo.tint = TINTS[i];
                     photo.strength = photo.strength.max(0.35);
                 }

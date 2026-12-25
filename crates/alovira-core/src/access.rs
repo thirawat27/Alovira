@@ -35,6 +35,7 @@ pub enum Role {
 
 /// Number of a control together with its limits.
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct NumericValue {
     /// Current number.
     pub now: f64,
@@ -44,6 +45,13 @@ pub struct NumericValue {
     pub max: f64,
     /// Change of one step.
     pub step: f64,
+}
+
+impl NumericValue {
+    /// A number, its limits, and how far one step goes.
+    pub const fn new(now: f64, min: f64, max: f64, step: f64) -> Self {
+        Self { now, min, max, step }
+    }
 }
 
 /// Description of one widget.
@@ -103,7 +111,7 @@ impl AccessNode {
 
     /// Sets the value as a number.
     pub fn number(mut self, now: f64, min: f64, max: f64, step: f64) -> Self {
-        self.number = Some(NumericValue { now, min, max, step });
+        self.number = Some(NumericValue::new(now, min, max, step));
         self
     }
 

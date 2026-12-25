@@ -288,9 +288,9 @@ fn a_row_opens_and_the_next_key_goes_into_it() {
     let mut s = Sim::new((false, None::<GridCell>), |ui, (open, at)| {
         let (is_open, columns) = (*open, [Column::new("Folder")]);
         let grid = DataGrid::new("Folders", &columns).selected(at).height(300.0);
-        let grid = grid.nested(move |row| Nesting {
-            depth: usize::from(is_open && row == 1),
-            open: (row == 0).then_some(is_open),
+        let grid = grid.nested(move |row| match row {
+            0 => Nesting::branch(0, is_open),
+            _ => Nesting::leaf(usize::from(is_open && row == 1)),
         });
         let event = grid.show(ui, if is_open { 3 } else { 2 }, |c| format!("F{}", c.row).into());
         *open ^= matches!(event, Some(GridEvent::Turned(_)));

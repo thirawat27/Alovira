@@ -182,7 +182,7 @@ impl Files {
                 ui.add(Gauge::new("64%", 0.64).diameter(64.0).tint(Color::BLUE));
                 ui.column(130.0, |ui| {
                     ui.strong("128 of 200 GB");
-                    if ui.link("Empty the trash").clicked() {
+                    if ui.text_button("Empty the trash").clicked() {
                         ui.toast_with(Icon::Trash, "The trash is empty");
                     }
                 });

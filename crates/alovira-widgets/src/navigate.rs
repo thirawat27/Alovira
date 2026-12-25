@@ -9,7 +9,7 @@ use alovira_core::{
 use crate::field::TextField;
 use crate::popup::{MenuButton, MenuItem};
 use crate::status::Chip;
-use crate::util::{Text, fade, medium, offer_hand, one_line, semibold};
+use crate::util::{Text, changed, fade, medium, offer_hand, one_line, semibold};
 use crate::widgets::ResponseExt;
 
 /// The largest width that makes all of these fit into `room`, when wider ones are cut off there.
@@ -144,8 +144,8 @@ fn numbers(page: usize, count: usize, most: usize) -> Vec<Option<usize>> {
     [Some(0), None].into_iter().chain(near).chain([None, Some(count - 1)]).collect()
 }
 
-/// Shows buttons for pages. Returns whether another one was chosen. `page` starts at 0.
-pub(crate) fn pagination(ui: &mut Ui, page: &mut usize, count: usize) -> bool {
+/// Shows buttons for pages. `page` starts at 0.
+pub(crate) fn pagination(ui: &mut Ui, page: &mut usize, count: usize) -> Response {
     const CELL: f32 = 34.0;
     let id = ui.name(("pages", count));
     let before = *page;
@@ -210,7 +210,7 @@ pub(crate) fn pagination(ui: &mut Ui, page: &mut usize, count: usize) -> bool {
         ui.painter().text(center - text.size * 0.5, &text, ink);
     }
     *page = to;
-    to != before
+    changed(Response::idle(id, line), to != before)
 }
 
 /// Shows how far one got through some steps. `current` is the one that goes on, and all are done

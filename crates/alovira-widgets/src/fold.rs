@@ -1,7 +1,7 @@
 //! Titles that a click opens and closes.
 
 use alovira_core::access::{AccessNode, Role};
-use alovira_core::{Id, Motion, Rect, Sense, Spring, Ui, vec2};
+use alovira_core::{Id, Motion, Rect, Response, Sense, Spring, Ui, vec2};
 
 use crate::show::separator;
 use crate::util::{follow, offer_hand, one_line, semibold, turning_arrow};
@@ -36,17 +36,18 @@ impl<'a> Accordion<'a> {
     }
 
     /// Shows the titles. `content` runs with the index of the one that is open, and of one that has
-    /// not closed yet. Returns whether the user opened or closed one.
+    /// not closed yet. The response tells whether the user opened or closed one.
     pub fn show<S: AsRef<str>>(
         self,
         ui: &mut Ui,
         titles: &[S],
         mut content: impl FnMut(&mut Ui, usize),
-    ) -> bool {
+    ) -> Response {
         const HEIGHT: f32 = 42.0;
         const BELOW: f32 = 12.0;
         let id = ui.name("accordion");
         let before = *self.open;
+        let start = ui.cursor();
         let spacing = std::mem::replace(&mut ui.spacing, 0.0);
         for (i, title) in titles.iter().enumerate() {
             if i > 0 {
@@ -62,13 +63,15 @@ impl<'a> Accordion<'a> {
                 *self.open = now.then_some(i);
             }
         }
+        let end = vec2(start.x + ui.available_width(), ui.cursor().y);
         end_without_spacing(ui, spacing, !titles.is_empty());
-        let changed = *self.open != before;
-        if changed {
+        let mut r = Response::idle(id, Rect::from_min_max(start, end));
+        r.changed = *self.open != before;
+        if r.changed {
             // The one that was open may be above the other one, and was drawn by now.
             ui.ctx.request_relayout();
         }
-        changed
+        r
     }
 }
 

@@ -174,7 +174,7 @@ fn a_banner_acts_and_leaves() {
         within(ui, s, |ui, s| {
             let banner = Banner::error("Not saved").text("The disk is full, so nothing was kept.");
             let banner = banner.action("Try again").dismissible(&mut s.shown);
-            s.tried += u32::from(banner.show(ui));
+            s.tried += u32::from(banner.show(ui).clicked);
             ui.label("Below");
         });
     });

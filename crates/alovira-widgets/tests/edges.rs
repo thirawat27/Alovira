@@ -141,7 +141,7 @@ fn escape_closes_what_lies_on_top() {
             ui.modal("second", second, 300.0, |ui| ui.label("Second"));
         }),
         ("a dialog above an island", |ui, (first, second)| {
-            Island::new("first").show(ui, first, |ui, _| _ = ui.label("First"));
+            Island::new("first", first).show(ui, |ui, _| _ = ui.label("First"));
             ui.modal("second", second, 300.0, |ui| ui.label("Second"));
         }),
         ("a menu above a dialog, which comes first in the program", |ui, (first, second)| {
@@ -170,7 +170,7 @@ fn escape_closes_what_lies_on_top() {
 fn a_palette_below_a_dialog_gets_no_keys() {
     let mut s = Sim::new((true, false, None), |ui, (palette, warning, chosen)| {
         let items = [PaletteItem::new("Copy"), PaletteItem::new("Delete all")];
-        *chosen = chosen.or(CommandPalette::new("Search").show(ui, palette, &items));
+        *chosen = chosen.or(CommandPalette::new("Search", palette).show(ui, &items));
         ui.alert(warning, "No connection", "Try again later.", &["OK"]);
     });
     s.idle(60);
@@ -360,7 +360,7 @@ fn a_palette_that_opens_again_at_once_starts_anew() {
     let mut s = Sim::new(Page { open: true, ..Page::default() }, |ui, s| {
         ui.add(TextField::new("Below", &mut s.text));
         let items = [PaletteItem::new("Copy"), PaletteItem::new("Paste")];
-        CommandPalette::new("Search").show(ui, &mut s.open, &items);
+        CommandPalette::new("Search", &mut s.open).show(ui, &items);
     });
     s.frame([Event::Text("pas".into())]);
     s.idle(10);
@@ -378,8 +378,8 @@ fn a_palette_that_opens_again_at_once_starts_anew() {
 #[test]
 fn an_island_that_the_program_opens_stays_for_a_while() {
     let mut s = Sim::new(Page::default(), |ui, s| {
-        let island = Island::new("Call").close_after(1.0);
-        island.show(ui, &mut s.open, |ui, stage| {
+        let island = Island::new("Call", &mut s.open).close_after(1.0);
+        island.show(ui, |ui, stage| {
             if stage == Stage::Expanded {
                 ui.label("Someone calls");
             }
@@ -396,8 +396,8 @@ fn an_island_that_the_program_opens_stays_for_a_while() {
 #[test]
 fn an_island_may_wait_forever() {
     let mut s = Sim::new(Page { open: true, ..Page::default() }, |ui, s| {
-        let island = Island::new("Call").close_after(f32::INFINITY);
-        island.show(ui, &mut s.open, |ui, _| _ = ui.label("Someone calls"));
+        let island = Island::new("Call", &mut s.open).close_after(f32::INFINITY);
+        island.show(ui, |ui, _| _ = ui.label("Someone calls"));
     });
     s.idle(200);
     assert!(s.state.open);
@@ -449,7 +449,7 @@ fn arrow_keys_walk_through_a_menu() {
     let mut s = Sim::new((0, false), |ui, (chosen, _)| {
         ui.menu("Menu", |ui| {
             for (i, name) in ["Cut", "Copy", "Paste"].iter().enumerate() {
-                if ui.item(*name) {
+                if ui.item(*name).clicked() {
                     *chosen = i + 1;
                 }
             }
@@ -984,7 +984,7 @@ fn screen_readers_hear_the_language_of_the_theme() {
         ui.markdown("- [x] a\n- [ ] b");
         ui.steps(&["หนึ่ง", "สอง"], 1);
         let columns = [Column::new("ชื่อ").sortable()];
-        let sort = Some(Sort { column: 0, descending: true });
+        let sort = Some(Sort::new(0, true));
         DataGrid::new("ตาราง", &columns).sort(sort).show(ui, 0, |_| "".into());
         ui.add(Chart::new("อากาศ").line("สูงสุด", &[1.0, 2.0, 3.0]));
     });

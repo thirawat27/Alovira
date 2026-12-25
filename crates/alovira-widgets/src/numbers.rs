@@ -11,10 +11,13 @@ use alovira_core::{
 use crate::button::control_surface;
 use crate::press::{brighter, press, pressed_light, rubber};
 use crate::thumb::{Flex, Goal, Thumb, thumb_glass};
-use crate::util::{Text, asked, medium, offer_hand, one_line, room, smoothstep, usual_width, with};
+use crate::util::{
+    Text, asked, medium, offer_hand, one_line, room, sealed, smoothstep, usual_width, with,
+};
 
-/// A number that a slider can change: every number type of Rust.
-pub trait Number: Copy + PartialEq {
+/// A number that a slider can change: every number type of Rust. No other type can
+/// be one.
+pub trait Number: Copy + PartialEq + sealed::Sealed {
     /// The same number as `f64`.
     fn to_f64(self) -> f64;
     /// The closest number of this type.
@@ -25,6 +28,7 @@ pub trait Number: Copy + PartialEq {
 
 macro_rules! numbers {
     ($whole:literal: $($t:ty)*) => {$(
+        impl sealed::Sealed for $t {}
         impl Number for $t {
             const WHOLE: bool = $whole;
             fn to_f64(self) -> f64 {

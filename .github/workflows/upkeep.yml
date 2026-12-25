@@ -1,0 +1,36 @@
+name: Upkeep
+
+# What a new program gets today: the newest Rust, and the newest libraries that fit. The checks of a
+# change use Cargo.lock instead, and would not notice when one of those breaks something.
+on:
+  schedule:
+    - cron: "17 3 1 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  newest:
+    name: Newest libraries on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - run: cargo update
+      - run: cargo check --workspace --all-targets --all-features
+      # The others have no graphics card without more work, see ci.yml.
+      - if: runner.os == 'Windows'
+        run: cargo test --workspace --all-features
+        env:
+          RUST_TEST_THREADS: 1

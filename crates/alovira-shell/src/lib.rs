@@ -77,7 +77,7 @@ impl<F: FnMut(&mut Ui)> Program for F {
 
 /// What a window of this size in pixels shows.
 fn viewport((width, height): (u32, u32), scale: f32) -> Viewport {
-    Viewport { size: vec2(width as f32, height as f32) / scale, pixels_per_point: scale }
+    Viewport::new(vec2(width as f32, height as f32) / scale, scale)
 }
 
 /// The part of a window or picture that a graphics card can draw, which is at least one pixel. A

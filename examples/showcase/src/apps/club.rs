@@ -192,7 +192,7 @@ impl Club {
         ui.strong("Where the money goes");
         let costs = Breakdown::new("Where the money goes").part("Boats", 4300.0);
         let costs = costs.part("Pier", 2600.0).part("Vests", 1150.0);
-        ui.add(costs.part("Saved", 1900.0).color(Color::gray(0.55)));
+        ui.add(costs.part("Saved", 1900.0).tint(Color::gray(0.55)));
         ui.space(6.0);
         ui.strong("When we are out");
         let week = Heatmap::new("When we are out", &self.week, HOURS.len());

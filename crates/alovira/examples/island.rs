@@ -88,10 +88,11 @@ impl Program for Tea {
     fn ui(&mut self, ui: &mut Ui) {
         self.tick(ui);
         let mut open = self.open;
-        let island = Island::new("Tea timer").compact(190.0, 38.0).expanded(380.0, 180.0);
-        island.close_after(1.5).show(ui, &mut open, |ui, stage| match stage {
-            Stage::Compact => self.compact(ui),
+        let island =
+            Island::new("Tea timer", &mut open).compact(190.0, 38.0).expanded(380.0, 180.0);
+        island.close_after(1.5).show(ui, |ui, stage| match stage {
             Stage::Expanded => self.expanded(ui),
+            _ => self.compact(ui),
         });
         self.open = open;
     }

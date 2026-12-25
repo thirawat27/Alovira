@@ -3,7 +3,7 @@
 use alovira_core::access::{AccessNode, Role};
 use alovira_core::{
     Color, Corners, Glass, Icon, Id, Insets, Mask, Material, Motion, Order, Outline, Painter, Rect,
-    Response, Sense, Spring, Ui, Vec2, vec2,
+    Response, Sense, Spring, Ui, Vec2, Widget, vec2,
 };
 
 use crate::choice::choose;
@@ -59,6 +59,12 @@ impl Tabs {
     /// The tab that is closest.
     fn nearest(&self, x: f32) -> usize {
         ((x - self.home(0)) / self.pitch).round().clamp(0.0, (self.count - 1) as f32) as usize
+    }
+}
+
+impl<S: AsRef<str>> Widget for TabBar<'_, S> {
+    fn show(self, ui: &mut Ui) -> Response {
+        Self::show(self, ui)
     }
 }
 
@@ -187,11 +193,8 @@ impl<'a, S: AsRef<str>> TabBar<'a, S> {
         ui.painter().glass(lens);
         items(ui.painter().inside(blob), accent, 1.0 + 0.18 * lift);
         // Labels bend over the bar only. Where the drop stands proud, the lens is alone.
-        let over = Mask {
-            outline: Outline::new(body.rect.shrink(3.5), Corners::Capsule),
-            feather: Insets::all(6.0),
-            outside: false,
-        };
+        let over = Mask::inside(Outline::new(body.rect.shrink(3.5), Corners::Capsule))
+            .feather(Insets::all(6.0));
         ui.painter().masked(over).glass(piece(warp));
     }
 }

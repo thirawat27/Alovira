@@ -426,7 +426,7 @@ impl Nursery {
     fn status(&mut self, ui: &mut Ui) {
         let banner = Banner::warning("The greenhouse is offline");
         let banner = banner.text("What you change is sent once it is back.").action("Try again");
-        if banner.dismissible(&mut self.offline).show(ui) {
+        if banner.dismissible(&mut self.offline).show(ui).clicked() {
             ui.toast("Still nothing");
         }
         let banner = Banner::success("Your order is on its way").text("It arrives tomorrow.");

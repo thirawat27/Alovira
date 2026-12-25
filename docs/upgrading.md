@@ -3,6 +3,134 @@
 What to change in a program when it moves to a new version. The
 [changelog](../CHANGELOG.md) tells everything else that is new.
 
+## From 0.9 to 0.10
+
+Programs look and work the same. This version puts right what could not be changed any more after 1.0: names,
+what widgets return, and where they take their state. The compiler points at every place.
+
+```sh
+cargo add alovira@0.10
+```
+
+### Widgets return a `Response`
+
+Every widget that has a value returns a `Response` now, and not only some of them. So all of them tell
+where they are, and those with a button, such as `ui.combo` and `DatePicker`, can have a tooltip.
+
+Before:
+
+```rust,ignore
+if ui.combo("Size", &mut size, &sizes) {
+    save();
+}
+if ui.item("New file") {
+    new_file();
+}
+```
+
+After:
+
+```rust
+# use alovira::prelude::*;
+# fn save() {}
+# fn new_file() {}
+# fn page(ui: &mut Ui, mut size: usize, sizes: &[&str]) {
+if ui.combo("Size", &mut size, &sizes).changed() {
+    save();
+}
+if ui.item("New file").clicked() {
+    new_file();
+}
+# }
+```
+
+| Add | To |
+|---|---|
+| `.changed()` | `ui.combo`, `combo_sized`, `nav_list`, `tab_bar`, `pagination` and `reorder`, and `show` of `ComboBox`, `MultiSelect`, `DatePicker`, `DateRangePicker`, `TimePicker`, `Accordion`, `Carousel` and `Split` |
+| `.clicked()` | `ui.item`, and `show` of `Banner` |
+
+### What is open
+
+`CommandPalette` and `Island` take `open` where `Drawer` does, in `new`.
+
+Before:
+
+```rust,ignore
+CommandPalette::new("Search commands").show(ui, &mut open, &items);
+Island::new("Player").show(ui, &mut open, |ui, stage| match stage {
+    Stage::Compact => small(ui),
+    Stage::Expanded => large(ui),
+});
+```
+
+After:
+
+```rust
+# use alovira::prelude::*;
+# fn small(ui: &mut Ui) {}
+# fn large(ui: &mut Ui) {}
+# fn page(ui: &mut Ui, mut open: bool, items: &[PaletteItem]) {
+CommandPalette::new("Search commands", &mut open).show(ui, &items);
+Island::new("Player", &mut open).show(ui, |ui, stage| match stage {
+    Stage::Expanded => large(ui),
+    _ => small(ui),
+});
+# }
+```
+
+Because they hold `open` now, neither of them can be cloned. A `TextField` cannot go to another thread any
+more, because it holds the closure of `accept`.
+
+### More structs that may grow
+
+`Nesting`, `Sort`, `Surface`, `Mask`, `Outline`, `Transform`, `Viewport`, `NumericValue`, `Limits`, `Placed`
+and `Picture` cannot be written with braces any more. Those that programs make have functions for it. A
+`match` on `Stage` or `Dock` needs a last arm.
+
+Before:
+
+```rust,ignore
+let shelf = Nesting { depth: 0, open: Some(true) };
+let book = Nesting { depth: 1, open: None };
+let sort = Sort { column: 2, descending: true };
+let mask = Mask { outline, feather: Insets::all(6.0), outside: false };
+let view = Viewport { size: vec2(800.0, 600.0), pixels_per_point: 1.0 };
+```
+
+After:
+
+```rust
+use alovira::context::Viewport;
+use alovira::paint::{Mask, Outline};
+use alovira::prelude::*;
+
+# let outline = Outline::new(rect(0.0, 0.0, 9.0, 9.0), 2.0);
+let shelf = Nesting::branch(0, true);
+let book = Nesting::leaf(1);
+let sort = Sort::new(2, true);
+let mask = Mask::inside(outline).feather(Insets::all(6.0));
+let view = Viewport::new(vec2(800.0, 600.0), 1.0);
+```
+
+`Surface::solid` is new beside `Surface::glass`, and `Outline::turned` sets the angle. `Color`, `Vec2`,
+`Rect`, `Insets`, `Motion`, `Modifiers`, `Span` and `GridCell` are written as before.
+
+### Names
+
+The old names still work and warn. They go with the next version.
+
+| Before | After |
+|---|---|
+| `Button::tinted` `Bubble::tinted` | `tint` |
+| `Chart::color` `Breakdown::color` `Island::color` | `tint` |
+| `ui.link(text)` | `ui.text_button(text)`. `ui.hyperlink(text, url)` opens a web address, as before. |
+| `ui.ctx.reveal()` | `ui.ctx.scroll_target()`. `ui.reveal(…)` shows and hides a part, as before. |
+
+### Traits
+
+`Widgets`, `ResponseExt` and `Number` belong to Alovira alone, so that they can get more methods. Make a widget
+of your own with `Widget`, and a trait of your own for more methods of `Ui`.
+
 ## From 0.8 to 0.9
 
 Programs look and work the same. What changes is how some code is written, so that later versions can

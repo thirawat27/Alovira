@@ -430,8 +430,7 @@ impl Encoded {
         // Scaled and turned images need room for their soft edge.
         let exact = size == vec2(slot.width as f32, slot.height as f32) && base.turn == 0.0;
         let soft = if exact { 0.0 } else { 1.0 };
-        let area =
-            Outline { angle: base.turn, ..Outline::new(Rect::from_min_size(min, size), 0.0) };
+        let area = Outline::new(Rect::from_min_size(min, size), 0.0).turned(base.turn);
         self.shapes.push(GpuShape {
             area: grown(px(area.bounds(), 1.0), soft),
             place: [min.x, min.y, size.x, size.y],

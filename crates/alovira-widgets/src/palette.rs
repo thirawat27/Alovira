@@ -59,17 +59,18 @@ impl<'a> PaletteItem<'a> {
 ///         PaletteItem::new("New file").icon(Icon::Document).shortcut("Ctrl N"),
 ///         PaletteItem::new("Dark mode").keywords("night theme"),
 ///     ];
-///     match CommandPalette::new("Search commands").show(ui, open, &items) {
+///     match CommandPalette::new("Search commands", open).show(ui, &items) {
 ///         Some(0) => { /* make a file */ }
 ///         Some(1) => { /* switch */ }
 ///         _ => {}
 ///     }
 /// }
 /// ```
-#[derive(Clone, Debug)]
+#[derive(Debug)]
 #[must_use = "a command palette only appears with `show`"]
 pub struct CommandPalette<'a> {
     hint: Text<'a>,
+    open: &'a mut bool,
     empty: Option<Text<'a>>,
     width: f32,
 }
@@ -88,9 +89,10 @@ impl<'a> CommandPalette<'a> {
     const ROW: f32 = 40.0;
     const SPACING: f32 = 2.0;
 
-    /// A palette whose field shows a hint. The hint is also its identity.
-    pub fn new(hint: impl Into<Text<'a>>) -> Self {
-        Self { hint: hint.into(), empty: None, width: 540.0 }
+    /// A palette that is there while `open` is true. Its field shows a hint, which is also its
+    /// identity.
+    pub fn new(hint: impl Into<Text<'a>>, open: &'a mut bool) -> Self {
+        Self { hint: hint.into(), open, empty: None, width: 540.0 }
     }
 
     /// What it says when nothing fits.
@@ -105,12 +107,12 @@ impl<'a> CommandPalette<'a> {
         self
     }
 
-    /// Shows it while `open` is true. Returns the place of the item that was chosen, and
-    /// closes then.
-    pub fn show(self, ui: &mut Ui, open: &mut bool, items: &[PaletteItem]) -> Option<usize> {
+    /// Shows it. Returns the place of the item that was chosen, and closes then.
+    pub fn show(self, ui: &mut Ui, items: &[PaletteItem]) -> Option<usize> {
         let id = Id::new(("command palette", &*self.hint));
         let screen = ui.ctx.screen();
         let width = self.width.min(screen.width() - 32.0);
+        let open = self.open;
         let usable = *open;
         let mut escaped = false;
         let chosen = modal(ui, id, open, width, |ui| {

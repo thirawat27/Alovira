@@ -199,6 +199,7 @@ impl Theme {
 /// What widgets are drawn on. It decides their colors, and whether they bring their own
 /// glass: glass on glass would muddy both.
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct Surface {
     /// Whether it is glass.
     pub glass: bool,
@@ -210,6 +211,11 @@ pub struct Surface {
 }
 
 impl Surface {
+    /// Something that one cannot see through, of some darkness.
+    pub const fn solid(darkness: f32) -> Self {
+        Self { glass: false, darkness, contrast: false }
+    }
+
     /// Glass of some darkness.
     pub const fn glass(darkness: f32) -> Self {
         Self { glass: true, darkness, contrast: false }

@@ -368,7 +368,7 @@ mod tests {
                 assert!(frames < 300, "it comes to rest");
                 frames += 1;
                 self.time += 1.0 / 60.0;
-                let view = Viewport { size: self.size, pixels_per_point: 1.0 };
+                let view = Viewport::new(self.size, 1.0);
                 let out = self.ctx.run(view, self.time, std::mem::take(&mut events), |ctx| {
                     alovira_widgets::run(ctx, |ui| {
                         self.menus.show(ui, |ui| {

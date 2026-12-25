@@ -9,7 +9,7 @@ use alovira_core::{
     Vec2,
 };
 
-use crate::util::semibold;
+use crate::util::{sealed, semibold};
 use crate::{
     Badge, Button, Chip, ColorPicker, Gauge, MenuButton, MenuItem, Number, Progress, Scroll,
     Segmented, Setting, Slider, Spinner, Stepper, TabBar, Text, TextField, Toggle, button, card,
@@ -41,7 +41,9 @@ fn say(ui: &mut Ui, text: &str, style: TextStyle, color: Color, role: Role) -> R
 ///
 /// Widgets find their state by their label. Two widgets of one region may share a label, and
 /// [`Ui::keyed`] tells the items of a list apart.
-pub trait Widgets {
+///
+/// Only [`Ui`] has it, and it gets more methods with new versions.
+pub trait Widgets: sealed::Sealed {
     // ---- Text ----
 
     /// Text.
@@ -56,7 +58,11 @@ pub trait Widgets {
     fn heading<'t>(&mut self, text: impl Into<Text<'t>>) -> Response;
     /// Title of a part of a page.
     fn subheading<'t>(&mut self, text: impl Into<Text<'t>>) -> Response;
-    /// Text that reacts to clicks.
+    /// Text that reacts to clicks, for something that happens in the program. See
+    /// [`Widgets::hyperlink`] for one that opens a web address.
+    fn text_button<'t>(&mut self, text: impl Into<Text<'t>>) -> Response;
+    /// The old name of [`Widgets::text_button`].
+    #[deprecated(since = "0.10.0", note = "it has the name `text_button` now")]
     fn link<'t>(&mut self, text: impl Into<Text<'t>>) -> Response;
     /// Text in Markdown, whose links open in the browser. See [`Markdown`](crate::Markdown) for
     /// links of the program itself, and [`RichText`](crate::RichText) for a single piece of text.
@@ -110,13 +116,13 @@ pub trait Widgets {
     ) -> Response;
     /// Picks one of a few options. See [`Segmented`] for more.
     fn segmented<S: AsRef<str>>(&mut self, selected: &mut usize, labels: &[S]) -> Response;
-    /// Picks one of many options from a menu. Returns whether it changed.
+    /// Picks one of many options from a menu.
     fn combo<'t, S: AsRef<str>>(
         &mut self,
         name: impl Into<Text<'t>>,
         selected: &mut usize,
         options: &[S],
-    ) -> bool;
+    ) -> Response;
     /// Like [`Widgets::combo`] with a width in points.
     fn combo_sized<'t, S: AsRef<str>>(
         &mut self,
@@ -124,7 +130,7 @@ pub trait Widgets {
         selected: &mut usize,
         options: &[S],
         width: f32,
-    ) -> bool;
+    ) -> Response;
     /// Picks a color. See [`ColorPicker`] for more.
     fn color_picker<'t>(&mut self, name: impl Into<Text<'t>>, color: &mut Color) -> Response;
     /// A line of text. See [`TextField`] for more.
@@ -142,24 +148,24 @@ pub trait Widgets {
         label: impl Into<Text<'t>>,
         items: impl FnOnce(&mut Ui) -> R,
     ) -> Option<R>;
-    /// A line of a menu. Returns whether it was chosen, which also closes the menu.
-    fn item<'t>(&mut self, label: impl Into<Text<'t>>) -> bool;
+    /// A line of a menu. A click also closes the menu. See [`MenuItem`] for more.
+    fn item<'t>(&mut self, label: impl Into<Text<'t>>) -> Response;
 
     /// Closes the popover, menu or bubble whose content this is part of.
     fn close_popover(&mut self);
 
     // ---- Navigation ----
 
-    /// Rows for a side bar. Returns whether another one was chosen.
-    fn nav_list<S: AsRef<str>>(&mut self, selected: &mut usize, rows: &[(Icon, S)]) -> bool;
-    /// A floating bar of tabs at the bottom of the region. Returns whether it changed.
-    fn tab_bar<S: AsRef<str>>(&mut self, selected: &mut usize, tabs: &[(Icon, S)]) -> bool;
+    /// Rows for a side bar. The response tells whether another one was chosen.
+    fn nav_list<S: AsRef<str>>(&mut self, selected: &mut usize, rows: &[(Icon, S)]) -> Response;
+    /// A floating bar of tabs at the bottom of the region.
+    fn tab_bar<S: AsRef<str>>(&mut self, selected: &mut usize, tabs: &[(Icon, S)]) -> Response;
 
     /// The way to a page, by the names of the ones above it. The last one is the page itself.
     /// Returns the index of the one that was clicked.
     fn breadcrumbs<S: AsRef<str>>(&mut self, names: &[S]) -> Option<usize>;
-    /// Buttons for the pages of something long. `page` starts at 0. Returns whether it changed.
-    fn pagination(&mut self, page: &mut usize, count: usize) -> bool;
+    /// Buttons for the pages of something long. `page` starts at 0.
+    fn pagination(&mut self, page: &mut usize, count: usize) -> Response;
     /// How far one got through some steps. All are done when `current` is past the last one.
     fn steps<S: AsRef<str>>(&mut self, labels: &[S], current: usize) -> Response;
 
@@ -285,15 +291,17 @@ pub trait Widgets {
         min_size: impl Into<Vec2>,
         content: impl FnOnce(&mut Ui) -> R,
     ) -> (R, Option<T>);
-    /// A list that can be dragged into another order. Returns whether it changed. Equal
+    /// A list that can be dragged into another order, which the response tells. Equal
     /// items need something that tells them apart.
     fn reorder<T: Hash>(
         &mut self,
         key: impl Hash,
         items: &mut Vec<T>,
         content: impl FnMut(&mut Ui, &T),
-    ) -> bool;
+    ) -> Response;
 }
+
+impl sealed::Sealed for Ui<'_> {}
 
 impl Widgets for Ui<'_> {
     fn label<'t>(&mut self, text: impl Into<Text<'t>>) -> Response {
@@ -322,11 +330,15 @@ impl Widgets for Ui<'_> {
     }
 
     fn link<'t>(&mut self, text: impl Into<Text<'t>>) -> Response {
+        self.text_button(text)
+    }
+
+    fn text_button<'t>(&mut self, text: impl Into<Text<'t>>) -> Response {
         button::link(self, &text.into())
     }
 
     fn hyperlink<'t>(&mut self, text: impl Into<Text<'t>>, url: &str) -> Response {
-        let r = self.link(text);
+        let r = self.text_button(text);
         if r.clicked {
             self.ctx.open_url(url);
         }
@@ -416,7 +428,7 @@ impl Widgets for Ui<'_> {
         name: impl Into<Text<'t>>,
         selected: &mut usize,
         options: &[S],
-    ) -> bool {
+    ) -> Response {
         self.combo_sized(name, selected, options, 180.0)
     }
 
@@ -426,7 +438,7 @@ impl Widgets for Ui<'_> {
         selected: &mut usize,
         options: &[S],
         width: f32,
-    ) -> bool {
+    ) -> Response {
         popup::combo(self, &name.into(), selected, options, width)
     }
 
@@ -459,27 +471,27 @@ impl Widgets for Ui<'_> {
         MenuButton::new(label).show(self, items)
     }
 
-    fn item<'t>(&mut self, label: impl Into<Text<'t>>) -> bool {
-        self.add(MenuItem::new(label)).clicked
+    fn item<'t>(&mut self, label: impl Into<Text<'t>>) -> Response {
+        self.add(MenuItem::new(label))
     }
 
     fn close_popover(&mut self) {
         popup::close_shown(self);
     }
 
-    fn nav_list<S: AsRef<str>>(&mut self, selected: &mut usize, rows: &[(Icon, S)]) -> bool {
+    fn nav_list<S: AsRef<str>>(&mut self, selected: &mut usize, rows: &[(Icon, S)]) -> Response {
         show::nav_list(self, selected, rows)
     }
 
-    fn tab_bar<S: AsRef<str>>(&mut self, selected: &mut usize, tabs: &[(Icon, S)]) -> bool {
-        TabBar::new(selected, tabs).show(self).changed
+    fn tab_bar<S: AsRef<str>>(&mut self, selected: &mut usize, tabs: &[(Icon, S)]) -> Response {
+        self.add(TabBar::new(selected, tabs))
     }
 
     fn breadcrumbs<S: AsRef<str>>(&mut self, names: &[S]) -> Option<usize> {
         navigate::breadcrumbs(self, names)
     }
 
-    fn pagination(&mut self, page: &mut usize, count: usize) -> bool {
+    fn pagination(&mut self, page: &mut usize, count: usize) -> Response {
         navigate::pagination(self, page, count)
     }
 
@@ -655,13 +667,15 @@ impl Widgets for Ui<'_> {
         key: impl Hash,
         items: &mut Vec<T>,
         content: impl FnMut(&mut Ui, &T),
-    ) -> bool {
+    ) -> Response {
         drag::reorder(self, key, items, content)
     }
 }
 
 /// More to do with the response of a widget.
-pub trait ResponseExt {
+///
+/// Only [`Response`] has it, and it gets more methods with new versions.
+pub trait ResponseExt: sealed::Sealed {
     /// Shows a name once the pointer rested on the widget.
     fn tooltip(self, ui: &mut Ui, text: &str) -> Self;
 
@@ -676,6 +690,8 @@ pub trait ResponseExt {
     /// elsewhere or on the widget, Escape and `ui.close_popover()` close it.
     fn popover<R>(&self, ui: &mut Ui, width: f32, content: impl FnOnce(&mut Ui) -> R) -> Option<R>;
 }
+
+impl sealed::Sealed for Response {}
 
 impl ResponseExt for Response {
     fn tooltip(self, ui: &mut Ui, text: &str) -> Self {

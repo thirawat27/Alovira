@@ -135,7 +135,7 @@ fn everything(ui: &mut Ui, s: &mut Everything) {
         ui.segmented(&mut s.choice, &["One", "Two", "Three"]);
         ui.text_field("Line", &mut s.line);
         ui.add(TextField::new("Text", &mut s.text).rows(4));
-        ui.menu("More", |ui| s.on |= ui.item("Turn on"));
+        ui.menu("More", |ui| s.on |= ui.item("Turn on").clicked);
         ComboBox::new("City", &mut s.page, &["Oslo", "Bangkok", "Berlin"]).show(ui);
         ui.add(Autocomplete::new("Town", &mut s.town, &["ab", "abc", "ก็ได้"]));
         ui.add(TagField::new("Tag", &mut s.tags));
@@ -154,9 +154,9 @@ fn everything(ui: &mut Ui, s: &mut Everything) {
         let columns = [Column::new("A").sortable().editable(), Column::new("B").editable()];
         let grid = DataGrid::new("Grid", &columns).sort(s.sort).selected(&mut s.cell).by_cell();
         // Deeper than there is room for.
-        let grid = grid.nested(|row| Nesting {
-            depth: row * row,
-            open: (row % 3 != 1).then_some(row % 2 == 0),
+        let grid = grid.nested(|row| match row % 3 {
+            1 => Nesting::leaf(row * row),
+            _ => Nesting::branch(row * row, row % 2 == 0),
         });
         // Rows come and go while they are used.
         match grid.height(200.0).show(ui, s.rows, |c| c.row.to_string().into()) {
@@ -311,8 +311,8 @@ fn a_window_of_any_size_breaks_nothing() {
     const INFINITY: f32 = f32::INFINITY;
     let sizes = [(0.0, 0.0), (-5.0, 3.0), (NAN, 100.0), (300.0, INFINITY), (1.0, 1.0), (1e9, 1e9)];
     let scales = [0.0, -1.0, NAN, INFINITY, 1e-6, 1e9];
-    let odd = sizes.map(|(x, y)| Viewport { size: vec2(x, y), ..VIEWPORT });
-    let odd = odd.into_iter().chain(scales.map(|s| Viewport { pixels_per_point: s, ..VIEWPORT }));
+    let odd = sizes.map(|(x, y)| Viewport::new(vec2(x, y), VIEWPORT.pixels_per_point));
+    let odd = odd.into_iter().chain(scales.map(|s| Viewport::new(VIEWPORT.size, s)));
     for view in odd {
         let mut s = Sim::start(Context::default(), 0, new_everything(), everything);
         s.view = view;
