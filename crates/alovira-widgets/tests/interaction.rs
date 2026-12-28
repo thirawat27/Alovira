@@ -218,6 +218,7 @@ fn field(ui: &mut Ui, s: &mut Form) {
 
 const COMMAND: Modifiers = Modifiers { shift: false, ctrl: true, alt: false, command: true };
 
+#[cfg(target_os = "macos")]
 fn many_lines(ui: &mut Ui, s: &mut Form) {
     region(ui, |ui| {
         let r = ui.add(TextField::new("Name", &mut s.text).width(300.0).rows(4));
