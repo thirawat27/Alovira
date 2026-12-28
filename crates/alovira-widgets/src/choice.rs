@@ -26,7 +26,7 @@ fn pulled(ui: &Ui, r: &Response) -> f32 {
 /// Decides which of `count` options in a row is selected, where `before` was until now. A thumb that
 /// is dragged and let go settles at the option that is `nearest` to it, and a tap chooses the one
 /// that it is `on`. Both are told how far from the left that is. The arrow keys move the selection,
-/// and a screen reader can ask for one.
+/// Command with Left or Right goes to the first or last option, and a screen reader can ask for one.
 pub(crate) fn choose(
     ui: &mut Ui,
     r: &mut Response,
@@ -44,11 +44,17 @@ pub(crate) fn choose(
         }
     }
     if r.focused {
+        // Command with Left or Right goes to the first or last option.
+        let command = ui.ctx.input.modifiers.command;
         while ui.ctx.input.take_key(Key::Right) {
-            now = (now + 1).min(count.saturating_sub(1));
+            now = if command {
+                count.saturating_sub(1)
+            } else {
+                (now + 1).min(count.saturating_sub(1))
+            };
         }
         while ui.ctx.input.take_key(Key::Left) {
-            now = now.saturating_sub(1);
+            now = if command { 0 } else { now.saturating_sub(1) };
         }
     }
     let wanted = |i: &usize| asked(ui, r.id.with(*i), |q| *q == AccessRequest::Click).is_some();

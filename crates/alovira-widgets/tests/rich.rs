@@ -210,6 +210,18 @@ fn a_selection_is_marked_and_undone() {
     assert_eq!(sim.state.text.text(), "one two");
 }
 
+/// Command with Left or Right still goes to the ends of a line of marked text.
+#[cfg(target_os = "macos")]
+#[test]
+fn command_moves_to_the_ends_of_marked_text_on_macos() {
+    let mut sim = note(StyledText::new("one two"));
+    let command = Modifiers { command: true, ..Modifiers::default() };
+    sim.frame([Event::Modifiers(command), Event::Key(Key::Left)]);
+    sim.frame([Event::Modifiers(Modifiers::default())]);
+    sim.write("X");
+    assert_eq!(sim.state.text.text(), "Xone two");
+}
+
 #[test]
 fn marks_are_copied_within_the_field() {
     let mut sim = note(StyledText::with_spans("ab", &[Span::new(1..2, Mark::BOLD)]));

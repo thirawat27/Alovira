@@ -17,8 +17,9 @@ Fixed:
 - Page Up and Page Down move the caret by a page in a field with several rows.
 - Command with Left or Right in a nested table goes to the first or last column, and leaves an
   open row open.
-- Command with Up or Down goes to the first or last row of a tree. Command with Backspace clears a
-  code.
+- Command with Up or Down goes to the first or last row of a tree, and to the first or last stop of
+  a wheel. Command with Left or Right goes to the first or last segment or tab. Command with
+  Backspace clears a code.
 
 ## 0.10.0
 

@@ -5,7 +5,7 @@ mod person;
 
 use alovira_core::access::AccessRequest;
 use alovira_core::context::Repaint;
-use alovira_core::input::{Event, Key};
+use alovira_core::input::{Event, Key, Modifiers};
 use alovira_core::{Color, Corners, Id, Ui, rect, vec2};
 use alovira_widgets::{Avatar, Badge, Banner, Chip, Rating, TagField, Widgets};
 use common::Sim;
@@ -98,6 +98,30 @@ fn tags_are_written_and_taken_back() {
     assert_eq!(s.state.tags, ["red", "green", "ฟ้า"]);
     click_on(&mut s, "Remove green");
     assert_eq!(s.state.tags, ["red", "ฟ้า"]);
+}
+
+/// Command with Left or Backspace still edits the text that is being typed as a tag.
+#[cfg(target_os = "macos")]
+#[test]
+fn command_edits_the_text_of_a_tag_on_macos() {
+    let command = Modifiers { command: true, ..Modifiers::default() };
+    let mut s = sim(tags);
+    s.state.tags = vec!["red".into()];
+    click_on(&mut s, "Add");
+    s.frame([Event::Text("blue".into())]);
+    s.idle(2);
+    s.frame([Event::Modifiers(command), Event::Key(Key::Left)]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.frame([Event::Text("x".into())]);
+    s.key(Key::Enter);
+    assert_eq!(s.state.tags, ["red", "xblue"], "Command+Left goes to the start of the tag");
+
+    s.frame([Event::Text("green".into())]);
+    s.idle(2);
+    s.frame([Event::Modifiers(command), Event::Key(Key::Backspace)]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.key(Key::Enter);
+    assert_eq!(s.state.tags, ["red", "xblue"], "Command+Backspace clears the tag being typed");
 }
 
 #[test]

@@ -189,6 +189,11 @@ fn segments_react_to_clicks_drags_and_keys() {
     s.key(Key::Left);
     s.idle(1);
     assert_eq!(s.state.index, 0);
+    s.frame([Event::Modifiers(Modifiers { command: true, ..Modifiers::default() })]);
+    s.key(Key::Right);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(1);
+    assert_eq!(s.state.index, 2, "Command+Right goes to the last segment");
 }
 
 #[test]
@@ -408,6 +413,11 @@ fn control_letters_edit_like_other_fields_on_macos() {
     s.key(Key::Home);
     hold(&mut s, control, Key::Char('d'));
     assert_eq!(s.state.text, "ne twoA", "Control+D deletes the letter after the caret");
+
+    s.key(Key::Home);
+    hold(&mut s, select, Key::Char('e'));
+    s.type_text("D");
+    assert_eq!(s.state.text, "D", "Control+Shift+E selects to the end of the line");
 }
 
 #[cfg(target_os = "macos")]
@@ -1476,6 +1486,18 @@ fn a_day_is_picked_with_the_keyboard() {
     sim.idle(60);
     sim.key(Key::Left);
     assert_eq!(sim.state, day(2027, 2, 10), "a closed calendar takes no keys");
+}
+
+/// Command with Page Down still goes a month on, as Page Down does.
+#[test]
+fn command_page_keys_still_move_a_calendar_by_a_month() {
+    let mut sim = calendar();
+    sim.click(vec2(80.0, 70.0));
+    sim.idle(60);
+    sim.frame([Event::Modifiers(Modifiers { command: true, ..Modifiers::default() })]);
+    sim.key(Key::PageDown);
+    sim.frame([Event::Modifiers(Modifiers::default())]);
+    assert_eq!(sim.state, day(2027, 1, 20), "Command+PageDown still goes a month");
 }
 
 // ---- Input that comes all at once, or ends without a click ----

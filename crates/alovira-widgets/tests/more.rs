@@ -5,7 +5,7 @@ mod person;
 
 use alovira_core::access::AccessRequest;
 use alovira_core::context::Repaint;
-use alovira_core::input::{Event, Key};
+use alovira_core::input::{Event, Key, Modifiers};
 use alovira_core::{Color, Icon, Id, Rect, Ui, rect, vec2};
 use alovira_widgets::{
     Chart, Island, Pane, ResponseExt, Slider, Split, Stage, Swipe, Time, TimePicker, Wheel, Widgets,
@@ -309,6 +309,21 @@ fn a_wheel_turns_by_every_means() {
     s.idle(2);
     assert_eq!(s.state.0, 4);
     s.rests();
+}
+
+/// Command with Up or Down goes to the first or last stop of a wheel.
+#[test]
+fn command_arrows_go_to_the_ends_of_a_wheel() {
+    let mut s = Sim::new((2, false), wheel);
+    s.key(Key::Tab);
+    s.frame([Event::Modifiers(Modifiers { command: true, ..Modifiers::default() })]);
+    s.key(Key::Down);
+    assert_eq!(s.state.0, 5, "Command+Down");
+    s.key(Key::Up);
+    assert_eq!(s.state.0, 0, "Command+Up");
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.key(Key::Down);
+    assert_eq!(s.state.0, 1, "Down without Command still turns one stop");
 }
 
 #[test]
