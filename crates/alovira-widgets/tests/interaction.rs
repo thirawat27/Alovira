@@ -218,6 +218,14 @@ fn field(ui: &mut Ui, s: &mut Form) {
 
 const COMMAND: Modifiers = Modifiers { shift: false, ctrl: true, alt: false, command: true };
 
+fn many_lines(ui: &mut Ui, s: &mut Form) {
+    region(ui, |ui| {
+        let r = ui.add(TextField::new("Name", &mut s.text).width(300.0).rows(4));
+        s.changes += u32::from(r.changed);
+        s.rect = r.rect;
+    });
+}
+
 #[test]
 fn text_is_typed_copied_and_replaced() {
     let mut s = Sim::new(Form::default(), field);
@@ -252,6 +260,78 @@ fn undo_goes_back_word_by_word() {
     assert_eq!(undone, ["one twoo", "one ", "", ""]);
     let redone: Vec<_> = (0..2).map(|_| shortcut(&mut s, true)).collect();
     assert_eq!(redone, ["one ", "one twoo"]);
+}
+
+/// Holds a modifier, presses a key, and lets the modifier go.
+fn hold(s: &mut Sim<Form>, modifiers: Modifiers, key: Key) {
+    s.frame([Event::Modifiers(modifiers), Event::Key(key)]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn command_moves_and_deletes_to_the_ends_of_the_line() {
+    let command = Modifiers { command: true, ..Modifiers::default() };
+    let select = Modifiers { shift: true, command: true, ..Modifiers::default() };
+    let mut s =
+        Sim::new(Form { text: "one two\nthree four".into(), ..Form::default() }, many_lines);
+    s.click(vec2(120.0, 70.0));
+    hold(&mut s, command, Key::Down);
+    hold(&mut s, command, Key::Left);
+    s.type_text("X");
+    assert_eq!(s.state.text, "one two\nXthree four", "Command+Left goes to the start of the line");
+    hold(&mut s, command, Key::Right);
+    s.type_text("Y");
+    assert_eq!(s.state.text, "one two\nXthree fourY", "Command+Right goes to the end of the line");
+    hold(&mut s, command, Key::Up);
+    s.type_text("A");
+    assert_eq!(s.state.text, "Aone two\nXthree fourY", "Command+Up goes to the start of the text");
+    hold(&mut s, command, Key::Down);
+    s.type_text("Z");
+    assert_eq!(s.state.text, "Aone two\nXthree fourYZ", "Command+Down goes to the end of the text");
+
+    s.key(Key::Home);
+    hold(&mut s, select, Key::Right);
+    s.type_text("B");
+    assert_eq!(s.state.text, "Aone two\nB", "Command+Shift+Right selects to the end of the line");
+
+    hold(&mut s, command, Key::Left);
+    hold(&mut s, command, Key::Backspace);
+    assert_eq!(s.state.text, "Aone two\nB", "nothing is deleted at the start of the line");
+    s.key(Key::End);
+    hold(&mut s, command, Key::Backspace);
+    assert_eq!(s.state.text, "Aone two\n", "Command+Backspace deletes to the start of the line");
+    s.key(Key::Up);
+    s.key(Key::Home);
+    hold(&mut s, command, Key::Delete);
+    assert_eq!(s.state.text, "\n", "Command+Delete deletes to the end of the line");
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn command_y_does_not_redo_on_macos() {
+    let mut s = Sim::new(Form::default(), field);
+    s.click(vec2(100.0, 65.0));
+    s.type_text("one");
+    hold(&mut s, COMMAND, Key::Char('z'));
+    assert_eq!(s.state.text, "");
+    hold(&mut s, COMMAND, Key::Char('y'));
+    assert_eq!(s.state.text, "", "macOS redos with Command+Shift+Z, not Command+Y");
+    hold(&mut s, Modifiers { shift: true, ..COMMAND }, Key::Char('z'));
+    assert_eq!(s.state.text, "one");
+}
+
+#[test]
+fn option_or_alt_moves_by_words() {
+    let word = Modifiers { alt: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one two three".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::End);
+    hold(&mut s, word, Key::Left);
+    s.type_text("X");
+    assert_eq!(s.state.text, "one two Xthree");
+    hold(&mut s, word, Key::Backspace);
+    assert_eq!(s.state.text, "one two three");
 }
 
 #[test]
@@ -1197,6 +1277,11 @@ fn a_password_hides_where_its_words_are_from_every_key() {
     s.frame([Event::Modifiers(held)]);
     s.key(Key::Backspace);
     assert_eq!(s.state.text, "two word");
+    s.key(Key::Left);
+    s.key(Key::Delete);
+    assert_eq!(s.state.text, "two wor", "Command+Delete still removes one letter");
+    hold(&mut s, Modifiers { command: true, ..Modifiers::default() }, Key::Backspace);
+    assert_eq!(s.state.text, "two wo", "Command+Backspace still removes one letter");
 }
 
 // ---- Things that are on their way out ----

@@ -284,8 +284,11 @@ impl<'a> TextField<'a> {
     fn keys(&mut self, ui: &mut Ui, s: &mut State, wrap: Option<f32>) -> bool {
         let (m, time) = (ui.ctx.input.modifiers, ui.ctx.time());
         let (many, edits) = (self.rows > 1, !self.read_only);
+        // On macOS the Command key goes to the ends of the line or of the text.
+        // A password keeps every step to one letter, so that its length is all that shows.
+        let to_ends = cfg!(target_os = "macos") && m.command && !self.password;
         // Steps of a word would tell where the words of a password are.
-        let by_words = (m.ctrl || m.alt) && !self.password;
+        let by_words = (m.ctrl || m.alt) && !self.password && !to_ends;
         let step = if by_words { Step::Word } else { Step::Letter };
         let keys = ui.ctx.input.take_keys();
         let any = !keys.is_empty();
@@ -293,14 +296,16 @@ impl<'a> TextField<'a> {
             let e = &mut s.editor;
             let chosen = e.selection();
             match key {
+                Key::Left if to_ends => e.go(Editor::line(self.text, e.caret).start, m.shift),
+                Key::Right if to_ends => e.go(Editor::line(self.text, e.caret).end, m.shift),
                 Key::Left if !m.shift && !chosen.is_empty() => e.go(chosen.start, false),
                 Key::Right if !m.shift && !chosen.is_empty() => e.go(chosen.end, false),
                 Key::Left => e.go(Editor::before(self.text, e.caret, step), m.shift),
                 Key::Right => e.go(Editor::after(self.text, e.caret, step), m.shift),
                 Key::Home => e.go(Editor::line(self.text, e.caret).start, m.shift),
                 Key::End => e.go(Editor::line(self.text, e.caret).end, m.shift),
-                Key::Up if !many => e.go(0, m.shift),
-                Key::Down if !many => e.go(self.text.len(), m.shift),
+                Key::Up if to_ends || !many => e.go(0, m.shift),
+                Key::Down if to_ends || !many => e.go(self.text.len(), m.shift),
                 Key::Up | Key::Down => {
                     let style = ui.ctx.theme.body();
                     let layout = lay_out_marked(ui, self.text, &e.marks, &style, wrap);
@@ -312,6 +317,28 @@ impl<'a> TextField<'a> {
                         _ => layout.index_in_line(row + 1, x),
                     };
                     e.go(to, m.shift);
+                }
+                Key::Backspace if edits && to_ends => {
+                    if e.selection().is_empty() {
+                        let start = Editor::line(self.text, e.caret).start;
+                        if e.caret > start {
+                            e.go(start, true);
+                            e.delete(self.text, false, Step::Letter, time);
+                        }
+                    } else {
+                        e.delete(self.text, false, Step::Letter, time);
+                    }
+                }
+                Key::Delete if edits && to_ends => {
+                    if e.selection().is_empty() {
+                        let end = Editor::line(self.text, e.caret).end;
+                        if e.caret < end {
+                            e.go(end, true);
+                            e.delete(self.text, true, Step::Letter, time);
+                        }
+                    } else {
+                        e.delete(self.text, true, Step::Letter, time);
+                    }
                 }
                 Key::Backspace if edits => e.delete(self.text, false, step, time),
                 Key::Delete if edits => e.delete(self.text, true, step, time),

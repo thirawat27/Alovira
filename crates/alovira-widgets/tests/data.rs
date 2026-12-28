@@ -129,6 +129,38 @@ fn a_grid_is_used_with_the_keys() {
 }
 
 #[test]
+fn a_wide_grid_scrolls_sideways_to_the_last_column() {
+    struct Wide {
+        at: Option<GridCell>,
+    }
+    fn show(ui: &mut Ui, s: &mut Wide) {
+        let columns = [
+            Column::new("Alpha").width(280.0),
+            Column::new("Bravo").width(280.0),
+            Column::new("Charlie").width(280.0),
+            Column::new("Delta").width(280.0),
+        ];
+        let grid = DataGrid::new("Wide", &columns).selected(&mut s.at).by_cell().height(200.0);
+        grid.show(ui, 3, |c| format!("{}{}", ["A", "B", "C", "D"][c.column], c.row).into());
+    }
+    let mut s = Sim::new(Wide { at: None }, show);
+    let alpha = s.rect("Alpha");
+    let delta = s.rect("Delta");
+    assert!(alpha.min.x >= 0.0 && alpha.max.x <= 800.0, "{alpha:?}");
+    assert!(delta.min.x >= 800.0, "the last title starts past the right edge: {delta:?}");
+    s.click(first(0));
+    s.key(Key::End);
+    assert_eq!(s.state.at, cell(0, 3));
+    s.rests();
+    let title = s.rect("Delta");
+    assert!(title.min.x >= 0.0 && title.max.x <= 800.0, "{title:?}");
+    s.key(Key::Home);
+    s.rests();
+    let title = s.rect("Alpha");
+    assert!(title.min.x >= 0.0 && title.max.x <= 800.0, "{title:?}");
+}
+
+#[test]
 fn cells_are_written_into() {
     let mut s = sheet(5, true);
     // Typing replaces the text, and Enter keeps it.

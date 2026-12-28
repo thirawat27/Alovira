@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+Fixed:
+
+- On macOS, Command with the arrow keys, Backspace and Delete goes to the ends of the line or of
+  the text, as in other programs there.
+
 ## 0.10.0
 
 Programs look and work as before. This version puts right what cannot change any more after 1.0.
