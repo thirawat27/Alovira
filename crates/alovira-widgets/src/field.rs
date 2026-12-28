@@ -287,15 +287,49 @@ impl<'a> TextField<'a> {
         // On macOS the Command key goes to the ends of the line or of the text.
         // A password keeps every step to one letter, so that its length is all that shows.
         let to_ends = cfg!(target_os = "macos") && m.command && !self.password;
+        // Cocoa text fields use Control with a letter for those ends, and for one letter.
+        let cocoa = cfg!(target_os = "macos") && m.ctrl && !m.command;
         // Steps of a word would tell where the words of a password are.
-        let by_words = (m.ctrl || m.alt) && !self.password && !to_ends;
+        // On macOS those steps belong to Option, as in other programs there.
+        let by_words = if cfg!(target_os = "macos") {
+            m.alt && !self.password && !to_ends
+        } else {
+            (m.ctrl || m.alt) && !self.password && !to_ends
+        };
         let step = if by_words { Step::Word } else { Step::Letter };
         let keys = ui.ctx.input.take_keys();
         let any = !keys.is_empty();
         for key in keys {
             let e = &mut s.editor;
             let chosen = e.selection();
+            let key = match key {
+                Key::Char('p') if cocoa => Key::Up,
+                Key::Char('n') if cocoa => Key::Down,
+                other => other,
+            };
             match key {
+                Key::Char('a') if cocoa => e.go(Editor::line(self.text, e.caret).start, m.shift),
+                Key::Char('e') if cocoa => e.go(Editor::line(self.text, e.caret).end, m.shift),
+                Key::Char('b') if cocoa => {
+                    e.go(Editor::before(self.text, e.caret, Step::Letter), m.shift)
+                }
+                Key::Char('f') if cocoa => {
+                    e.go(Editor::after(self.text, e.caret, Step::Letter), m.shift)
+                }
+                Key::Char('h') if cocoa && edits => e.delete(self.text, false, Step::Letter, time),
+                Key::Char('d') if cocoa && edits => e.delete(self.text, true, Step::Letter, time),
+                Key::Char('k') if cocoa && edits && !self.password => {
+                    if e.selection().is_empty() {
+                        let end = Editor::line(self.text, e.caret).end;
+                        if e.caret < end {
+                            e.go(end, true);
+                            e.delete(self.text, true, Step::Letter, time);
+                        }
+                    } else {
+                        e.delete(self.text, true, Step::Letter, time);
+                    }
+                }
+                Key::Char('k') if cocoa && edits => e.delete(self.text, true, Step::Letter, time),
                 Key::Left if to_ends => e.go(Editor::line(self.text, e.caret).start, m.shift),
                 Key::Right if to_ends => e.go(Editor::line(self.text, e.caret).end, m.shift),
                 Key::Left if !m.shift && !chosen.is_empty() => e.go(chosen.start, false),

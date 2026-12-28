@@ -306,6 +306,104 @@ fn command_moves_and_deletes_to_the_ends_of_the_line() {
     s.key(Key::Home);
     hold(&mut s, command, Key::Delete);
     assert_eq!(s.state.text, "\n", "Command+Delete deletes to the end of the line");
+    hold(&mut s, command, Key::Delete);
+    assert_eq!(s.state.text, "\n", "nothing is deleted at the end of the line");
+
+    let mut s =
+        Sim::new(Form { text: "one two\nthree four".into(), ..Form::default() }, many_lines);
+    s.click(vec2(120.0, 70.0));
+    s.key(Key::Down);
+    s.key(Key::End);
+    hold(&mut s, select, Key::Left);
+    s.type_text("C");
+    assert_eq!(s.state.text, "one two\nC", "Command+Shift+Left selects to the start of the line");
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn command_moves_to_the_ends_of_a_single_line() {
+    let command = Modifiers { command: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one two".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::End);
+    hold(&mut s, command, Key::Left);
+    s.type_text("X");
+    assert_eq!(s.state.text, "Xone two");
+    hold(&mut s, command, Key::Right);
+    s.type_text("Y");
+    assert_eq!(s.state.text, "Xone twoY");
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn a_password_keeps_command_arrows_to_one_letter() {
+    let command = Modifiers { command: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form::default(), |ui, s| {
+        region(ui, |ui| s.rect = ui.add(TextField::new("Password", &mut s.text).password()).rect);
+    });
+    s.click(s.state.rect.center());
+    s.type_text("secret");
+    s.key(Key::End);
+    hold(&mut s, command, Key::Left);
+    s.type_text("X");
+    assert_eq!(s.state.text, "secreXt", "Command+Left still moves one letter");
+    hold(&mut s, command, Key::Right);
+    s.type_text("Y");
+    assert_eq!(s.state.text, "secreXtY");
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    s.key(Key::End);
+    hold(&mut s, control, Key::Char('a'));
+    s.type_text("Z");
+    assert_eq!(s.state.text, "ZsecreXtY", "Control+A still goes to the start");
+    s.key(Key::End);
+    s.key(Key::Left);
+    hold(&mut s, control, Key::Char('k'));
+    assert_eq!(s.state.text, "ZsecreXt", "Control+K still removes one letter");
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn control_letters_edit_like_other_fields_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let select = Modifiers { shift: true, ctrl: true, ..Modifiers::default() };
+    let mut s =
+        Sim::new(Form { text: "one two\nthree four".into(), ..Form::default() }, many_lines);
+    s.click(vec2(120.0, 70.0));
+    s.key(Key::Down);
+    hold(&mut s, control, Key::Char('a'));
+    s.type_text("X");
+    assert_eq!(s.state.text, "one two\nXthree four", "Control+A goes to the start of the line");
+    hold(&mut s, control, Key::Char('e'));
+    s.type_text("Y");
+    assert_eq!(s.state.text, "one two\nXthree fourY", "Control+E goes to the end of the line");
+    hold(&mut s, control, Key::Char('b'));
+    s.type_text("Z");
+    assert_eq!(s.state.text, "one two\nXthree fourZY", "Control+B goes back one letter");
+    hold(&mut s, control, Key::Char('f'));
+    s.type_text("W");
+    assert_eq!(s.state.text, "one two\nXthree fourZYW", "Control+F goes forward one letter");
+    hold(&mut s, control, Key::Char('p'));
+    s.type_text("A");
+    assert_eq!(s.state.text, "one twoA\nXthree fourZYW", "Control+P goes to the line above");
+    hold(&mut s, control, Key::Char('n'));
+    s.type_text("B");
+    let (first, second) = s.state.text.split_once('\n').expect("two lines");
+    assert_eq!(first, "one twoA", "Control+N leaves the line above");
+    assert!(second.contains('B'), "Control+N goes to the line below");
+
+    s.key(Key::End);
+    hold(&mut s, select, Key::Char('a'));
+    s.type_text("C");
+    assert_eq!(s.state.text, "one twoA\nC", "Control+Shift+A selects to the start of the line");
+
+    hold(&mut s, control, Key::Char('a'));
+    hold(&mut s, control, Key::Char('k'));
+    assert_eq!(s.state.text, "one twoA\n", "Control+K deletes to the end of the line");
+    hold(&mut s, control, Key::Char('h'));
+    assert_eq!(s.state.text, "one twoA", "Control+H deletes the letter before the caret");
+    s.key(Key::Home);
+    hold(&mut s, control, Key::Char('d'));
+    assert_eq!(s.state.text, "ne twoA", "Control+D deletes the letter after the caret");
 }
 
 #[cfg(target_os = "macos")]
@@ -333,6 +431,21 @@ fn option_or_alt_moves_by_words() {
     assert_eq!(s.state.text, "one two Xthree");
     hold(&mut s, word, Key::Backspace);
     assert_eq!(s.state.text, "one two three");
+    s.key(Key::Home);
+    hold(&mut s, word, Key::Delete);
+    assert_eq!(s.state.text, " two three", "Option+Delete removes the next word");
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn control_arrows_move_by_letters_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one two three".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::End);
+    hold(&mut s, control, Key::Left);
+    s.type_text("X");
+    assert_eq!(s.state.text, "one two threXe", "Control+Left moves one letter on macOS");
 }
 
 #[test]
@@ -358,6 +471,21 @@ fn thai_text_is_edited_by_whole_characters() {
     s.key(Key::End);
     s.type_text("ครับ");
     assert_eq!(s.state.text, "ที่กนี่ครับ");
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn command_moves_through_thai_by_whole_characters() {
+    let command = Modifiers { command: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "ที่นี่\nครับ".into(), ..Form::default() }, many_lines);
+    s.click(vec2(120.0, 70.0));
+    hold(&mut s, command, Key::Down);
+    hold(&mut s, command, Key::Left);
+    s.type_text("ก");
+    assert_eq!(s.state.text, "ที่นี่\nกครับ");
+    hold(&mut s, command, Key::Right);
+    s.type_text("ข");
+    assert_eq!(s.state.text, "ที่นี่\nกครับข");
 }
 
 #[test]

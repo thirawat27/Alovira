@@ -6,6 +6,8 @@ Fixed:
 
 - On macOS, Command with the arrow keys, Backspace and Delete goes to the ends of the line or of
   the text, as in other programs there.
+- On macOS, Control with A, E, B, F, P, N, H, D and K edits a field as other programs there do, and
+  Option moves and deletes by words.
 
 ## 0.10.0
 

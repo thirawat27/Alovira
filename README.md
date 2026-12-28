@@ -1171,8 +1171,9 @@ fn draw(ui: &mut Embedded, game: &wgpu::TextureView, screen: &wgpu::TextureView)
 
 Tab moves between widgets, and stays in a dialog while one is open. Fields know the usual shortcuts.
 On macOS, Command with the arrow keys goes to the ends of the line or of the text, and Command with
-Backspace or Delete removes what lies in between. React to your own like this. Control is the
-Command key on macOS:
+Backspace or Delete removes what lies in between. Control with A, E and K does the same, and Control
+with B, F, P, N, H and D moves or deletes one letter or line, as in other fields there. Option moves
+and deletes by words. React to your own like this. Shortcuts use Command on macOS:
 
 ```rust
 use alovira::input::Key;
