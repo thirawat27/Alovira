@@ -352,6 +352,51 @@ fn control_a_and_e_move_to_the_ends_of_a_tag_on_macos() {
     assert_eq!(s.state.tags, ["red", "xblue", "greeny"], "Control+E goes to the end of the tag");
 }
 
+/// Control+T still swaps letters of the tag being typed.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_t_swaps_letters_of_a_tag_on_macos() {
+    let mut s = sim(tags);
+    s.state.tags = vec!["red".into()];
+    click_on(&mut s, "Add");
+    s.frame([Event::Text("blue".into())]);
+    s.idle(2);
+    s.key(Key::End);
+    s.frame([Event::Modifiers(Modifiers { ctrl: true, ..Modifiers::default() })]);
+    s.key(Key::Char('t'));
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    s.key(Key::Enter);
+    assert_eq!(s.state.tags, ["red", "bleu"], "Control+T swaps the last two letters of the tag");
+}
+
+/// Control+B and Control+F still move one letter of the tag being typed.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_b_and_f_move_a_tag_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = sim(tags);
+    s.state.tags = vec!["red".into()];
+    click_on(&mut s, "Add");
+    s.frame([Event::Text("blue".into())]);
+    s.idle(2);
+    s.key(Key::End);
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('b'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.frame([Event::Text("X".into())]);
+    s.idle(2);
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('f'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.frame([Event::Text("Y".into())]);
+    s.idle(2);
+    s.key(Key::Enter);
+    assert_eq!(
+        s.state.tags,
+        ["red", "bluXeY"],
+        "Control+B and Control+F move one letter of the tag"
+    );
+}
+
 #[test]
 fn tags_wrap_and_stay_inside() {
     let mut s = sim(tags);
@@ -418,6 +463,24 @@ fn a_rating_is_set_and_taken_back() {
     s.idle(2);
     assert_eq!(s.state.stars, 5);
     s.rests();
+}
+
+/// Command with Left or Right still moves one star.
+#[cfg(target_os = "macos")]
+#[test]
+fn command_arrows_still_move_one_star_on_macos() {
+    let mut s = sim(|ui, s| {
+        within(ui, s, |ui, s| _ = ui.add(Rating::new("Taste", &mut s.stars)));
+    });
+    s.state.stars = 3;
+    s.idle(2);
+    let id = s.find("Taste").expect("stars").id;
+    s.ctx.access_request(id, AccessRequest::Focus);
+    s.idle(2);
+    s.frame([Event::Modifiers(Modifiers { command: true, ..Modifiers::default() })]);
+    s.key(Key::Right);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    assert_eq!(s.state.stars, 4, "Command+Right still moves one star");
 }
 
 #[test]

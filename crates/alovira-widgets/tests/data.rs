@@ -380,6 +380,25 @@ fn control_y_puts_back_a_cell_that_command_delete_removed_on_macos() {
     assert_eq!(s.state.rows[1][0], "Row 1", "Control+Y puts the cell text back");
 }
 
+/// Control+A and Control+E still go to the ends of a cell being written into.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_a_and_e_move_to_the_ends_of_a_cell_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = sheet(5, true);
+    s.click(first(1));
+    s.key(Key::Enter);
+    s.idle(3);
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('a'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.write("X");
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('e'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.write("Y");
+    s.key(Key::Enter);
+    assert_eq!(s.state.rows[1][0], "XRow 1Y", "Control+A and Control+E go to the ends of the cell");
+}
+
 #[test]
 fn a_title_sorts_also_while_a_cell_is_written_into() {
     let mut s = sheet(5, true);
@@ -931,6 +950,74 @@ fn control_y_puts_back_a_combo_and_a_suggestion_that_command_delete_removed_on_m
     s.frame([Event::Modifiers(Modifiers::default())]);
     s.idle(2);
     assert_eq!(s.state.text, "bang", "Control+Y puts the suggestion back");
+}
+
+/// Control+P and Control+N go to the ends of a combo box query, and leave the list where it is.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_p_and_n_move_to_the_ends_of_a_combo_query_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = cities();
+    s.click_on("City");
+    s.write("angkok");
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('p'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.write("B");
+    s.key(Key::Enter);
+    assert_eq!(s.state.city, 500, "Control+P went to the start, and B made Bangkok");
+    s.click_on("City");
+    s.write("Bangk");
+    s.key(Key::Home);
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('n'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.write("ok");
+    s.key(Key::Enter);
+    assert_eq!(s.state.city, 500, "Control+N went to the end, and ok made Bangkok");
+}
+
+/// Control+A and Control+E still go to the ends of a suggestion.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_a_and_e_move_to_the_ends_of_a_suggestion_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = cities();
+    s.click_on("Town");
+    s.write("bang");
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('a'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.write("x");
+    assert_eq!(s.state.text, "xbang", "Control+A goes to the start of the suggestion");
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('e'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.write("y");
+    assert_eq!(s.state.text, "xbangy", "Control+E goes to the end of the suggestion");
+}
+
+/// Control+A and Control+E still go to the ends of a combo box query.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_a_and_e_move_to_the_ends_of_a_combo_query_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = cities();
+    s.click_on("City");
+    s.write("Bangkok");
+    s.key(Key::Enter);
+    assert_eq!(s.state.city, 500);
+    s.click_on("City");
+    s.write("Bangkok");
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('a'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.write("x");
+    s.key(Key::Enter);
+    assert_eq!(s.state.city, 500, "Control+A put x at the start, so nothing matched");
+    s.click_on("City");
+    s.write("Bangk");
+    s.key(Key::Home);
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('e'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.write("ok");
+    s.key(Key::Enter);
+    assert_eq!(s.state.city, 500, "Control+E went to the end, and ok made Bangkok");
 }
 
 // ---- Ranges ----

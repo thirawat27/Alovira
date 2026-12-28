@@ -297,6 +297,23 @@ fn control_t_swaps_letters_of_marked_text_on_macos() {
     assert_eq!(sim.state.text.text(), "oen", "Control+T swaps the last two letters of marked text");
 }
 
+/// Control+B and Control+F still move one letter of marked text.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_b_and_f_move_marked_text_on_macos() {
+    let mut sim = note(StyledText::new("one"));
+    sim.key(Key::End);
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    sim.frame([Event::Modifiers(control), Event::Key(Key::Char('b'))]);
+    sim.frame([Event::Modifiers(Modifiers::default())]);
+    sim.write("X");
+    assert_eq!(sim.state.text.text(), "onXe", "Control+B goes back one letter of marked text");
+    sim.frame([Event::Modifiers(control), Event::Key(Key::Char('f'))]);
+    sim.frame([Event::Modifiers(Modifiers::default())]);
+    sim.write("Y");
+    assert_eq!(sim.state.text.text(), "onXeY", "Control+F goes forward one letter of marked text");
+}
+
 /// Control+H and Control+D still delete letters of marked text.
 #[cfg(target_os = "macos")]
 #[test]

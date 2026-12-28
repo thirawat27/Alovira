@@ -273,6 +273,74 @@ fn control_e_moves_to_the_end_of_a_hex_color_on_macos() {
     );
 }
 
+/// Control+A still goes to the start of a hex color.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_a_moves_to_the_start_of_a_hex_color_on_macos() {
+    let mut s = Sim::new(Color::hex(0x1E90FF), |ui, c| {
+        ui.add(ColorPicker::new("Ink", c).inline().hex_field());
+    });
+    s.click(s.rect("#RRGGBB").center());
+    s.key(Key::End);
+    s.frame([Event::Modifiers(Modifiers { ctrl: true, ..Modifiers::default() })]);
+    s.key(Key::Char('a'));
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.key(Key::Delete);
+    s.idle(3);
+    let value = s.find("#RRGGBB").and_then(|n| n.value.clone());
+    assert_eq!(value.as_deref(), Some("1E90FF"), "Control+A put the caret before the hash");
+}
+
+/// Control+T still swaps letters of a hex color.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_t_swaps_letters_of_a_hex_color_on_macos() {
+    let mut s = Sim::new(Color::hex(0x1E90FA), |ui, c| {
+        ui.add(ColorPicker::new("Ink", c).inline().hex_field());
+    });
+    s.click(s.rect("#RRGGBB").center());
+    s.key(Key::End);
+    s.frame([Event::Modifiers(Modifiers { ctrl: true, ..Modifiers::default() })]);
+    s.key(Key::Char('t'));
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(3);
+    let value = s.find("#RRGGBB").and_then(|n| n.value.clone());
+    assert_eq!(
+        value.as_deref(),
+        Some("#1E90AF"),
+        "Control+T swaps the last two letters of the hex color"
+    );
+}
+
+/// Control+B and Control+F still move one letter of a hex color.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_b_and_f_move_a_hex_color_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new(Color::hex(0x1E90FF), |ui, c| {
+        ui.add(ColorPicker::new("Ink", c).inline().hex_field());
+    });
+    s.click(s.rect("#RRGGBB").center());
+    s.key(Key::Home);
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('f'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.key(Key::Backspace);
+    s.idle(3);
+    let value = s.find("#RRGGBB").and_then(|n| n.value.clone());
+    assert_eq!(value.as_deref(), Some("1E90FF"), "Control+F went past the hash of the hex color");
+    s.key(Key::End);
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('b'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.frame([Event::Text("A".into())]);
+    s.idle(3);
+    let value = s.find("#RRGGBB").and_then(|n| n.value.clone());
+    assert_eq!(
+        value.as_deref(),
+        Some("1E90FAF"),
+        "Control+B went back one letter of the hex color"
+    );
+}
+
 #[test]
 fn what_is_no_color_can_still_be_picked() {
     let odd = Color::rgba(f32::NAN, f32::INFINITY, -3.0, f32::NAN);

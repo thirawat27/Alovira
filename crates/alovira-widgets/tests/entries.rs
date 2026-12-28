@@ -574,6 +574,46 @@ fn control_t_swaps_digits_of_a_number_on_macos() {
     assert_eq!(s.state, 132, "Control+T swaps the last two digits of the number");
 }
 
+/// Control+P and Control+N go to the ends of a number, and leave the number where it is.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_p_and_n_move_to_the_ends_of_a_number_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new(123_u32, |ui, n| {
+        ui.add(NumberField::new("Seats", n).range(1..=999_999));
+    });
+    s.click_on("Seats");
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('p'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    assert_eq!(s.state, 123, "Control+P left the number");
+    s.write("9");
+    assert_eq!(s.state, 9123, "Control+P goes to the start of the number");
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('n'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.write("8");
+    assert_eq!(s.state, 91238, "Control+N goes to the end of the number");
+}
+
+/// Control+B and Control+F still move one digit of a number.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_b_and_f_move_a_number_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new(123_u32, |ui, n| {
+        ui.add(NumberField::new("Seats", n).range(1..=999_999));
+    });
+    s.click_on("Seats");
+    s.key(Key::End);
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('b'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.write("9");
+    assert_eq!(s.state, 1293, "Control+B goes back one digit of the number");
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('f'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.write("8");
+    assert_eq!(s.state, 12938, "Control+F goes forward one digit of the number");
+}
+
 /// Control+Y can put Thai digits into a code, as typing them does.
 #[cfg(target_os = "macos")]
 #[test]
@@ -682,6 +722,33 @@ fn consecutive_code_kills_stay_together_on_macos() {
     s.frame([Event::Modifiers(Modifiers::default())]);
     s.idle(2);
     assert_eq!(s.state.2, "1234", "Control+Y puts back both codes that followed each other");
+}
+
+/// A kill in a text field and a kill of a code in a row stay together.
+#[cfg(target_os = "macos")]
+#[test]
+fn a_field_kill_and_a_code_kill_stay_together_on_macos() {
+    let command = Modifiers { command: true, ..Modifiers::default() };
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new((String::from("12"), String::from("34"), String::new()), |ui, s| {
+        ui.add(TextField::new("Name", &mut s.0));
+        ui.add(CodeField::new("Code", &mut s.1, 6));
+        ui.add(CodeField::new("Yank", &mut s.2, 6));
+    });
+    s.click_on("Name");
+    s.key(Key::End);
+    s.frame([Event::Modifiers(command), Event::Key(Key::Backspace)]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    s.click_on("Code");
+    s.frame([Event::Modifiers(command), Event::Key(Key::Backspace)]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    s.click_on("Yank");
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('y'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    assert_eq!(s.state.2, "1234", "Control+Y puts back the field kill and the code kill");
 }
 
 /// Two password codes keep what they lost to themselves.
@@ -869,6 +936,37 @@ fn control_y_puts_back_a_multi_select_query_that_command_delete_removed_on_macos
     s.idle(2);
     let query = s.find("Search").and_then(|n| n.value.clone());
     assert_eq!(query.as_deref(), Some("fri"), "Control+Y puts the multi-select query back");
+}
+
+/// Control+A and Control+E still go to the ends of a multi-select query.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_a_and_e_move_to_the_ends_of_a_multi_select_query_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new((vec![3, 0], 0), |ui, s| {
+        let select = MultiSelect::new("Days", &mut s.0, &DAYS).hint("No day yet");
+        s.1 += u32::from(select.show(ui).changed);
+    });
+    s.click_on("Days");
+    s.write("fri");
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('a'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.write("x");
+    let query = s.find("Search").and_then(|n| n.value.clone());
+    assert_eq!(
+        query.as_deref(),
+        Some("xfri"),
+        "Control+A goes to the start of the multi-select query"
+    );
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('e'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.write("y");
+    let query = s.find("Search").and_then(|n| n.value.clone());
+    assert_eq!(
+        query.as_deref(),
+        Some("xfriy"),
+        "Control+E goes to the end of the multi-select query"
+    );
 }
 
 #[test]
