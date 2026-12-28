@@ -399,6 +399,27 @@ fn control_a_and_e_move_to_the_ends_of_a_cell_on_macos() {
     assert_eq!(s.state.rows[1][0], "XRow 1Y", "Control+A and Control+E go to the ends of the cell");
 }
 
+/// Control+P and Control+N still go to the ends of a cell being written into.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_p_and_n_move_to_the_ends_of_a_cell_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = sheet(5, true);
+    s.click(first(1));
+    s.key(Key::Enter);
+    s.idle(3);
+    s.key(Key::End);
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('p'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.write("X");
+    s.key(Key::End);
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('n'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.write("Y");
+    s.key(Key::Enter);
+    assert_eq!(s.state.rows[1][0], "XRow 1Y", "Control+P and Control+N go to the ends of the cell");
+}
+
 #[test]
 fn a_title_sorts_also_while_a_cell_is_written_into() {
     let mut s = sheet(5, true);
@@ -1018,6 +1039,25 @@ fn control_a_and_e_move_to_the_ends_of_a_combo_query_on_macos() {
     s.write("ok");
     s.key(Key::Enter);
     assert_eq!(s.state.city, 500, "Control+E went to the end, and ok made Bangkok");
+}
+
+/// Control+P and Control+N go to the ends of a suggestion, and leave the list where it is.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_p_and_n_move_to_the_ends_of_a_suggestion_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = cities();
+    s.click_on("Town");
+    s.write("bang");
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('p'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.write("x");
+    assert_eq!(s.state.text, "xbang", "Control+P goes to the start of the suggestion");
+    s.key(Key::Home);
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('n'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.write("y");
+    assert_eq!(s.state.text, "xbangy", "Control+N goes to the end of the suggestion");
 }
 
 // ---- Ranges ----

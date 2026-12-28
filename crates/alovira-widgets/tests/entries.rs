@@ -969,6 +969,38 @@ fn control_a_and_e_move_to_the_ends_of_a_multi_select_query_on_macos() {
     );
 }
 
+/// Control+P and Control+N go to the ends of a multi-select query, and leave the list where it is.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_p_and_n_move_to_the_ends_of_a_multi_select_query_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new((vec![3, 0], 0), |ui, s| {
+        let select = MultiSelect::new("Days", &mut s.0, &DAYS).hint("No day yet");
+        s.1 += u32::from(select.show(ui).changed);
+    });
+    s.click_on("Days");
+    s.write("fri");
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('p'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.write("x");
+    let query = s.find("Search").and_then(|n| n.value.clone());
+    assert_eq!(
+        query.as_deref(),
+        Some("xfri"),
+        "Control+P goes to the start of the multi-select query"
+    );
+    s.key(Key::Home);
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('n'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.write("y");
+    let query = s.find("Search").and_then(|n| n.value.clone());
+    assert_eq!(
+        query.as_deref(),
+        Some("xfriy"),
+        "Control+N goes to the end of the multi-select query"
+    );
+}
+
 #[test]
 fn odd_values_do_no_harm() {
     let state = (f64::NAN, "\u{e01}\u{1f600}\u{301}toolong".to_owned(), vec![usize::MAX], 0_u8);

@@ -397,6 +397,34 @@ fn control_b_and_f_move_a_tag_on_macos() {
     );
 }
 
+/// Control+P and Control+N still go to the ends of the tag being typed.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_p_and_n_move_to_the_ends_of_a_tag_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = sim(tags);
+    s.state.tags = vec!["red".into()];
+    click_on(&mut s, "Add");
+    s.frame([Event::Text("blue".into())]);
+    s.idle(2);
+    s.key(Key::End);
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('p'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.frame([Event::Text("x".into())]);
+    s.idle(2);
+    s.key(Key::Home);
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('n'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.frame([Event::Text("y".into())]);
+    s.idle(2);
+    s.key(Key::Enter);
+    assert_eq!(
+        s.state.tags,
+        ["red", "xbluey"],
+        "Control+P and Control+N go to the ends of the tag"
+    );
+}
+
 #[test]
 fn tags_wrap_and_stay_inside() {
     let mut s = sim(tags);

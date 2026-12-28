@@ -314,6 +314,24 @@ fn control_b_and_f_move_marked_text_on_macos() {
     assert_eq!(sim.state.text.text(), "onXeY", "Control+F goes forward one letter of marked text");
 }
 
+/// Control+P and Control+N still go to the ends of marked text of one line.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_p_and_n_move_to_the_ends_of_marked_text_on_macos() {
+    let mut sim = note(StyledText::new("one two"));
+    sim.key(Key::End);
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    sim.frame([Event::Modifiers(control), Event::Key(Key::Char('p'))]);
+    sim.frame([Event::Modifiers(Modifiers::default())]);
+    sim.write("X");
+    assert_eq!(sim.state.text.text(), "Xone two", "Control+P goes to the start of marked text");
+    sim.key(Key::Home);
+    sim.frame([Event::Modifiers(control), Event::Key(Key::Char('n'))]);
+    sim.frame([Event::Modifiers(Modifiers::default())]);
+    sim.write("Y");
+    assert_eq!(sim.state.text.text(), "Xone twoY", "Control+N goes to the end of marked text");
+}
+
 /// Control+H and Control+D still delete letters of marked text.
 #[cfg(target_os = "macos")]
 #[test]

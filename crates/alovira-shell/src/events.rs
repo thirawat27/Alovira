@@ -334,6 +334,14 @@ mod tests {
         // Control with a letter edits a field on macOS, also on a Thai keyboard.
         let thai_a = meant(&key("ฟ"), &key("ฟ"), place(KeyCode::KeyA), true);
         assert_eq!(thai_a, Some(Key::Char('a')));
+        let thai_p = meant(&key("ย"), &key("ย"), place(KeyCode::KeyP), true);
+        assert_eq!(thai_p, Some(Key::Char('p')));
+        let thai_n = meant(&key("ื"), &key("ื"), place(KeyCode::KeyN), true);
+        assert_eq!(thai_n, Some(Key::Char('n')));
+        let thai_y = meant(&key("ั"), &key("ั"), place(KeyCode::KeyY), true);
+        assert_eq!(thai_y, Some(Key::Char('y')));
+        let thai_t = meant(&key("ะ"), &key("ะ"), place(KeyCode::KeyT), true);
+        assert_eq!(thai_t, Some(Key::Char('t')));
         let enter = WinitKey::Named(NamedKey::Enter);
         assert_eq!(meant(&enter, &enter, place(KeyCode::Enter), true), Some(Key::Enter));
     }
