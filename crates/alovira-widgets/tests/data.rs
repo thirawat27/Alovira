@@ -538,6 +538,22 @@ fn a_tree_opens_with_the_keys() {
     assert_eq!(s.state.opened, ["main"]);
 }
 
+/// Command with Up or Down goes to the first or last row of a tree.
+#[test]
+fn command_arrows_go_to_the_ends_of_a_tree() {
+    let mut s = Sim::new(Files::default(), files);
+    s.click_on("src");
+    s.key(Key::Right);
+    s.key(Key::Down);
+    assert_eq!(s.state.selected, Some("apps"));
+    s.frame([Event::Modifiers(Modifiers { command: true, ..Modifiers::default() })]);
+    s.key(Key::Down);
+    assert_eq!(s.state.selected, Some("readme"), "Command+Down");
+    s.key(Key::Up);
+    assert_eq!(s.state.selected, Some("src"), "Command+Up");
+    s.frame([Event::Modifiers(Modifiers::default())]);
+}
+
 // ---- Choices ----
 
 struct Form {
@@ -625,6 +641,25 @@ fn command_moves_to_the_ends_of_a_search_on_macos() {
     s.write("x");
     s.key(Key::Enter);
     assert_eq!(s.state.city, 0, "Command+Up kept the query, and x made it match nothing");
+}
+
+/// Command with Left or Right still goes to the ends of a combo box query.
+#[cfg(target_os = "macos")]
+#[test]
+fn command_moves_to_the_ends_of_a_combo_query_on_macos() {
+    let command = Modifiers { command: true, ..Modifiers::default() };
+    let mut s = cities();
+    s.click_on("City");
+    s.write("Bangkok");
+    s.key(Key::Enter);
+    assert_eq!(s.state.city, 500);
+    s.click_on("City");
+    s.write("Bangkok");
+    s.frame([Event::Modifiers(command), Event::Key(Key::Left)]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.write("x");
+    s.key(Key::Enter);
+    assert_eq!(s.state.city, 500, "Command+Left put x at the start, so nothing matched");
 }
 
 // ---- Ranges ----

@@ -13,8 +13,9 @@ use crate::util::{Text, fade, medium, turning_arrow};
 /// A list of things that lie in each other. Only the visible rows are drawn, so it can have any
 /// number of them.
 ///
-/// The arrow keys go up and down, and open and close what has something in it. A double click or
-/// Enter does the same, and opens what has nothing in it.
+/// The arrow keys go up and down, and open and close what has something in it. Command with Up or
+/// Down goes to the first or last row. A double click or Enter does the same, and opens what has
+/// nothing in it.
 ///
 /// ```
 /// use alovira_core::{Icon, Ui};
@@ -195,11 +196,14 @@ fn use_keys<K: Clone + PartialEq>(
     let last = rows.len() - 1;
     let page = ((height / Tree::ROW) as usize).max(1);
     let mut at = before;
+    // Command with Up or Down goes to the first or last row, as Home and End do.
+    let command = ui.ctx.input.modifiers.command;
     let input = &mut ui.ctx.input;
     type Step = fn(usize, usize) -> usize;
+    let step = if command { last } else { 1 };
     let keys: [(Key, Step, usize); 6] = [
-        (Key::Up, usize::saturating_sub, 1),
-        (Key::Down, usize::saturating_add, 1),
+        (Key::Up, usize::saturating_sub, step),
+        (Key::Down, usize::saturating_add, step),
         (Key::PageUp, usize::saturating_sub, page),
         (Key::PageDown, usize::saturating_add, page),
         (Key::Home, usize::saturating_sub, last),

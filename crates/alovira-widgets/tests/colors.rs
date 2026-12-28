@@ -103,6 +103,23 @@ fn a_color_is_typed() {
     assert_eq!(value.as_deref(), Some("#1E90FF"), "written like all colors");
 }
 
+/// Command with Left goes to the start of a hex color, as in other fields.
+#[cfg(target_os = "macos")]
+#[test]
+fn command_moves_to_the_start_of_a_hex_color_on_macos() {
+    let mut s = Sim::new(Color::hex(0x1E90FF), |ui, c| {
+        ui.add(ColorPicker::new("Ink", c).inline().hex_field());
+    });
+    s.click(s.rect("#RRGGBB").center());
+    s.frame([Event::Modifiers(Modifiers { command: true, ..Modifiers::default() })]);
+    s.key(Key::Left);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.key(Key::Delete);
+    s.idle(3);
+    let value = s.find("#RRGGBB").and_then(|n| n.value.clone());
+    assert_eq!(value.as_deref(), Some("1E90FF"), "Command+Left put the caret before the hash");
+}
+
 #[test]
 fn what_is_no_color_can_still_be_picked() {
     let odd = Color::rgba(f32::NAN, f32::INFINITY, -3.0, f32::NAN);

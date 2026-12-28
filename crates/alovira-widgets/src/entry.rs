@@ -294,8 +294,14 @@ impl<'a> CodeField<'a> {
 
     /// Takes what was typed and pasted.
     fn take_input(&mut self, ui: &mut Ui) {
+        // Command with Backspace removes the whole code, as it removes a line in other fields.
+        let whole = ui.ctx.input.modifiers.command;
         while ui.ctx.input.take_key(Key::Backspace) {
-            self.code.pop();
+            if whole {
+                self.code.clear();
+            } else {
+                self.code.pop();
+            }
         }
         if ui.ctx.input.take_key(Key::Escape) {
             ui.ctx.set_focus(None);

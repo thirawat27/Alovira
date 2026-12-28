@@ -1176,7 +1176,8 @@ end of the text. That holds in a number, a suggestion, a search and a command pa
 Control with A, E and K does the same, and Control with B, F, P, N, H and D moves or deletes one
 letter or line, as in other fields there. Option moves and deletes by words, and Option with Up or
 Down goes to the ends of the paragraph. Page Up and Page Down move the caret by a page in a field
-with several rows. In a table, Command with an arrow goes to the first or last row or column.
+with several rows. In a table or a tree, Command with an arrow goes to the first or last row or
+column. Command with Backspace clears a code.
 React to your own like this. Shortcuts use Command on macOS:
 
 ```rust

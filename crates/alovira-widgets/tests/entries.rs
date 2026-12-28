@@ -158,6 +158,20 @@ fn a_code_is_typed_and_pasted() {
     s.rests_when_left();
 }
 
+/// Command with Backspace removes the whole code, as it removes a line in other fields.
+#[cfg(target_os = "macos")]
+#[test]
+fn command_backspace_clears_a_code_on_macos() {
+    let mut s = Sim::new((String::from("1234"), 0), |ui, s| {
+        ui.add(CodeField::new("Code", &mut s.0, 6));
+    });
+    s.click_on("Code");
+    s.frame([Event::Modifiers(Modifiers { command: true, ..Modifiers::default() })]);
+    s.key(Key::Backspace);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    assert_eq!(s.state.0, "", "Command+Backspace clears the code");
+}
+
 #[test]
 fn a_code_with_letters_stays_secret() {
     let mut s = Sim::new("x9".to_owned(), |ui, t| {
