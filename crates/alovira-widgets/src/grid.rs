@@ -777,6 +777,10 @@ impl<'a> DataGrid<'a> {
         let mut keys = keys.into_iter();
         let last = GridCell { row: table.rows - 1, column: self.columns.len().saturating_sub(1) };
         let command = ui.ctx.input.modifiers.command;
+        // Control+H and Control+D are the Cocoa delete keys.
+        let cocoa = cfg!(target_os = "macos")
+            && ui.ctx.input.modifiers.ctrl
+            && !ui.ctx.input.modifiers.command;
         let to_ends = command || !self.by_cell;
         while let Some(key) = keys.next() {
             // In the first column, left and right go through what lies in each other.
@@ -807,6 +811,10 @@ impl<'a> DataGrid<'a> {
                     break;
                 }
                 (Key::Delete | Key::Backspace, Some(c)) if self.writes(*at) => {
+                    s.keys = keys.collect();
+                    return Some(GridEvent::Edited(c, String::new()));
+                }
+                (Key::Char('h' | 'd'), Some(c)) if cocoa && self.writes(*at) => {
                     s.keys = keys.collect();
                     return Some(GridEvent::Edited(c, String::new()));
                 }

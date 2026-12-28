@@ -24,6 +24,8 @@ Fixed:
   last page of a carousel.
 - On macOS, Control+T swaps the letters around the caret. Control+H also takes back the last digit
   of a code and the last tag.
+- On macOS, Control+O opens a line after the caret. Control+H and Control+D also remove a chip and
+  clear a cell of a table.
 
 ## 0.10.0
 

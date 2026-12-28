@@ -131,6 +131,22 @@ fn command_moves_to_the_ends_of_a_number_on_macos() {
     s.rests_when_left();
 }
 
+/// Control+H is the Cocoa backspace, and still deletes a digit of a number.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_h_deletes_a_digit_of_a_number_on_macos() {
+    let mut s = Sim::new(123_u32, |ui, n| {
+        ui.add(NumberField::new("Seats", n).range(1..=999_999));
+    });
+    s.click_on("Seats");
+    s.key(Key::End);
+    s.frame([Event::Modifiers(Modifiers { ctrl: true, ..Modifiers::default() })]);
+    s.key(Key::Char('h'));
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    assert_eq!(s.state, 12, "Control+H deletes the last digit");
+}
+
 #[test]
 fn a_number_field_shows_what_the_program_changes() {
     let mut s = Sim::new((f32::NAN, 0), |ui, s| {

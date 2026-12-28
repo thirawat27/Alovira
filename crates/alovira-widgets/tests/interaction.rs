@@ -436,6 +436,16 @@ fn control_letters_edit_like_other_fields_on_macos() {
     hold(&mut s, select, Key::Char('e'));
     s.type_text("D");
     assert_eq!(s.state.text, "D", "Control+Shift+E selects to the end of the line");
+
+    let mut s =
+        Sim::new(Form { text: "one two\nthree four".into(), ..Form::default() }, many_lines);
+    s.click(vec2(120.0, 70.0));
+    s.key(Key::Home);
+    s.key(Key::Right);
+    hold(&mut s, control, Key::Char('o'));
+    assert_eq!(s.state.text, "o\nne two\nthree four", "Control+O opens a line after the caret");
+    s.type_text("X");
+    assert_eq!(s.state.text, "oX\nne two\nthree four", "the caret stayed before the new line");
 }
 
 #[cfg(target_os = "macos")]

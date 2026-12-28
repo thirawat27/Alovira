@@ -249,6 +249,23 @@ fn cells_are_written_into() {
     s.rests();
 }
 
+/// Control+H and Control+D are the Cocoa delete keys, and still clear a cell.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_h_and_d_clear_a_cell_on_macos() {
+    let mut s = sheet(5, true);
+    s.click(first(1));
+    s.frame([Event::Modifiers(Modifiers { ctrl: true, ..Modifiers::default() })]);
+    s.key(Key::Char('h'));
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    assert_eq!(s.state.rows[1][0], "", "Control+H clears the cell");
+    s.key(Key::Down);
+    s.frame([Event::Modifiers(Modifiers { ctrl: true, ..Modifiers::default() })]);
+    s.key(Key::Char('d'));
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    assert_eq!(s.state.rows[2][0], "", "Control+D clears the cell");
+}
+
 /// Command with Left or Right still goes to the ends of the text while a cell is written into.
 #[cfg(target_os = "macos")]
 #[test]

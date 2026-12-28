@@ -319,6 +319,15 @@ impl<'a> TextField<'a> {
                 Key::Char('h') if cocoa && edits => e.delete(self.text, false, Step::Letter, time),
                 Key::Char('d') if cocoa && edits => e.delete(self.text, true, Step::Letter, time),
                 Key::Char('t') if cocoa && edits => e.transpose(self.text, time),
+                // Control+O opens a line after the caret, and leaves the caret where it is.
+                Key::Char('o') if cocoa && edits && many => {
+                    let at = e.selection().start;
+                    let new = self.taken("\n", chosen);
+                    if !new.is_empty() {
+                        e.insert(self.text, &new, time);
+                        e.go(at, false);
+                    }
+                }
                 Key::Char('k') if cocoa && edits && !self.password => {
                     if e.selection().is_empty() {
                         let end = Editor::line(self.text, e.caret).end;

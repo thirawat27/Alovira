@@ -1173,9 +1173,10 @@ Tab moves between widgets, and stays in a dialog while one is open. Fields know 
 On macOS, Command with the arrow keys goes to the ends of the line or of the text, and Command with
 Backspace or Delete removes what lies in between. Command with Home or End goes to the start or the
 end of the text. That holds in a number, a suggestion, a search and a command palette as well.
-Control with A, E and K does the same, and Control with B, F, P, N, H, D and T moves, deletes or
-swaps one letter or line, as in other fields there. Control+H also takes back the last digit of a
-code and the last tag. Option moves and deletes by words, and Option with Up or
+Control with A, E and K does the same, and Control with B, F, P, N, H, D, T and O moves, deletes,
+swaps or opens one letter or line, as in other fields there. Control+H also takes back the last
+digit of a code and the last tag, and Control+H or Control+D removes a chip and clears a cell.
+Option moves and deletes by words, and Option with Up or
 Down goes to the ends of the paragraph. Page Up and Page Down move the caret by a page in a field
 with several rows. In a table, a tree, a wheel, a row of segments or a tab bar, Command with an
 arrow goes to the first or last row, column, stop, segment, tab or page of a carousel. Command with

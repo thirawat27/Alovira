@@ -74,6 +74,32 @@ fn chips_are_switched_and_removed() {
     s.rests();
 }
 
+/// Control+H and Control+D are the Cocoa delete keys, and still remove a focused chip.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_h_and_d_remove_a_chip_on_macos() {
+    let mut s = sim(|ui, s| {
+        within(ui, s, |ui, s| {
+            s.removed += u32::from(ui.add(Chip::new("Tag").removable()).changed);
+        });
+    });
+    let id = s.find("Tag").expect("the chip").id;
+    s.ctx.access_request(id, AccessRequest::Focus);
+    s.idle(2);
+    s.frame([Event::Modifiers(Modifiers { ctrl: true, ..Modifiers::default() })]);
+    s.key(Key::Char('h'));
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    assert_eq!(s.state.removed, 1, "Control+H removes the chip");
+    s.ctx.access_request(id, AccessRequest::Focus);
+    s.idle(2);
+    s.frame([Event::Modifiers(Modifiers { ctrl: true, ..Modifiers::default() })]);
+    s.key(Key::Char('d'));
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    assert_eq!(s.state.removed, 2, "Control+D removes the chip");
+}
+
 fn tags(ui: &mut Ui, s: &mut Page) {
     within(ui, s, |ui, s| _ = ui.add(TagField::new("Add", &mut s.tags)));
 }
