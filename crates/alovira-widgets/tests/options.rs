@@ -166,6 +166,38 @@ fn command_arrows_still_move_a_slider_by_one_step() {
     assert_eq!(s.state.0, 100, "End still goes to the end of the slider");
 }
 
+/// Command with an arrow still moves a drag value by one step.
+#[test]
+fn command_arrows_still_move_a_drag_value_by_one_step() {
+    let mut s = Sim::new(50, |ui, n| {
+        ui.add(DragValue::new("Size", n).range(0..=100));
+    });
+    s.key(Key::Tab);
+    s.frame([Event::Modifiers(Modifiers { command: true, ..Modifiers::default() })]);
+    s.key(Key::Right);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    assert_eq!(s.state, 51, "Command+Right still moves one step");
+}
+
+/// Command with an arrow still moves a calendar of a range by a day.
+#[test]
+fn command_arrows_still_move_a_date_range_by_a_day() {
+    let day = Date::new(2026, 12, 28).expect("a day that exists");
+    let mut s = Sim::new((day, day), |ui, days| {
+        DateRangePicker::new("Stay", days).show(ui);
+    });
+    s.click_on("Stay");
+    s.idle(60);
+    s.frame([Event::Modifiers(Modifiers { command: true, ..Modifiers::default() })]);
+    s.key(Key::Right);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.key(Key::Enter);
+    s.idle(10);
+    s.key(Key::Enter);
+    s.idle(60);
+    assert_eq!(s.state.0, Date::new(2026, 12, 29).expect("a day that exists"));
+}
+
 // ---- Options that were missing ----
 
 #[test]

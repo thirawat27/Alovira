@@ -344,6 +344,22 @@ fn control_d_deletes_a_letter_of_a_cell_on_macos() {
     assert_eq!(s.state.rows[1][0], "ow 1", "Control+D deletes the first letter of the cell");
 }
 
+/// Command with Delete still clears a cell that is being written into, from the start.
+#[cfg(target_os = "macos")]
+#[test]
+fn command_delete_clears_a_cell_being_written_on_macos() {
+    let mut s = sheet(5, true);
+    s.click(first(1));
+    s.key(Key::Enter);
+    s.idle(3);
+    s.key(Key::Home);
+    s.frame([Event::Modifiers(Modifiers { command: true, ..Modifiers::default() })]);
+    s.key(Key::Delete);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.key(Key::Enter);
+    assert_eq!(s.state.rows[1][0], "", "Command+Delete clears the cell being written into");
+}
+
 #[test]
 fn a_title_sorts_also_while_a_cell_is_written_into() {
     let mut s = sheet(5, true);
@@ -811,6 +827,60 @@ fn control_h_edits_a_combo_and_a_suggestion_on_macos() {
     s.frame([Event::Modifiers(Modifiers::default())]);
     s.idle(2);
     assert_eq!(s.state.text, "ban", "Control+H deletes the last letter of the suggestion");
+}
+
+/// Control+D is the Cocoa forward delete, and still deletes a letter of a combo box query and a suggestion.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_d_edits_a_combo_and_a_suggestion_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = cities();
+    s.click_on("City");
+    s.write("Bangkok");
+    s.key(Key::Home);
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('d'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    let query = s.find("Search").and_then(|n| n.value.clone());
+    assert_eq!(
+        query.as_deref(),
+        Some("angkok"),
+        "Control+D deletes the first letter of the combo query"
+    );
+    s.key(Key::Escape);
+
+    s.click_on("Town");
+    s.write("bang");
+    s.key(Key::Home);
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('d'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    assert_eq!(s.state.text, "ang", "Control+D deletes the first letter of the suggestion");
+}
+
+/// Command with Delete still clears a combo box query and a suggestion from the start.
+#[cfg(target_os = "macos")]
+#[test]
+fn command_delete_clears_a_combo_and_a_suggestion_on_macos() {
+    let command = Modifiers { command: true, ..Modifiers::default() };
+    let mut s = cities();
+    s.click_on("City");
+    s.write("Bangkok");
+    s.key(Key::Home);
+    s.frame([Event::Modifiers(command), Event::Key(Key::Delete)]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    s.write("Town 1");
+    s.key(Key::Enter);
+    assert_eq!(s.state.city, 1, "Command+Delete cleared the query, and Town 1 was chosen");
+
+    s.click_on("Town");
+    s.write("bang");
+    s.key(Key::Home);
+    s.frame([Event::Modifiers(command), Event::Key(Key::Delete)]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    assert_eq!(s.state.text, "", "Command+Delete clears the suggestion");
 }
 
 // ---- Ranges ----

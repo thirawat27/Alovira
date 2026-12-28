@@ -226,6 +226,18 @@ fn command_moves_to_the_ends_of_marked_text_on_macos() {
     assert_eq!(sim.state.text.text(), "", "Command+Backspace clears the marked text");
 }
 
+/// Command with Delete still clears marked text from the start.
+#[cfg(target_os = "macos")]
+#[test]
+fn command_delete_clears_marked_text_on_macos() {
+    let mut sim = note(StyledText::new("one two"));
+    sim.key(Key::Home);
+    let command = Modifiers { command: true, ..Modifiers::default() };
+    sim.frame([Event::Modifiers(command), Event::Key(Key::Delete)]);
+    sim.frame([Event::Modifiers(Modifiers::default())]);
+    assert_eq!(sim.state.text.text(), "", "Command+Delete clears the marked text");
+}
+
 /// Control+K and Control+Y still edit marked text.
 #[cfg(target_os = "macos")]
 #[test]

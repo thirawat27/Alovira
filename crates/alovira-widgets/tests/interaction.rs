@@ -506,6 +506,24 @@ fn control_k_and_y_leave_a_read_only_field_on_macos() {
     assert_eq!(s.state.text, "one two", "Control+K and Control+Y leave a read-only field");
 }
 
+/// Control+H and Control+D leave a field that cannot be written into.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_h_and_d_leave_a_read_only_field_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one two".into(), ..Form::default() }, |ui, s| {
+        region(ui, |ui| {
+            ui.add(TextField::new("Name", &mut s.text).width(300.0).read_only());
+        });
+    });
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::End);
+    hold(&mut s, control, Key::Char('h'));
+    s.key(Key::Home);
+    hold(&mut s, control, Key::Char('d'));
+    assert_eq!(s.state.text, "one two", "Control+H and Control+D leave a read-only field");
+}
+
 /// Control+T still swaps letters of a password, and keeps its length.
 #[cfg(target_os = "macos")]
 #[test]
@@ -2225,6 +2243,50 @@ fn control_h_deletes_a_letter_of_a_palette_query_on_macos() {
     assert_eq!(sim.state.chosen, Some(1), "Control+H deletes the last letter of the palette query");
 }
 
+/// Control+D is the Cocoa forward delete, and still deletes a letter of a palette query.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_d_deletes_a_letter_of_a_palette_query_on_macos() {
+    let mut sim = finder();
+    sim.state.open = true;
+    sim.idle(30);
+    sim.type_text("14");
+    sim.idle(2);
+    sim.key(Key::Home);
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    sim.frame([Event::Modifiers(control), Event::Key(Key::Char('d'))]);
+    sim.frame([Event::Modifiers(Modifiers::default())]);
+    sim.idle(2);
+    sim.key(Key::Enter);
+    sim.idle(40);
+    assert_eq!(
+        sim.state.chosen,
+        Some(4),
+        "Control+D deletes the first letter of the palette query"
+    );
+}
+
+/// Command with Delete still clears a palette query from the start.
+#[cfg(target_os = "macos")]
+#[test]
+fn command_delete_clears_a_palette_query_on_macos() {
+    let mut sim = finder();
+    sim.state.open = true;
+    sim.idle(30);
+    sim.type_text("14");
+    sim.idle(2);
+    sim.key(Key::Home);
+    let command = Modifiers { command: true, ..Modifiers::default() };
+    sim.frame([Event::Modifiers(command), Event::Key(Key::Delete)]);
+    sim.frame([Event::Modifiers(Modifiers::default())]);
+    sim.idle(2);
+    sim.type_text("1");
+    sim.idle(2);
+    sim.key(Key::Enter);
+    sim.idle(40);
+    assert_eq!(sim.state.chosen, Some(1), "Command+Delete cleared the palette query");
+}
+
 /// Control+N in a field of one line goes to the end, as Down does.
 #[cfg(target_os = "macos")]
 #[test]
@@ -2268,6 +2330,66 @@ fn control_d_deletes_a_letter_of_a_search_on_macos() {
     s.key(Key::Char('d'));
     s.frame([Event::Modifiers(Modifiers::default())]);
     assert_eq!(s.state.text, "ne two", "Control+D deletes the first letter of the search");
+}
+
+/// Command with Delete still clears a search from the start.
+#[cfg(target_os = "macos")]
+#[test]
+fn command_delete_clears_a_search_on_macos() {
+    let mut s = Sim::new(Form { text: "one two".into(), ..Form::default() }, |ui, s| {
+        region(ui, |ui| {
+            ui.add(TextField::new("Find", &mut s.text).width(300.0).search());
+        });
+    });
+    s.click(vec2(120.0, 65.0));
+    s.key(Key::Home);
+    s.frame([Event::Modifiers(Modifiers { command: true, ..Modifiers::default() })]);
+    s.key(Key::Delete);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    assert_eq!(s.state.text, "", "Command+Delete clears the search");
+}
+
+/// Control+D still removes one letter of a password.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_d_still_removes_one_letter_of_a_password_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form::default(), |ui, s| {
+        region(ui, |ui| s.rect = ui.add(TextField::new("Password", &mut s.text).password()).rect);
+    });
+    s.click(s.state.rect.center());
+    s.type_text("secret");
+    s.key(Key::Home);
+    hold(&mut s, control, Key::Char('d'));
+    assert_eq!(s.state.text, "ecret", "Control+D still removes one letter of a password");
+}
+
+/// Option+Delete still removes one letter of a password.
+#[cfg(target_os = "macos")]
+#[test]
+fn option_delete_still_removes_one_letter_of_a_password_on_macos() {
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form::default(), |ui, s| {
+        region(ui, |ui| s.rect = ui.add(TextField::new("Password", &mut s.text).password()).rect);
+    });
+    s.click(s.state.rect.center());
+    s.type_text("secret");
+    s.key(Key::Home);
+    hold(&mut s, option, Key::Delete);
+    assert_eq!(s.state.text, "ecret", "Option+Delete still removes one letter of a password");
+}
+
+/// Control+H leaves a field while an input method is composing.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_h_leaves_a_field_while_an_input_method_composes_on_macos() {
+    let mut s = Sim::new(Form { text: "ab".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.frame([Event::Compose("にほ".into(), Some(6))]);
+    s.frame([Event::Modifiers(Modifiers { ctrl: true, ..Modifiers::default() })]);
+    s.key(Key::Char('h'));
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    assert_eq!(s.state.text, "ab", "Control+H leaves the field while the input method composes");
 }
 
 #[test]

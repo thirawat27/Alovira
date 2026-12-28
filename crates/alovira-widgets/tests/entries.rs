@@ -231,6 +231,28 @@ fn control_y_puts_digits_into_a_number_on_macos() {
     assert_eq!(s.state.1, 34, "Control+Y puts the digits into the number");
 }
 
+/// Control+Y can put Thai digits into a number, as typing them does.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_y_puts_thai_digits_into_a_number_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new((String::from("๓๔"), 12_u32), |ui, s| {
+        ui.add(TextField::new("Name", &mut s.0));
+        ui.add(NumberField::new("Seats", &mut s.1).range(1..=999));
+    });
+    s.click_on("Name");
+    s.key(Key::Home);
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('k'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    s.click_on("Seats");
+    s.shortcut('a');
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('y'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    assert_eq!(s.state.1, 34, "Control+Y puts the Thai digits into the number");
+}
+
 #[test]
 fn a_number_field_shows_what_the_program_changes() {
     let mut s = Sim::new((f32::NAN, 0), |ui, s| {
@@ -305,6 +327,23 @@ fn control_d_leaves_a_code_on_macos() {
     s.key(Key::Char('d'));
     s.frame([Event::Modifiers(Modifiers::default())]);
     assert_eq!(s.state.0, "1234", "Control+D leaves the code, because the caret is at the end");
+}
+
+/// Command with Delete leaves a code, because the caret is at the end.
+#[cfg(target_os = "macos")]
+#[test]
+fn command_delete_leaves_a_code_on_macos() {
+    let mut s = Sim::new((String::from("1234"), 0), |ui, s| {
+        ui.add(CodeField::new("Code", &mut s.0, 6));
+    });
+    s.click_on("Code");
+    s.frame([Event::Modifiers(Modifiers { command: true, ..Modifiers::default() })]);
+    s.key(Key::Delete);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    assert_eq!(
+        s.state.0, "1234",
+        "Command+Delete leaves the code, because the caret is at the end"
+    );
 }
 
 /// Control+K leaves a code, because the caret is at the end. Control+Y puts back what Command+Backspace removed.
@@ -521,6 +560,48 @@ fn control_y_puts_letters_into_a_letter_code_on_macos() {
     assert_eq!(s.state.1, "ab12", "Control+Y puts the letters and digits into the code");
 }
 
+/// Control+Y fills only what is left of a code.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_y_fills_what_is_left_of_a_code_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new((String::from("123456"), String::from("9")), |ui, s| {
+        ui.add(TextField::new("Name", &mut s.0));
+        ui.add(CodeField::new("Code", &mut s.1, 4));
+    });
+    s.click_on("Name");
+    s.key(Key::Home);
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('k'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    s.click_on("Code");
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('y'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    assert_eq!(s.state.1, "9123", "Control+Y fills only what is left of the code");
+}
+
+/// Two codes share what Command+Backspace removed, and Control+Y puts it into the other.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_y_puts_a_code_into_another_code_on_macos() {
+    let command = Modifiers { command: true, ..Modifiers::default() };
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new((String::from("1234"), String::new()), |ui, s| {
+        ui.add(CodeField::new("First", &mut s.0, 6));
+        ui.add(CodeField::new("Second", &mut s.1, 6));
+    });
+    s.click_on("First");
+    s.frame([Event::Modifiers(command), Event::Key(Key::Backspace)]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    s.click_on("Second");
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('y'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    assert_eq!(s.state.1, "1234", "Control+Y puts the first code into the second");
+}
+
 /// Two password codes keep what they lost to themselves.
 #[cfg(target_os = "macos")]
 #[test]
@@ -641,6 +722,48 @@ fn control_h_deletes_a_letter_of_a_multi_select_query_on_macos() {
         Some("fr"),
         "Control+H deletes the last letter of the multi-select query"
     );
+}
+
+/// Control+D is the Cocoa forward delete, and still deletes a letter of a multi-select query.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_d_deletes_a_letter_of_a_multi_select_query_on_macos() {
+    let mut s = Sim::new((vec![3, 0], 0), |ui, s| {
+        let select = MultiSelect::new("Days", &mut s.0, &DAYS).hint("No day yet");
+        s.1 += u32::from(select.show(ui).changed);
+    });
+    s.click_on("Days");
+    s.write("fri");
+    s.key(Key::Home);
+    s.frame([Event::Modifiers(Modifiers { ctrl: true, ..Modifiers::default() })]);
+    s.key(Key::Char('d'));
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    let query = s.find("Search").and_then(|n| n.value.clone());
+    assert_eq!(
+        query.as_deref(),
+        Some("ri"),
+        "Control+D deletes the first letter of the multi-select query"
+    );
+}
+
+/// Command with Delete still clears a multi-select query from the start.
+#[cfg(target_os = "macos")]
+#[test]
+fn command_delete_clears_a_multi_select_query_on_macos() {
+    let mut s = Sim::new((vec![3, 0], 0), |ui, s| {
+        let select = MultiSelect::new("Days", &mut s.0, &DAYS).hint("No day yet");
+        s.1 += u32::from(select.show(ui).changed);
+    });
+    s.click_on("Days");
+    s.write("fri");
+    s.key(Key::Home);
+    s.frame([Event::Modifiers(Modifiers { command: true, ..Modifiers::default() })]);
+    s.key(Key::Delete);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    let query = s.find("Search").and_then(|n| n.value.clone());
+    assert_eq!(query.as_deref(), Some(""), "Command+Delete clears the multi-select query");
 }
 
 #[test]
