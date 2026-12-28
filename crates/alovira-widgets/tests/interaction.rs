@@ -572,15 +572,14 @@ fn option_shift_selects_by_words_and_paragraphs_on_macos() {
 #[test]
 fn a_read_only_field_still_moves_with_command() {
     let command = Modifiers { command: true, ..Modifiers::default() };
-    let select = Modifiers { shift: true, command: true, ..Modifiers::default() };
     let mut s = Sim::new(Form { text: "one two".into(), ..Form::default() }, |ui, s| {
         region(ui, |ui| {
             ui.add(TextField::new("Name", &mut s.text).width(300.0).read_only());
         });
     });
     s.click(vec2(300.0, 65.0));
-    hold(&mut s, command, Key::Left);
-    hold(&mut s, select, Key::Right);
+    hold(&mut s, command, Key::Home);
+    hold(&mut s, Modifiers { shift: true, command: true, ..Modifiers::default() }, Key::End);
     s.frame([Event::Modifiers(command), Event::Key(Key::Char('c'))]);
     let copied = format!("{:?}", s.out.commands);
     assert!(copied.contains("one two"), "{copied}");
