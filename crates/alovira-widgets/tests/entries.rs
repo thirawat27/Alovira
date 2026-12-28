@@ -6,7 +6,7 @@ mod person;
 use alovira_core::access::{AccessRequest, Role};
 use alovira_core::input::{Event, Key, Modifiers};
 use alovira_core::{Id, rect, vec2};
-use alovira_widgets::{CodeField, MultiSelect, NumberField, ResponseExt, Widgets};
+use alovira_widgets::{CodeField, MultiSelect, NumberField, ResponseExt, TextField, Widgets};
 use common::Sim;
 
 impl<S> Sim<S> {
@@ -181,6 +181,29 @@ fn control_k_and_y_edit_a_number_on_macos() {
     s.frame([Event::Modifiers(Modifiers::default())]);
     s.idle(2);
     assert_eq!(s.state, 123, "Control+Y puts the number back");
+}
+
+/// Control+Y does not put letters into a number.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_y_does_not_put_letters_into_a_number_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new((String::from("one"), 12_u32), |ui, s| {
+        ui.add(TextField::new("Name", &mut s.0));
+        ui.add(NumberField::new("Seats", &mut s.1).range(1..=999));
+    });
+    s.click_on("Name");
+    s.key(Key::Home);
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('k'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    assert_eq!(s.state.0, "", "Control+K clears the name");
+    s.click_on("Seats");
+    s.key(Key::End);
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('y'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    assert_eq!(s.value("Seats"), "12", "Control+Y leaves the number as it was");
 }
 
 #[test]

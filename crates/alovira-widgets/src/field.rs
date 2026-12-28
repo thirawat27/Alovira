@@ -414,8 +414,10 @@ impl<'a> TextField<'a> {
                     #[cfg(target_os = "macos")]
                     {
                         let yank = if self.password { &password_kill } else { &killed };
-                        if !yank.is_empty() {
-                            e.insert(self.text, yank, time);
+                        // What is put back still keeps the length and the letters of the field.
+                        let new = self.taken(yank, e.selection());
+                        if !new.is_empty() {
+                            e.insert(self.text, &new, time);
                         }
                     }
                 }
@@ -543,8 +545,37 @@ impl<'a> TextField<'a> {
                         e.delete(self.text, true, Step::Letter, time);
                     }
                 }
-                Key::Backspace if edits => e.delete(self.text, false, step, time),
-                Key::Delete if edits => e.delete(self.text, true, step, time),
+                Key::Backspace if edits => {
+                    // A password keeps what Command+Backspace removes, as Control+K does.
+                    #[cfg(target_os = "macos")]
+                    if self.password && m.command {
+                        let chosen = e.selection();
+                        if chosen.is_empty() {
+                            let from = Editor::before(self.text, e.caret, Step::Letter);
+                            if from < e.caret {
+                                password_kill = self.text[from..e.caret].to_string();
+                            }
+                        } else {
+                            password_kill = self.text[chosen].to_string();
+                        }
+                    }
+                    e.delete(self.text, false, step, time);
+                }
+                Key::Delete if edits => {
+                    #[cfg(target_os = "macos")]
+                    if self.password && m.command {
+                        let chosen = e.selection();
+                        if chosen.is_empty() {
+                            let to = Editor::after(self.text, e.caret, Step::Letter);
+                            if to > e.caret {
+                                password_kill = self.text[e.caret..to].to_string();
+                            }
+                        } else {
+                            password_kill = self.text[chosen].to_string();
+                        }
+                    }
+                    e.delete(self.text, true, step, time);
+                }
                 Key::Enter if many && edits => {
                     let new = self.taken("\n", chosen);
                     if !new.is_empty() {

@@ -878,6 +878,69 @@ fn a_password_kill_leaves_the_shared_yank_on_macos() {
     assert_eq!(s.state.0, "one two", "Control+Y still puts back what the name lost");
 }
 
+/// Command+Backspace on a password still removes one letter, and Control+Y puts it back.
+#[cfg(target_os = "macos")]
+#[test]
+fn command_backspace_on_a_password_can_be_yanked_on_macos() {
+    let command = Modifiers { command: true, ..Modifiers::default() };
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form::default(), |ui, s| {
+        region(ui, |ui| s.rect = ui.add(TextField::new("Password", &mut s.text).password()).rect);
+    });
+    s.click(s.state.rect.center());
+    s.type_text("secret");
+    s.key(Key::End);
+    hold(&mut s, command, Key::Backspace);
+    assert_eq!(s.state.text, "secre", "Command+Backspace still removes one letter");
+    hold(&mut s, control, Key::Char('y'));
+    assert_eq!(s.state.text, "secret", "Control+Y puts that letter back");
+    s.key(Key::Home);
+    hold(&mut s, command, Key::Delete);
+    assert_eq!(s.state.text, "ecret", "Command+Delete still removes one letter");
+    hold(&mut s, control, Key::Char('y'));
+    assert_eq!(s.state.text, "secret", "Control+Y puts that letter back as well");
+}
+
+/// Control+Y still keeps a field to its length and to the letters it takes.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_y_keeps_the_length_and_the_letters_of_a_field_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new((String::from("abcdef"), String::from("12")), |ui, s| {
+        region(ui, |ui| {
+            ui.add(TextField::new("Name", &mut s.0).width(300.0));
+            ui.add(
+                TextField::new("Code", &mut s.1)
+                    .max_length(4)
+                    .accept(|c| c.is_ascii_digit())
+                    .width(300.0),
+            );
+        });
+    });
+    s.click(vec2(120.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, control, Key::Char('k'));
+    assert_eq!(s.state.0, "", "Control+K clears the name");
+    s.click(vec2(120.0, 105.0));
+    s.key(Key::End);
+    hold(&mut s, control, Key::Char('y'));
+    assert_eq!(s.state.1, "12", "Control+Y leaves letters that the code does not take");
+
+    let mut s = Sim::new(String::from("abcd"), |ui, t| {
+        region(ui, |ui| {
+            ui.add(TextField::new("Short", t).max_length(4).width(300.0));
+        });
+    });
+    s.click(vec2(120.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, control, Key::Char('k'));
+    assert_eq!(s.state, "", "Control+K clears the short field");
+    s.type_text("xy");
+    s.key(Key::End);
+    hold(&mut s, control, Key::Char('y'));
+    assert_eq!(s.state, "xyab", "Control+Y fills only what is left of the length");
+}
+
 /// Control+A and Control+E still move through Thai text.
 #[cfg(target_os = "macos")]
 #[test]

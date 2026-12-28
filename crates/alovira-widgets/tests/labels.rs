@@ -237,6 +237,12 @@ fn control_k_clears_the_tag_being_typed_on_macos() {
         ["red"],
         "Control+K clears the tag being typed, so Enter adds nothing"
     );
+    s.frame([Event::Modifiers(Modifiers { ctrl: true, ..Modifiers::default() })]);
+    s.key(Key::Char('y'));
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    s.key(Key::Enter);
+    assert_eq!(s.state.tags, ["red", "blue"], "Control+Y puts the tag being typed back");
 }
 
 #[test]
