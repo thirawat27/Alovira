@@ -8,6 +8,9 @@ Fixed:
   the text, as in other programs there.
 - On macOS, Control with A, E, B, F, P, N, H, D and K edits a field as other programs there do, and
   Option moves and deletes by words.
+- On macOS, Command with Up or Down goes to the ends of a number, a suggestion, a search and a
+  command palette, and leaves the list or the number where it is.
+- Command with an arrow goes to the first or last row or column of a table.
 
 ## 0.10.0
 

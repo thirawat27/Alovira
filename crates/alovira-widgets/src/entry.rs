@@ -23,7 +23,8 @@ fn digit(c: char) -> Option<char> {
 
 /// A field to type a number into, with arrows that change it by a step.
 ///
-/// The arrow keys change it too, and Page Up and Page Down by ten steps.
+/// The arrow keys change it too, and Page Up and Page Down by ten steps. On macOS, Command with Up
+/// or Down goes to the start or the end of the number.
 ///
 /// ```
 /// use alovira_core::Ui;
@@ -181,8 +182,10 @@ impl<T: Number> Widget for NumberField<'_, T> {
         let mut by_keys = 0.0;
         if focused && ui.is_enabled() && ui.ctx.input.composition.is_empty() {
             // Left and Right move the caret.
-            by_keys =
-                steps(ui, [Key::Up, Key::Down]) + PAGE * steps(ui, [Key::PageUp, Key::PageDown]);
+            // On macOS, Command with Up or Down goes to the ends of the text, as in other fields.
+            let to_ends = cfg!(target_os = "macos") && ui.ctx.input.modifiers.command;
+            let arrows = if to_ends { 0.0 } else { steps(ui, [Key::Up, Key::Down]) };
+            by_keys = arrows + PAGE * steps(ui, [Key::PageUp, Key::PageDown]);
         }
         if let Some(id) = draft.field {
             let now = self.value.to_f64();

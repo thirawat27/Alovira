@@ -1208,6 +1208,25 @@ fn a_command_is_found_and_run_from_the_keyboard() {
     assert_eq!(sim.ctx.focus(), field, "the keyboard goes back");
 }
 
+/// On macOS, Command with Up or Down goes to the ends of the query, and leaves the list where it is.
+#[cfg(target_os = "macos")]
+#[test]
+fn command_moves_to_the_ends_of_a_palette_query_on_macos() {
+    let mut sim = finder();
+    sim.state.open = true;
+    sim.idle(30);
+    sim.type_text("4");
+    sim.idle(2);
+    let command = Modifiers { command: true, ..Modifiers::default() };
+    sim.frame([Event::Modifiers(command), Event::Key(Key::Up)]);
+    sim.frame([Event::Modifiers(Modifiers::default())]);
+    sim.type_text("1");
+    sim.idle(2);
+    sim.key(Key::Enter);
+    sim.idle(40);
+    assert_eq!(sim.state.chosen, Some(14), "the query became 14, and the first match ran");
+}
+
 #[test]
 fn a_command_palette_closes_with_one_escape_and_starts_anew() {
     let mut sim = finder();

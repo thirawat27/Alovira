@@ -96,6 +96,30 @@ fn a_number_goes_up_and_down() {
     assert_eq!(s.state, 1.75);
 }
 
+/// On macOS, Command with Up or Down goes to the ends of the number, as in other fields there.
+#[cfg(target_os = "macos")]
+#[test]
+fn command_moves_to_the_ends_of_a_number_on_macos() {
+    let mut s = Sim::new(123_u32, |ui, n| {
+        ui.add(NumberField::new("Seats", n).range(1..=999_999));
+    });
+    let command = Modifiers { command: true, ..Modifiers::default() };
+    s.click_on("Seats");
+    s.frame([Event::Modifiers(command), Event::Key(Key::Right)]);
+    s.frame([Event::Modifiers(command), Event::Key(Key::Up)]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    assert_eq!(s.state, 123, "Command+Up left the number");
+    s.write("9");
+    assert_eq!(s.state, 9123, "the caret was at the start");
+    s.frame([Event::Modifiers(command), Event::Key(Key::Down)]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.write("8");
+    assert_eq!(s.state, 91238, "the caret was at the end");
+    s.key(Key::Up);
+    assert_eq!(s.state, 91239, "Up without Command still changes the number");
+    s.rests_when_left();
+}
+
 #[test]
 fn a_number_field_shows_what_the_program_changes() {
     let mut s = Sim::new((f32::NAN, 0), |ui, s| {

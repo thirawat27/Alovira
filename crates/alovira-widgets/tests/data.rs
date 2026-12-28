@@ -128,6 +128,39 @@ fn a_grid_is_used_with_the_keys() {
     assert_eq!(s.state.rows[1][1], "1");
 }
 
+/// Command with an arrow goes to the first or last row or column, as Command+Home and Command+End do.
+#[test]
+fn command_arrows_go_to_the_ends_of_a_grid() {
+    struct Wide {
+        at: Option<GridCell>,
+    }
+    fn show(ui: &mut Ui, s: &mut Wide) {
+        let columns = [
+            Column::new("Alpha").width(120.0),
+            Column::new("Bravo").width(120.0),
+            Column::new("Charlie").width(120.0),
+            Column::new("Delta").width(120.0),
+        ];
+        let grid = DataGrid::new("Wide", &columns).selected(&mut s.at).by_cell().height(200.0);
+        grid.show(ui, 8, |c| format!("{}{}", ["A", "B", "C", "D"][c.column], c.row).into());
+    }
+    let mut s = Sim::new(Wide { at: None }, show);
+    s.click(first(3));
+    assert_eq!(s.state.at, cell(3, 0));
+    s.frame([Event::Modifiers(Modifiers { command: true, ..Modifiers::default() })]);
+    s.key(Key::Right);
+    assert_eq!(s.state.at, cell(3, 3), "Command+Right");
+    s.key(Key::Left);
+    assert_eq!(s.state.at, cell(3, 0), "Command+Left");
+    s.key(Key::Up);
+    assert_eq!(s.state.at, cell(0, 0), "Command+Up");
+    s.key(Key::Down);
+    assert_eq!(s.state.at, cell(7, 0), "Command+Down");
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.key(Key::Up);
+    assert_eq!(s.state.at, cell(6, 0), "Up without Command");
+}
+
 #[test]
 fn a_wide_grid_scrolls_sideways_to_the_last_column() {
     struct Wide {
@@ -533,6 +566,28 @@ fn a_field_suggests_how_to_go_on() {
     s.key(Key::Down);
     s.key(Key::Enter);
     assert_eq!(s.state.text, "Town 490");
+}
+
+/// On macOS, Command with Up or Down still goes to the ends of the text while a list is open.
+#[cfg(target_os = "macos")]
+#[test]
+fn command_moves_to_the_ends_of_a_search_on_macos() {
+    let command = Modifiers { command: true, ..Modifiers::default() };
+    let mut s = cities();
+    s.click_on("Town");
+    s.write("bang");
+    s.frame([Event::Modifiers(command), Event::Key(Key::Up)]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.write("x");
+    assert_eq!(s.state.text, "xbang", "Command+Up in the field that suggests");
+
+    s.click_on("City");
+    s.write("Bangkok");
+    s.frame([Event::Modifiers(command), Event::Key(Key::Up)]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.write("x");
+    s.key(Key::Enter);
+    assert_eq!(s.state.city, 0, "Command+Up kept the query, and x made it match nothing");
 }
 
 // ---- Ranges ----

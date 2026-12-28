@@ -150,6 +150,7 @@ type Draw<'a> = Box<dyn FnMut(&mut Ui, GridCell) -> bool + 'a>;
 /// The user changes the width of columns by dragging the edge of their title, and gets the first
 /// width back with a double click. With [`DataGrid::selected`] the arrow keys go through the
 /// rows, or through the cells with [`DataGrid::by_cell`], and Ctrl+C copies what is selected.
+/// Command with an arrow goes to the first or last row or column, as Command+Home and Command+End do.
 ///
 /// ```
 /// use alovira_core::Ui;
@@ -774,7 +775,8 @@ impl<'a> DataGrid<'a> {
         keys.extend(ui.ctx.input.take_keys());
         let mut keys = keys.into_iter();
         let last = GridCell { row: table.rows - 1, column: self.columns.len().saturating_sub(1) };
-        let to_ends = ui.ctx.input.modifiers.command || !self.by_cell;
+        let command = ui.ctx.input.modifiers.command;
+        let to_ends = command || !self.by_cell;
         while let Some(key) = keys.next() {
             // In the first column, left and right go through what lies in each other.
             let nests =
@@ -791,7 +793,7 @@ impl<'a> DataGrid<'a> {
                     continue;
                 }
             }
-            if let Some(to) = self.step(at.unwrap_or_default(), key, last, page, to_ends) {
+            if let Some(to) = self.step(at.unwrap_or_default(), key, last, page, to_ends, command) {
                 // The first key only selects the first cell.
                 *at = Some(if at.is_some() { to } else { GridCell::default() });
                 continue;
@@ -832,7 +834,8 @@ impl<'a> DataGrid<'a> {
     }
 
     /// The cell that a key goes to from another one. A page has some rows, and `to_ends` tells
-    /// that Home and End go through the rows and not through the columns.
+    /// that Home and End go through the rows and not through the columns. Command with an arrow
+    /// goes to the first or last row or column.
     fn step(
         &self,
         c: GridCell,
@@ -840,14 +843,19 @@ impl<'a> DataGrid<'a> {
         last: GridCell,
         page: usize,
         to_ends: bool,
+        command: bool,
     ) -> Option<GridCell> {
         let row = |row: usize| Some(GridCell { row: row.min(last.row), ..c });
         let column = |column: usize| Some(GridCell { column: column.min(last.column), ..c });
         match key {
+            Key::Up if command => row(0),
+            Key::Down if command => row(last.row),
             Key::Up => row(c.row.saturating_sub(1)),
             Key::Down => row(c.row + 1),
             Key::PageUp => row(c.row.saturating_sub(page)),
             Key::PageDown => row(c.row + page),
+            Key::Left if command && self.by_cell => column(0),
+            Key::Right if command && self.by_cell => column(last.column),
             Key::Left if self.by_cell => column(c.column.saturating_sub(1)),
             Key::Right if self.by_cell => column(c.column + 1),
             Key::Home if to_ends => row(0),
