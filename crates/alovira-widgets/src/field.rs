@@ -414,8 +414,9 @@ impl<'a> TextField<'a> {
                     #[cfg(target_os = "macos")]
                     {
                         let yank = if self.password { &password_kill } else { &killed };
-                        // What is put back still keeps the length and the letters of the field.
-                        let new = self.taken(yank, e.selection());
+                        // What is put back still keeps the lines, the length and the letters of the field.
+                        let yank = clean(yank, many);
+                        let new = self.taken(&yank, e.selection());
                         if !new.is_empty() {
                             e.insert(self.text, &new, time);
                         }

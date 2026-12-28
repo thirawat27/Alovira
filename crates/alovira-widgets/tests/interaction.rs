@@ -695,6 +695,49 @@ fn control_y_yanks_into_another_field_on_macos() {
     assert_eq!(s.state.1, "one two", "Control+Y puts the killed text into the other field");
 }
 
+/// A line break that Control+K removed does not go into a field of one line.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_y_does_not_put_a_line_break_into_a_single_line_field_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new((String::from("one\ntwo"), String::from("name")), |ui, s| {
+        region(ui, |ui| {
+            ui.add(TextField::new("Notes", &mut s.0).width(300.0).rows(4));
+            ui.add(TextField::new("Name", &mut s.1).width(300.0));
+        });
+    });
+    s.click(vec2(120.0, 70.0));
+    s.key(Key::Home);
+    s.key(Key::End);
+    hold(&mut s, control, Key::Char('k'));
+    assert_eq!(s.state.0, "onetwo", "Control+K joins the next line");
+    s.click(vec2(120.0, 160.0));
+    s.key(Key::End);
+    hold(&mut s, control, Key::Char('y'));
+    assert_eq!(s.state.1, "name", "Control+Y left the one line without a line break");
+}
+
+/// What Command+Backspace removes from a password does not go into another field.
+#[cfg(target_os = "macos")]
+#[test]
+fn a_password_command_backspace_does_not_yank_into_another_field_on_macos() {
+    let command = Modifiers { command: true, ..Modifiers::default() };
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new((String::from("secret"), String::new()), |ui, s| {
+        region(ui, |ui| {
+            ui.add(TextField::new("Password", &mut s.0).password().width(300.0));
+            ui.add(TextField::new("Name", &mut s.1).width(300.0));
+        });
+    });
+    s.click(vec2(120.0, 65.0));
+    s.key(Key::End);
+    hold(&mut s, command, Key::Backspace);
+    assert_eq!(s.state.0, "secre", "Command+Backspace still removes one letter of a password");
+    s.click(vec2(120.0, 105.0));
+    hold(&mut s, control, Key::Char('y'));
+    assert_eq!(s.state.1, "", "Control+Y does not put a password letter into another field");
+}
+
 /// Command+Z takes back what Control+K removed.
 #[cfg(target_os = "macos")]
 #[test]

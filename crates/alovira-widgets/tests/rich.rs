@@ -253,6 +253,22 @@ fn control_t_swaps_letters_of_marked_text_on_macos() {
     assert_eq!(sim.state.text.text(), "oen", "Control+T swaps the last two letters of marked text");
 }
 
+/// Control+H and Control+D still delete letters of marked text.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_h_and_d_edit_marked_text_on_macos() {
+    let mut sim = note(StyledText::new("one"));
+    sim.key(Key::End);
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    sim.frame([Event::Modifiers(control), Event::Key(Key::Char('h'))]);
+    sim.frame([Event::Modifiers(Modifiers::default())]);
+    assert_eq!(sim.state.text.text(), "on", "Control+H deletes the last letter of marked text");
+    sim.key(Key::Home);
+    sim.frame([Event::Modifiers(control), Event::Key(Key::Char('d'))]);
+    sim.frame([Event::Modifiers(Modifiers::default())]);
+    assert_eq!(sim.state.text.text(), "n", "Control+D deletes the first letter of marked text");
+}
+
 #[test]
 fn marks_are_copied_within_the_field() {
     let mut sim = note(StyledText::with_spans("ab", &[Span::new(1..2, Mark::BOLD)]));

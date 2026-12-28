@@ -33,6 +33,7 @@ Fixed:
 - On macOS, what Control+K removes from a password stays in that field.
 - On macOS, Control+Y keeps the length and the letters of the field. Command+Backspace on a
   password can still be put back with Control+Y.
+- On macOS, Control+Y does not put a line break into a field of one line.
 
 ## 0.10.0
 
