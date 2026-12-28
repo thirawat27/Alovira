@@ -201,6 +201,28 @@ fn control_d_deletes_a_letter_of_a_tag_on_macos() {
     assert_eq!(s.state.tags, ["red", "lue"], "Control+D deletes the first letter of the tag");
 }
 
+/// Control+K still clears the tag being typed, as Command+Backspace does.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_k_clears_the_tag_being_typed_on_macos() {
+    let mut s = sim(tags);
+    s.state.tags = vec!["red".into()];
+    click_on(&mut s, "Add");
+    s.frame([Event::Text("blue".into())]);
+    s.idle(2);
+    s.key(Key::Home);
+    s.frame([Event::Modifiers(Modifiers { ctrl: true, ..Modifiers::default() })]);
+    s.key(Key::Char('k'));
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    s.key(Key::Enter);
+    assert_eq!(
+        s.state.tags,
+        ["red"],
+        "Control+K clears the tag being typed, so Enter adds nothing"
+    );
+}
+
 #[test]
 fn tags_wrap_and_stay_inside() {
     let mut s = sim(tags);

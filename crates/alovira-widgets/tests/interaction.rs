@@ -284,7 +284,7 @@ fn undo_goes_back_word_by_word() {
 }
 
 /// Holds a modifier, presses a key, and lets the modifier go.
-fn hold(s: &mut Sim<Form>, modifiers: Modifiers, key: Key) {
+fn hold<S>(s: &mut Sim<S>, modifiers: Modifiers, key: Key) {
     s.frame([Event::Modifiers(modifiers), Event::Key(key)]);
     s.frame([Event::Modifiers(Modifiers::default())]);
 }
@@ -642,6 +642,111 @@ fn control_k_and_y_edit_thai_text_on_macos() {
     assert_eq!(s.state.text, "", "Control+K deletes the Thai line");
     hold(&mut s, control, Key::Char('y'));
     assert_eq!(s.state.text, "กขค", "Control+Y puts the Thai text back");
+}
+
+/// Control+Shift+F selects the next letter, as Control+F moves it.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_shift_f_selects_the_next_letter_on_macos() {
+    let select = Modifiers { shift: true, ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one two".into(), ..Form::default() }, field);
+    s.click(vec2(100.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, select, Key::Char('f'));
+    s.type_text("X");
+    assert_eq!(s.state.text, "Xne two", "Control+Shift+F selects the next letter");
+}
+
+/// Control+V goes a page down in a field with several rows, as Page Down does.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_v_moves_a_page_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let text = (0..12).map(|i| format!("line {i}")).collect::<Vec<_>>().join("\n");
+    let mut s = Sim::new(Form { text, ..Form::default() }, many_lines);
+    s.click(vec2(80.0, 70.0));
+    s.key(Key::Home);
+    hold(&mut s, control, Key::Char('v'));
+    s.type_text("X");
+    assert!(
+        s.state.text.contains("Xline 4") || s.state.text.contains("line 4X"),
+        "Control+V should land four rows down, got {:?}",
+        s.state.text
+    );
+}
+
+/// What Control+K removes in one field can be put back in another.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_y_yanks_into_another_field_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new((String::from("one two"), String::new()), |ui, s| {
+        region(ui, |ui| {
+            ui.add(TextField::new("First", &mut s.0).width(300.0));
+            ui.add(TextField::new("Second", &mut s.1).width(300.0));
+        });
+    });
+    s.click(vec2(120.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, control, Key::Char('k'));
+    assert_eq!(s.state.0, "", "Control+K clears the first field");
+    s.click(vec2(120.0, 105.0));
+    hold(&mut s, control, Key::Char('y'));
+    assert_eq!(s.state.1, "one two", "Control+Y puts the killed text into the other field");
+}
+
+/// Command+Z takes back what Control+K removed.
+#[cfg(target_os = "macos")]
+#[test]
+fn undo_takes_back_a_control_k_kill_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one two".into(), ..Form::default() }, field);
+    s.click(vec2(100.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, control, Key::Char('k'));
+    assert_eq!(s.state.text, "", "Control+K deletes the line");
+    hold(&mut s, COMMAND, Key::Char('z'));
+    assert_eq!(s.state.text, "one two", "Command+Z puts the killed line back");
+}
+
+/// A read-only field still moves with Control+E.
+#[cfg(target_os = "macos")]
+#[test]
+fn a_read_only_field_still_moves_with_control_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one two".into(), ..Form::default() }, |ui, s| {
+        region(ui, |ui| {
+            ui.add(TextField::new("Name", &mut s.text).width(300.0).read_only());
+        });
+    });
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, control, Key::Char('e'));
+    hold(&mut s, Modifiers { shift: true, command: true, ..Modifiers::default() }, Key::Home);
+    s.frame([Event::Modifiers(COMMAND), Event::Key(Key::Char('c'))]);
+    let copied = format!("{:?}", s.out.commands);
+    assert!(
+        copied.contains("one two"),
+        "Control+E went to the end, then Command+Shift+Home selected all: {copied}"
+    );
+}
+
+/// Control+A, Control+K and Control+Y still edit a search field.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_letters_edit_a_search_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one two".into(), ..Form::default() }, |ui, s| {
+        region(ui, |ui| {
+            ui.add(TextField::new("Find", &mut s.text).width(300.0).search());
+        });
+    });
+    s.click(vec2(120.0, 65.0));
+    hold(&mut s, control, Key::Char('a'));
+    hold(&mut s, control, Key::Char('k'));
+    assert_eq!(s.state.text, "", "Control+K deletes the search");
+    hold(&mut s, control, Key::Char('y'));
+    assert_eq!(s.state.text, "one two", "Control+Y puts the search back");
 }
 
 #[cfg(target_os = "macos")]

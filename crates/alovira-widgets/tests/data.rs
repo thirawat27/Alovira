@@ -293,6 +293,25 @@ fn command_moves_to_the_ends_of_a_cell_on_macos() {
     assert_eq!(s.state.rows[1][0], "XRow 1", "Command+Left in the cell");
 }
 
+/// Control+K and Control+Y still edit a cell that is being written into.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_k_and_y_edit_a_cell_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = sheet(5, true);
+    s.click(first(1));
+    s.key(Key::Enter);
+    s.idle(3);
+    s.key(Key::Home);
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('k'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('y'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.key(Key::Enter);
+    assert_eq!(s.state.rows[1][0], "Row 1", "Control+Y puts the cell text back");
+}
+
 #[test]
 fn a_title_sorts_also_while_a_cell_is_written_into() {
     let mut s = sheet(5, true);

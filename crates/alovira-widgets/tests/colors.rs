@@ -128,6 +128,28 @@ fn command_moves_to_the_start_of_a_hex_color_on_macos() {
     assert_eq!(value.as_deref(), Some(""), "Command+Backspace clears the hex color");
 }
 
+/// Control+A and Control+K still edit a hex color.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_letters_edit_a_hex_color_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new(Color::hex(0x1E90FF), |ui, c| {
+        ui.add(ColorPicker::new("Ink", c).inline().hex_field());
+    });
+    s.click(s.rect("#RRGGBB").center());
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('a'))]);
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('k'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(3);
+    let value = s.find("#RRGGBB").and_then(|n| n.value.clone());
+    assert_eq!(value.as_deref(), Some(""), "Control+K deletes the hex color");
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('y'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(3);
+    let value = s.find("#RRGGBB").and_then(|n| n.value.clone());
+    assert_eq!(value.as_deref(), Some("#1E90FF"), "Control+Y puts the hex color back");
+}
+
 #[test]
 fn what_is_no_color_can_still_be_picked() {
     let odd = Color::rgba(f32::NAN, f32::INFINITY, -3.0, f32::NAN);

@@ -226,6 +226,21 @@ fn command_moves_to_the_ends_of_marked_text_on_macos() {
     assert_eq!(sim.state.text.text(), "", "Command+Backspace clears the marked text");
 }
 
+/// Control+K and Control+Y still edit marked text.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_k_and_y_edit_marked_text_on_macos() {
+    let mut sim = note(StyledText::new("one two"));
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    sim.frame([Event::Modifiers(control), Event::Key(Key::Char('a'))]);
+    sim.frame([Event::Modifiers(control), Event::Key(Key::Char('k'))]);
+    sim.frame([Event::Modifiers(Modifiers::default())]);
+    assert_eq!(sim.state.text.text(), "", "Control+K deletes the marked text");
+    sim.frame([Event::Modifiers(control), Event::Key(Key::Char('y'))]);
+    sim.frame([Event::Modifiers(Modifiers::default())]);
+    assert_eq!(sim.state.text.text(), "one two", "Control+Y puts the marked text back");
+}
+
 #[test]
 fn marks_are_copied_within_the_field() {
     let mut sim = note(StyledText::with_spans("ab", &[Span::new(1..2, Mark::BOLD)]));

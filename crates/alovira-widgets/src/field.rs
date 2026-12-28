@@ -94,12 +94,12 @@ struct State {
     tapped: bool,
     /// What was copied here last with its marks, which the clipboard does not keep.
     copied: (String, Vec<Span>),
-    /// What Control+K last removed, which Control+Y puts back.
-    #[cfg(target_os = "macos")]
-    killed: String,
-    /// What the last key was a kill, so that the next kill stays with it.
-    #[cfg(target_os = "macos")]
-    kill_chain: bool,
+}
+
+/// What Control+K last removed, which Control+Y puts back, and whether the last key was a kill.
+#[cfg(target_os = "macos")]
+fn kill_ring() -> Id {
+    Id::new("macos kill")
 }
 
 impl State {
@@ -306,9 +306,7 @@ impl<'a> TextField<'a> {
         let keys = ui.ctx.input.take_keys();
         let any = !keys.is_empty();
         #[cfg(target_os = "macos")]
-        let mut killed = s.killed.clone();
-        #[cfg(target_os = "macos")]
-        let mut kill_chain = s.kill_chain;
+        let (mut killed, mut kill_chain) = ui.ctx.get::<(String, bool)>(kill_ring());
         for key in keys {
             #[cfg(target_os = "macos")]
             let mut kept = false;
@@ -317,6 +315,8 @@ impl<'a> TextField<'a> {
             let key = match key {
                 Key::Char('p') if cocoa => Key::Up,
                 Key::Char('n') if cocoa => Key::Down,
+                // Control+V goes a page down, as in other fields on macOS.
+                Key::Char('v') if cocoa && many => Key::PageDown,
                 other => other,
             };
             match key {
@@ -579,8 +579,7 @@ impl<'a> TextField<'a> {
         }
         #[cfg(target_os = "macos")]
         {
-            s.killed = killed;
-            s.kill_chain = kill_chain;
+            ui.ctx.set(kill_ring(), (killed, kill_chain));
         }
         any
     }
@@ -645,6 +644,11 @@ impl<'a> TextField<'a> {
                 s.editor.insert(self.text, &typed, time);
             }
             s.active = time;
+            #[cfg(target_os = "macos")]
+            {
+                let (killed, _) = ui.ctx.get::<(String, bool)>(kill_ring());
+                ui.ctx.set(kill_ring(), (killed, false));
+            }
         }
     }
 
@@ -1017,6 +1021,12 @@ impl Widget for TextField<'_> {
         let before = self.text.clone();
         let mut s: State = ui.ctx.take(id).unwrap_or_default();
         s.editor.sync(self.text, self.marks.as_deref().map_or(&[], |m| m));
+        // Keep the kill ring while a field is on the page.
+        #[cfg(target_os = "macos")]
+        {
+            let ring = ui.ctx.get::<(String, bool)>(kill_ring());
+            ui.ctx.set(kill_ring(), ring);
+        }
 
         // A finger that lands may be about to scroll, so it counts when it is lifted.
         let finger = ui.ctx.has_finger();

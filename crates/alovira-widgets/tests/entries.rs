@@ -163,6 +163,26 @@ fn control_d_deletes_a_digit_of_a_number_on_macos() {
     assert_eq!(s.state, 23, "Control+D deletes the first digit");
 }
 
+/// Control+K and Control+Y still edit a number.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_k_and_y_edit_a_number_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new(123_u32, |ui, n| {
+        ui.add(NumberField::new("Seats", n).range(1..=999_999));
+    });
+    s.click_on("Seats");
+    s.key(Key::Home);
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('k'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    assert_eq!(s.value("Seats"), "", "Control+K deletes the number");
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('y'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    assert_eq!(s.state, 123, "Control+Y puts the number back");
+}
+
 #[test]
 fn a_number_field_shows_what_the_program_changes() {
     let mut s = Sim::new((f32::NAN, 0), |ui, s| {
