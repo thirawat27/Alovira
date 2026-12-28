@@ -145,6 +145,29 @@ fn command_delete_clears_a_hex_color_on_macos() {
     assert_eq!(value.as_deref(), Some(""), "Command+Delete clears the hex color");
 }
 
+/// Control+Y puts back a hex color that Command+Delete removed.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_y_puts_back_a_hex_color_that_command_delete_removed_on_macos() {
+    let command = Modifiers { command: true, ..Modifiers::default() };
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new(Color::hex(0x1E90FF), |ui, c| {
+        ui.add(ColorPicker::new("Ink", c).inline().hex_field());
+    });
+    s.click(s.rect("#RRGGBB").center());
+    s.key(Key::Home);
+    s.frame([Event::Modifiers(command), Event::Key(Key::Delete)]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(3);
+    let value = s.find("#RRGGBB").and_then(|n| n.value.clone());
+    assert_eq!(value.as_deref(), Some(""), "Command+Delete clears the hex color");
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('y'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(3);
+    let value = s.find("#RRGGBB").and_then(|n| n.value.clone());
+    assert_eq!(value.as_deref(), Some("#1E90FF"), "Control+Y puts the hex color back");
+}
+
 /// Control+A and Control+K still edit a hex color.
 #[cfg(target_os = "macos")]
 #[test]

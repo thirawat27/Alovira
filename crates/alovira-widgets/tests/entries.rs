@@ -458,6 +458,99 @@ fn command_delete_clears_a_number_on_macos() {
     assert_eq!(s.value("Seats"), "", "Command+Delete clears the number");
 }
 
+/// Control+Y puts back a number that Command+Delete removed.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_y_puts_back_a_number_that_command_delete_removed_on_macos() {
+    let command = Modifiers { command: true, ..Modifiers::default() };
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new(123_u32, |ui, n| {
+        ui.add(NumberField::new("Seats", n).range(1..=999_999));
+    });
+    s.click_on("Seats");
+    s.key(Key::Home);
+    s.frame([Event::Modifiers(command), Event::Key(Key::Delete)]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    assert_eq!(s.value("Seats"), "", "Command+Delete clears the number");
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('y'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    assert_eq!(s.state, 123, "Control+Y puts the number back");
+}
+
+/// Control+Y can put Thai digits into a code, as typing them does.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_y_puts_thai_digits_into_a_code_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new((String::from("๑๒"), String::new()), |ui, s| {
+        ui.add(TextField::new("Name", &mut s.0));
+        ui.add(CodeField::new("Code", &mut s.1, 6));
+    });
+    s.click_on("Name");
+    s.key(Key::Home);
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('k'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    s.click_on("Code");
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('y'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    assert_eq!(s.state.1, "12", "Control+Y puts the Thai digits into the code as 1 and 2");
+}
+
+/// Control+Y can put letters into a code that takes letters.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_y_puts_letters_into_a_letter_code_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new((String::from("ab12"), String::new()), |ui, s| {
+        ui.add(TextField::new("Name", &mut s.0));
+        ui.add(CodeField::new("Key", &mut s.1, 4).letters());
+    });
+    s.click_on("Name");
+    s.key(Key::Home);
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('k'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    s.click_on("Key");
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('y'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    assert_eq!(s.state.1, "ab12", "Control+Y puts the letters and digits into the code");
+}
+
+/// Two password codes keep what they lost to themselves.
+#[cfg(target_os = "macos")]
+#[test]
+fn two_password_codes_keep_their_own_kills_on_macos() {
+    let command = Modifiers { command: true, ..Modifiers::default() };
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new((String::from("1234"), String::from("5678")), |ui, s| {
+        ui.add(CodeField::new("First", &mut s.0, 6).password());
+        ui.add(CodeField::new("Second", &mut s.1, 6).password());
+    });
+    s.click_on("First");
+    s.frame([Event::Modifiers(command), Event::Key(Key::Backspace)]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    s.click_on("Second");
+    s.frame([Event::Modifiers(command), Event::Key(Key::Backspace)]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    s.click_on("First");
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('y'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    assert_eq!(s.state.0, "1234", "Control+Y puts the first password code back");
+    s.click_on("Second");
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('y'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    assert_eq!(s.state.1, "5678", "Control+Y puts the second password code back");
+}
+
 #[test]
 fn a_code_with_letters_stays_secret() {
     let mut s = Sim::new("x9".to_owned(), |ui, t| {
@@ -525,6 +618,29 @@ fn control_k_and_y_edit_a_multi_select_query_on_macos() {
     assert_eq!(query.as_deref(), Some("fri"), "Control+Y puts the multi-select query back");
     s.key(Key::Enter);
     assert_eq!(s.state.0, vec![0, 3, 4], "Friday was chosen from the restored query");
+}
+
+/// Control+H is the Cocoa backspace, and still deletes a letter of a multi-select query.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_h_deletes_a_letter_of_a_multi_select_query_on_macos() {
+    let mut s = Sim::new((vec![3, 0], 0), |ui, s| {
+        let select = MultiSelect::new("Days", &mut s.0, &DAYS).hint("No day yet");
+        s.1 += u32::from(select.show(ui).changed);
+    });
+    s.click_on("Days");
+    s.write("fri");
+    s.key(Key::End);
+    s.frame([Event::Modifiers(Modifiers { ctrl: true, ..Modifiers::default() })]);
+    s.key(Key::Char('h'));
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    let query = s.find("Search").and_then(|n| n.value.clone());
+    assert_eq!(
+        query.as_deref(),
+        Some("fr"),
+        "Control+H deletes the last letter of the multi-select query"
+    );
 }
 
 #[test]

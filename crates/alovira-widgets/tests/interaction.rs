@@ -2238,6 +2238,38 @@ fn control_n_goes_to_the_end_of_a_single_line_field_on_macos() {
     assert_eq!(s.state.text, "one twoX", "Control+N goes to the end of the one line");
 }
 
+/// Option+Backspace still removes one letter of a password.
+#[cfg(target_os = "macos")]
+#[test]
+fn option_backspace_still_removes_one_letter_of_a_password_on_macos() {
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form::default(), |ui, s| {
+        region(ui, |ui| s.rect = ui.add(TextField::new("Password", &mut s.text).password()).rect);
+    });
+    s.click(s.state.rect.center());
+    s.type_text("secret");
+    s.key(Key::End);
+    hold(&mut s, option, Key::Backspace);
+    assert_eq!(s.state.text, "secre", "Option+Backspace still removes one letter of a password");
+}
+
+/// Control+D is the Cocoa forward delete, and still deletes a letter of a search.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_d_deletes_a_letter_of_a_search_on_macos() {
+    let mut s = Sim::new(Form { text: "one two".into(), ..Form::default() }, |ui, s| {
+        region(ui, |ui| {
+            ui.add(TextField::new("Find", &mut s.text).width(300.0).search());
+        });
+    });
+    s.click(vec2(120.0, 65.0));
+    s.key(Key::Home);
+    s.frame([Event::Modifiers(Modifiers { ctrl: true, ..Modifiers::default() })]);
+    s.key(Key::Char('d'));
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    assert_eq!(s.state.text, "ne two", "Control+D deletes the first letter of the search");
+}
+
 #[test]
 fn a_command_palette_closes_with_one_escape_and_starts_anew() {
     let mut sim = finder();

@@ -282,6 +282,28 @@ fn command_delete_clears_the_tag_being_typed_on_macos() {
     assert_eq!(s.state.tags, ["red"], "Command+Delete clears the tag being typed");
 }
 
+/// Control+Y puts back a tag that Command+Delete removed.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_y_puts_back_a_tag_that_command_delete_removed_on_macos() {
+    let command = Modifiers { command: true, ..Modifiers::default() };
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = sim(tags);
+    s.state.tags = vec!["red".into()];
+    click_on(&mut s, "Add");
+    s.frame([Event::Text("blue".into())]);
+    s.idle(2);
+    s.key(Key::Home);
+    s.frame([Event::Modifiers(command), Event::Key(Key::Delete)]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('y'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    s.key(Key::Enter);
+    assert_eq!(s.state.tags, ["red", "blue"], "Control+Y puts the tag being typed back");
+}
+
 #[test]
 fn tags_wrap_and_stay_inside() {
     let mut s = sim(tags);
