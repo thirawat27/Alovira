@@ -2206,6 +2206,38 @@ fn control_k_and_y_edit_a_palette_query_on_macos() {
     assert_eq!(sim.state.chosen, Some(14), "Control+Y puts the palette query back");
 }
 
+/// Control+H is the Cocoa backspace, and still deletes a letter of a palette query.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_h_deletes_a_letter_of_a_palette_query_on_macos() {
+    let mut sim = finder();
+    sim.state.open = true;
+    sim.idle(30);
+    sim.type_text("14");
+    sim.idle(2);
+    sim.key(Key::End);
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    sim.frame([Event::Modifiers(control), Event::Key(Key::Char('h'))]);
+    sim.frame([Event::Modifiers(Modifiers::default())]);
+    sim.idle(2);
+    sim.key(Key::Enter);
+    sim.idle(40);
+    assert_eq!(sim.state.chosen, Some(1), "Control+H deletes the last letter of the palette query");
+}
+
+/// Control+N in a field of one line goes to the end, as Down does.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_n_goes_to_the_end_of_a_single_line_field_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one two".into(), ..Form::default() }, field);
+    s.click(vec2(100.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, control, Key::Char('n'));
+    s.type_text("X");
+    assert_eq!(s.state.text, "one twoX", "Control+N goes to the end of the one line");
+}
+
 #[test]
 fn a_command_palette_closes_with_one_escape_and_starts_anew() {
     let mut sim = finder();

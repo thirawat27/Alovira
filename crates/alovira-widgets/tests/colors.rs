@@ -128,6 +128,23 @@ fn command_moves_to_the_start_of_a_hex_color_on_macos() {
     assert_eq!(value.as_deref(), Some(""), "Command+Backspace clears the hex color");
 }
 
+/// Command with Delete clears a hex color from the start, as it deletes to the end of a line.
+#[cfg(target_os = "macos")]
+#[test]
+fn command_delete_clears_a_hex_color_on_macos() {
+    let mut s = Sim::new(Color::hex(0x1E90FF), |ui, c| {
+        ui.add(ColorPicker::new("Ink", c).inline().hex_field());
+    });
+    s.click(s.rect("#RRGGBB").center());
+    s.key(Key::Home);
+    s.frame([Event::Modifiers(Modifiers { command: true, ..Modifiers::default() })]);
+    s.key(Key::Delete);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(3);
+    let value = s.find("#RRGGBB").and_then(|n| n.value.clone());
+    assert_eq!(value.as_deref(), Some(""), "Command+Delete clears the hex color");
+}
+
 /// Control+A and Control+K still edit a hex color.
 #[cfg(target_os = "macos")]
 #[test]

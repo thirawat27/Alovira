@@ -377,6 +377,87 @@ fn a_password_code_kill_does_not_yank_into_another_field_on_macos() {
     assert_eq!(s.state.0, "1234", "Control+Y puts the password code back");
 }
 
+/// Control+Y can put a code that Command+Backspace removed into a text field.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_y_puts_a_code_into_a_text_field_on_macos() {
+    let command = Modifiers { command: true, ..Modifiers::default() };
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new((String::from("1234"), String::new()), |ui, s| {
+        ui.add(CodeField::new("Code", &mut s.0, 6));
+        ui.add(TextField::new("Name", &mut s.1));
+    });
+    s.click_on("Code");
+    s.frame([Event::Modifiers(command), Event::Key(Key::Backspace)]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    assert_eq!(s.state.0, "", "Command+Backspace clears the code");
+    s.click_on("Name");
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('y'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    assert_eq!(s.state.1, "1234", "Control+Y puts the code into the text field");
+}
+
+/// A password code does not take what Control+K removed from another field.
+#[cfg(target_os = "macos")]
+#[test]
+fn a_password_code_does_not_yank_from_another_field_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new((String::from("1234"), String::from("secret")), |ui, s| {
+        ui.add(TextField::new("Name", &mut s.0));
+        ui.add(CodeField::new("Secret", &mut s.1, 6).password());
+    });
+    s.click_on("Name");
+    s.key(Key::Home);
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('k'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    assert_eq!(s.state.0, "", "Control+K clears the name");
+    s.click_on("Secret");
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('y'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    assert_eq!(s.state.1, "secret", "Control+Y does not put the name into the password code");
+}
+
+/// Control+Y does not put letters into a code of digits.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_y_does_not_put_letters_into_a_digit_code_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new((String::from("one"), String::from("12")), |ui, s| {
+        ui.add(TextField::new("Name", &mut s.0));
+        ui.add(CodeField::new("Code", &mut s.1, 6));
+    });
+    s.click_on("Name");
+    s.key(Key::Home);
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('k'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    s.click_on("Code");
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('y'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    assert_eq!(s.state.1, "12", "Control+Y leaves the digit code as it was");
+}
+
+/// Command with Delete clears a number, as Command+Backspace does.
+#[cfg(target_os = "macos")]
+#[test]
+fn command_delete_clears_a_number_on_macos() {
+    let command = Modifiers { command: true, ..Modifiers::default() };
+    let mut s = Sim::new(123_u32, |ui, n| {
+        ui.add(NumberField::new("Seats", n).range(1..=999_999));
+    });
+    s.click_on("Seats");
+    s.key(Key::Home);
+    s.frame([Event::Modifiers(command), Event::Key(Key::Delete)]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    assert_eq!(s.value("Seats"), "", "Command+Delete clears the number");
+}
+
 #[test]
 fn a_code_with_letters_stays_secret() {
     let mut s = Sim::new("x9".to_owned(), |ui, t| {
@@ -418,6 +499,32 @@ fn several_options_are_chosen() {
     s.state.0 = vec![9, 2, 2];
     s.idle(3);
     assert_eq!(s.value("Days"), "Wednesday", "what is not there is left out");
+}
+
+/// Control+K and Control+Y still edit a multi-select query.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_k_and_y_edit_a_multi_select_query_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new((vec![3, 0], 0), |ui, s| {
+        let select = MultiSelect::new("Days", &mut s.0, &DAYS).hint("No day yet");
+        s.1 += u32::from(select.show(ui).changed);
+    });
+    s.click_on("Days");
+    s.write("fri");
+    s.key(Key::Home);
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('k'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    let query = s.find("Search").and_then(|n| n.value.clone());
+    assert_eq!(query.as_deref(), Some(""), "Control+K deletes the multi-select query");
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('y'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    let query = s.find("Search").and_then(|n| n.value.clone());
+    assert_eq!(query.as_deref(), Some("fri"), "Control+Y puts the multi-select query back");
+    s.key(Key::Enter);
+    assert_eq!(s.state.0, vec![0, 3, 4], "Friday was chosen from the restored query");
 }
 
 #[test]

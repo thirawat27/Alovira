@@ -312,6 +312,22 @@ fn control_k_and_y_edit_a_cell_on_macos() {
     assert_eq!(s.state.rows[1][0], "Row 1", "Control+Y puts the cell text back");
 }
 
+/// Control+H is the Cocoa backspace, and still deletes a letter of a cell being written into.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_h_deletes_a_letter_of_a_cell_on_macos() {
+    let mut s = sheet(5, true);
+    s.click(first(1));
+    s.key(Key::Enter);
+    s.idle(3);
+    s.key(Key::End);
+    s.frame([Event::Modifiers(Modifiers { ctrl: true, ..Modifiers::default() })]);
+    s.key(Key::Char('h'));
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.key(Key::Enter);
+    assert_eq!(s.state.rows[1][0], "Row ", "Control+H deletes the last letter of the cell");
+}
+
 #[test]
 fn a_title_sorts_also_while_a_cell_is_written_into() {
     let mut s = sheet(5, true);
