@@ -27,6 +27,8 @@ Fixed:
 - On macOS, Control+O opens a line after the caret. Control+H and Control+D also remove a chip and
   clear a cell of a table.
 - On macOS, Control+Y puts back the text that Control+K removed.
+- On macOS, Control+K at the end of a line removes the line break. Control+Y also puts back what
+  Command with Backspace or Delete removed, and two kills in a row stay together.
 
 ## 0.10.0
 

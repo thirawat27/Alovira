@@ -183,6 +183,24 @@ fn control_h_takes_back_the_last_tag_on_macos() {
     assert_eq!(s.state.tags, ["red", "blu"]);
 }
 
+/// Control+D is the Cocoa forward delete, and still takes a letter of the tag being typed.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_d_deletes_a_letter_of_a_tag_on_macos() {
+    let mut s = sim(tags);
+    s.state.tags = vec!["red".into()];
+    click_on(&mut s, "Add");
+    s.frame([Event::Text("blue".into())]);
+    s.idle(2);
+    s.key(Key::Home);
+    s.frame([Event::Modifiers(Modifiers { ctrl: true, ..Modifiers::default() })]);
+    s.key(Key::Char('d'));
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    s.key(Key::Enter);
+    assert_eq!(s.state.tags, ["red", "lue"], "Control+D deletes the first letter of the tag");
+}
+
 #[test]
 fn tags_wrap_and_stay_inside() {
     let mut s = sim(tags);

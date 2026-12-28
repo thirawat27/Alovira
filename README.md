@@ -1174,7 +1174,8 @@ On macOS, Command with the arrow keys goes to the ends of the line or of the tex
 Backspace or Delete removes what lies in between. Command with Home or End goes to the start or the
 end of the text. That holds in a number, a suggestion, a search and a command palette as well.
 Control with A, E and K does the same, and Control with B, F, P, N, H, D, T, O and Y moves, deletes,
-swaps, opens one letter or line, or puts back what Control+K removed, as in other fields there.
+swaps, opens one letter or line, or puts back what Control+K or Command with Backspace or Delete
+removed, as in other fields there. Control+K at the end of a line removes the line break.
 Control+H also takes back the last digit of a code and the last tag, and Control+H or Control+D
 removes a chip and clears a cell.
 Option moves and deletes by words, and Option with Up or

@@ -546,6 +546,104 @@ fn control_t_swaps_thai_characters_on_macos() {
     assert_eq!(s.state.text, "กคข", "Control+T swaps the last two Thai characters");
 }
 
+/// Control+K at the end of a line removes the line break, as in other fields on macOS.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_k_joins_the_next_line_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s =
+        Sim::new(Form { text: "one two\nthree four".into(), ..Form::default() }, many_lines);
+    s.click(vec2(120.0, 70.0));
+    s.key(Key::Home);
+    hold(&mut s, control, Key::Char('e'));
+    hold(&mut s, control, Key::Char('k'));
+    assert_eq!(s.state.text, "one twothree four", "Control+K at the end of a line joins the next");
+    hold(&mut s, control, Key::Char('y'));
+    assert_eq!(s.state.text, "one two\nthree four", "Control+Y puts the line break back");
+}
+
+/// Command with Backspace keeps what it removes, and Control+Y puts it back.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_y_yanks_what_command_backspace_removed_on_macos() {
+    let command = Modifiers { command: true, ..Modifiers::default() };
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one two".into(), ..Form::default() }, field);
+    s.click(vec2(100.0, 65.0));
+    s.key(Key::End);
+    hold(&mut s, command, Key::Backspace);
+    assert_eq!(s.state.text, "", "Command+Backspace deletes to the start of the line");
+    hold(&mut s, control, Key::Char('y'));
+    assert_eq!(s.state.text, "one two", "Control+Y puts back what Command+Backspace removed");
+
+    let mut s = Sim::new(Form { text: "one two".into(), ..Form::default() }, field);
+    s.click(vec2(100.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, command, Key::Delete);
+    assert_eq!(s.state.text, "", "Command+Delete deletes to the end of the line");
+    hold(&mut s, control, Key::Char('y'));
+    assert_eq!(s.state.text, "one two", "Control+Y puts back what Command+Delete removed");
+}
+
+/// Two Control+K kills in a row stay together, and Control+Y puts both back. The second kill
+/// removes the line break after the first line is empty.
+#[cfg(target_os = "macos")]
+#[test]
+fn consecutive_control_k_kills_stay_together_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s =
+        Sim::new(Form { text: "one two\nthree four".into(), ..Form::default() }, many_lines);
+    s.click(vec2(120.0, 70.0));
+    s.key(Key::Home);
+    hold(&mut s, control, Key::Char('k'));
+    hold(&mut s, control, Key::Char('k'));
+    hold(&mut s, control, Key::Char('y'));
+    assert_eq!(
+        s.state.text, "one two\nthree four",
+        "Control+Y puts back both kills that followed each other"
+    );
+
+    let mut s =
+        Sim::new(Form { text: "one two\nthree four".into(), ..Form::default() }, many_lines);
+    s.click(vec2(120.0, 70.0));
+    s.key(Key::Home);
+    hold(&mut s, control, Key::Char('k'));
+    s.key(Key::Left);
+    hold(&mut s, control, Key::Char('k'));
+    hold(&mut s, control, Key::Char('y'));
+    assert_eq!(s.state.text, "\nthree four", "a key between two kills starts the kill anew");
+}
+
+/// Control+Y replaces the selection with the killed text.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_y_replaces_the_selection_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one two".into(), ..Form::default() }, field);
+    s.click(vec2(100.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, control, Key::Char('k'));
+    s.type_text("ab");
+    s.key(Key::Home);
+    hold(&mut s, Modifiers { shift: true, ..Modifiers::default() }, Key::End);
+    hold(&mut s, control, Key::Char('y'));
+    assert_eq!(s.state.text, "one two", "Control+Y replaces the selection");
+}
+
+/// Control+K and Control+Y still work on Thai text.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_k_and_y_edit_thai_text_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "กขค".into(), ..Form::default() }, field);
+    s.click(vec2(100.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, control, Key::Char('k'));
+    assert_eq!(s.state.text, "", "Control+K deletes the Thai line");
+    hold(&mut s, control, Key::Char('y'));
+    assert_eq!(s.state.text, "กขค", "Control+Y puts the Thai text back");
+}
+
 #[cfg(target_os = "macos")]
 #[test]
 fn command_y_does_not_redo_on_macos() {

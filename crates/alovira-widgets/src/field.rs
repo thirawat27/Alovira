@@ -97,6 +97,9 @@ struct State {
     /// What Control+K last removed, which Control+Y puts back.
     #[cfg(target_os = "macos")]
     killed: String,
+    /// What the last key was a kill, so that the next kill stays with it.
+    #[cfg(target_os = "macos")]
+    kill_chain: bool,
 }
 
 impl State {
@@ -304,7 +307,11 @@ impl<'a> TextField<'a> {
         let any = !keys.is_empty();
         #[cfg(target_os = "macos")]
         let mut killed = s.killed.clone();
+        #[cfg(target_os = "macos")]
+        let mut kill_chain = s.kill_chain;
         for key in keys {
+            #[cfg(target_os = "macos")]
+            let mut kept = false;
             let e = &mut s.editor;
             let chosen = e.selection();
             let key = match key {
@@ -337,18 +344,38 @@ impl<'a> TextField<'a> {
                     let chosen = e.selection();
                     if chosen.is_empty() {
                         let end = Editor::line(self.text, e.caret).end;
-                        if e.caret < end {
+                        // At the end of a line, Control+K removes the line break.
+                        let to = if e.caret < end {
+                            Some(end)
+                        } else if e.caret < self.text.len() {
+                            Some(Editor::after(self.text, e.caret, Step::Letter))
+                        } else {
+                            None
+                        };
+                        if let Some(to) = to {
                             #[cfg(target_os = "macos")]
                             {
-                                killed = self.text[e.caret..end].into();
+                                let piece = self.text[e.caret..to].to_string();
+                                if kill_chain {
+                                    killed.push_str(&piece);
+                                } else {
+                                    killed = piece;
+                                }
+                                kept = true;
                             }
-                            e.go(end, true);
+                            e.go(to, true);
                             e.delete(self.text, true, Step::Letter, time);
                         }
                     } else {
                         #[cfg(target_os = "macos")]
                         {
-                            killed = self.text[chosen].into();
+                            let piece = self.text[chosen.clone()].to_string();
+                            if kill_chain {
+                                killed.push_str(&piece);
+                            } else {
+                                killed = piece;
+                            }
+                            kept = true;
                         }
                         e.delete(self.text, true, Step::Letter, time);
                     }
@@ -364,7 +391,13 @@ impl<'a> TextField<'a> {
                         #[cfg(target_os = "macos")]
                         {
                             let from = if chosen.is_empty() { e.caret } else { chosen.start };
-                            killed = self.text[from..start].into();
+                            let piece = self.text[from..start].to_string();
+                            if kill_chain {
+                                killed.push_str(&piece);
+                            } else {
+                                killed = piece;
+                            }
+                            kept = true;
                         }
                     }
                     e.delete(self.text, true, Step::Letter, time);
@@ -442,10 +475,30 @@ impl<'a> TextField<'a> {
                     if e.selection().is_empty() {
                         let start = Editor::line(self.text, e.caret).start;
                         if e.caret > start {
+                            #[cfg(target_os = "macos")]
+                            {
+                                let piece = self.text[start..e.caret].to_string();
+                                if kill_chain {
+                                    killed.push_str(&piece);
+                                } else {
+                                    killed = piece;
+                                }
+                                kept = true;
+                            }
                             e.go(start, true);
                             e.delete(self.text, false, Step::Letter, time);
                         }
                     } else {
+                        #[cfg(target_os = "macos")]
+                        {
+                            let piece = self.text[e.selection()].to_string();
+                            if kill_chain {
+                                killed.push_str(&piece);
+                            } else {
+                                killed = piece;
+                            }
+                            kept = true;
+                        }
                         e.delete(self.text, false, Step::Letter, time);
                     }
                 }
@@ -453,10 +506,30 @@ impl<'a> TextField<'a> {
                     if e.selection().is_empty() {
                         let end = Editor::line(self.text, e.caret).end;
                         if e.caret < end {
+                            #[cfg(target_os = "macos")]
+                            {
+                                let piece = self.text[e.caret..end].to_string();
+                                if kill_chain {
+                                    killed.push_str(&piece);
+                                } else {
+                                    killed = piece;
+                                }
+                                kept = true;
+                            }
                             e.go(end, true);
                             e.delete(self.text, true, Step::Letter, time);
                         }
                     } else {
+                        #[cfg(target_os = "macos")]
+                        {
+                            let piece = self.text[e.selection()].to_string();
+                            if kill_chain {
+                                killed.push_str(&piece);
+                            } else {
+                                killed = piece;
+                            }
+                            kept = true;
+                        }
                         e.delete(self.text, true, Step::Letter, time);
                     }
                 }
@@ -499,10 +572,15 @@ impl<'a> TextField<'a> {
                 Key::Char(_) | Key::Space => {}
                 _ => ui.ctx.input.apply(&Event::Key(key), time),
             }
+            #[cfg(target_os = "macos")]
+            {
+                kill_chain = kept;
+            }
         }
         #[cfg(target_os = "macos")]
         {
             s.killed = killed;
+            s.kill_chain = kill_chain;
         }
         any
     }
