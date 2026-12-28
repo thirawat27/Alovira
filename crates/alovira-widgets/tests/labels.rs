@@ -5,7 +5,9 @@ mod person;
 
 use alovira_core::access::AccessRequest;
 use alovira_core::context::Repaint;
-use alovira_core::input::{Event, Key, Modifiers};
+#[cfg(target_os = "macos")]
+use alovira_core::input::Modifiers;
+use alovira_core::input::{Event, Key};
 use alovira_core::{Color, Corners, Id, Ui, rect, vec2};
 use alovira_widgets::{Avatar, Badge, Banner, Chip, Rating, TagField, Widgets};
 use common::Sim;
