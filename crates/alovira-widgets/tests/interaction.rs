@@ -475,6 +475,74 @@ fn thai_text_is_edited_by_whole_characters() {
 
 #[cfg(target_os = "macos")]
 #[test]
+fn option_moves_to_the_ends_of_a_paragraph_on_macos() {
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+    let mut s =
+        Sim::new(Form { text: "one two\nthree four\nfive".into(), ..Form::default() }, many_lines);
+    s.click(vec2(120.0, 70.0));
+    s.key(Key::Down);
+    s.key(Key::End);
+    hold(&mut s, option, Key::Up);
+    s.type_text("X");
+    assert_eq!(
+        s.state.text, "one two\nXthree four\nfive",
+        "Option+Up goes to the start of the paragraph"
+    );
+    hold(&mut s, option, Key::Up);
+    s.type_text("Y");
+    assert_eq!(
+        s.state.text, "one two\nYXthree four\nfive",
+        "Option+Up from inside the paragraph still goes to its start"
+    );
+    s.key(Key::Home);
+    hold(&mut s, option, Key::Up);
+    s.type_text("A");
+    assert_eq!(
+        s.state.text, "Aone two\nYXthree four\nfive",
+        "Option+Up at the start goes to the paragraph before"
+    );
+    s.key(Key::Down);
+    s.key(Key::Home);
+    hold(&mut s, option, Key::Down);
+    s.type_text("Z");
+    assert_eq!(
+        s.state.text, "Aone two\nYXthree fourZ\nfive",
+        "Option+Down goes to the end of the paragraph"
+    );
+    hold(&mut s, option, Key::Down);
+    s.type_text("B");
+    assert_eq!(
+        s.state.text, "Aone two\nYXthree fourZ\nfiveB",
+        "Option+Down at the end goes to the paragraph after"
+    );
+}
+
+#[test]
+fn command_home_and_end_go_to_the_ends_of_the_text() {
+    let command = Modifiers { command: true, ..Modifiers::default() };
+    let mut s =
+        Sim::new(Form { text: "one two\nthree four".into(), ..Form::default() }, |ui, s| {
+            region(ui, |ui| {
+                let r = ui.add(TextField::new("Name", &mut s.text).width(300.0).rows(4));
+                s.changes += u32::from(r.changed);
+                s.rect = r.rect;
+            });
+        });
+    s.click(vec2(120.0, 70.0));
+    s.key(Key::Down);
+    hold(&mut s, command, Key::Home);
+    s.type_text("A");
+    assert_eq!(s.state.text, "Aone two\nthree four", "Command+Home goes to the start of the text");
+    hold(&mut s, command, Key::End);
+    s.type_text("Z");
+    assert_eq!(s.state.text, "Aone two\nthree fourZ", "Command+End goes to the end of the text");
+    s.key(Key::Home);
+    s.type_text("L");
+    assert_eq!(s.state.text, "Aone two\nLthree fourZ", "Home without Command stays on the line");
+}
+
+#[cfg(target_os = "macos")]
+#[test]
 fn command_moves_through_thai_by_whole_characters() {
     let command = Modifiers { command: true, ..Modifiers::default() };
     let mut s = Sim::new(Form { text: "ที่นี่\nครับ".into(), ..Form::default() }, many_lines);

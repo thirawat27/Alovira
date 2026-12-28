@@ -11,6 +11,9 @@ Fixed:
 - On macOS, Command with Up or Down goes to the ends of a number, a suggestion, a search and a
   command palette, and leaves the list or the number where it is.
 - Command with an arrow goes to the first or last row or column of a table.
+- Command with Home or End goes to the start or the end of the text. On macOS, Option with Up or
+  Down goes to the ends of the paragraph, and Control with a letter still edits a field on a Thai
+  keyboard.
 
 ## 0.10.0
 

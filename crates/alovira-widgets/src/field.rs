@@ -336,10 +336,35 @@ impl<'a> TextField<'a> {
                 Key::Right if !m.shift && !chosen.is_empty() => e.go(chosen.end, false),
                 Key::Left => e.go(Editor::before(self.text, e.caret, step), m.shift),
                 Key::Right => e.go(Editor::after(self.text, e.caret, step), m.shift),
+                Key::Home if m.command => e.go(0, m.shift),
+                Key::End if m.command => e.go(self.text.len(), m.shift),
                 Key::Home => e.go(Editor::line(self.text, e.caret).start, m.shift),
                 Key::End => e.go(Editor::line(self.text, e.caret).end, m.shift),
                 Key::Up if to_ends || !many => e.go(0, m.shift),
                 Key::Down if to_ends || !many => e.go(self.text.len(), m.shift),
+                // On macOS, Option with Up or Down goes to the ends of the paragraph.
+                Key::Up if cfg!(target_os = "macos") && m.alt && !self.password => {
+                    let line = Editor::line(self.text, e.caret);
+                    let to = if e.caret > line.start {
+                        line.start
+                    } else if line.start > 0 {
+                        Editor::line(self.text, line.start - 1).start
+                    } else {
+                        0
+                    };
+                    e.go(to, m.shift);
+                }
+                Key::Down if cfg!(target_os = "macos") && m.alt && !self.password => {
+                    let line = Editor::line(self.text, e.caret);
+                    let to = if e.caret < line.end {
+                        line.end
+                    } else if line.end < self.text.len() {
+                        Editor::line(self.text, line.end + 1).end
+                    } else {
+                        self.text.len()
+                    };
+                    e.go(to, m.shift);
+                }
                 Key::Up | Key::Down => {
                     let style = ui.ctx.theme.body();
                     let layout = lay_out_marked(ui, self.text, &e.marks, &style, wrap);

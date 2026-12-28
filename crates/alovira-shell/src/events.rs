@@ -95,14 +95,17 @@ impl Translator {
             return false;
         }
         let shortcut = makes_shortcut(self.modifiers, cfg!(windows));
-        let key = meant(&e.logical_key, &plain(e), e.physical_key, shortcut);
+        // Cocoa edits with Control and a letter, also on a keyboard without Latin letters.
+        let cocoa = cfg!(target_os = "macos") && self.modifiers.ctrl && !self.modifiers.command;
+        let key = meant(&e.logical_key, &plain(e), e.physical_key, shortcut || cocoa);
         if shortcut && key == Some(Key::Char('v')) {
             return true;
         }
         if let Some(k) = key {
             push(Event::Key(k));
         }
-        let text = e.text.as_ref().filter(|t| !shortcut && t.chars().any(|c| !c.is_control()));
+        let text =
+            e.text.as_ref().filter(|t| !shortcut && !cocoa && t.chars().any(|c| !c.is_control()));
         if let Some(t) = text {
             push(Event::Text(t.to_string()));
         }
@@ -205,6 +208,7 @@ fn meant(typed: &WinitKey, plain: &WinitKey, place: PhysicalKey, command: bool) 
     };
     // Layouts without Latin letters still have the usual shortcuts, by the place of the key: on a
     // Thai keyboard the C key types another letter, and the Z key a bracket while Shift is held.
+    // On macOS the same holds for Control with a letter, which edits a field.
     let foreign = !typed.is_ascii() || matches!(plain, WinitKey::Character(s) if !s.is_ascii());
     let by_place = if command && foreign { latin(place) } else { None };
     by_place.or_else(|| typed.chars().next().map(|c| Key::Char(c.to_ascii_lowercase())))
@@ -327,6 +331,9 @@ mod tests {
         assert_eq!(dvorak, Some(Key::Char(':')));
         let azerty = meant(&key("W"), &key("w"), place(KeyCode::KeyZ), true);
         assert_eq!(azerty, Some(Key::Char('w')));
+        // Control with a letter edits a field on macOS, also on a Thai keyboard.
+        let thai_a = meant(&key("ฟ"), &key("ฟ"), place(KeyCode::KeyA), true);
+        assert_eq!(thai_a, Some(Key::Char('a')));
         let enter = WinitKey::Named(NamedKey::Enter);
         assert_eq!(meant(&enter, &enter, place(KeyCode::Enter), true), Some(Key::Enter));
     }
