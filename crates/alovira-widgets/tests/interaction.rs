@@ -524,6 +524,30 @@ fn control_h_and_d_leave_a_read_only_field_on_macos() {
     assert_eq!(s.state.text, "one two", "Control+H and Control+D leave a read-only field");
 }
 
+/// A read-only field still moves with Control+A.
+#[cfg(target_os = "macos")]
+#[test]
+fn a_read_only_field_still_moves_with_control_a_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one two".into(), ..Form::default() }, |ui, s| {
+        region(ui, |ui| {
+            ui.add(TextField::new("Name", &mut s.text).width(300.0).read_only());
+        });
+    });
+    s.click(vec2(300.0, 65.0));
+    hold(&mut s, control, Key::Char('a'));
+    hold(&mut s, Modifiers { shift: true, command: true, ..Modifiers::default() }, Key::End);
+    s.frame([
+        Event::Modifiers(Modifiers { command: true, ..Modifiers::default() }),
+        Event::Key(Key::Char('c')),
+    ]);
+    let copied = format!("{:?}", s.out.commands);
+    assert!(
+        copied.contains("one two"),
+        "Control+A went to the start, then Command+Shift+End selected all: {copied}"
+    );
+}
+
 /// Control+T still swaps letters of a password, and keeps its length.
 #[cfg(target_os = "macos")]
 #[test]
@@ -673,6 +697,19 @@ fn control_shift_f_selects_the_next_letter_on_macos() {
     hold(&mut s, select, Key::Char('f'));
     s.type_text("X");
     assert_eq!(s.state.text, "Xne two", "Control+Shift+F selects the next letter");
+}
+
+/// Control+Shift+B selects the letter before the caret, as Control+B moves it.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_shift_b_selects_the_letter_before_on_macos() {
+    let select = Modifiers { shift: true, ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one two".into(), ..Form::default() }, field);
+    s.click(vec2(100.0, 65.0));
+    s.key(Key::End);
+    hold(&mut s, select, Key::Char('b'));
+    s.type_text("X");
+    assert_eq!(s.state.text, "one twX", "Control+Shift+B selects the letter before the caret");
 }
 
 /// Control+V goes a page down in a field with several rows, as Page Down does.
@@ -978,6 +1015,45 @@ fn control_letters_edit_a_search_on_macos() {
     assert_eq!(s.state.text, "", "Control+K deletes the search");
     hold(&mut s, control, Key::Char('y'));
     assert_eq!(s.state.text, "one two", "Control+Y puts the search back");
+}
+
+/// Control+Y puts back a search that Command+Delete removed.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_y_puts_back_a_search_that_command_delete_removed_on_macos() {
+    let command = Modifiers { command: true, ..Modifiers::default() };
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one two".into(), ..Form::default() }, |ui, s| {
+        region(ui, |ui| {
+            ui.add(TextField::new("Find", &mut s.text).width(300.0).search());
+        });
+    });
+    s.click(vec2(120.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, command, Key::Delete);
+    assert_eq!(s.state.text, "", "Command+Delete clears the search");
+    hold(&mut s, control, Key::Char('y'));
+    assert_eq!(s.state.text, "one two", "Control+Y puts the search back");
+}
+
+/// Control+B and Control+F still move one letter of a search.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_b_and_f_move_a_search_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one two".into(), ..Form::default() }, |ui, s| {
+        region(ui, |ui| {
+            ui.add(TextField::new("Find", &mut s.text).width(300.0).search());
+        });
+    });
+    s.click(vec2(120.0, 65.0));
+    s.key(Key::End);
+    hold(&mut s, control, Key::Char('b'));
+    s.type_text("X");
+    assert_eq!(s.state.text, "one twXo", "Control+B goes back one letter of the search");
+    hold(&mut s, control, Key::Char('f'));
+    s.type_text("Y");
+    assert_eq!(s.state.text, "one twXoY", "Control+F goes forward one letter of the search");
 }
 
 /// Control+H is the Cocoa backspace, and still deletes a letter of a search.
@@ -2287,6 +2363,29 @@ fn command_delete_clears_a_palette_query_on_macos() {
     assert_eq!(sim.state.chosen, Some(1), "Command+Delete cleared the palette query");
 }
 
+/// Control+Y puts back a palette query that Command+Delete removed.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_y_puts_back_a_palette_query_that_command_delete_removed_on_macos() {
+    let mut sim = finder();
+    sim.state.open = true;
+    sim.idle(30);
+    sim.type_text("14");
+    sim.idle(2);
+    sim.key(Key::Home);
+    let command = Modifiers { command: true, ..Modifiers::default() };
+    sim.frame([Event::Modifiers(command), Event::Key(Key::Delete)]);
+    sim.frame([Event::Modifiers(Modifiers::default())]);
+    sim.idle(2);
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    sim.frame([Event::Modifiers(control), Event::Key(Key::Char('y'))]);
+    sim.frame([Event::Modifiers(Modifiers::default())]);
+    sim.idle(2);
+    sim.key(Key::Enter);
+    sim.idle(40);
+    assert_eq!(sim.state.chosen, Some(14), "Control+Y puts the palette query back");
+}
+
 /// Control+N in a field of one line goes to the end, as Down does.
 #[cfg(target_os = "macos")]
 #[test]
@@ -2390,6 +2489,34 @@ fn control_h_leaves_a_field_while_an_input_method_composes_on_macos() {
     s.key(Key::Char('h'));
     s.frame([Event::Modifiers(Modifiers::default())]);
     assert_eq!(s.state.text, "ab", "Control+H leaves the field while the input method composes");
+}
+
+/// Control+D leaves a field while an input method is composing.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_d_leaves_a_field_while_an_input_method_composes_on_macos() {
+    let mut s = Sim::new(Form { text: "ab".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.frame([Event::Compose("にほ".into(), Some(6))]);
+    s.frame([Event::Modifiers(Modifiers { ctrl: true, ..Modifiers::default() })]);
+    s.key(Key::Char('d'));
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    assert_eq!(s.state.text, "ab", "Control+D leaves the field while the input method composes");
+}
+
+/// Control+H still removes one letter of a password.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_h_still_removes_one_letter_of_a_password_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form::default(), |ui, s| {
+        region(ui, |ui| s.rect = ui.add(TextField::new("Password", &mut s.text).password()).rect);
+    });
+    s.click(s.state.rect.center());
+    s.type_text("secret");
+    s.key(Key::End);
+    hold(&mut s, control, Key::Char('h'));
+    assert_eq!(s.state.text, "secre", "Control+H still removes one letter of a password");
 }
 
 #[test]

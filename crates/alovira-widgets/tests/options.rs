@@ -198,6 +198,32 @@ fn command_arrows_still_move_a_date_range_by_a_day() {
     assert_eq!(s.state.0, Date::new(2026, 12, 29).expect("a day that exists"));
 }
 
+/// Command with an arrow still moves a stepper by one step.
+#[test]
+fn command_arrows_still_move_a_stepper_by_one_step() {
+    let mut s = Sim::new(10, |ui, n| {
+        ui.add(Stepper::new("Minutes", n, 0..=60).step(15));
+    });
+    s.key(Key::Tab);
+    s.frame([Event::Modifiers(Modifiers { command: true, ..Modifiers::default() })]);
+    s.key(Key::Right);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    assert_eq!(s.state, 25, "Command+Right still moves one step");
+}
+
+/// Command with an arrow still moves a range slider by one step.
+#[test]
+fn command_arrows_still_move_a_range_slider_by_one_step() {
+    let mut s = Sim::new((20, 80), |ui, s| {
+        ui.add(RangeSlider::new("Two", s, 0..=100));
+    });
+    s.key(Key::Tab);
+    s.frame([Event::Modifiers(Modifiers { command: true, ..Modifiers::default() })]);
+    s.key(Key::Right);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    assert_eq!(s.state, (21, 80), "Command+Right still moves one step");
+}
+
 // ---- Options that were missing ----
 
 #[test]

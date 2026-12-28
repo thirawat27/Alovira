@@ -518,6 +518,62 @@ fn control_y_puts_back_a_number_that_command_delete_removed_on_macos() {
     assert_eq!(s.state, 123, "Control+Y puts the number back");
 }
 
+/// Control+Y puts back a number that Command+Backspace removed.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_y_puts_back_a_number_that_command_backspace_removed_on_macos() {
+    let command = Modifiers { command: true, ..Modifiers::default() };
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new(123_u32, |ui, n| {
+        ui.add(NumberField::new("Seats", n).range(1..=999_999));
+    });
+    s.click_on("Seats");
+    s.key(Key::End);
+    s.frame([Event::Modifiers(command), Event::Key(Key::Backspace)]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    assert_eq!(s.value("Seats"), "", "Command+Backspace clears the number");
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('y'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    assert_eq!(s.state, 123, "Control+Y puts the number back");
+}
+
+/// Control+A and Control+E still go to the ends of a number.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_a_and_e_move_to_the_ends_of_a_number_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new(123_u32, |ui, n| {
+        ui.add(NumberField::new("Seats", n).range(1..=999_999));
+    });
+    s.click_on("Seats");
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('a'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.write("9");
+    assert_eq!(s.state, 9123, "Control+A goes to the start of the number");
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('e'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.write("8");
+    assert_eq!(s.state, 91238, "Control+E goes to the end of the number");
+}
+
+/// Control+T still swaps digits of a number.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_t_swaps_digits_of_a_number_on_macos() {
+    let mut s = Sim::new(123_u32, |ui, n| {
+        ui.add(NumberField::new("Seats", n).range(1..=999_999));
+    });
+    s.click_on("Seats");
+    s.key(Key::End);
+    s.frame([Event::Modifiers(Modifiers { ctrl: true, ..Modifiers::default() })]);
+    s.key(Key::Char('t'));
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    assert_eq!(s.state, 132, "Control+T swaps the last two digits of the number");
+}
+
 /// Control+Y can put Thai digits into a code, as typing them does.
 #[cfg(target_os = "macos")]
 #[test]
@@ -600,6 +656,32 @@ fn control_y_puts_a_code_into_another_code_on_macos() {
     s.frame([Event::Modifiers(Modifiers::default())]);
     s.idle(2);
     assert_eq!(s.state.1, "1234", "Control+Y puts the first code into the second");
+}
+
+/// Two Command+Backspace kills of codes in a row stay together, and Control+Y puts both back.
+#[cfg(target_os = "macos")]
+#[test]
+fn consecutive_code_kills_stay_together_on_macos() {
+    let command = Modifiers { command: true, ..Modifiers::default() };
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new((String::from("12"), String::from("34"), String::new()), |ui, s| {
+        ui.add(CodeField::new("First", &mut s.0, 6));
+        ui.add(CodeField::new("Second", &mut s.1, 6));
+        ui.add(CodeField::new("Third", &mut s.2, 6));
+    });
+    s.click_on("First");
+    s.frame([Event::Modifiers(command), Event::Key(Key::Backspace)]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    s.click_on("Second");
+    s.frame([Event::Modifiers(command), Event::Key(Key::Backspace)]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    s.click_on("Third");
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('y'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    assert_eq!(s.state.2, "1234", "Control+Y puts back both codes that followed each other");
 }
 
 /// Two password codes keep what they lost to themselves.
@@ -764,6 +846,29 @@ fn command_delete_clears_a_multi_select_query_on_macos() {
     s.idle(2);
     let query = s.find("Search").and_then(|n| n.value.clone());
     assert_eq!(query.as_deref(), Some(""), "Command+Delete clears the multi-select query");
+}
+
+/// Control+Y puts back a multi-select query that Command+Delete removed.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_y_puts_back_a_multi_select_query_that_command_delete_removed_on_macos() {
+    let command = Modifiers { command: true, ..Modifiers::default() };
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new((vec![3, 0], 0), |ui, s| {
+        let select = MultiSelect::new("Days", &mut s.0, &DAYS).hint("No day yet");
+        s.1 += u32::from(select.show(ui).changed);
+    });
+    s.click_on("Days");
+    s.write("fri");
+    s.key(Key::Home);
+    s.frame([Event::Modifiers(command), Event::Key(Key::Delete)]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('y'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    let query = s.find("Search").and_then(|n| n.value.clone());
+    assert_eq!(query.as_deref(), Some("fri"), "Control+Y puts the multi-select query back");
 }
 
 #[test]

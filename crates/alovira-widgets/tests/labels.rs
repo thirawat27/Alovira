@@ -304,6 +304,54 @@ fn control_y_puts_back_a_tag_that_command_delete_removed_on_macos() {
     assert_eq!(s.state.tags, ["red", "blue"], "Control+Y puts the tag being typed back");
 }
 
+/// Control+Y puts back a tag that Command+Backspace removed.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_y_puts_back_a_tag_that_command_backspace_removed_on_macos() {
+    let command = Modifiers { command: true, ..Modifiers::default() };
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = sim(tags);
+    s.state.tags = vec!["red".into()];
+    click_on(&mut s, "Add");
+    s.frame([Event::Text("blue".into())]);
+    s.idle(2);
+    s.key(Key::End);
+    s.frame([Event::Modifiers(command), Event::Key(Key::Backspace)]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('y'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    s.key(Key::Enter);
+    assert_eq!(s.state.tags, ["red", "blue"], "Control+Y puts the tag being typed back");
+}
+
+/// Control+A and Control+E still go to the ends of the tag being typed.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_a_and_e_move_to_the_ends_of_a_tag_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = sim(tags);
+    s.state.tags = vec!["red".into()];
+    click_on(&mut s, "Add");
+    s.frame([Event::Text("blue".into())]);
+    s.idle(2);
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('a'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.frame([Event::Text("x".into())]);
+    s.key(Key::Enter);
+    assert_eq!(s.state.tags, ["red", "xblue"], "Control+A goes to the start of the tag");
+    click_on(&mut s, "Add");
+    s.frame([Event::Text("green".into())]);
+    s.idle(2);
+    s.key(Key::Home);
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('e'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.frame([Event::Text("y".into())]);
+    s.key(Key::Enter);
+    assert_eq!(s.state.tags, ["red", "xblue", "greeny"], "Control+E goes to the end of the tag");
+}
+
 #[test]
 fn tags_wrap_and_stay_inside() {
     let mut s = sim(tags);
