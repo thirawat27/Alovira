@@ -14,6 +14,9 @@ Fixed:
 - Command with Home or End goes to the start or the end of the text. On macOS, Option with Up or
   Down goes to the ends of the paragraph, and Control with a letter still edits a field on a Thai
   keyboard.
+- Page Up and Page Down move the caret by a page in a field with several rows.
+- Command with Left or Right in a nested table goes to the first or last column, and leaves an
+  open row open.
 
 ## 0.10.0
 

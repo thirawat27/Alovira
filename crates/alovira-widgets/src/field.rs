@@ -377,6 +377,21 @@ impl<'a> TextField<'a> {
                     };
                     e.go(to, m.shift);
                 }
+                // A page of a field with several rows is as tall as the field.
+                Key::PageUp | Key::PageDown if many => {
+                    let style = ui.ctx.theme.body();
+                    let layout = lay_out_marked(ui, self.text, &e.marks, &style, wrap);
+                    let (row, x) = (layout.line_of(e.caret), layout.caret(e.caret).min.x);
+                    let page = self.rows.max(1);
+                    let last = layout.lines.len().saturating_sub(1);
+                    let to = match key {
+                        Key::PageUp if row == 0 => 0,
+                        Key::PageUp => layout.index_in_line(row.saturating_sub(page), x),
+                        _ if row == last => self.text.len(),
+                        _ => layout.index_in_line((row + page).min(last), x),
+                    };
+                    e.go(to, m.shift);
+                }
                 Key::Backspace if edits && to_ends => {
                     if e.selection().is_empty() {
                         let start = Editor::line(self.text, e.caret).start;

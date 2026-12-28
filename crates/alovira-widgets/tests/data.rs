@@ -161,6 +161,27 @@ fn command_arrows_go_to_the_ends_of_a_grid() {
     assert_eq!(s.state.at, cell(6, 0), "Up without Command");
 }
 
+/// Command with Left or Right still goes to the first or last column of a nested table.
+#[test]
+fn command_arrows_go_to_the_ends_of_a_nested_grid() {
+    let mut s = Sim::new(Shelves { by_cell: true, ..Shelves::default() }, shelves);
+    s.click(first(0));
+    s.key(Key::Right);
+    assert_eq!((s.state.at, s.state.open.len()), (cell(0, 0), 1), "Right opens the shelf");
+    s.frame([Event::Modifiers(Modifiers { command: true, ..Modifiers::default() })]);
+    s.key(Key::Right);
+    assert_eq!(s.state.at, cell(0, 1), "Command+Right goes to the last column");
+    s.key(Key::Left);
+    assert_eq!(s.state.at, cell(0, 0), "Command+Left goes to the first column");
+    s.key(Key::Left);
+    assert_eq!(
+        (s.state.at, s.state.open.len()),
+        (cell(0, 0), 1),
+        "Command+Left on the first column leaves the shelf open"
+    );
+    s.frame([Event::Modifiers(Modifiers::default())]);
+}
+
 #[test]
 fn a_wide_grid_scrolls_sideways_to_the_last_column() {
     struct Wide {
@@ -226,6 +247,22 @@ fn cells_are_written_into() {
     s.key(Key::Delete);
     assert_eq!(s.state.rows[0][0], "");
     s.rests();
+}
+
+/// Command with Left or Right still goes to the ends of the text while a cell is written into.
+#[cfg(target_os = "macos")]
+#[test]
+fn command_moves_to_the_ends_of_a_cell_on_macos() {
+    let command = Modifiers { command: true, ..Modifiers::default() };
+    let mut s = sheet(5, true);
+    s.click(first(1));
+    s.key(Key::Enter);
+    s.idle(3);
+    s.frame([Event::Modifiers(command), Event::Key(Key::Left)]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.write("X");
+    s.key(Key::Enter);
+    assert_eq!(s.state.rows[1][0], "XRow 1", "Command+Left in the cell");
 }
 
 #[test]

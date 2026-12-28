@@ -151,6 +151,7 @@ type Draw<'a> = Box<dyn FnMut(&mut Ui, GridCell) -> bool + 'a>;
 /// width back with a double click. With [`DataGrid::selected`] the arrow keys go through the
 /// rows, or through the cells with [`DataGrid::by_cell`], and Ctrl+C copies what is selected.
 /// Command with an arrow goes to the first or last row or column, as Command+Home and Command+End do.
+/// In a nested table that still leaves an open row open.
 ///
 /// ```
 /// use alovira_core::Ui;
@@ -779,8 +780,10 @@ impl<'a> DataGrid<'a> {
         let to_ends = command || !self.by_cell;
         while let Some(key) = keys.next() {
             // In the first column, left and right go through what lies in each other.
-            let nests =
-                self.nested.is_some() && (!self.by_cell || at.is_some_and(|c| c.column == 0));
+            // Command with an arrow goes to the first or last column instead.
+            let nests = self.nested.is_some()
+                && !command
+                && (!self.by_cell || at.is_some_and(|c| c.column == 0));
             if let Some(c) = at.filter(|_| nests && matches!(key, Key::Left | Key::Right)) {
                 let n = self.nesting(c.row);
                 if n.open == Some(key == Key::Left) {

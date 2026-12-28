@@ -220,6 +220,10 @@ const COMMAND: Modifiers = Modifiers { shift: false, ctrl: true, alt: false, com
 
 #[cfg(target_os = "macos")]
 fn many_lines(ui: &mut Ui, s: &mut Form) {
+    many_lines_anywhere(ui, s);
+}
+
+fn many_lines_anywhere(ui: &mut Ui, s: &mut Form) {
     region(ui, |ui| {
         let r = ui.add(TextField::new("Name", &mut s.text).width(300.0).rows(4));
         s.changes += u32::from(r.changed);
@@ -539,6 +543,96 @@ fn command_home_and_end_go_to_the_ends_of_the_text() {
     s.key(Key::Home);
     s.type_text("L");
     assert_eq!(s.state.text, "Aone two\nLthree fourZ", "Home without Command stays on the line");
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn option_shift_selects_by_words_and_paragraphs_on_macos() {
+    let select = Modifiers { shift: true, alt: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one two three".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::End);
+    hold(&mut s, select, Key::Left);
+    s.type_text("X");
+    assert_eq!(s.state.text, "one two X", "Option+Shift+Left selects the last word");
+
+    let mut s =
+        Sim::new(Form { text: "one two\nthree four\nfive".into(), ..Form::default() }, many_lines);
+    s.click(vec2(120.0, 70.0));
+    s.key(Key::Down);
+    s.key(Key::End);
+    hold(&mut s, select, Key::Up);
+    s.type_text("Y");
+    assert_eq!(
+        s.state.text, "one two\nY\nfive",
+        "Option+Shift+Up selects to the start of the paragraph"
+    );
+}
+
+#[test]
+fn a_read_only_field_still_moves_with_command() {
+    let command = Modifiers { command: true, ..Modifiers::default() };
+    let select = Modifiers { shift: true, command: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one two".into(), ..Form::default() }, |ui, s| {
+        region(ui, |ui| {
+            ui.add(TextField::new("Name", &mut s.text).width(300.0).read_only());
+        });
+    });
+    s.click(vec2(300.0, 65.0));
+    hold(&mut s, command, Key::Left);
+    hold(&mut s, select, Key::Right);
+    s.frame([Event::Modifiers(command), Event::Key(Key::Char('c'))]);
+    let copied = format!("{:?}", s.out.commands);
+    assert!(copied.contains("one two"), "{copied}");
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.key(Key::Backspace);
+    s.type_text("new");
+    assert_eq!(s.state.text, "one two");
+}
+
+#[test]
+fn page_keys_move_through_a_long_field() {
+    let text = (0..12).map(|i| format!("line {i}")).collect::<Vec<_>>().join("\n");
+    let mut s = Sim::new(Form { text, ..Form::default() }, many_lines_anywhere);
+    s.click(vec2(80.0, 70.0));
+    s.key(Key::Home);
+    s.key(Key::PageDown);
+    s.type_text("X");
+    assert!(
+        s.state.text.contains("Xline 4") || s.state.text.contains("line 4X"),
+        "PageDown should land four rows down, got {:?}",
+        s.state.text
+    );
+    s.key(Key::PageUp);
+    s.key(Key::Home);
+    s.type_text("Y");
+    assert!(
+        s.state.text.starts_with("Yline 0"),
+        "PageUp returns to the first page, got {:?}",
+        s.state.text
+    );
+
+    let text = (0..12).map(|i| format!("line {i}")).collect::<Vec<_>>().join("\n");
+    let mut s = Sim::new(Form { text, ..Form::default() }, many_lines_anywhere);
+    s.click(vec2(80.0, 70.0));
+    s.key(Key::Home);
+    s.frame([Event::Modifiers(Modifiers { shift: true, ..Modifiers::default() })]);
+    s.key(Key::PageDown);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.type_text("Z");
+    assert!(
+        s.state.text.starts_with("Zline 4") || s.state.text.starts_with("Z"),
+        "Shift+PageDown replaces the selected page, got {:?}",
+        s.state.text
+    );
+    assert!(!s.state.text.contains("line 0"), "the first page was selected");
+
+    let mut s = Sim::new(Form { text: "one two".into(), ..Form::default() }, field);
+    s.click(vec2(100.0, 65.0));
+    s.key(Key::End);
+    s.key(Key::PageDown);
+    s.type_text("Z");
+    assert_eq!(s.state.text, "one twoZ", "a single line keeps the caret");
 }
 
 #[cfg(target_os = "macos")]

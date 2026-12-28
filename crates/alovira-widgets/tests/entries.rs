@@ -117,6 +117,10 @@ fn command_moves_to_the_ends_of_a_number_on_macos() {
     assert_eq!(s.state, 91238, "the caret was at the end");
     s.key(Key::Up);
     assert_eq!(s.state, 91239, "Up without Command still changes the number");
+    s.frame([Event::Modifiers(command), Event::Key(Key::Left)]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.write("7");
+    assert_eq!(s.state, 791239, "Command+Left goes to the start of the number");
     s.rests_when_left();
 }
 
