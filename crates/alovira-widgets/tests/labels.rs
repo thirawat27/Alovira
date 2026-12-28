@@ -126,6 +126,29 @@ fn command_edits_the_text_of_a_tag_on_macos() {
     assert_eq!(s.state.tags, ["red", "xblue"], "Command+Backspace clears the tag being typed");
 }
 
+/// Control+H is the Cocoa backspace, and still takes back the last tag when nothing is being typed.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_h_takes_back_the_last_tag_on_macos() {
+    let mut s = sim(tags);
+    s.state.tags = vec!["red".into(), "blue".into()];
+    click_on(&mut s, "Add");
+    s.frame([Event::Modifiers(Modifiers { ctrl: true, ..Modifiers::default() })]);
+    s.key(Key::Char('h'));
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    assert_eq!(s.state.tags, ["red"], "Control+H takes back the last tag");
+    s.frame([Event::Text("blue".into())]);
+    s.idle(2);
+    s.frame([Event::Modifiers(Modifiers { ctrl: true, ..Modifiers::default() })]);
+    s.key(Key::Char('h'));
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    assert_eq!(s.state.tags, ["red"], "Control+H while typing takes back the letter");
+    s.key(Key::Enter);
+    assert_eq!(s.state.tags, ["red", "blu"]);
+}
+
 #[test]
 fn tags_wrap_and_stay_inside() {
     let mut s = sim(tags);

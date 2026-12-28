@@ -179,6 +179,20 @@ fn command_backspace_clears_a_code_on_macos() {
     assert_eq!(s.state.0, "", "Command+Backspace clears the code");
 }
 
+/// Control+H is the Cocoa backspace, and still removes the last digit of a code.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_h_deletes_the_last_digit_of_a_code_on_macos() {
+    let mut s = Sim::new((String::from("1234"), 0), |ui, s| {
+        ui.add(CodeField::new("Code", &mut s.0, 6));
+    });
+    s.click_on("Code");
+    s.frame([Event::Modifiers(Modifiers { ctrl: true, ..Modifiers::default() })]);
+    s.key(Key::Char('h'));
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    assert_eq!(s.state.0, "123", "Control+H removes the last digit");
+}
+
 #[test]
 fn a_code_with_letters_stays_secret() {
     let mut s = Sim::new("x9".to_owned(), |ui, t| {

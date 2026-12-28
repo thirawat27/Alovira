@@ -424,6 +424,13 @@ fn control_letters_edit_like_other_fields_on_macos() {
     s.key(Key::Home);
     hold(&mut s, control, Key::Char('d'));
     assert_eq!(s.state.text, "ne twoA", "Control+D deletes the letter after the caret");
+    s.key(Key::End);
+    s.key(Key::Left);
+    hold(&mut s, control, Key::Char('t'));
+    assert_eq!(s.state.text, "ne twAo", "Control+T swaps the letters around the caret");
+    s.key(Key::End);
+    hold(&mut s, control, Key::Char('t'));
+    assert_eq!(s.state.text, "ne twoA", "Control+T at the end swaps the last two letters");
 
     s.key(Key::Home);
     hold(&mut s, select, Key::Char('e'));
@@ -1414,6 +1421,19 @@ fn command_moves_to_the_ends_of_a_palette_query_on_macos() {
     sim.key(Key::Enter);
     sim.idle(40);
     assert_eq!(sim.state.chosen, Some(14), "the query became 14, and the first match ran");
+
+    sim.state.open = true;
+    sim.idle(30);
+    sim.type_text("4");
+    sim.idle(2);
+    sim.frame([Event::Modifiers(command), Event::Key(Key::Backspace)]);
+    sim.frame([Event::Modifiers(Modifiers::default())]);
+    sim.idle(2);
+    sim.type_text("1");
+    sim.idle(2);
+    sim.key(Key::Enter);
+    sim.idle(40);
+    assert_eq!(sim.state.chosen, Some(1), "Command+Backspace cleared the query");
 }
 
 #[test]

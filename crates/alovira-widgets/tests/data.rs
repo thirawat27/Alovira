@@ -665,6 +665,14 @@ fn command_moves_to_the_ends_of_a_combo_query_on_macos() {
     s.write("x");
     s.key(Key::Enter);
     assert_eq!(s.state.city, 500, "Command+Left put x at the start, so nothing matched");
+    s.click_on("City");
+    s.write("Bangkok");
+    s.frame([Event::Modifiers(command), Event::Key(Key::Backspace)]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    s.write("Town 1");
+    s.key(Key::Enter);
+    assert_eq!(s.state.city, 1, "Command+Backspace cleared the query, and Town 1 was chosen");
 }
 
 // ---- Ranges ----

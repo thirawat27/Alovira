@@ -22,6 +22,8 @@ Fixed:
   Backspace clears a code.
 - Command with Left or Right goes to the first or last tab of a row of tabs, and to the first or
   last page of a carousel.
+- On macOS, Control+T swaps the letters around the caret. Control+H also takes back the last digit
+  of a code and the last tag.
 
 ## 0.10.0
 

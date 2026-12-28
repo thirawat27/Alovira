@@ -118,6 +118,14 @@ fn command_moves_to_the_start_of_a_hex_color_on_macos() {
     s.idle(3);
     let value = s.find("#RRGGBB").and_then(|n| n.value.clone());
     assert_eq!(value.as_deref(), Some("1E90FF"), "Command+Left put the caret before the hash");
+    s.click(s.rect("#RRGGBB").center());
+    s.frame([Event::Modifiers(Modifiers { command: true, ..Modifiers::default() })]);
+    s.key(Key::Right);
+    s.key(Key::Backspace);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(3);
+    let value = s.find("#RRGGBB").and_then(|n| n.value.clone());
+    assert_eq!(value.as_deref(), Some(""), "Command+Backspace clears the hex color");
 }
 
 #[test]

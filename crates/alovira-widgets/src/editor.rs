@@ -272,6 +272,28 @@ impl Editor {
         self.replace(text, self.selection(), with, time);
     }
 
+    /// Swaps the letters around the caret, as Control+T does on macOS. At the end of the text the
+    /// last two letters change places. The caret then stands after both of them.
+    pub fn transpose(&mut self, text: &mut String, time: f64) {
+        if !self.selection().is_empty() {
+            return;
+        }
+        let (start, mid, end) = if self.caret == text.len() {
+            let mid = Self::before(text, text.len(), Step::Letter);
+            let start = Self::before(text, mid, Step::Letter);
+            (start, mid, text.len())
+        } else {
+            let start = Self::before(text, self.caret, Step::Letter);
+            let end = Self::after(text, self.caret, Step::Letter);
+            (start, self.caret, end)
+        };
+        if start == mid || mid == end {
+            return;
+        }
+        let swapped = format!("{}{}", &text[mid..end], &text[start..mid]);
+        self.replace(text, start..end, &swapped, time);
+    }
+
     /// Deletes the selection, or what lies before or after the caret.
     pub fn delete(&mut self, text: &mut String, forward: bool, step: Step, time: f64) {
         let mut part = self.selection();
@@ -341,6 +363,25 @@ mod tests {
         assert_eq!(Editor::before("hello big world", 15, Step::Word), 10);
         assert_eq!(Editor::after("hello big", 0, Step::Word), 5);
         assert_eq!(Editor::line("ab\ncd\nef", 4), 3..5);
+    }
+
+    #[test]
+    fn transpose_swaps_the_letters_around_the_caret() {
+        let mut text = "teh".to_owned();
+        let mut e = at(3);
+        e.sync(&text, &[]);
+        e.transpose(&mut text, 0.0);
+        assert_eq!((text.as_str(), e.caret), ("the", 3));
+        text = "abcd".into();
+        e = at(1);
+        e.sync(&text, &[]);
+        e.transpose(&mut text, 1.0);
+        assert_eq!((text.as_str(), e.caret), ("bacd", 2));
+        text = "a".into();
+        e = at(1);
+        e.sync(&text, &[]);
+        e.transpose(&mut text, 2.0);
+        assert_eq!(text, "a");
     }
 
     #[test]

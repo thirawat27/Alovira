@@ -220,6 +220,10 @@ fn command_moves_to_the_ends_of_marked_text_on_macos() {
     sim.frame([Event::Modifiers(Modifiers::default())]);
     sim.write("X");
     assert_eq!(sim.state.text.text(), "Xone two");
+    sim.frame([Event::Modifiers(command), Event::Key(Key::Right)]);
+    sim.frame([Event::Modifiers(command), Event::Key(Key::Backspace)]);
+    sim.frame([Event::Modifiers(Modifiers::default())]);
+    assert_eq!(sim.state.text.text(), "", "Command+Backspace clears the marked text");
 }
 
 #[test]

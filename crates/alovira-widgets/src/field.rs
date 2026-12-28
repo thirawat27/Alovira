@@ -318,6 +318,7 @@ impl<'a> TextField<'a> {
                 }
                 Key::Char('h') if cocoa && edits => e.delete(self.text, false, Step::Letter, time),
                 Key::Char('d') if cocoa && edits => e.delete(self.text, true, Step::Letter, time),
+                Key::Char('t') if cocoa && edits => e.transpose(self.text, time),
                 Key::Char('k') if cocoa && edits && !self.password => {
                     if e.selection().is_empty() {
                         let end = Editor::line(self.text, e.caret).end;

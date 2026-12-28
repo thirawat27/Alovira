@@ -295,8 +295,17 @@ impl<'a> CodeField<'a> {
     /// Takes what was typed and pasted.
     fn take_input(&mut self, ui: &mut Ui) {
         // Command with Backspace removes the whole code, as it removes a line in other fields.
+        // Control+H is the Cocoa backspace.
         let whole = ui.ctx.input.modifiers.command;
-        while ui.ctx.input.take_key(Key::Backspace) {
+        let cocoa = cfg!(target_os = "macos")
+            && ui.ctx.input.modifiers.ctrl
+            && !ui.ctx.input.modifiers.command;
+        loop {
+            let back = ui.ctx.input.take_key(Key::Backspace);
+            let cocoa_back = cocoa && ui.ctx.input.take_key(Key::Char('h'));
+            if !back && !cocoa_back {
+                break;
+            }
             if whole {
                 self.code.clear();
             } else {
