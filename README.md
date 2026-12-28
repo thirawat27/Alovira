@@ -1178,6 +1178,7 @@ swaps, opens one letter or line, or puts back what Control+K or Command with Bac
 removed, as in other fields there. Control+K at the end of a line removes the line break.
 Control+Y can put that text into another field, and still keeps the lines, the length and the letters
 of that field. A password keeps what Control+K or Command with Backspace or Delete removes to itself.
+Control+Y also puts back a code that Command+Backspace removed.
 Control+V goes a page down.
 Control+H also takes back the last digit of a code and the last tag, and Control+H or Control+D
 removes a chip and clears a cell.

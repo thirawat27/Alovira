@@ -752,6 +752,35 @@ fn control_k_and_y_edit_a_combo_and_a_suggestion_on_macos() {
     assert_eq!(s.state.text, "bang", "Control+Y puts the suggestion back");
 }
 
+/// Control+H is the Cocoa backspace, and still deletes a letter of a combo box query and a suggestion.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_h_edits_a_combo_and_a_suggestion_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = cities();
+    s.click_on("City");
+    s.write("Bangkok");
+    s.key(Key::End);
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('h'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    let query = s.find("Search").and_then(|n| n.value.clone());
+    assert_eq!(
+        query.as_deref(),
+        Some("Bangko"),
+        "Control+H deletes the last letter of the combo query"
+    );
+    s.key(Key::Escape);
+
+    s.click_on("Town");
+    s.write("bang");
+    s.key(Key::End);
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('h'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    assert_eq!(s.state.text, "ban", "Control+H deletes the last letter of the suggestion");
+}
+
 // ---- Ranges ----
 
 struct Ranges {

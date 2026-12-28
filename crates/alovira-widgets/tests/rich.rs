@@ -269,6 +269,25 @@ fn control_h_and_d_edit_marked_text_on_macos() {
     assert_eq!(sim.state.text.text(), "n", "Control+D deletes the first letter of marked text");
 }
 
+/// Control+O still opens a line of marked text.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_o_opens_a_line_of_marked_text_on_macos() {
+    let mut sim = note(StyledText::new("one"));
+    sim.key(Key::Home);
+    sim.key(Key::Right);
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    sim.frame([Event::Modifiers(control), Event::Key(Key::Char('o'))]);
+    sim.frame([Event::Modifiers(Modifiers::default())]);
+    assert_eq!(
+        sim.state.text.text(),
+        "o\nne",
+        "Control+O opens a line after the caret of marked text"
+    );
+    sim.write("X");
+    assert_eq!(sim.state.text.text(), "oX\nne", "the caret stayed before the new line");
+}
+
 #[test]
 fn marks_are_copied_within_the_field() {
     let mut sim = note(StyledText::with_spans("ab", &[Span::new(1..2, Mark::BOLD)]));

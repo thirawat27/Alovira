@@ -101,7 +101,7 @@ struct State {
 
 /// What Control+K last removed, which Control+Y puts back, and whether the last key was a kill.
 #[cfg(target_os = "macos")]
-fn kill_ring() -> Id {
+pub(crate) fn kill_ring() -> Id {
     Id::new("macos kill")
 }
 

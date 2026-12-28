@@ -34,6 +34,8 @@ Fixed:
 - On macOS, Control+Y keeps the length and the letters of the field. Command+Backspace on a
   password can still be put back with Control+Y.
 - On macOS, Control+Y does not put a line break into a field of one line.
+- On macOS, Control+Y puts back a code that Command+Backspace removed, and can put digits into a
+  code. A password code keeps what it lost to itself.
 
 ## 0.10.0
 

@@ -738,6 +738,176 @@ fn a_password_command_backspace_does_not_yank_into_another_field_on_macos() {
     assert_eq!(s.state.1, "", "Control+Y does not put a password letter into another field");
 }
 
+/// Control+Y keeps a line break when the other field has several lines.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_y_keeps_a_line_break_in_a_field_of_several_lines_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new((String::from("one\ntwo"), String::new()), |ui, s| {
+        region(ui, |ui| {
+            ui.add(TextField::new("Notes", &mut s.0).width(300.0).rows(4));
+            ui.add(TextField::new("Copy", &mut s.1).width(300.0).rows(4));
+        });
+    });
+    s.click(vec2(120.0, 70.0));
+    hold(&mut s, COMMAND, Key::Char('a'));
+    hold(&mut s, control, Key::Char('k'));
+    assert_eq!(s.state.0, "", "Control+K clears the notes");
+    s.click(vec2(120.0, 180.0));
+    hold(&mut s, control, Key::Char('y'));
+    assert_eq!(s.state.1, "one\ntwo", "Control+Y keeps the line break in a field of several lines");
+}
+
+/// Two lines that Control+K removed become one line with a space, as a paste does.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_y_joins_two_lines_with_a_space_in_a_single_line_field_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new((String::from("one\ntwo"), String::from("name")), |ui, s| {
+        region(ui, |ui| {
+            ui.add(TextField::new("Notes", &mut s.0).width(300.0).rows(4));
+            ui.add(TextField::new("Name", &mut s.1).width(300.0));
+        });
+    });
+    s.click(vec2(120.0, 70.0));
+    hold(&mut s, COMMAND, Key::Char('a'));
+    hold(&mut s, control, Key::Char('k'));
+    assert_eq!(s.state.0, "", "Control+K clears the notes");
+    s.click(vec2(120.0, 160.0));
+    s.key(Key::End);
+    hold(&mut s, control, Key::Char('y'));
+    assert_eq!(s.state.1, "nameone two", "Control+Y joins the two lines with a space");
+}
+
+/// Control+Y can put the same killed text back more than once.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_y_can_be_repeated_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one".into(), ..Form::default() }, field);
+    s.click(vec2(100.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, control, Key::Char('k'));
+    hold(&mut s, control, Key::Char('y'));
+    hold(&mut s, control, Key::Char('y'));
+    assert_eq!(s.state.text, "oneone", "Control+Y puts the killed text back twice");
+}
+
+/// Command+Z takes back what Control+Y put in.
+#[cfg(target_os = "macos")]
+#[test]
+fn undo_takes_back_a_control_y_yank_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one two".into(), ..Form::default() }, field);
+    s.click(vec2(100.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, control, Key::Char('k'));
+    hold(&mut s, control, Key::Char('y'));
+    assert_eq!(s.state.text, "one two", "Control+Y puts the line back");
+    hold(&mut s, COMMAND, Key::Char('z'));
+    assert_eq!(s.state.text, "", "Command+Z takes the yanked text back");
+}
+
+/// Typing ends a kill chain, and Control+Y still puts the last kill back.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_y_still_works_after_typing_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one two".into(), ..Form::default() }, field);
+    s.click(vec2(100.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, control, Key::Char('k'));
+    s.type_text("X");
+    hold(&mut s, control, Key::Char('y'));
+    assert_eq!(s.state.text, "Xone two", "Control+Y still puts the killed text after typing");
+}
+
+/// Control+K of a selection keeps that selection, and Control+Y puts it back.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_k_of_a_selection_can_be_yanked_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one two".into(), ..Form::default() }, field);
+    s.click(vec2(100.0, 65.0));
+    hold(&mut s, COMMAND, Key::Char('a'));
+    hold(&mut s, control, Key::Char('k'));
+    assert_eq!(s.state.text, "", "Control+K deletes the selection");
+    hold(&mut s, control, Key::Char('y'));
+    assert_eq!(s.state.text, "one two", "Control+Y puts the selection back");
+}
+
+/// Control+T at the start of a field leaves the text as it is.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_t_at_the_start_leaves_the_field_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one".into(), ..Form::default() }, field);
+    s.click(vec2(100.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, control, Key::Char('t'));
+    assert_eq!(s.state.text, "one", "Control+T at the start leaves the letters");
+}
+
+/// Control+P in a field of one line goes to the start, as Up does.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_p_goes_to_the_start_of_a_single_line_field_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one two".into(), ..Form::default() }, field);
+    s.click(vec2(100.0, 65.0));
+    s.key(Key::End);
+    hold(&mut s, control, Key::Char('p'));
+    s.type_text("X");
+    assert_eq!(s.state.text, "Xone two", "Control+P goes to the start of the one line");
+}
+
+/// Control+H deletes a whole Thai character, as Backspace does.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_h_deletes_a_whole_thai_character_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "ที่นี่".into(), ..Form::default() }, field);
+    s.click(vec2(100.0, 65.0));
+    s.key(Key::End);
+    hold(&mut s, control, Key::Char('h'));
+    assert_eq!(s.state.text, "ที่", "Control+H deletes the last Thai character");
+}
+
+/// Command+X uses the clipboard, and Control+Y does not put that cut back.
+#[cfg(target_os = "macos")]
+#[test]
+fn command_x_does_not_fill_the_kill_ring_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one two".into(), ..Form::default() }, field);
+    s.click(vec2(100.0, 65.0));
+    hold(&mut s, COMMAND, Key::Char('a'));
+    hold(&mut s, COMMAND, Key::Char('x'));
+    assert_eq!(s.state.text, "", "Command+X cuts the line");
+    hold(&mut s, control, Key::Char('y'));
+    assert_eq!(s.state.text, "", "Control+Y does not put the cut back");
+}
+
+/// What Command+Delete removes from a password does not go into another field.
+#[cfg(target_os = "macos")]
+#[test]
+fn a_password_command_delete_does_not_yank_into_another_field_on_macos() {
+    let command = Modifiers { command: true, ..Modifiers::default() };
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new((String::from("secret"), String::new()), |ui, s| {
+        region(ui, |ui| {
+            ui.add(TextField::new("Password", &mut s.0).password().width(300.0));
+            ui.add(TextField::new("Name", &mut s.1).width(300.0));
+        });
+    });
+    s.click(vec2(120.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, command, Key::Delete);
+    assert_eq!(s.state.0, "ecret", "Command+Delete still removes one letter of a password");
+    s.click(vec2(120.0, 105.0));
+    hold(&mut s, control, Key::Char('y'));
+    assert_eq!(s.state.1, "", "Control+Y does not put a password letter into another field");
+}
+
 /// Command+Z takes back what Control+K removed.
 #[cfg(target_os = "macos")]
 #[test]
@@ -790,6 +960,23 @@ fn control_letters_edit_a_search_on_macos() {
     assert_eq!(s.state.text, "", "Control+K deletes the search");
     hold(&mut s, control, Key::Char('y'));
     assert_eq!(s.state.text, "one two", "Control+Y puts the search back");
+}
+
+/// Control+H is the Cocoa backspace, and still deletes a letter of a search.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_h_deletes_a_letter_of_a_search_on_macos() {
+    let mut s = Sim::new(Form { text: "one two".into(), ..Form::default() }, |ui, s| {
+        region(ui, |ui| {
+            ui.add(TextField::new("Find", &mut s.text).width(300.0).search());
+        });
+    });
+    s.click(vec2(120.0, 65.0));
+    s.key(Key::End);
+    s.frame([Event::Modifiers(Modifiers { ctrl: true, ..Modifiers::default() })]);
+    s.key(Key::Char('h'));
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    assert_eq!(s.state.text, "one tw", "Control+H deletes the last letter of the search");
 }
 
 /// Control+V in a field of one line does not type a letter.

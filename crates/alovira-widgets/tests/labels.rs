@@ -116,6 +116,25 @@ fn command_backspace_removes_a_chip() {
     assert_eq!(s.state.removed, 1, "Command+Backspace removes the chip");
 }
 
+/// Command with Delete still removes a focused chip, as Delete does.
+#[cfg(target_os = "macos")]
+#[test]
+fn command_delete_removes_a_chip_on_macos() {
+    let mut s = sim(|ui, s| {
+        within(ui, s, |ui, s| {
+            s.removed += u32::from(ui.add(Chip::new("Tag").removable()).changed);
+        });
+    });
+    let id = s.find("Tag").expect("the chip").id;
+    s.ctx.access_request(id, AccessRequest::Focus);
+    s.idle(2);
+    s.frame([Event::Modifiers(Modifiers { command: true, ..Modifiers::default() })]);
+    s.key(Key::Delete);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    assert_eq!(s.state.removed, 1, "Command+Delete removes the chip");
+}
+
 fn tags(ui: &mut Ui, s: &mut Page) {
     within(ui, s, |ui, s| _ = ui.add(TagField::new("Add", &mut s.tags)));
 }
@@ -243,6 +262,24 @@ fn control_k_clears_the_tag_being_typed_on_macos() {
     s.idle(2);
     s.key(Key::Enter);
     assert_eq!(s.state.tags, ["red", "blue"], "Control+Y puts the tag being typed back");
+}
+
+/// Command with Delete still clears the tag being typed.
+#[cfg(target_os = "macos")]
+#[test]
+fn command_delete_clears_the_tag_being_typed_on_macos() {
+    let command = Modifiers { command: true, ..Modifiers::default() };
+    let mut s = sim(tags);
+    s.state.tags = vec!["red".into()];
+    click_on(&mut s, "Add");
+    s.frame([Event::Text("blue".into())]);
+    s.idle(2);
+    s.key(Key::Home);
+    s.frame([Event::Modifiers(command), Event::Key(Key::Delete)]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    s.key(Key::Enter);
+    assert_eq!(s.state.tags, ["red"], "Command+Delete clears the tag being typed");
 }
 
 #[test]

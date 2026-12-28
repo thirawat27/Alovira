@@ -208,6 +208,29 @@ fn control_y_does_not_put_letters_into_a_number_on_macos() {
     assert_eq!(s.value("Seats"), "12", "Control+Y leaves the number as it was");
 }
 
+/// Control+Y can put digits that another field lost into a number.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_y_puts_digits_into_a_number_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new((String::from("34"), 12_u32), |ui, s| {
+        ui.add(TextField::new("Name", &mut s.0));
+        ui.add(NumberField::new("Seats", &mut s.1).range(1..=999));
+    });
+    s.click_on("Name");
+    s.key(Key::Home);
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('k'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    assert_eq!(s.state.0, "", "Control+K clears the name");
+    s.click_on("Seats");
+    s.shortcut('a');
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('y'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    assert_eq!(s.state.1, 34, "Control+Y puts the digits into the number");
+}
+
 #[test]
 fn a_number_field_shows_what_the_program_changes() {
     let mut s = Sim::new((f32::NAN, 0), |ui, s| {
@@ -282,6 +305,76 @@ fn control_d_leaves_a_code_on_macos() {
     s.key(Key::Char('d'));
     s.frame([Event::Modifiers(Modifiers::default())]);
     assert_eq!(s.state.0, "1234", "Control+D leaves the code, because the caret is at the end");
+}
+
+/// Control+K leaves a code, because the caret is at the end. Control+Y puts back what Command+Backspace removed.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_k_and_y_edit_a_code_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let command = Modifiers { command: true, ..Modifiers::default() };
+    let mut s = Sim::new((String::from("1234"), 0), |ui, s| {
+        ui.add(CodeField::new("Code", &mut s.0, 6));
+    });
+    s.click_on("Code");
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('k'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    assert_eq!(s.state.0, "1234", "Control+K leaves the code, because the caret is at the end");
+    s.frame([Event::Modifiers(command), Event::Key(Key::Backspace)]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    assert_eq!(s.state.0, "", "Command+Backspace clears the code");
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('y'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    assert_eq!(s.state.0, "1234", "Control+Y puts the code back");
+}
+
+/// Control+Y can put digits that another field lost into a code, and keeps the length of the code.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_y_puts_digits_into_a_code_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new((String::from("12ab3456"), String::from("9")), |ui, s| {
+        ui.add(TextField::new("Name", &mut s.0));
+        ui.add(CodeField::new("Code", &mut s.1, 6));
+    });
+    s.click_on("Name");
+    s.key(Key::Home);
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('k'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    assert_eq!(s.state.0, "", "Control+K clears the name");
+    s.click_on("Code");
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('y'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    assert_eq!(s.state.1, "912345", "Control+Y puts the digits into the code and keeps its length");
+}
+
+/// What Command+Backspace removes from a password code stays in that field.
+#[cfg(target_os = "macos")]
+#[test]
+fn a_password_code_kill_does_not_yank_into_another_field_on_macos() {
+    let command = Modifiers { command: true, ..Modifiers::default() };
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new((String::from("1234"), String::new()), |ui, s| {
+        ui.add(CodeField::new("Secret", &mut s.0, 6).password());
+        ui.add(TextField::new("Name", &mut s.1));
+    });
+    s.click_on("Secret");
+    s.frame([Event::Modifiers(command), Event::Key(Key::Backspace)]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    assert_eq!(s.state.0, "", "Command+Backspace clears the password code");
+    s.click_on("Name");
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('y'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    assert_eq!(s.state.1, "", "Control+Y does not put a password code into another field");
+    s.click_on("Secret");
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('y'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    assert_eq!(s.state.0, "1234", "Control+Y puts the password code back");
 }
 
 #[test]
