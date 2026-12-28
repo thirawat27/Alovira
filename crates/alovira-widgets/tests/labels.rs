@@ -5,9 +5,7 @@ mod person;
 
 use alovira_core::access::AccessRequest;
 use alovira_core::context::Repaint;
-#[cfg(target_os = "macos")]
-use alovira_core::input::Modifiers;
-use alovira_core::input::{Event, Key};
+use alovira_core::input::{Event, Key, Modifiers};
 use alovira_core::{Color, Corners, Id, Ui, rect, vec2};
 use alovira_widgets::{Avatar, Badge, Banner, Chip, Rating, TagField, Widgets};
 use common::Sim;
@@ -98,6 +96,24 @@ fn control_h_and_d_remove_a_chip_on_macos() {
     s.frame([Event::Modifiers(Modifiers::default())]);
     s.idle(2);
     assert_eq!(s.state.removed, 2, "Control+D removes the chip");
+}
+
+/// Command with Backspace still removes a focused chip, as Backspace does.
+#[test]
+fn command_backspace_removes_a_chip() {
+    let mut s = sim(|ui, s| {
+        within(ui, s, |ui, s| {
+            s.removed += u32::from(ui.add(Chip::new("Tag").removable()).changed);
+        });
+    });
+    let id = s.find("Tag").expect("the chip").id;
+    s.ctx.access_request(id, AccessRequest::Focus);
+    s.idle(2);
+    s.frame([Event::Modifiers(Modifiers { command: true, ..Modifiers::default() })]);
+    s.key(Key::Backspace);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    assert_eq!(s.state.removed, 1, "Command+Backspace removes the chip");
 }
 
 fn tags(ui: &mut Ui, s: &mut Page) {

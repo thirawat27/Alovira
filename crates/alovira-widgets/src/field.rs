@@ -94,6 +94,9 @@ struct State {
     tapped: bool,
     /// What was copied here last with its marks, which the clipboard does not keep.
     copied: (String, Vec<Span>),
+    /// What Control+K last removed from a password. It stays in this field.
+    #[cfg(target_os = "macos")]
+    password_kill: String,
 }
 
 /// What Control+K last removed, which Control+Y puts back, and whether the last key was a kill.
@@ -307,6 +310,8 @@ impl<'a> TextField<'a> {
         let any = !keys.is_empty();
         #[cfg(target_os = "macos")]
         let (mut killed, mut kill_chain) = ui.ctx.get::<(String, bool)>(kill_ring());
+        #[cfg(target_os = "macos")]
+        let mut password_kill = s.password_kill.clone();
         for key in keys {
             #[cfg(target_os = "macos")]
             let mut kept = false;
@@ -392,21 +397,26 @@ impl<'a> TextField<'a> {
                         {
                             let from = if chosen.is_empty() { e.caret } else { chosen.start };
                             let piece = self.text[from..start].to_string();
-                            if kill_chain {
+                            // A password keeps what it removes to itself.
+                            if self.password {
+                                password_kill = piece;
+                            } else if kill_chain {
                                 killed.push_str(&piece);
                             } else {
                                 killed = piece;
                             }
-                            kept = true;
+                            kept = !self.password;
                         }
                     }
                     e.delete(self.text, true, Step::Letter, time);
                 }
-                Key::Char('y') if cocoa && edits =>
-                {
+                Key::Char('y') if cocoa && edits => {
                     #[cfg(target_os = "macos")]
-                    if !killed.is_empty() {
-                        e.insert(self.text, &killed, time);
+                    {
+                        let yank = if self.password { &password_kill } else { &killed };
+                        if !yank.is_empty() {
+                            e.insert(self.text, yank, time);
+                        }
                     }
                 }
                 Key::Left if to_ends => e.go(Editor::line(self.text, e.caret).start, m.shift),
@@ -580,6 +590,7 @@ impl<'a> TextField<'a> {
         #[cfg(target_os = "macos")]
         {
             ui.ctx.set(kill_ring(), (killed, kill_chain));
+            s.password_kill = password_kill;
         }
         any
     }

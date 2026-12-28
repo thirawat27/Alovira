@@ -722,6 +722,36 @@ fn command_moves_to_the_ends_of_a_combo_query_on_macos() {
     assert_eq!(s.state.city, 1, "Command+Backspace cleared the query, and Town 1 was chosen");
 }
 
+/// Control+K and Control+Y still edit a combo box query and a suggestion.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_k_and_y_edit_a_combo_and_a_suggestion_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = cities();
+    s.click_on("City");
+    s.write("Bangkok");
+    s.key(Key::Home);
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('k'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('y'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.key(Key::Enter);
+    assert_eq!(s.state.city, 500, "Control+Y puts the combo query back");
+
+    s.click_on("Town");
+    s.write("bang");
+    s.key(Key::Home);
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('k'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    assert_eq!(s.state.text, "", "Control+K deletes the suggestion");
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('y'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    assert_eq!(s.state.text, "bang", "Control+Y puts the suggestion back");
+}
+
 // ---- Ranges ----
 
 struct Ranges {

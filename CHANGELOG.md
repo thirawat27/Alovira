@@ -30,6 +30,7 @@ Fixed:
 - On macOS, Control+K at the end of a line removes the line break. Control+Y also puts back what
   Command with Backspace or Delete removed, and two kills in a row stay together.
 - On macOS, Control+Y can put killed text into another field. Control+V goes a page down.
+- On macOS, what Control+K removes from a password stays in that field.
 
 ## 0.10.0
 

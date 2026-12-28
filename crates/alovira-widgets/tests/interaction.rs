@@ -749,6 +749,150 @@ fn control_letters_edit_a_search_on_macos() {
     assert_eq!(s.state.text, "one two", "Control+Y puts the search back");
 }
 
+/// Control+V in a field of one line does not type a letter.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_v_does_not_type_in_a_single_line_field() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one two".into(), ..Form::default() }, field);
+    s.click(vec2(100.0, 65.0));
+    s.key(Key::End);
+    hold(&mut s, control, Key::Char('v'));
+    assert_eq!(s.state.text, "one two", "Control+V left the one line as it was");
+}
+
+/// Control+Shift+V selects a page, as Shift+Page Down does.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_shift_v_selects_a_page_on_macos() {
+    let select = Modifiers { shift: true, ctrl: true, ..Modifiers::default() };
+    let text = (0..12).map(|i| format!("line {i}")).collect::<Vec<_>>().join("\n");
+    let mut s = Sim::new(Form { text, ..Form::default() }, many_lines);
+    s.click(vec2(80.0, 70.0));
+    s.key(Key::Home);
+    hold(&mut s, select, Key::Char('v'));
+    s.type_text("Z");
+    assert!(
+        s.state.text.starts_with("Z") && !s.state.text.starts_with("Zline 0"),
+        "Control+Shift+V replaces the selected page, got {:?}",
+        s.state.text
+    );
+    assert!(!s.state.text.contains("line 0"), "the first page was selected");
+    assert!(s.state.text.contains("line 4"), "the later lines stayed");
+}
+
+/// What Control+K removes from a password does not go into another field.
+#[cfg(target_os = "macos")]
+#[test]
+fn a_password_kill_does_not_yank_into_another_field_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new((String::from("secret"), String::new()), |ui, s| {
+        region(ui, |ui| {
+            ui.add(TextField::new("Password", &mut s.0).password().width(300.0));
+            ui.add(TextField::new("Name", &mut s.1).width(300.0));
+        });
+    });
+    s.click(vec2(120.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, control, Key::Char('k'));
+    assert_eq!(s.state.0, "ecret", "Control+K still removes one letter of a password");
+    s.click(vec2(120.0, 105.0));
+    hold(&mut s, control, Key::Char('y'));
+    assert_eq!(s.state.1, "", "Control+Y does not put a password letter into another field");
+    s.click(vec2(120.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, control, Key::Char('y'));
+    assert_eq!(s.state.0, "secret", "Control+Y still puts the letter back in the password");
+}
+
+/// A password does not take what Control+K removed from another field.
+#[cfg(target_os = "macos")]
+#[test]
+fn a_password_does_not_yank_from_another_field_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new((String::from("one two"), String::from("secret")), |ui, s| {
+        region(ui, |ui| {
+            ui.add(TextField::new("Name", &mut s.0).width(300.0));
+            ui.add(TextField::new("Password", &mut s.1).password().width(300.0));
+        });
+    });
+    s.click(vec2(120.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, control, Key::Char('k'));
+    assert_eq!(s.state.0, "", "Control+K clears the name");
+    s.click(vec2(120.0, 105.0));
+    s.key(Key::Home);
+    hold(&mut s, control, Key::Char('y'));
+    assert_eq!(s.state.1, "secret", "Control+Y does not put the name into the password");
+}
+
+/// Two passwords keep what Control+K removes apart.
+#[cfg(target_os = "macos")]
+#[test]
+fn two_passwords_keep_their_own_kills_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new((String::from("secret"), String::from("hidden")), |ui, s| {
+        region(ui, |ui| {
+            ui.add(TextField::new("First", &mut s.0).password().width(300.0));
+            ui.add(TextField::new("Second", &mut s.1).password().width(300.0));
+        });
+    });
+    s.click(vec2(120.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, control, Key::Char('k'));
+    assert_eq!(s.state.0, "ecret", "Control+K removes one letter of the first password");
+    s.click(vec2(120.0, 105.0));
+    s.key(Key::Home);
+    hold(&mut s, control, Key::Char('k'));
+    assert_eq!(s.state.1, "idden", "Control+K removes one letter of the second password");
+    s.click(vec2(120.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, control, Key::Char('y'));
+    assert_eq!(s.state.0, "secret", "Control+Y puts back the first password letter");
+    s.click(vec2(120.0, 105.0));
+    s.key(Key::Home);
+    hold(&mut s, control, Key::Char('y'));
+    assert_eq!(s.state.1, "hidden", "Control+Y puts back the second password letter");
+}
+
+/// A password kill leaves what another field can still yank.
+#[cfg(target_os = "macos")]
+#[test]
+fn a_password_kill_leaves_the_shared_yank_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new((String::from("one two"), String::from("secret")), |ui, s| {
+        region(ui, |ui| {
+            ui.add(TextField::new("Name", &mut s.0).width(300.0));
+            ui.add(TextField::new("Password", &mut s.1).password().width(300.0));
+        });
+    });
+    s.click(vec2(120.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, control, Key::Char('k'));
+    s.click(vec2(120.0, 105.0));
+    s.key(Key::Home);
+    hold(&mut s, control, Key::Char('k'));
+    assert_eq!(s.state.1, "ecret", "Control+K still removes one letter of a password");
+    s.click(vec2(120.0, 65.0));
+    hold(&mut s, control, Key::Char('y'));
+    assert_eq!(s.state.0, "one two", "Control+Y still puts back what the name lost");
+}
+
+/// Control+A and Control+E still move through Thai text.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_a_and_e_move_through_thai_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "กขค".into(), ..Form::default() }, field);
+    s.click(vec2(100.0, 65.0));
+    hold(&mut s, control, Key::Char('a'));
+    s.type_text("ง");
+    assert_eq!(s.state.text, "งกขค", "Control+A goes to the start of the Thai line");
+    hold(&mut s, control, Key::Char('e'));
+    s.type_text("จ");
+    assert_eq!(s.state.text, "งกขคจ", "Control+E goes to the end of the Thai line");
+}
+
 #[cfg(target_os = "macos")]
 #[test]
 fn command_y_does_not_redo_on_macos() {
@@ -1745,6 +1889,28 @@ fn command_moves_to_the_ends_of_a_palette_query_on_macos() {
     sim.key(Key::Enter);
     sim.idle(40);
     assert_eq!(sim.state.chosen, Some(1), "Command+Backspace cleared the query");
+}
+
+/// Control+K and Control+Y still edit a command palette query.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_k_and_y_edit_a_palette_query_on_macos() {
+    let mut sim = finder();
+    sim.state.open = true;
+    sim.idle(30);
+    sim.type_text("14");
+    sim.idle(2);
+    sim.key(Key::Home);
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    sim.frame([Event::Modifiers(control), Event::Key(Key::Char('k'))]);
+    sim.frame([Event::Modifiers(Modifiers::default())]);
+    sim.idle(2);
+    sim.frame([Event::Modifiers(control), Event::Key(Key::Char('y'))]);
+    sim.frame([Event::Modifiers(Modifiers::default())]);
+    sim.idle(2);
+    sim.key(Key::Enter);
+    sim.idle(40);
+    assert_eq!(sim.state.chosen, Some(14), "Control+Y puts the palette query back");
 }
 
 #[test]

@@ -241,6 +241,18 @@ fn control_k_and_y_edit_marked_text_on_macos() {
     assert_eq!(sim.state.text.text(), "one two", "Control+Y puts the marked text back");
 }
 
+/// Control+T still swaps letters of marked text.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_t_swaps_letters_of_marked_text_on_macos() {
+    let mut sim = note(StyledText::new("one"));
+    sim.key(Key::End);
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    sim.frame([Event::Modifiers(control), Event::Key(Key::Char('t'))]);
+    sim.frame([Event::Modifiers(Modifiers::default())]);
+    assert_eq!(sim.state.text.text(), "oen", "Control+T swaps the last two letters of marked text");
+}
+
 #[test]
 fn marks_are_copied_within_the_field() {
     let mut sim = note(StyledText::with_spans("ab", &[Span::new(1..2, Mark::BOLD)]));
