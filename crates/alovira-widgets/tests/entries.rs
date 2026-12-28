@@ -6,7 +6,9 @@ mod person;
 use alovira_core::access::{AccessRequest, Role};
 use alovira_core::input::{Event, Key, Modifiers};
 use alovira_core::{Id, rect, vec2};
-use alovira_widgets::{CodeField, MultiSelect, NumberField, ResponseExt, TextField, Widgets};
+#[cfg(target_os = "macos")]
+use alovira_widgets::TextField;
+use alovira_widgets::{CodeField, MultiSelect, NumberField, ResponseExt, Widgets};
 use common::Sim;
 
 impl<S> Sim<S> {
