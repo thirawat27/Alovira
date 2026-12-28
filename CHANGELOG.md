@@ -20,6 +20,8 @@ Fixed:
 - Command with Up or Down goes to the first or last row of a tree, and to the first or last stop of
   a wheel. Command with Left or Right goes to the first or last segment or tab. Command with
   Backspace clears a code.
+- Command with Left or Right goes to the first or last tab of a row of tabs, and to the first or
+  last page of a carousel.
 
 ## 0.10.0
 

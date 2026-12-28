@@ -121,6 +121,13 @@ fn command_moves_to_the_ends_of_a_number_on_macos() {
     s.frame([Event::Modifiers(Modifiers::default())]);
     s.write("7");
     assert_eq!(s.state, 791239, "Command+Left goes to the start of the number");
+    s.frame([Event::Modifiers(command), Event::Key(Key::Right)]);
+    s.frame([Event::Modifiers(command), Event::Key(Key::Backspace)]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    assert_eq!(s.value("Seats"), "", "Command+Backspace clears the number");
+    s.write("4");
+    assert_eq!(s.state, 4, "the next digit starts the number anew");
     s.rests_when_left();
 }
 

@@ -633,6 +633,11 @@ fn command_moves_to_the_ends_of_a_search_on_macos() {
     s.frame([Event::Modifiers(Modifiers::default())]);
     s.write("x");
     assert_eq!(s.state.text, "xbang", "Command+Up in the field that suggests");
+    s.frame([Event::Modifiers(command), Event::Key(Key::Right)]);
+    s.frame([Event::Modifiers(command), Event::Key(Key::Backspace)]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    assert_eq!(s.state.text, "", "Command+Backspace clears the suggestion");
 
     s.click_on("City");
     s.write("Bangkok");

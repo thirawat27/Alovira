@@ -6,7 +6,7 @@ mod person;
 use std::path::PathBuf;
 
 use alovira_core::context::Command;
-use alovira_core::input::{Event, Key};
+use alovira_core::input::{Event, Key, Modifiers};
 use alovira_core::paint::Op;
 use alovira_core::{Color, Icon, Id, Rect, Ui, rect, vec2};
 use alovira_widgets::{
@@ -65,6 +65,16 @@ fn a_tab_opens_by_a_click_and_by_the_arrows() {
     s.frame([Event::Key(Key::Right), Event::Key(Key::Left), Event::Key(Key::Left)]);
     s.idle(1);
     assert_eq!(s.state.0, 0, "each press of a frame counts");
+    s.frame([Event::Modifiers(Modifiers { command: true, ..Modifiers::default() })]);
+    s.key(Key::Right);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(1);
+    assert_eq!(s.state.0, 2, "Command+Right goes to the last tab");
+    s.frame([Event::Modifiers(Modifiers { command: true, ..Modifiers::default() })]);
+    s.key(Key::Left);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(1);
+    assert_eq!(s.state.0, 0, "Command+Left goes to the first tab");
     s.rests();
 }
 
@@ -169,6 +179,21 @@ fn a_carousel_goes_on_by_all_means() {
     assert_eq!(s.state.page, 3, "that was the last one");
     s.key(Key::Left);
     assert_eq!(s.state.page, 2);
+    s.key(Key::Left);
+    s.key(Key::Left);
+    assert_eq!(s.state.page, 0);
+    s.frame([Event::Modifiers(Modifiers { command: true, ..Modifiers::default() })]);
+    s.key(Key::Right);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(1);
+    assert_eq!(s.state.page, 3, "Command+Right goes to the last page");
+    s.frame([Event::Modifiers(Modifiers { command: true, ..Modifiers::default() })]);
+    s.key(Key::Left);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(1);
+    assert_eq!(s.state.page, 0, "Command+Left goes to the first page");
+    s.key(Key::Right);
+    assert_eq!(s.state.page, 1, "Right without Command still turns one page");
     s.rests();
 }
 

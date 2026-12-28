@@ -207,7 +207,13 @@ impl<'a> Tabs<'a> {
             }
             let way = if r.focused { steps(ui, [Key::Right, Key::Left]) } else { 0.0 };
             if way != 0.0 {
-                let to = (i as f64 + way).clamp(0.0, (laid.len() - 1) as f64) as usize;
+                // Command with Left or Right goes to the first or last tab.
+                let last = laid.len().saturating_sub(1);
+                let to = if ui.ctx.input.modifiers.command {
+                    if way > 0.0 { last } else { 0 }
+                } else {
+                    (i as f64 + way).clamp(0.0, last as f64) as usize
+                };
                 *self.selected = to;
                 ui.ctx.set_focus(Some(id.with(to)));
             }
@@ -496,7 +502,17 @@ impl Turn {
         if turns {
             ui.focusable(&r);
             if r.focused {
-                goal += steps(ui, [Key::Right, Key::Left]) as f32;
+                // Command with Left or Right goes to the first or last page.
+                if ui.ctx.input.modifiers.command {
+                    while ui.ctx.input.take_key(Key::Right) {
+                        goal = last as f32;
+                    }
+                    while ui.ctx.input.take_key(Key::Left) {
+                        goal = 0.0;
+                    }
+                } else {
+                    goal += steps(ui, [Key::Right, Key::Left]) as f32;
+                }
             }
         }
         if ui.ctx.input.pressed {

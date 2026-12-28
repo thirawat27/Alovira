@@ -209,6 +209,17 @@ fn the_tab_bar_can_be_dragged() {
     });
     s.drag(vec2(285.0, 500.0), vec2(439.0, 500.0));
     assert_eq!(s.state, 2);
+    s.key(Key::Tab);
+    s.frame([Event::Modifiers(Modifiers { command: true, ..Modifiers::default() })]);
+    s.key(Key::Right);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(1);
+    assert_eq!(s.state, 3, "Command+Right goes to the last tab of the bar");
+    s.frame([Event::Modifiers(Modifiers { command: true, ..Modifiers::default() })]);
+    s.key(Key::Left);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(1);
+    assert_eq!(s.state, 0, "Command+Left goes to the first tab of the bar");
 }
 
 // ---- Text ----
@@ -597,6 +608,13 @@ fn a_read_only_field_still_moves_with_command() {
     s.key(Key::Backspace);
     s.type_text("new");
     assert_eq!(s.state.text, "one two");
+    hold(&mut s, command, Key::End);
+    hold(&mut s, command, Key::Backspace);
+    hold(&mut s, command, Key::Delete);
+    assert_eq!(
+        s.state.text, "one two",
+        "Command+Backspace and Command+Delete leave a read-only field"
+    );
 }
 
 #[test]
