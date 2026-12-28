@@ -266,6 +266,17 @@ fn control_h_and_d_clear_a_cell_on_macos() {
     assert_eq!(s.state.rows[2][0], "", "Control+D clears the cell");
 }
 
+/// Command with Backspace still clears a cell, as Backspace does.
+#[test]
+fn command_backspace_clears_a_cell() {
+    let mut s = sheet(5, true);
+    s.click(first(1));
+    s.frame([Event::Modifiers(Modifiers { command: true, ..Modifiers::default() })]);
+    s.key(Key::Backspace);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    assert_eq!(s.state.rows[1][0], "", "Command+Backspace clears the cell");
+}
+
 /// Command with Left or Right still goes to the ends of the text while a cell is written into.
 #[cfg(target_os = "macos")]
 #[test]

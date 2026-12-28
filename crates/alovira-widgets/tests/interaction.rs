@@ -448,6 +448,104 @@ fn control_letters_edit_like_other_fields_on_macos() {
     assert_eq!(s.state.text, "oX\nne two\nthree four", "the caret stayed before the new line");
 }
 
+/// Control+K keeps what it removes, and Control+Y puts it back.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_y_yanks_what_control_k_removed_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s =
+        Sim::new(Form { text: "one two\nthree four".into(), ..Form::default() }, many_lines);
+    s.click(vec2(120.0, 70.0));
+    s.key(Key::Home);
+    hold(&mut s, control, Key::Char('k'));
+    assert_eq!(s.state.text, "\nthree four", "Control+K deletes to the end of the line");
+    hold(&mut s, control, Key::Char('y'));
+    assert_eq!(s.state.text, "one two\nthree four", "Control+Y puts the killed text back");
+    s.key(Key::Home);
+    hold(&mut s, control, Key::Char('y'));
+    assert_eq!(
+        s.state.text, "one twoone two\nthree four",
+        "Control+Y puts the same killed text back again"
+    );
+
+    let mut s = Sim::new(Form { text: "one two".into(), ..Form::default() }, field);
+    s.click(vec2(100.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, Modifiers { shift: true, ..Modifiers::default() }, Key::Right);
+    hold(&mut s, control, Key::Char('k'));
+    assert_eq!(s.state.text, "ne two", "Control+K deletes the selection");
+    hold(&mut s, control, Key::Char('y'));
+    assert_eq!(s.state.text, "one two", "Control+Y puts the selection back");
+
+    let mut s = Sim::new(Form::default(), |ui, s| {
+        region(ui, |ui| s.rect = ui.add(TextField::new("Password", &mut s.text).password()).rect);
+    });
+    s.click(s.state.rect.center());
+    s.type_text("secret");
+    s.key(Key::Home);
+    hold(&mut s, control, Key::Char('k'));
+    assert_eq!(s.state.text, "ecret", "Control+K still removes one letter of a password");
+    hold(&mut s, control, Key::Char('y'));
+    assert_eq!(s.state.text, "secret", "Control+Y puts that letter back");
+}
+
+/// Control+K and Control+Y leave a field that cannot be written into.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_k_and_y_leave_a_read_only_field_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one two".into(), ..Form::default() }, |ui, s| {
+        region(ui, |ui| {
+            ui.add(TextField::new("Name", &mut s.text).width(300.0).read_only());
+        });
+    });
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, control, Key::Char('k'));
+    hold(&mut s, control, Key::Char('y'));
+    assert_eq!(s.state.text, "one two", "Control+K and Control+Y leave a read-only field");
+}
+
+/// Control+T still swaps letters of a password, and keeps its length.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_t_swaps_letters_of_a_password_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form::default(), |ui, s| {
+        region(ui, |ui| s.rect = ui.add(TextField::new("Password", &mut s.text).password()).rect);
+    });
+    s.click(s.state.rect.center());
+    s.type_text("secret");
+    s.key(Key::End);
+    hold(&mut s, control, Key::Char('t'));
+    assert_eq!(s.state.text, "secrte", "Control+T swaps the last two letters");
+}
+
+/// Control+O in a field of one line does not open a line.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_o_does_not_open_a_line_in_a_single_line_field() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one two".into(), ..Form::default() }, field);
+    s.click(vec2(100.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, control, Key::Char('o'));
+    s.type_text("X");
+    assert_eq!(s.state.text, "Xone two", "Control+O left the one line as it was");
+}
+
+/// Control+T swaps whole Thai characters.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_t_swaps_thai_characters_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "กขค".into(), ..Form::default() }, field);
+    s.click(vec2(100.0, 65.0));
+    s.key(Key::End);
+    hold(&mut s, control, Key::Char('t'));
+    assert_eq!(s.state.text, "กคข", "Control+T swaps the last two Thai characters");
+}
+
 #[cfg(target_os = "macos")]
 #[test]
 fn command_y_does_not_redo_on_macos() {
@@ -1546,6 +1644,18 @@ fn command_page_keys_still_move_a_calendar_by_a_month() {
     sim.key(Key::PageDown);
     sim.frame([Event::Modifiers(Modifiers::default())]);
     assert_eq!(sim.state, day(2027, 1, 20), "Command+PageDown still goes a month");
+}
+
+/// Command with Right still goes one day on, as Right does.
+#[test]
+fn command_arrows_still_move_a_calendar_by_a_day() {
+    let mut sim = calendar();
+    sim.click(vec2(80.0, 70.0));
+    sim.idle(60);
+    sim.frame([Event::Modifiers(Modifiers { command: true, ..Modifiers::default() })]);
+    sim.key(Key::Right);
+    sim.frame([Event::Modifiers(Modifiers::default())]);
+    assert_eq!(sim.state, day(2026, 12, 21), "Command+Right still goes a day");
 }
 
 // ---- Input that comes all at once, or ends without a click ----

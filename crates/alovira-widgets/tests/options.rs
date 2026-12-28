@@ -150,6 +150,22 @@ fn sliders_know_the_keys_for_pages_and_ends() {
     assert_eq!(s.state.1, (80, 80), "no thumb passes the other");
 }
 
+/// Command with an arrow still moves a slider by one step. Home and End go to the ends.
+#[test]
+fn command_arrows_still_move_a_slider_by_one_step() {
+    let mut s = Sim::new((50, (20, 80)), |ui, s| {
+        ui.add(Slider::new("One", &mut s.0, 0..=100));
+        ui.add(RangeSlider::new("Two", &mut s.1, 0..=100));
+    });
+    s.key(Key::Tab);
+    s.frame([Event::Modifiers(Modifiers { command: true, ..Modifiers::default() })]);
+    s.key(Key::Right);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    assert_eq!(s.state.0, 51, "Command+Right still moves one step");
+    s.key(Key::End);
+    assert_eq!(s.state.0, 100, "End still goes to the end of the slider");
+}
+
 // ---- Options that were missing ----
 
 #[test]

@@ -26,6 +26,7 @@ Fixed:
   of a code and the last tag.
 - On macOS, Control+O opens a line after the caret. Control+H and Control+D also remove a chip and
   clear a cell of a table.
+- On macOS, Control+Y puts back the text that Control+K removed.
 
 ## 0.10.0
 

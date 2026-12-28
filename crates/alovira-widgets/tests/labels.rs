@@ -150,6 +150,14 @@ fn command_edits_the_text_of_a_tag_on_macos() {
     s.frame([Event::Modifiers(Modifiers::default())]);
     s.key(Key::Enter);
     assert_eq!(s.state.tags, ["red", "xblue"], "Command+Backspace clears the tag being typed");
+    s.frame([Event::Modifiers(command), Event::Key(Key::Backspace)]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    assert_eq!(
+        s.state.tags,
+        ["red"],
+        "Command+Backspace takes back the last tag when nothing is typed"
+    );
 }
 
 /// Control+H is the Cocoa backspace, and still takes back the last tag when nothing is being typed.

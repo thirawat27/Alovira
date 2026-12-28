@@ -94,6 +94,9 @@ struct State {
     tapped: bool,
     /// What was copied here last with its marks, which the clipboard does not keep.
     copied: (String, Vec<Span>),
+    /// What Control+K last removed, which Control+Y puts back.
+    #[cfg(target_os = "macos")]
+    killed: String,
 }
 
 impl State {
@@ -299,6 +302,8 @@ impl<'a> TextField<'a> {
         let step = if by_words { Step::Word } else { Step::Letter };
         let keys = ui.ctx.input.take_keys();
         let any = !keys.is_empty();
+        #[cfg(target_os = "macos")]
+        let mut killed = s.killed.clone();
         for key in keys {
             let e = &mut s.editor;
             let chosen = e.selection();
@@ -329,17 +334,48 @@ impl<'a> TextField<'a> {
                     }
                 }
                 Key::Char('k') if cocoa && edits && !self.password => {
-                    if e.selection().is_empty() {
+                    let chosen = e.selection();
+                    if chosen.is_empty() {
                         let end = Editor::line(self.text, e.caret).end;
                         if e.caret < end {
+                            #[cfg(target_os = "macos")]
+                            {
+                                killed = self.text[e.caret..end].into();
+                            }
                             e.go(end, true);
                             e.delete(self.text, true, Step::Letter, time);
                         }
                     } else {
+                        #[cfg(target_os = "macos")]
+                        {
+                            killed = self.text[chosen].into();
+                        }
                         e.delete(self.text, true, Step::Letter, time);
                     }
                 }
-                Key::Char('k') if cocoa && edits => e.delete(self.text, true, Step::Letter, time),
+                Key::Char('k') if cocoa && edits => {
+                    let chosen = e.selection();
+                    let start = if chosen.is_empty() {
+                        Editor::after(self.text, e.caret, Step::Letter)
+                    } else {
+                        chosen.end
+                    };
+                    if !chosen.is_empty() || start > e.caret {
+                        #[cfg(target_os = "macos")]
+                        {
+                            let from = if chosen.is_empty() { e.caret } else { chosen.start };
+                            killed = self.text[from..start].into();
+                        }
+                    }
+                    e.delete(self.text, true, Step::Letter, time);
+                }
+                Key::Char('y') if cocoa && edits =>
+                {
+                    #[cfg(target_os = "macos")]
+                    if !killed.is_empty() {
+                        e.insert(self.text, &killed, time);
+                    }
+                }
                 Key::Left if to_ends => e.go(Editor::line(self.text, e.caret).start, m.shift),
                 Key::Right if to_ends => e.go(Editor::line(self.text, e.caret).end, m.shift),
                 Key::Left if !m.shift && !chosen.is_empty() => e.go(chosen.start, false),
@@ -463,6 +499,10 @@ impl<'a> TextField<'a> {
                 Key::Char(_) | Key::Space => {}
                 _ => ui.ctx.input.apply(&Event::Key(key), time),
             }
+        }
+        #[cfg(target_os = "macos")]
+        {
+            s.killed = killed;
         }
         any
     }
