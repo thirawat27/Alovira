@@ -118,6 +118,12 @@ impl Shown {
         open.sync_title_bar(self.ctx.theme.dark, self.options.title_bar);
         open.last_frame = (out.repaint == Repaint::Now).then_some(begin);
         self.pace.follow(out.repaint, begin);
+        // X11 lets a hidden window draw, and no screen holds it back. It goes on, because the
+        // program may want to show it again.
+        let hidden = open.window.is_visible() == Some(false);
+        if cfg!(not(any(windows, target_os = "macos"))) && hidden {
+            self.pace.rest(begin, open.frame_time());
+        }
         for command in out.commands {
             self.command(c, command);
         }
