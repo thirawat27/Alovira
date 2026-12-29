@@ -9,7 +9,7 @@ use std::hash::Hash;
 use alovira_core::access::{AccessNode, Role};
 use alovira_core::spring::SpringVec2;
 use alovira_core::{
-    Icon, Id, Material, Motion, Order, Rect, Response, Sense, Ui, Vec2, rect, vec2,
+    Icon, Id, Material, Motion, Order, Part, Rect, Response, Sense, Ui, Vec2, rect, vec2,
 };
 
 pub use self::panel::Panel;
@@ -148,7 +148,7 @@ impl<'a> Window<'a> {
         let goal = if s.folded { 1.0 } else { 0.0 };
         let fold = ui.ctx.animate(id.with("fold"), goal, Motion::new(0.40, 0.80));
         let screen = ui.ctx.screen();
-        let material = self.material.unwrap_or(ui.ctx.theme.thick);
+        let material = self.material.unwrap_or(ui.ctx.theme.material_of(Part::Window));
         let surface = ui.ctx.theme.surface_of(&material.finish);
         let result = ui.layer(Order::Window, id, screen, surface, |ui| {
             let before = Rect::from_min_size(s.min, vec2(s.width, s.visible_height(fold, screen)));
@@ -218,10 +218,14 @@ impl<'a> Window<'a> {
     fn draw_body(&self, ui: &mut Ui, id: Id, body: Rect, presence: f32, held: bool) {
         let held = ui.ctx.animate(id.with("held"), if held { 1.0 } else { 0.0 }, Motion::SMOOTH);
         let held = held.max(0.0);
-        let mut material = self.material.unwrap_or(ui.ctx.theme.thick);
+        let mut material = self.material.unwrap_or(ui.ctx.theme.material_of(Part::Window));
         material.shadow *= 1.0 + 0.35 * held;
         material.shadow_offset *= 1.0 + 0.3 * held;
-        let mut g = glass(body, ui.ctx.theme.corners(Self::CORNERS, body.size()), material);
+        let mut g = glass(
+            body,
+            ui.ctx.theme.corners_of(Part::Window, Self::CORNERS, body.size()),
+            material,
+        );
         g.presence = presence.clamp(0.0, 1.0);
         ui.surface = ui.glass(id, g, false);
     }
