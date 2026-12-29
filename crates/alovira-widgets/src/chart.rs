@@ -2,15 +2,16 @@
 
 mod axis;
 mod plot;
+mod words;
 
 use std::ops::RangeInclusive;
 
 use alovira_core::access::{AccessNode, Role};
-use alovira_core::{Color, Corners, Order, Rect, Response, Sense, Ui, Vec2, Widget, rect, vec2};
+use alovira_core::{Color, Corners, Rect, Response, Sense, Ui, Vec2, Widget, rect, vec2};
 
-use self::axis::{Axis, number, tick};
+use self::axis::{Axis, tick};
 use self::plot::{Plot, draw_bars, draw_line};
-use crate::util::{Text, glass, keep_inside, medium, on_glass, semibold};
+use crate::util::Text;
 
 /// Colors of series on light and on dark surfaces. Neighbours can be told apart with every kind of
 /// color blindness, as long as the order stays.
@@ -233,112 +234,6 @@ impl<'a> Chart<'a> {
             ui.ctx.request_repaint();
         }
         now
-    }
-
-    /// Names and colors of all series in one line. Returns the height it took.
-    fn draw_legend(&self, ui: &mut Ui, r: Rect, dark: bool) -> f32 {
-        if !self.legend && (self.plain || self.series.len() < 2) {
-            return 0.0;
-        }
-        let style = medium(ui.ctx.theme.caption_size).max_lines(1);
-        let ink = ui.surface.secondary();
-        let (mut x, mut y) = (r.min.x, r.min.y);
-        for (i, s) in self.series.iter().enumerate() {
-            let text = ui.layout_text(&s.name, &style, Some((r.width() - 14.0).max(8.0)));
-            let width = 14.0 + text.size.x;
-            if x > r.min.x && x + width > r.max.x {
-                (x, y) = (r.min.x, y + 18.0);
-            }
-            let dot = rect(x, y + 4.0, 8.0, 8.0);
-            let mut painter = ui.painter();
-            painter.fill(dot, 2.5, self.color_of(i, dark));
-            painter.text(vec2(x + 14.0, y + 8.0 - text.size.y * 0.5), &text, ink);
-            x += width + 16.0;
-        }
-        y + 26.0 - r.min.y
-    }
-
-    /// Shows the numbers of one place beside the pointer.
-    fn tip(&self, ui: &mut Ui, id: alovira_core::Id, plot: Rect, x: f32, i: usize, axis: Axis) {
-        let decimals = self.decimals.unwrap_or(axis.decimals() + 1);
-        let exact = |v: f32| {
-            // Whole numbers need no digits after the point.
-            let whole = self.decimals.is_none() && v.fract() == 0.0;
-            format!("{}{}", number(v, if whole { 0 } else { decimals }), self.unit)
-        };
-        let title = self.labels.get(i).copied().unwrap_or("");
-        let (small, strong) = (medium(ui.ctx.theme.caption_size), semibold(13.0));
-        let title = (!title.is_empty()).then(|| ui.layout_text(title, &small, None));
-        let surface = on_glass(&ui.ctx.theme);
-        let lines: Vec<_> = self
-            .series
-            .iter()
-            .enumerate()
-            .filter_map(|(n, s)| {
-                let v = s.values.get(i).copied().filter(|v| v.is_finite())?;
-                let name = if self.series.len() > 1 { &*s.name } else { "" };
-                let color = self.color_of(n, surface.darkness > 0.5);
-                Some((
-                    color,
-                    ui.layout_text(&exact(v), &strong, None),
-                    ui.layout_text(name, &small, None),
-                ))
-            })
-            .collect();
-        if lines.is_empty() {
-            return;
-        }
-        let widest = |f: &dyn Fn(&(Color, _, _)) -> f32| lines.iter().map(f).fold(0.0, f32::max);
-        let numbers =
-            widest(&|l: &(Color, std::sync::Arc<alovira_core::TextLayout>, _)| l.1.size.x);
-        let names = lines.iter().map(|l| l.2.size.x).fold(0.0, f32::max);
-        let gap = if names > 0.0 { 8.0 } else { 0.0 };
-        let head = title.as_ref().map_or(0.0, |t| t.size.y + 4.0);
-        let width = (14.0 + numbers + gap + names).max(title.as_ref().map_or(0.0, |t| t.size.x));
-        let size = vec2(width + 24.0, head + 19.0 * lines.len() as f32 + 15.0);
-        // On the side with more room, so it does not cover what it tells about.
-        let left = if x + 14.0 + size.x < plot.max.x { x + 14.0 } else { x - 14.0 - size.x };
-        let place = Rect::from_min_size(vec2(left, plot.min.y + 4.0), size);
-        let screen = ui.ctx.screen();
-        let place = keep_inside(place, screen.shrink(4.0));
-        ui.layer(Order::Tooltip, id.with("tip"), screen, surface, |ui| {
-            let thick = ui.ctx.theme.thick;
-            let corners = ui.ctx.theme.corners(Corners::Smooth(13.0), place.size());
-            let s = ui.glass(id.with("tip glass"), glass(place, corners, thick), false);
-            let mut at = place.min + vec2(12.0, 8.0);
-            let mut painter = ui.painter();
-            if let Some(t) = &title {
-                painter.text(at, t, s.secondary());
-                at.y += head;
-            }
-            for (color, value, name) in &lines {
-                let middle = at.y + 9.5;
-                painter.fill(rect(at.x, middle - 4.0, 8.0, 8.0), 2.5, *color);
-                painter.text(vec2(at.x + 14.0, middle - value.size.y * 0.5), value, s.text());
-                let x = at.x + 14.0 + numbers + gap;
-                painter.text(vec2(x, middle - name.size.y * 0.5), name, s.secondary());
-                at.y += 19.0;
-            }
-        });
-    }
-
-    /// What a screen reader reads: the last number and the limits of every series.
-    fn summary(&self, to: &str) -> String {
-        let mut parts = Vec::new();
-        for s in &self.series {
-            let finite = || s.values.iter().copied().filter(|v| v.is_finite());
-            let (Some(last), low, high) = (
-                finite().next_back(),
-                finite().fold(f32::MAX, f32::min),
-                finite().fold(f32::MIN, f32::max),
-            ) else {
-                continue;
-            };
-            let digits = self.decimals.unwrap_or(Axis::around(low, high, 4.0).decimals());
-            let say = |v| format!("{}{}", number(v, digits), self.unit);
-            parts.push(format!("{}: {}, {} {to} {}", s.name, say(last), say(low), say(high)));
-        }
-        parts.join("; ")
     }
 }
 
