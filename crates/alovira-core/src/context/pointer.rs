@@ -6,7 +6,7 @@ use super::response::{Response, Sense};
 use crate::access::AccessRequest;
 use crate::geometry::{Rect, Vec2, vec2};
 use crate::id::Id;
-use crate::input::Key;
+use crate::input::{Key, Pinch};
 
 pub(super) struct Hit {
     pub(super) id: Id,
@@ -137,6 +137,41 @@ impl Context {
             if x && self.wheel_x == Some(id) { d.x } else { 0.0 },
             if y && self.wheel_y == Some(id) { d.y } else { 0.0 },
         )
+    }
+
+    /// Registers an area that zooms and returns what two fingers did on it, or on a touch pad while
+    /// the pointer was over it. Turning the wheel with Ctrl counts as well, and is taken away from
+    /// [`Context::wheel`]. Call it with an area that also calls that one, and before.
+    pub fn pinch(&mut self, id: Id, rect: Rect) -> Option<Pinch> {
+        if self.hidden > 0 {
+            return None;
+        }
+        let turned = self.turned;
+        self.layer().wheels.push(Wheel { id, rect, turned, x: true, y: true });
+        let place = |p: Pinch| match turned {
+            None => p,
+            Some(t) => Pinch {
+                center: t.to.undo(p.center),
+                moved: t.to.back_along(p.moved),
+                scale: p.scale,
+            },
+        };
+        if let Some(p) = self.input.pinch.filter(|p| self.wheel_at(p.center, 1) == Some(id)) {
+            self.input.pinch = None;
+            return Some(place(p));
+        }
+        let pointer = self.input.pointer?;
+        let turns = self.input.modifiers.ctrl && self.input.scroll != Vec2::ZERO;
+        if !turns || self.wheel_y != Some(id) {
+            return None;
+        }
+        /// How far the wheel goes, in points, to make everything about 2.7 times as large.
+        const TURN: f32 = 400.0;
+        let by = self.input.scroll.y + self.input.scroll.x;
+        self.input.scroll = Vec2::ZERO;
+        // The pointer is where it would be in what is turned.
+        let scale = (by / TURN).clamp(-2.0, 2.0).exp();
+        Some(Pinch { center: pointer, moved: Vec2::ZERO, scale })
     }
 
     /// Whether the pointer belongs to the interface: it is over a widget, or drags one. A program
