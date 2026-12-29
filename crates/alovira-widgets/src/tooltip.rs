@@ -67,7 +67,11 @@ pub(crate) fn tooltip(ui: &mut Ui, r: &Response, text: &str) {
     });
     ui.layer(Order::Tooltip, id, place, Surface::glass(0.0), |ui| {
         // Round ends would cut off the corners of several lines.
-        let corners = if layout.lines.len() > 1 { Corners::Smooth(14.0) } else { Corners::Capsule };
+        let corners = if layout.lines.len() > 1 {
+            Corners::Smooth(14.0)
+        } else {
+            ui.ctx.theme.pill(place.size())
+        };
         let mut g = glass(bubble, ui.ctx.theme.corners(corners, bubble.size()), material);
         g.presence = t;
         let ink = ui.glass(id, g, false).text();
