@@ -56,6 +56,27 @@ pub enum Touch {
     Canceled,
 }
 
+/// Two fingers that move apart, together or along with each other, or the same on a touch pad.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Pinch {
+    /// The middle between the fingers, in points.
+    pub center: Vec2,
+    /// How much farther apart they are than before. 1 is as far.
+    pub scale: f32,
+    /// How far the middle moved.
+    pub moved: Vec2,
+}
+
+impl Pinch {
+    /// Whether every number in it can be used.
+    fn is_sound(&self) -> bool {
+        self.center.is_finite()
+            && self.moved.is_finite()
+            && self.scale.is_finite()
+            && self.scale > 0.0
+    }
+}
+
 /// Something that happened in the window.
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
@@ -76,6 +97,8 @@ pub enum Event {
     Touch(Touch, Vec2),
     /// The wheel or a touch pad scrolled, in points.
     Scroll(Vec2),
+    /// Two fingers moved. What the first of them held is let go before, with [`Touch::Canceled`].
+    Pinch(Pinch),
     /// A key went down, or repeats while held.
     Key(Key),
     /// Text was typed.
@@ -120,6 +143,9 @@ pub struct Input {
     pub press_origin: Vec2,
     /// Scroll distance in points.
     pub scroll: Vec2,
+    /// What two fingers did in this frame. Widgets that zoom use
+    /// [`Context::pinch`](crate::Context::pinch) instead.
+    pub pinch: Option<Pinch>,
     /// Held modifier keys.
     pub modifiers: Modifiers,
     /// Text typed in this frame.
@@ -160,6 +186,7 @@ impl Input {
         self.double_clicked = false;
         self.secondary_clicked = false;
         self.scroll = Vec2::ZERO;
+        self.pinch = None;
         self.text.clear();
         self.paste = None;
         self.files.clear();
@@ -195,6 +222,12 @@ impl Input {
             Event::SecondaryClick => self.secondary_clicked = true,
             Event::Scroll(d) if d.is_finite() => self.scroll += *d,
             Event::Scroll(_) => {}
+            Event::Pinch(p) if p.is_sound() => {
+                let before = self.pinch.map_or((1.0, Vec2::ZERO), |b| (b.scale, b.moved));
+                let scale = (before.0 * p.scale).clamp(1e-3, 1e3);
+                self.pinch = Some(Pinch { scale, moved: before.1 + p.moved, ..*p });
+            }
+            Event::Pinch(_) => {}
             Event::Key(k) => self.keys.push(*k),
             Event::Text(t) => self.text.extend(t.chars().filter(|c| !c.is_control())),
             Event::Compose(t, caret) => {
@@ -299,6 +332,22 @@ mod tests {
         assert!(!waits(key(Key::Down), key(Key::Down)));
         assert!(!waits(Event::Text("a".into()), Event::Text("b".into())));
         assert!(!waits(Event::Text("a".into()), key(Key::Space)));
+    }
+
+    #[test]
+    fn what_two_fingers_do_adds_up() {
+        let mut i = Input::default();
+        let pinch =
+            |scale, x| Event::Pinch(Pinch { center: vec2(x, 5.0), scale, moved: vec2(1.0, 0.0) });
+        i.apply(&pinch(2.0, 10.0), 0.0);
+        i.apply(&pinch(1.5, 11.0), 0.0);
+        for odd in [f32::NAN, 0.0, -1.0, f32::INFINITY] {
+            i.apply(&pinch(odd, 90.0), 0.0);
+        }
+        let both = Pinch { center: vec2(11.0, 5.0), scale: 3.0, moved: vec2(2.0, 0.0) };
+        assert_eq!(i.pinch, Some(both));
+        i.begin_frame();
+        assert_eq!(i.pinch, None);
     }
 
     #[test]
