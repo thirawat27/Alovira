@@ -45,6 +45,7 @@ pub struct Map<'a> {
     tiles: &'a mut MapTiles,
     height: Option<f32>,
     credit: Text<'a>,
+    credit_link: Option<Text<'a>>,
 }
 
 /// What lies on a [`Map`].
@@ -61,7 +62,7 @@ pub struct OnMap<'m, 'c> {
 impl<'a> Map<'a> {
     /// A map with its tiles. Screen readers read the name.
     pub fn new(name: impl Into<Text<'a>>, view: &'a mut MapView, tiles: &'a mut MapTiles) -> Self {
-        Self { name: name.into(), view, tiles, height: None, credit: "".into() }
+        Self { name: name.into(), view, tiles, height: None, credit: "".into(), credit_link: None }
     }
 
     /// Height in points. Otherwise it takes what is left.
@@ -73,6 +74,12 @@ impl<'a> Map<'a> {
     /// Who made the map, in a corner. Most of them ask for that.
     pub fn credit(mut self, credit: impl Into<Text<'a>>) -> Self {
         self.credit = credit.into();
+        self
+    }
+
+    /// A web address that opens when the user clicks who made the map.
+    pub fn credit_link(mut self, url: impl Into<Text<'a>>) -> Self {
+        self.credit_link = Some(url.into());
         self
     }
 
@@ -101,7 +108,7 @@ impl<'a> Map<'a> {
             content(&mut on)
         });
         if !self.credit.is_empty() {
-            draw_credit(ui, area, &self.credit);
+            draw_credit(ui, id.with("credit"), area, &self.credit, self.credit_link.as_deref());
         }
         let words = ui.ctx.theme.words;
         let height = ui.ctx.theme.control_height + 4.0;
@@ -203,12 +210,22 @@ fn draw_tiles(ui: &mut Ui, area: Rect, world: &World, zoom: f64, tiles: &mut Map
     tiles.end(ui.ctx);
 }
 
-fn draw_credit(ui: &mut Ui, area: Rect, credit: &str) {
+fn draw_credit(ui: &mut Ui, id: Id, area: Rect, credit: &str, link: Option<&str>) {
     let style = medium(11.0).max_lines(1);
     let text = ui.layout_text(credit, &style, Some((area.width() - 120.0).max(20.0)));
     let size = text.size + vec2(12.0, 6.0);
     let place = rect(area.min.x + 6.0, area.max.y - size.y - 6.0, size.x, size.y);
     let corners = ui.ctx.theme.corners(6.0, size);
+    if let Some(link) = link {
+        let r = ui.interact(id, place, Sense::Click);
+        ui.focusable(&r);
+        offer_hand(ui, &r);
+        if r.clicked {
+            ui.ctx.open_url(link);
+        }
+        ui.focus_ring(id, place, corners);
+        ui.describe(|| AccessNode::new(id, Role::Link, place, credit));
+    }
     let mut painter = ui.painter();
     painter.fill(place, corners, Color::WHITE.alpha(0.7));
     painter.text(place.min + vec2(6.0, 3.0), &text, Color::gray(0.25));
