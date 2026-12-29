@@ -10,7 +10,7 @@ use alovira::prelude::*;
 use alovira::{AccessNode, Headless, Role};
 
 use self::scenes::{
-    club, every_finish, every_page, icons, more_contrast, moving_tasks, music_and_messages,
+    bakery, club, every_finish, every_page, icons, more_contrast, moving_tasks, music_and_messages,
     nursery, own_theme, popups, small_window, weather_and_photos,
 };
 use crate::shell::{PAGES, Showcase};
@@ -21,7 +21,7 @@ pub const FRAME: f64 = 1.0 / 60.0;
 
 /// Every page, with the wallpaper that it is shown on.
 pub fn pages() -> impl Iterator<Item = (&'static str, usize)> {
-    PAGES.iter().map(|p| p.1).zip([0, 1, 3, 2, 5, 0, 4, 1, 2, 0])
+    PAGES.iter().map(|p| p.1).zip([0, 1, 3, 2, 5, 0, 4, 1, 3, 2, 0])
 }
 
 /// Name of a file for a page.
@@ -141,6 +141,7 @@ pub fn run(folder: &Path) -> Result {
     popups(&mut s)?;
     nursery(&mut s)?;
     club(&mut s)?;
+    bakery(&mut s)?;
     more_contrast(&mut s)?;
     every_finish(&mut s)?;
     own_theme(&mut s)?;

@@ -6,6 +6,7 @@ use alovira::input::{Event, Key};
 use alovira::prelude::*;
 
 use super::{Result, Studio, file_name, pages};
+use crate::apps::bakery::Bakery;
 use crate::apps::club::Club;
 use crate::apps::files;
 use crate::apps::nursery::Nursery;
@@ -231,7 +232,8 @@ pub(super) fn nursery(s: &mut Studio<'_>) -> Result {
 }
 
 /// The views of the club that no other picture shows, each with its name.
-const CLUB: [(usize, &str); 3] = [(1, "members"), (2, "join"), (3, "help")];
+const CLUB: [(usize, &str); 5] =
+    [(1, "members"), (2, "calendar"), (3, "boathouse"), (4, "join"), (5, "help")];
 
 /// Every view of the club, and what is known about a member.
 pub(super) fn club(s: &mut Studio<'_>) -> Result {
@@ -249,7 +251,76 @@ pub(super) fn club(s: &mut Studio<'_>) -> Result {
     s.save_after(60, "still-drawer")?;
     s.rests("a drawer")?;
     s.app.club = Club::default();
+    around_the_club(s)?;
     s.app.appearance = 0;
+    Ok(())
+}
+
+/// The pages of the bakery, each with its name.
+const BAKERY: [&str; 5] = ["orders", "numbers", "sign", "looks", "evenings"];
+
+/// Every page of the bakery, and what lies over them.
+pub(super) fn bakery(s: &mut Studio<'_>) -> Result {
+    for (look, name) in [(1, "light"), (2, "dark")] {
+        s.app.appearance = look;
+        for (page, part) in BAKERY.into_iter().enumerate() {
+            s.app.bakery.page = page;
+            s.open("Bakery", 3)?;
+            s.save(&format!("bakery-{part}-{name}"))?;
+            // The sign has a line of text that goes past.
+            if part != "sign" {
+                s.rests(part)?;
+            }
+        }
+    }
+    s.app.appearance = 0;
+    s.app.bakery = Bakery::default();
+    s.open("Bakery", 3)?;
+    s.click_on("New order")?;
+    s.save_after(60, "still-speed-dial")?;
+    s.click_on("Cupcakes")?;
+    s.frames(60);
+    let (from, to) = (s.find("Two sourdoughs")?, s.find("Pretzels")?);
+    s.pull(from, to + vec2(0.0, 30.0));
+    s.save_after(30, "still-board")?;
+    s.send([Event::PointerUp]);
+    s.app.bakery.page = 3;
+    s.open("Bakery", 3)?;
+    s.click_on("Picture on the box")?;
+    s.save_after(60, "still-icon-picker")?;
+    s.app.bakery.page = 4;
+    s.open("Bakery", 3)?;
+    s.click_on("Moons")?;
+    s.save_after(60, "still-gallery")?;
+    s.rests("a large picture")?;
+    s.key(Key::Escape);
+    s.app.bakery = Bakery::default();
+    Ok(())
+}
+
+/// What only shows up when somebody does something in the club.
+fn around_the_club(s: &mut Studio<'_>) -> Result {
+    s.open("Club", 1)?;
+    s.app.club.tour = Some(1);
+    s.save_after(60, "still-tour")?;
+    s.rests("a tour")?;
+    s.app.club.tour = None;
+    s.app.club.view = 2;
+    s.open("Club", 1)?;
+    let at = s.find("Felix Brandt")?;
+    s.send([Event::PointerMoved(at)]);
+    s.save_after(60, "still-hover-card")?;
+    for (look, name) in [(1, "light"), (2, "dark")] {
+        s.app.appearance = look;
+        s.app.club.view = 3;
+        s.open("Club", 1)?;
+        // The rest of the shed.
+        s.send([Event::PointerMoved(vec2(300.0, 500.0))]);
+        s.send([Event::Scroll(vec2(0.0, -900.0))]);
+        s.save_after(90, &format!("still-shed-{name}"))?;
+    }
+    s.app.appearance = 0;
+    s.app.club = Club::default();
     Ok(())
 }
 
@@ -310,6 +381,22 @@ pub(super) fn own_theme(s: &mut Studio<'_>) -> Result {
             s.open(page, wallpaper)?;
             s.save(&format!("own-{}-{name}", file_name(page)))?;
         }
+        for (view, what) in [(2, "calendar"), (3, "boathouse")] {
+            s.app.club.view = view;
+            s.open("Club", 1)?;
+            s.save(&format!("own-club-{what}-{name}"))?;
+        }
+        for (page, part) in BAKERY.into_iter().enumerate() {
+            s.app.bakery.page = page;
+            s.open("Bakery", 3)?;
+            s.save(&format!("own-bakery-{part}-{name}"))?;
+        }
+        s.app.bakery = Bakery::default();
+        s.app.club = Club::default();
+        s.open("Club", 1)?;
+        s.app.club.tour = Some(1);
+        s.save_after(60, &format!("own-tour-{name}"))?;
+        s.app.club = Club::default();
     }
     s.app.appearance = 0;
     s.h.ctx.theme = before;
@@ -332,6 +419,19 @@ pub(super) fn small_window(s: &mut Studio<'_>) -> Result {
         s.open("Club", 1)?;
         s.save(&format!("small-club-{part}"))?;
     }
+    for (page, part) in BAKERY.into_iter().enumerate() {
+        s.app.bakery.page = page;
+        s.open("Bakery", 3)?;
+        s.save(&format!("small-bakery-{part}"))?;
+    }
+    // As wide as a phone.
+    s.h.resize(620, 1200, 1.5);
+    for (page, part) in BAKERY.into_iter().enumerate() {
+        s.app.bakery.page = page;
+        s.open("Bakery", 3)?;
+        s.save(&format!("narrow-bakery-{part}"))?;
+    }
+    s.h.resize(1140, 900, 1.5);
     s.app.files.view = files::ICONS;
     s.open("Files", 0)?;
     s.save("small-icons")?;

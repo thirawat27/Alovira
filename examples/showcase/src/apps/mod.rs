@@ -1,5 +1,6 @@
 //! The apps.
 
+pub mod bakery;
 pub mod club;
 pub mod files;
 pub mod focus;

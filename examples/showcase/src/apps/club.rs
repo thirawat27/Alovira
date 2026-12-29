@@ -1,16 +1,19 @@
-//! A club of people who paddle: its numbers, its members, how to join, and what is often asked.
+//! A club of people who paddle: its numbers, its members, its days, its shed, how to join, and what
+//! is often asked.
+
+mod boathouse;
+mod calendar;
 
 use std::path::PathBuf;
 
 use alovira::prelude::*;
 
+use self::boathouse::Boathouse;
+use self::calendar::Plans;
 use crate::shell::DOCK;
 
 /// The view that takes files which are dropped on the window.
-pub const HELP: usize = 3;
-
-/// A region that is wider than this has two columns.
-const WIDE: f32 = 640.0;
+pub const HELP: usize = 5;
 
 /// Everyone in the club: the name, the pier, the last time on the water, and whether they are
 /// there now.
@@ -59,6 +62,10 @@ pub struct Club {
     pub view: usize,
     /// Whether the details of a member are shown.
     pub details: bool,
+    /// The stop of the tour, while somebody is shown around.
+    pub tour: Option<usize>,
+    plans: Plans,
+    shed: Boathouse,
     member: usize,
     trip: usize,
     layers: [bool; LAYERS.len()],
@@ -74,6 +81,9 @@ impl Default for Club {
         Self {
             view: 0,
             details: false,
+            tour: None,
+            plans: Plans::default(),
+            shed: Boathouse::default(),
             member: 0,
             trip: 0,
             layers: [true, true, false, false],
@@ -97,24 +107,12 @@ fn boats_out(day: usize, hour: usize) -> f32 {
 
 /// Shows two things beside each other, or one below the other where there is less room.
 fn halves(ui: &mut Ui, mut content: impl FnMut(&mut Ui, usize)) {
-    if ui.available_width() > WIDE {
-        ui.grid(2, 28.0, content);
-    } else {
-        content(ui, 0);
-        content(ui, 1);
-    }
-}
-
-/// Shows things in so many columns, in as many rows as they need.
-fn in_columns<W>(ui: &mut Ui, columns: usize, all: Vec<W>, mut show: impl FnMut(&mut Ui, W)) {
-    let mut all = all.into_iter().peekable();
-    while all.peek().is_some() {
-        ui.grid(columns, 20.0, |ui, _| {
-            if let Some(next) = all.next() {
-                show(ui, next);
-            }
-        });
-    }
+    let before = std::mem::replace(&mut ui.spacing, 28.0);
+    ui.stacking(&[Length::Fill(1.0); 2], |ui, i| {
+        ui.spacing = before;
+        content(ui, i);
+    });
+    ui.spacing = before;
 }
 
 impl Club {
@@ -124,22 +122,37 @@ impl Club {
         ui.padded(padding, |ui| {
             ui.spacing = 14.0;
             let head = PageHeader::new("Slow Water Paddlers").text("On the river since 1998.");
+            let (mut faces, mut invite) = (Rect::ZERO, Rect::ZERO);
             head.show(ui, |ui| {
-                ui.add(AvatarGroup::new(MEMBERS.iter().map(|m| Avatar::new(m.0))));
-                if ui.prominent_button("Invite").clicked() {
+                if ui.icon_button(Icon::Help).tooltip(ui, "Show me around").clicked() {
+                    self.tour = Some(0);
+                }
+                faces = ui.add(AvatarGroup::new(MEMBERS.iter().map(|m| Avatar::new(m.0)))).rect;
+                let button = ui.prominent_button("Invite");
+                invite = button.rect;
+                if button.clicked() {
                     ui.toast_with(Icon::Send, "The invitation is on its way");
                 }
             });
             let tabs = Tabs::new(&mut self.view).tab("Overview").icon(Icon::BarChart);
             let tabs = tabs.tab("Members").icon(Icon::Team).count(MEMBERS.len());
-            ui.add(tabs.tab("Join").icon(Icon::Tag).tab("Help").icon(Icon::Help));
+            let tabs = tabs.tab("Calendar").icon(Icon::Calendar).tab("Boathouse").icon(Icon::Home);
+            let tabs = ui.add(tabs.tab("Join").icon(Icon::Tag).tab("Help").icon(Icon::Help));
+            Tour::new(&mut self.tour)
+                .stop(Rect::ZERO, "Welcome to the river", "Three stops, and you know your way.")
+                .stop(tabs.rect, "Everything has a tab", "The calendar has the next trips.")
+                .stop(faces, "These people paddle", "Say hello, they like that.")
+                .stop(invite, "Bring somebody", "The first trip costs nothing.")
+                .show(ui);
             ui.keyed(self.view, |ui| {
                 Scroll::vertical().fade(8.0, 20.0).show(ui, |ui| {
                     ui.spacing = 18.0;
                     match self.view {
                         0 => self.overview(ui),
                         1 => halves(ui, |ui, i| if i == 0 { self.members(ui) } else { chat(ui) }),
-                        2 => self.join(ui),
+                        2 => self.plans.ui(ui),
+                        3 => self.shed.ui(ui),
+                        4 => self.join(ui),
                         _ => halves(ui, |ui, i| if i == 0 { self.ask(ui) } else { self.show(ui) }),
                     }
                     ui.space(10.0);
@@ -154,14 +167,13 @@ impl Club {
         let depth = Stat::new("Water level", "2.4 m").icon(Icon::Drop).change(-3.0);
         let lost = Stat::new("Lost paddles", "3").icon(Icon::Warning).change(-40.0);
         let money = Stat::new("In the tin", "฿8,150").icon(Icon::Cart).change(6.5);
-        let stats = vec![
+        let stats = [
             out.note("since April").values(&BOATS),
             depth.note("since Friday"),
             lost.less_is_better().note("since April"),
             money.note("since April"),
         ];
-        let columns = if ui.available_width() > 700.0 { 4 } else { 2 };
-        in_columns(ui, columns, stats, |ui, stat| _ = ui.add(stat));
+        ui.tiles(220.0, stats.len(), |ui, i| _ = ui.add(stats[i].clone()));
         halves(ui, |ui, i| if i == 0 { self.trips(ui) } else { self.costs(ui) });
     }
 
@@ -216,7 +228,7 @@ impl Club {
         let once = plan("One trip", "฿120").per("a trip").text("See whether you like it.");
         let year = plan("Paddler", "฿450").per("a month").text("Come as often as you want.");
         let own = plan("With a berth", "฿980").per("a month").text("Your boat lies at the pier.");
-        let plans = vec![
+        let plans = [
             once.missing("The keys to the pier").missing("A place for a boat").action("Try it"),
             year.feature("The keys to the pier")
                 .missing("A place for a boat")
@@ -227,9 +239,8 @@ impl Club {
                 .feature("A place for a boat")
                 .action("Take a berth"),
         ];
-        let columns = if ui.available_width() > 700.0 { 3 } else { 1 };
-        in_columns(ui, columns, plans, |ui, plan| {
-            if ui.add(plan).clicked() {
+        ui.tiles(220.0, plans.len(), |ui, i| {
+            if ui.add(plans[i].clone()).clicked() {
                 ui.toast_with(Icon::Heart, "Welcome aboard");
             }
         });
