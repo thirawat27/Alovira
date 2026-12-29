@@ -93,21 +93,8 @@ pub fn run(folder: &Path, only: Option<&str>) -> Result {
     Ok(())
 }
 
-fn tour(c: &mut Camera) -> Result {
-    c.begin("tour", "Music", (0, 2), vec2(700.0, 420.0))?;
-    c.click_on("Nine Evenings")?;
-    c.wait(1.2)?;
-    let (from, to) = (c.on_slider("Position", 0.0)?, c.on_slider("Position", 0.55)?);
-    c.drag(from, to, 0.8)?;
-    c.wait(0.3)?;
-
-    c.go("Music", "Messages", 0.4)?;
-    c.wait(0.4)?;
-    c.click_on("Message")?;
-    c.type_text("The map is on its way")?;
-    c.key(Key::Enter)?;
-    c.wait(1.6)?;
-
+/// The part of the tour behind the messages.
+fn photos_and_tasks(c: &mut Camera) -> Result {
     c.studio.app.appearance = 1;
     c.go("Messages", "Photos", 0.6)?;
     c.wait(0.4)?;
@@ -129,7 +116,25 @@ fn tour(c: &mut Camera) -> Result {
     c.wait(1.3)?;
     c.click(vec2(620.0, 490.0))?;
     c.wait(0.4)?;
+    Ok(())
+}
 
+fn tour(c: &mut Camera) -> Result {
+    c.begin("tour", "Music", (0, 2), vec2(700.0, 420.0))?;
+    c.click_on("Nine Evenings")?;
+    c.wait(1.2)?;
+    let (from, to) = (c.on_slider("Position", 0.0)?, c.on_slider("Position", 0.55)?);
+    c.drag(from, to, 0.8)?;
+    c.wait(0.3)?;
+
+    c.go("Music", "Messages", 0.4)?;
+    c.wait(0.4)?;
+    c.click_on("Message")?;
+    c.type_text("The map is on its way")?;
+    c.key(Key::Enter)?;
+    c.wait(1.6)?;
+
+    photos_and_tasks(c)?;
     c.go("Tasks", "Settings", 0.6)?;
     c.wait(0.3)?;
     for name in ["hologram", "fabric", "of glass"] {
