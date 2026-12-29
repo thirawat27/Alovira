@@ -81,6 +81,35 @@ impl Chat {
     }
 }
 
+impl Chat {
+    /// Answers once it is time.
+    fn answer(&mut self, ui: &mut Ui) {
+        let (Some(t), now) = (self.answer_at, ui.ctx.time()) else { return };
+        if now >= t {
+            self.answer_at = None;
+            self.write(false, "Sounds good 👍");
+            ui.ctx.request_relayout();
+        } else {
+            ui.ctx.request_repaint_after(Duration::from_secs_f64(t - now));
+        }
+    }
+}
+
+/// Shows a message with its menu. Returns the one that is to go away.
+fn message(ui: &mut Ui, m: &Message) -> Option<usize> {
+    let mut gone = None;
+    bubble(ui, m).context_menu(ui, |ui| {
+        if ui.add(MenuItem::new("Copy").icon(Icon::Copy)).clicked() {
+            ui.ctx.copy_text(m.text.as_str());
+            ui.toast_with(Icon::Check, "Copied");
+        }
+        if ui.add(MenuItem::new("Delete").icon(Icon::Trash).destructive()).clicked() {
+            gone = Some(m.id);
+        }
+    });
+    gone
+}
+
 impl Messages {
     /// Shows the app.
     pub fn ui(&mut self, ui: &mut Ui) {
@@ -128,15 +157,7 @@ impl Messages {
         let chat = &mut self.chats[open];
         let written = chat.written;
         let messages = Scroll::vertical().id(open).insets(84.0, 84.0).fade(70.0, 60.0);
-        if let Some(t) = chat.answer_at {
-            if now >= t {
-                chat.answer_at = None;
-                chat.write(false, "Sounds good 👍");
-                ui.ctx.request_relayout();
-            } else {
-                ui.ctx.request_repaint_after(Duration::from_secs_f64(t - now));
-            }
-        }
+        chat.answer(ui);
         ui.at(Id::new("thread"), area, |ui| {
             let known = ui.id().with(("known", open));
             let count = chat.written + usize::from(chat.answer_at.is_some());
@@ -157,20 +178,7 @@ impl Messages {
                         "messages",
                         &chat.messages,
                         |m| m.id,
-                        |ui, m| {
-                            let r = bubble(ui, m);
-                            r.context_menu(ui, |ui| {
-                                if ui.add(MenuItem::new("Copy").icon(Icon::Copy)).clicked() {
-                                    ui.ctx.copy_text(m.text.as_str());
-                                    ui.toast_with(Icon::Check, "Copied");
-                                }
-                                let delete =
-                                    MenuItem::new("Delete").icon(Icon::Trash).destructive();
-                                if ui.add(delete).clicked() {
-                                    gone = Some(m.id);
-                                }
-                            });
-                        },
+                        |ui, m| gone = message(ui, m).or(gone),
                     );
                     ui.reveal("answers", chat.answer_at.is_some(), |ui| ui.spinner());
                 });
