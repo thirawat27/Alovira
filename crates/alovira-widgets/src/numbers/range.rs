@@ -4,7 +4,7 @@ use std::ops::RangeInclusive;
 
 use alovira_core::access::{AccessNode, Role};
 use alovira_core::{
-    Color, Corners, Cursor, Id, Motion, Rect, Response, Sense, Ui, Widget, rect, vec2,
+    Color, Corners, Cursor, Id, Motion, Rect, Response, Sense, Ui, Vec2, Widget, rect, vec2,
 };
 
 use super::scale::Scale;
@@ -127,21 +127,32 @@ impl<T: Number> Widget for RangeSlider<'_, T> {
         }
         all.changed = *self.value != before;
 
-        let flex = Flex::thumb(rest.y).liquid(ui.ctx.theme.lens.liquidity);
-        for (i, (r, t, over)) in thumbs.iter_mut().enumerate() {
-            let free = scale.position(now[i]);
-            let stopped = now[0] == now[1];
-            let target = if stopped { free } else { free + *over };
-            if !r.held && !r.released && !all.changed {
-                t.nudge(target);
-            }
-            let follow = Motion::new(if r.held { 0.12 } else { 0.30 }, 0.88);
-            let goal = Goal { target, follow, raised: r.held, rest, lifted, flex };
-            t.step(&goal, &ui.ctx.theme, ui.ctx.dt());
-        }
-
+        step_thumbs(ui, &mut thumbs, (&scale, now), all.changed, (rest, lifted));
         self.draw(ui, area, &scale, now, thumbs.map(|(r, t, _)| (r.id, t)));
         all
+    }
+}
+
+/// Moves the thumbs on toward the numbers `now`, one of which may have `changed`. They have a size at
+/// `rest` and one while they are `lifted`.
+fn step_thumbs(
+    ui: &mut Ui,
+    thumbs: &mut [(Response, Thumb, f32); 2],
+    (scale, now): (&Scale, [f64; 2]),
+    changed: bool,
+    (rest, lifted): (Vec2, Vec2),
+) {
+    let flex = Flex::thumb(rest.y).liquid(ui.ctx.theme.lens.liquidity);
+    for ((r, t, over), v) in thumbs.iter_mut().zip(now) {
+        let free = scale.position(v);
+        // One that is stopped by the other does not give way.
+        let target = if now[0] == now[1] { free } else { free + *over };
+        if !r.held && !r.released && !changed {
+            t.nudge(target);
+        }
+        let follow = Motion::new(if r.held { 0.12 } else { 0.30 }, 0.88);
+        let goal = Goal { target, follow, raised: r.held, rest, lifted, flex };
+        t.step(&goal, &ui.ctx.theme, ui.ctx.dt());
     }
 }
 
