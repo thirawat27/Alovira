@@ -3,7 +3,7 @@
 use super::{Parts, Theme};
 use crate::color::Color;
 use crate::finish::{Finish, Shadow};
-use crate::geometry::vec2;
+use crate::geometry::{CornerShape, vec2};
 use crate::material::Material;
 
 /// How text fields look.
@@ -54,6 +54,8 @@ pub struct Style {
     pub roundness: f32,
     /// [`Theme::pill_roundness`].
     pub pill_roundness: f32,
+    /// [`Theme::corner_shape`].
+    pub corner_shape: CornerShape,
     /// [`Theme::density`].
     pub density: f32,
     /// [`Theme::fields`].
@@ -111,6 +113,7 @@ impl Style {
         accent: None,
         roundness: 1.0,
         pill_roundness: 1.0,
+        corner_shape: CornerShape::Smooth,
         density: 1.0,
         fields: FieldForm::Box,
         parts: Parts::USUAL,
@@ -309,6 +312,7 @@ impl Style {
         t.font = self.font.map(str::to_owned);
         t.title_font = self.title_font.map(str::to_owned);
         (t.roundness, t.pill_roundness) = (self.roundness, self.pill_roundness);
+        t.corner_shape = self.corner_shape;
         (t.density, t.fields) = (self.density, self.fields);
         (t.control_height, t.spacing) = (self.control_height, self.spacing);
         (t.body_size, t.caption_size) = (self.body_size, self.caption_size);

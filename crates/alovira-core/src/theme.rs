@@ -17,7 +17,7 @@ pub use self::style::{FieldForm, Style};
 pub use self::surface::Surface;
 use crate::color::Color;
 use crate::finish::Finish;
-use crate::geometry::{Corners, Vec2};
+use crate::geometry::{CornerShape, Corners, Vec2};
 use crate::material::Material;
 use crate::spring::Motion;
 use crate::text::{Font, TextStyle, Weight};
@@ -46,6 +46,8 @@ pub struct Theme {
     /// How round switches, sliders, chips and badges are, which stay round whatever
     /// [`Theme::roundness`] says. 1 is a half circle at the end, 0 has square corners.
     pub pill_roundness: f32,
+    /// How corners are made: rounded, cut off or curved inwards. Circles by nature stay circles.
+    pub corner_shape: CornerShape,
     /// Room inside of rows, cards and controls, as a multiple of the usual. Less shows more at once.
     pub density: f32,
     /// How text fields look.
@@ -128,6 +130,7 @@ impl Default for Theme {
             danger: Color::RED,
             roundness: 1.0,
             pill_roundness: 1.0,
+            corner_shape: CornerShape::Smooth,
             density: 1.0,
             fields: FieldForm::Box,
             parts: Parts::USUAL,
@@ -214,9 +217,10 @@ impl Theme {
     pub fn pill(&self, size: Vec2) -> Corners {
         let k = self.pill_roundness;
         if !(0.0..1.0).contains(&k) {
-            return if k < 0.0 { Corners::Sharp } else { Corners::Capsule };
+            let c = if k < 0.0 { Corners::Sharp } else { Corners::Capsule };
+            return c.shaped(self.corner_shape, size);
         }
-        Corners::Round(0.5 * size.x.min(size.y).max(0.0) * k)
+        Corners::Round(0.5 * size.x.min(size.y).max(0.0) * k).shaped(self.corner_shape, size)
     }
 
     /// A length inside of a widget with the [`Theme::density`].
@@ -251,7 +255,7 @@ impl Theme {
 
     /// The corners to use instead of these for a shape of `size`, as round as the theme wants.
     pub fn corners(&self, corners: impl Into<Corners>, size: Vec2) -> Corners {
-        corners.into().rounded(self.roundness, size)
+        corners.into().rounded(self.roundness, size).shaped(self.corner_shape, size)
     }
 
     /// The motion to use instead of this one, with the speed and the bounce of the theme, and calm
@@ -332,6 +336,22 @@ mod tests {
         assert_eq!(of(0.5, Corners::Capsule), Corners::Smooth(10.0));
         assert_eq!(of(2.0, Corners::Capsule), Corners::Capsule);
         assert_eq!(of(2.0, Corners::Round(8.0)), Corners::Round(16.0));
+    }
+
+    #[test]
+    fn corners_are_made_in_the_shape_of_the_theme() {
+        let size = Vec2::new(100.0, 40.0);
+        let of = |corner_shape| Theme { corner_shape, ..Theme::default() };
+        assert_eq!(of(CornerShape::Round).corners(8.0, size), Corners::Round(8.0));
+        assert_eq!(of(CornerShape::Round).pill(size), Corners::Capsule);
+        let cut = of(CornerShape::Cut);
+        assert_eq!(cut.corners(8.0, size), Corners::Cut(8.0));
+        assert_eq!(cut.pill(size), Corners::Cut(12.0), "no diamond");
+        assert_eq!(of(CornerShape::Scoop).corners(30.0, size), Corners::Scoop(10.0));
+        // What somebody chose stays.
+        let own = Corners::Each([8.0, 0.0, 8.0, 0.0]);
+        assert_eq!(cut.corners(own, size), own);
+        assert_eq!(cut.corners(Corners::Sharp, size), Corners::Sharp);
     }
 
     #[test]
