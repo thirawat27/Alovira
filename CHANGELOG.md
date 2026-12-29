@@ -4,6 +4,9 @@
 
 Fixed:
 
+- On macOS, Control with Left or Right goes to the ends of the line that is shown, and
+  Control+Backspace takes the letter before the caret apart. Control with Option and B or F
+  moves by words.
 - On macOS, Command+Delete at the end of a line removes the line break, as in other programs there.
 - On macOS, Command with Left, Right, Backspace and Delete, and Home and End, stop at the ends of
   the line that is shown, including a line that wraps.

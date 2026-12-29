@@ -5,6 +5,7 @@ use std::ops::Range;
 use alovira_core::{Mark, Span};
 use icu_segmenter::WordSegmenter;
 use icu_segmenter::options::WordBreakInvariantOptions;
+use unicode_normalization::UnicodeNormalization;
 use unicode_segmentation::UnicodeSegmentation;
 
 use crate::styled;
@@ -340,6 +341,27 @@ impl Editor {
         self.replace(text, start..end, &swapped, time);
     }
 
+    /// Takes the letter before the caret apart, as Control+Backspace does on macOS.
+    /// A letter that is already one piece is removed whole.
+    pub fn decompose_backward(&mut self, text: &mut String, time: f64) {
+        if !self.selection().is_empty() {
+            self.delete(text, false, Step::Letter, time);
+            return;
+        }
+        if self.caret == 0 {
+            return;
+        }
+        let start = Self::before(text, self.caret, Step::Letter);
+        let mut parts: Vec<char> = text[start..self.caret].nfd().collect();
+        if parts.len() > 1 {
+            parts.pop();
+            let kept: String = parts.into_iter().collect();
+            self.replace(text, start..self.caret, &kept, time);
+        } else {
+            self.delete(text, false, Step::Letter, time);
+        }
+    }
+
     /// Deletes the selection, or what lies before or after the caret.
     pub fn delete(&mut self, text: &mut String, forward: bool, step: Step, time: f64) {
         let mut part = self.selection();
@@ -413,6 +435,33 @@ mod tests {
         assert_eq!(Editor::after("こんにちは世界", 0, Step::Word), "こんにちは".len());
         assert_eq!(Editor::after("ສະບາຍດີ", 0, Step::Word), "ສະບາຍດີ".len());
         assert_eq!(Editor::line("ab\ncd\nef", 4), 3..5);
+    }
+
+    #[test]
+    fn control_backspace_takes_a_letter_apart() {
+        let mut text = "é".to_owned();
+        let mut e = at(text.len());
+        e.sync(&text, &[]);
+        e.decompose_backward(&mut text, 0.0);
+        assert_eq!(text, "e");
+
+        text = "e\u{0301}".into();
+        e = at(text.len());
+        e.sync(&text, &[]);
+        e.decompose_backward(&mut text, 1.0);
+        assert_eq!(text, "e");
+
+        text = "한".into();
+        e = at(text.len());
+        e.sync(&text, &[]);
+        e.decompose_backward(&mut text, 2.0);
+        assert_eq!(text, "\u{1112}\u{1161}");
+
+        text = "a".into();
+        e = at(1);
+        e.sync(&text, &[]);
+        e.decompose_backward(&mut text, 3.0);
+        assert_eq!(text, "");
     }
 
     #[test]

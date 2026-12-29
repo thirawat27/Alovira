@@ -328,7 +328,8 @@ impl<'a> TextField<'a> {
         // On macOS the Command key goes to the ends of the line or of the text.
         // A password keeps every step to one letter, so that its length is all that shows.
         let to_ends = cfg!(target_os = "macos") && m.command && !self.password;
-        // Cocoa text fields use Control with a letter for those ends, and for one letter.
+        // Cocoa text fields use Control with a letter, and Control with Left or Right, for the
+        // ends of a line and for one letter.
         let cocoa = cfg!(target_os = "macos") && m.ctrl && !m.command;
         // Steps of a word would tell where the words of a password are.
         // On macOS those steps belong to Option, as in other programs there.
@@ -359,6 +360,12 @@ impl<'a> TextField<'a> {
             match key {
                 Key::Char('a') if cocoa => e.go(Editor::line(self.text, e.caret).start, m.shift),
                 Key::Char('e') if cocoa => e.go(Editor::line(self.text, e.caret).end, m.shift),
+                Key::Char('b') if cocoa && m.alt && !self.password => {
+                    e.go(Editor::before(self.text, e.caret, Step::Word), m.shift)
+                }
+                Key::Char('f') if cocoa && m.alt && !self.password => {
+                    e.go(Editor::after(self.text, e.caret, Step::Word), m.shift)
+                }
                 Key::Char('b') if cocoa => {
                     e.go(Editor::before(self.text, e.caret, Step::Letter), m.shift)
                 }
@@ -454,11 +461,11 @@ impl<'a> TextField<'a> {
                         }
                     }
                 }
-                Key::Left if to_ends => {
+                Key::Left if to_ends || (cocoa && !m.alt) => {
                     let line = shown_line(ui, self.text, &e.marks, wrap, e.caret);
                     e.go(line.start, m.shift);
                 }
-                Key::Right if to_ends => {
+                Key::Right if to_ends || (cocoa && !m.alt) => {
                     let line = shown_line(ui, self.text, &e.marks, wrap, e.caret);
                     e.go(line.end, m.shift);
                 }
@@ -602,6 +609,10 @@ impl<'a> TextField<'a> {
                         }
                         e.delete(self.text, true, Step::Letter, time);
                     }
+                }
+                // Control+Backspace takes the letter before the caret apart, as on macOS.
+                Key::Backspace if cocoa && edits && !m.alt && !self.password => {
+                    e.decompose_backward(self.text, time);
                 }
                 Key::Backspace if edits => {
                     // A password keeps what Command+Backspace removes, as Control+K does.

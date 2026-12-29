@@ -1430,14 +1430,82 @@ fn option_or_alt_moves_by_words() {
 
 #[cfg(target_os = "macos")]
 #[test]
-fn control_arrows_move_by_letters_on_macos() {
+fn control_arrows_go_to_the_ends_of_the_line_on_macos() {
     let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let select = Modifiers { shift: true, ctrl: true, ..Modifiers::default() };
+    let control_option = Modifiers { ctrl: true, alt: true, ..Modifiers::default() };
+
     let mut s = Sim::new(Form { text: "one two three".into(), ..Form::default() }, field);
     s.click(vec2(300.0, 65.0));
     s.key(Key::End);
     hold(&mut s, control, Key::Left);
     s.type_text("X");
-    assert_eq!(s.state.text, "one two threXe", "Control+Left moves one letter on macOS");
+    assert_eq!(s.state.text, "Xone two three", "Control+Left goes to the start of the line");
+
+    let mut s = Sim::new(Form { text: "one two three".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, control, Key::Right);
+    s.type_text("Y");
+    assert_eq!(s.state.text, "one two threeY", "Control+Right goes to the end of the line");
+
+    let mut s = Sim::new(Form { text: "one two three".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::End);
+    hold(&mut s, select, Key::Left);
+    s.frame([Event::Modifiers(COMMAND), Event::Key(Key::Char('c'))]);
+    assert!(
+        copied(&s, "one two three"),
+        "Control+Shift+Left selects to the start of the line: {:?}",
+        s.out.commands
+    );
+
+    let mut s = Sim::new(Form { text: "one two three".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, select, Key::Right);
+    s.frame([Event::Modifiers(COMMAND), Event::Key(Key::Char('c'))]);
+    assert!(
+        copied(&s, "one two three"),
+        "Control+Shift+Right selects to the end of the line: {:?}",
+        s.out.commands
+    );
+
+    let mut s =
+        Sim::new(Form { text: "one two\nthree four".into(), ..Form::default() }, many_lines);
+    s.click(vec2(120.0, 70.0));
+    s.key(Key::Down);
+    s.key(Key::End);
+    hold(&mut s, control, Key::Left);
+    s.type_text("X");
+    assert_eq!(s.state.text, "one two\nXthree four", "Control+Left stays on the line of the caret");
+
+    let text = "word ".repeat(40);
+    let mut s = Sim::new(Form { text: text.clone(), ..Form::default() }, many_lines);
+    s.click(vec2(120.0, 70.0));
+    hold(&mut s, COMMAND, Key::End);
+    hold(&mut s, control, Key::Left);
+    s.type_text("X");
+    let (before, after) = s.state.text.split_once('X').expect("X was typed");
+    assert!(
+        !before.is_empty() && !after.is_empty(),
+        "Control+Left on a wrapped line stays inside the paragraph: {:?}",
+        s.state.text
+    );
+
+    let mut s = Sim::new(Form { text: "one two three".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::End);
+    hold(&mut s, control_option, Key::Char('b'));
+    s.type_text("X");
+    assert_eq!(s.state.text, "one two Xthree", "Control+Option+B moves one word back");
+
+    let mut s = Sim::new(Form { text: "one two three".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, control_option, Key::Char('f'));
+    s.type_text("Y");
+    assert_eq!(s.state.text, "oneY two three", "Control+Option+F moves one word forward");
 }
 
 #[test]
@@ -5056,4 +5124,64 @@ fn command_and_home_stop_at_the_wrapped_line_on_macos() {
         s.state.text
     );
     assert!(s.state.text.len() < text.len(), "the selection was shorter than the paragraph");
+}
+
+/// Control+Backspace takes the letter before the caret apart, as on macOS.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_backspace_takes_a_letter_apart_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+
+    let mut s = Sim::new(Form { text: "café".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::End);
+    hold(&mut s, control, Key::Backspace);
+    assert_eq!(s.state.text, "cafe", "Control+Backspace takes the accent off é");
+
+    let mut s = Sim::new(Form { text: "cafe\u{0301}".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::End);
+    hold(&mut s, control, Key::Backspace);
+    assert_eq!(s.state.text, "cafe", "Control+Backspace removes a combining accent");
+
+    let mut s = Sim::new(Form { text: "한".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::End);
+    hold(&mut s, control, Key::Backspace);
+    assert_eq!(
+        s.state.text, "\u{1112}\u{1161}",
+        "Control+Backspace takes the final consonant off a Hangul syllable"
+    );
+
+    let mut s = Sim::new(Form { text: "ที่นี่".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::End);
+    hold(&mut s, control, Key::Backspace);
+    assert_eq!(s.state.text, "ที่นี", "Control+Backspace removes the last mark of a Thai letter");
+
+    let mut s = Sim::new(Form { text: "café".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::End);
+    s.key(Key::Backspace);
+    assert_eq!(s.state.text, "caf", "Backspace still removes the whole letter");
+
+    let mut s = Sim::new(Form::default(), |ui, s| {
+        region(ui, |ui| s.rect = ui.add(TextField::new("Password", &mut s.text).password()).rect);
+    });
+    s.click(s.state.rect.center());
+    s.type_text("café");
+    s.key(Key::End);
+    hold(&mut s, control, Key::Backspace);
+    assert_eq!(s.state.text, "caf", "Control+Backspace still removes one letter of a password");
+
+    let mut s = Sim::new(Form { text: "café".into(), ..Form::default() }, |ui, s| {
+        region(ui, |ui| {
+            let r = ui.add(TextField::new("Name", &mut s.text).width(300.0).read_only());
+            s.rect = r.rect;
+        });
+    });
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::End);
+    hold(&mut s, control, Key::Backspace);
+    assert_eq!(s.state.text, "café", "Control+Backspace leaves a read-only field");
 }
