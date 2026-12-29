@@ -273,15 +273,7 @@ impl Renderer {
         if !self.see_through {
             clear[3] = 1.0;
         }
-        if self.full_redraw || self.last_clear != Some((clear, thrift)) || self.last_scale != scale
-        {
-            self.planner.invalidate();
-        }
-        if self.last_scale != scale {
-            self.empty_atlases();
-        }
-        self.last_clear = Some((clear, thrift));
-        self.last_scale = scale;
+        self.follow_look((clear, thrift), scale);
         self.encode(output, text, scale, thrift);
 
         let Some((size, plan)) = self.plan() else { return false };
@@ -313,6 +305,19 @@ impl Renderer {
             // Its changes never arrived in the picture.
             self.planner.invalidate();
         }
+    }
+
+    /// Draws everything again when something is different that all of the window depends on.
+    fn follow_look(&mut self, clear: ([f32; 4], u32), scale: f32) {
+        let scaled = self.last_scale != scale;
+        if self.full_redraw || scaled || self.last_clear != Some(clear) {
+            self.planner.invalidate();
+        }
+        if scaled {
+            self.empty_atlases();
+        }
+        self.last_clear = Some(clear);
+        self.last_scale = scale;
     }
 
     fn prepare_scene(&mut self, window: (u32, u32)) {
