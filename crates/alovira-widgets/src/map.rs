@@ -7,6 +7,7 @@ use std::hash::Hash;
 
 use alovira_core::access::{AccessNode, Role};
 use alovira_core::input::Key;
+use alovira_core::paint::{Mask, Outline};
 use alovira_core::{
     Color, Corners, Cursor, Icon, Id, Placed, Rect, Response, Sense, Ui, Vec2, rect, vec2,
 };
@@ -94,7 +95,8 @@ impl<'a> Map<'a> {
         ui.painter().fill(area, corners, fill);
         let world = World::new(self.view, area);
         let result = ui.clipped(area, |ui| {
-            draw_tiles(ui, area, &world, self.view.zoom, self.tiles);
+            let mask = Mask::inside(Outline::new(area, corners));
+            ui.masked(mask, |ui| draw_tiles(ui, area, &world, self.view.zoom, self.tiles));
             let mut on = OnMap { ui, background, id, world };
             content(&mut on)
         });
@@ -173,9 +175,17 @@ fn draw_tiles(ui: &mut Ui, area: Rect, world: &World, zoom: f64, tiles: &mut Map
         let far = |r: Rect| (r.center() - area.center()).length();
         far(a.1).total_cmp(&far(b.1))
     });
+    // The edge of a picture is soft, so the color below would shine through where two of them meet. Each
+    // reaches a pixel further than it should, with the color of its edge.
+    let more = 1.0 / ui.ctx.pixels_per_point();
+    let draw = |ui: &mut Ui, place: Rect, image, part: Rect| {
+        let around = part.expand2(part.size() * (more / place.width().max(1.0)));
+        let place = place.expand(more);
+        ui.painter().image_part(place, Corners::Sharp, image, around, Color::WHITE);
+    };
     for (tile, place) in wanted {
         if let Some(image) = tiles.get(ui.ctx, tile) {
-            ui.painter().image(place, Corners::Sharp, image);
+            draw(ui, place, image, rect(0.0, 0.0, 1.0, 1.0));
             continue;
         }
         let mut part = rect(0.0, 0.0, 1.0, 1.0);
@@ -185,7 +195,7 @@ fn draw_tiles(ui: &mut Ui, area: Rect, world: &World, zoom: f64, tiles: &mut Map
             part = Rect::from_min_size(half + part.min * 0.5, part.size() * 0.5);
             around = outer;
             if let Some(image) = tiles.peek(outer) {
-                ui.painter().image_part(place, Corners::Sharp, image, part, Color::WHITE);
+                draw(ui, place, image, part);
                 break;
             }
         }
@@ -198,9 +208,10 @@ fn draw_credit(ui: &mut Ui, area: Rect, credit: &str) {
     let text = ui.layout_text(credit, &style, Some((area.width() - 120.0).max(20.0)));
     let size = text.size + vec2(12.0, 6.0);
     let place = rect(area.min.x + 6.0, area.max.y - size.y - 6.0, size.x, size.y);
+    let corners = ui.ctx.theme.corners(6.0, size);
     let mut painter = ui.painter();
-    painter.fill(place, Corners::Round(5.0), Color::WHITE.alpha(0.85));
-    painter.text(place.min + vec2(6.0, 3.0), &text, Color::gray(0.2));
+    painter.fill(place, corners, Color::WHITE.alpha(0.7));
+    painter.text(place.min + vec2(6.0, 3.0), &text, Color::gray(0.25));
 }
 
 impl OnMap<'_, '_> {
@@ -226,7 +237,8 @@ impl OnMap<'_, '_> {
         let tip = self.at(place);
         let id = self.id.with(("pin", name));
         let ui = &mut *self.ui;
-        let head = tip - vec2(0.0, 24.0);
+        // The corner of a square is this far from its middle.
+        let head = tip - vec2(0.0, 10.5 * std::f32::consts::SQRT_2);
         let body = Rect::from_min_max(head - vec2(11.0, 11.0), tip + vec2(11.0, 0.0));
         if !body.expand(200.0).intersects(ui.clip()) {
             return Response::idle(id, body);
@@ -235,28 +247,32 @@ impl OnMap<'_, '_> {
         ui.focusable(&r);
         offer_hand(ui, &r);
         let color = if r.held { color.lerp(Color::BLACK, 0.2) } else { color };
+        // A drop is a disc with one square corner, turned until that is below.
+        let drop = |grown: f32| {
+            let side = 21.0 + 2.0 * grown;
+            let round = 0.5 * side;
+            let r = Rect::from_center_size(head, Vec2::splat(side));
+            let corners = Corners::Each([round, round, 2.0, round]);
+            Outline::new(r, corners).turned(std::f32::consts::FRAC_PI_4)
+        };
         let mut painter = ui.painter();
-        let shade = Rect::from_center_size(tip, vec2(12.0, 5.0));
-        painter.fill(shade, Corners::Capsule, Color::BLACK.alpha(0.25));
-        // The point gets narrower towards the tip.
-        for i in 0..14 {
-            let t = i as f32 / 14.0;
-            let half = 8.0 * (1.0 - t) + 1.0;
-            let y = head.y + 6.0 + t * 18.0;
-            painter.fill(rect(tip.x - half, y, 2.0 * half, 18.0 / 14.0 + 0.6), 0.0, color);
-        }
+        let shade = Rect::from_center_size(tip, vec2(12.0, 4.0));
+        painter.shadow(shade, Corners::Capsule, 5.0, Color::BLACK.alpha(0.5));
+        painter.fill_outline(drop(1.5), Color::WHITE);
+        painter.fill_outline(drop(0.0), color);
         let disc = |d: f32| Rect::from_center_size(head, Vec2::splat(d));
-        painter.fill(disc(22.0), Corners::Capsule, color);
         painter.fill(disc(8.0), Corners::Capsule, Color::WHITE);
         if (r.hovered || r.focused) && !name.is_empty() {
             let text = one_line(ui, name, &medium(12.5), 220.0);
             let size = text.size + vec2(14.0, 8.0);
             let plate = rect(head.x + 15.0, head.y - 0.5 * size.y, size.x, size.y);
+            let corners = ui.ctx.theme.corners(7.0, plate.size());
             let mut painter = ui.painter();
-            painter.fill(plate, Corners::Round(7.0), Color::gray(0.12).alpha(0.92));
+            painter.shadow(plate, corners, 6.0, Color::BLACK.alpha(0.25));
+            painter.fill(plate, corners, Color::gray(0.12));
             painter.text(plate.min + vec2(7.0, 4.0), &text, Color::WHITE);
         }
-        ui.focus_ring(id, disc(22.0), Corners::Capsule);
+        ui.focus_ring(id, disc(24.0), Corners::Capsule);
         ui.describe(|| AccessNode::new(id, Role::Button, body, name));
         r
     }
