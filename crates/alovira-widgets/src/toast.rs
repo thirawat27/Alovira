@@ -134,9 +134,10 @@ fn draw(ui: &mut Ui, pieces: &[Piece]) {
         let theme = ui.ctx.theme.clone();
         // As round as one line would be.
         let round = |r: Rect| (0.5 * HEIGHT.min(r.height()).min(r.width())).max(1.0);
+        let pill = ui.ctx.theme.pill(vec2(HEIGHT, HEIGHT));
         let outline = |r: Rect| {
             let long = r.height() > 1.2 * HEIGHT;
-            let corners = if long { Corners::Smooth(round(r)) } else { Corners::Capsule };
+            let corners = if long { Corners::Smooth(round(r)) } else { pill };
             Outline::new(r, theme.corners(corners, r.size()))
         };
         let shapes = pieces.iter().map(|p| (outline(p.place), Color::TRANSPARENT)).collect();
