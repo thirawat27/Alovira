@@ -3,9 +3,25 @@
 use std::ops::Range;
 
 use alovira_core::{Mark, Span};
+use icu_segmenter::WordSegmenter;
+use icu_segmenter::options::WordBreakInvariantOptions;
 use unicode_segmentation::UnicodeSegmentation;
 
 use crate::styled;
+
+/// Word bounds of `text`, and whether each bound is a word rather than a gap.
+fn word_bounds(text: &str) -> Vec<(Range<usize>, bool)> {
+    let segmenter = WordSegmenter::new_dictionary(WordBreakInvariantOptions::default());
+    let mut bounds = Vec::new();
+    let mut start = 0;
+    for (end, kind) in segmenter.segment_str(text).iter_with_word_type() {
+        if end > start {
+            bounds.push((start..end, kind.is_word_like()));
+            start = end;
+        }
+    }
+    bounds
+}
 
 /// How far a key moves the caret.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -123,20 +139,23 @@ impl Editor {
     }
 
     pub fn before(text: &str, at: usize, step: Step) -> usize {
-        let part = &text[..at];
         match step {
-            Step::Letter => part.grapheme_indices(true).next_back().map_or(0, |(i, _)| i),
-            Step::Word => part.unicode_word_indices().next_back().map_or(0, |(i, _)| i),
+            Step::Letter => text[..at].grapheme_indices(true).next_back().map_or(0, |(i, _)| i),
+            Step::Word => word_bounds(text)
+                .into_iter()
+                .rev()
+                .find(|(range, word)| *word && range.start < at)
+                .map_or(0, |(range, _)| range.start),
         }
     }
 
     pub fn after(text: &str, at: usize, step: Step) -> usize {
-        let part = &text[at..];
-        at + match step {
-            Step::Letter => part.graphemes(true).next().map_or(0, str::len),
-            Step::Word => {
-                part.unicode_word_indices().next().map_or(part.len(), |(i, w)| i + w.len())
-            }
+        match step {
+            Step::Letter => at + text[at..].graphemes(true).next().map_or(0, str::len),
+            Step::Word => word_bounds(text)
+                .into_iter()
+                .find(|(range, word)| *word && range.end > at)
+                .map_or(text.len(), |(range, _)| range.end),
         }
     }
 
@@ -150,8 +169,8 @@ impl Editor {
     /// Selects the word, or the gap between words, at the caret.
     pub fn select_word(&mut self, text: &str) {
         let mut range = 0..0;
-        for (i, part) in text.split_word_bound_indices() {
-            range = i..i + part.len();
+        for (part, _) in word_bounds(text) {
+            range = part;
             if self.caret < range.end {
                 break;
             }
@@ -389,6 +408,10 @@ mod tests {
         assert_eq!(Editor::before(family, end, Step::Letter), 1);
         assert_eq!(Editor::before("hello big world", 15, Step::Word), 10);
         assert_eq!(Editor::after("hello big", 0, Step::Word), 5);
+        assert_eq!(Editor::after("สวัสดี ครับ", 0, Step::Word), "สวัสดี".len());
+        assert_eq!(Editor::before("สวัสดี ครับ", "สวัสดี ครับ".len(), Step::Word), "สวัสดี ".len());
+        assert_eq!(Editor::after("こんにちは世界", 0, Step::Word), "こんにちは".len());
+        assert_eq!(Editor::after("ສະບາຍດີ", 0, Step::Word), "ສະບາຍດີ".len());
         assert_eq!(Editor::line("ab\ncd\nef", 4), 3..5);
     }
 

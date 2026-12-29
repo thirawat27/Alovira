@@ -327,7 +327,7 @@ fn command_moves_and_deletes_to_the_ends_of_the_line() {
     hold(&mut s, command, Key::Delete);
     assert_eq!(s.state.text, "\n", "Command+Delete deletes to the end of the line");
     hold(&mut s, command, Key::Delete);
-    assert_eq!(s.state.text, "\n", "nothing is deleted at the end of the line");
+    assert_eq!(s.state.text, "", "Command+Delete at the end of the line removes the line break");
 
     let mut s =
         Sim::new(Form { text: "one two\nthree four".into(), ..Form::default() }, many_lines);
@@ -4738,4 +4738,322 @@ fn command_deletes_from_the_middle_of_a_line_on_macos() {
         s.state.text, "one \nthree",
         "Command+Shift+Delete from the middle still deletes to the end of the line"
     );
+}
+
+/// Command+Delete at the end of a line removes the line break, as on macOS.
+#[cfg(target_os = "macos")]
+#[test]
+fn command_delete_at_the_end_of_a_line_joins_the_next_on_macos() {
+    let command = Modifiers { command: true, ..Modifiers::default() };
+    let command_shift = Modifiers { shift: true, command: true, ..Modifiers::default() };
+    let command_option = Modifiers { command: true, alt: true, ..Modifiers::default() };
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+
+    let mut s =
+        Sim::new(Form { text: "one two\nthree four".into(), ..Form::default() }, many_lines);
+    s.click(vec2(120.0, 70.0));
+    s.key(Key::Home);
+    s.key(Key::End);
+    hold(&mut s, command, Key::Delete);
+    assert_eq!(
+        s.state.text, "one twothree four",
+        "Command+Delete at the end of a line joins the next"
+    );
+
+    let mut s =
+        Sim::new(Form { text: "one two\nthree four".into(), ..Form::default() }, many_lines);
+    s.click(vec2(120.0, 70.0));
+    s.key(Key::Home);
+    s.key(Key::End);
+    hold(&mut s, command_shift, Key::Delete);
+    assert_eq!(
+        s.state.text, "one twothree four",
+        "Command+Shift+Delete at the end of a line still joins the next"
+    );
+
+    let mut s =
+        Sim::new(Form { text: "one two\nthree four".into(), ..Form::default() }, many_lines);
+    s.click(vec2(120.0, 70.0));
+    s.key(Key::Home);
+    s.key(Key::End);
+    hold(&mut s, command_option, Key::Delete);
+    assert_eq!(
+        s.state.text, "one twothree four",
+        "Command+Option+Delete at the end of a line still joins the next"
+    );
+
+    let mut s = Sim::new(Form { text: "\nthree".into(), ..Form::default() }, many_lines);
+    s.click(vec2(120.0, 70.0));
+    s.key(Key::Home);
+    hold(&mut s, command, Key::Delete);
+    assert_eq!(s.state.text, "three", "Command+Delete removes an empty line");
+
+    let mut s = Sim::new(Form { text: "one two\n".into(), ..Form::default() }, many_lines);
+    s.click(vec2(120.0, 70.0));
+    s.key(Key::Home);
+    s.key(Key::End);
+    hold(&mut s, command, Key::Delete);
+    assert_eq!(s.state.text, "one two", "Command+Delete removes a trailing line break");
+
+    let mut s =
+        Sim::new(Form { text: "one two\nthree four".into(), ..Form::default() }, many_lines);
+    s.click(vec2(120.0, 70.0));
+    s.key(Key::Down);
+    s.key(Key::Home);
+    hold(&mut s, command, Key::Backspace);
+    assert_eq!(
+        s.state.text, "one two\nthree four",
+        "Command+Backspace at the start of a line leaves the line break"
+    );
+
+    let mut s =
+        Sim::new(Form { text: "one two\nthree four".into(), ..Form::default() }, many_lines);
+    s.click(vec2(120.0, 70.0));
+    s.key(Key::Home);
+    s.key(Key::End);
+    hold(&mut s, command, Key::Delete);
+    hold(&mut s, control, Key::Char('y'));
+    assert_eq!(
+        s.state.text, "one two\nthree four",
+        "Control+Y puts back the line break that Command+Delete removed"
+    );
+
+    let mut s =
+        Sim::new(Form { text: "one two\nthree four".into(), ..Form::default() }, many_lines);
+    s.click(vec2(120.0, 70.0));
+    s.key(Key::Home);
+    hold(&mut s, command, Key::Delete);
+    hold(&mut s, command, Key::Delete);
+    hold(&mut s, control, Key::Char('y'));
+    assert_eq!(
+        s.state.text, "one two\nthree four",
+        "two Command+Delete kills in a row stay together"
+    );
+
+    let mut s =
+        Sim::new(Form { text: "one two\nthree four".into(), ..Form::default() }, |ui, s| {
+            region(ui, |ui| {
+                let r =
+                    ui.add(TextField::new("Name", &mut s.text).width(300.0).rows(4).read_only());
+                s.rect = r.rect;
+            });
+        });
+    s.click(vec2(120.0, 70.0));
+    s.key(Key::Home);
+    s.key(Key::End);
+    hold(&mut s, command, Key::Delete);
+    assert_eq!(
+        s.state.text, "one two\nthree four",
+        "Command+Delete leaves a read-only field at the end of a line"
+    );
+}
+
+/// Option stops at a hyphen, keeps a decimal together, and stops at the pieces of an email.
+#[cfg(target_os = "macos")]
+#[test]
+fn option_stops_at_hyphens_decimals_and_email_pieces_on_macos() {
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+
+    let mut s = Sim::new(Form { text: "well-known word".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, option, Key::Right);
+    s.type_text("X");
+    assert_eq!(s.state.text, "wellX-known word", "Option+Right stops before the hyphen");
+
+    let mut s = Sim::new(Form { text: "well-known word".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::Home);
+    for _ in 0..4 {
+        s.key(Key::Right);
+    }
+    hold(&mut s, option, Key::Right);
+    s.type_text("Y");
+    assert_eq!(s.state.text, "well-knownY word", "Option+Right from the hyphen goes to known");
+
+    let mut s = Sim::new(Form { text: "well-known word".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, option, Key::Delete);
+    assert_eq!(s.state.text, "-known word", "Option+Delete removes well and leaves the hyphen");
+
+    let mut s = Sim::new(Form { text: "3.14 plus".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, option, Key::Right);
+    s.type_text("X");
+    assert_eq!(s.state.text, "3.14X plus", "Option+Right keeps a decimal as one word");
+
+    let mut s = Sim::new(Form { text: "3.14 plus".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, option, Key::Delete);
+    assert_eq!(s.state.text, " plus", "Option+Delete removes a decimal as one word");
+
+    let mut s = Sim::new(Form { text: "user@host.com".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, option, Key::Right);
+    s.type_text("X");
+    assert_eq!(s.state.text, "userX@host.com", "Option+Right stops after the name of an email");
+    s.key(Key::End);
+    hold(&mut s, option, Key::Left);
+    s.type_text("Y");
+    assert_eq!(
+        s.state.text, "userX@Yhost.com",
+        "Option+Left from the end of an email stops before the host"
+    );
+
+    let mut s = Sim::new(Form { text: "\"hello\" there".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, option, Key::Right);
+    s.type_text("X");
+    assert_eq!(s.state.text, "\"helloX\" there", "Option+Right stops after the quoted word");
+}
+
+/// Option and a double click keep Thai, Japanese and Lao words whole.
+#[cfg(target_os = "macos")]
+#[test]
+fn option_keeps_thai_japanese_and_lao_words_whole_on_macos() {
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+
+    let mut s = Sim::new(Form { text: "สวัสดี ครับ".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, option, Key::Right);
+    s.type_text("X");
+    assert_eq!(s.state.text, "สวัสดีX ครับ", "Option+Right keeps สวัสดี as one word");
+    s.key(Key::End);
+    hold(&mut s, option, Key::Left);
+    s.type_text("Y");
+    assert_eq!(s.state.text, "สวัสดีX Yครับ", "Option+Left goes to the start of ครับ");
+
+    let mut s = Sim::new(Form { text: "สวัสดี ครับ".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, option, Key::Delete);
+    assert_eq!(s.state.text, " ครับ", "Option+Delete removes สวัสดี as one word");
+
+    let mut s = Sim::new(Form { text: "สวัสดีครับ".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, option, Key::Right);
+    s.type_text("X");
+    assert_eq!(s.state.text, "สวัสดีXครับ", "Option+Right stops between สวัสดี and ครับ");
+
+    let mut s = Sim::new(Form { text: "สวัสดี ครับ".into(), ..Form::default() }, field);
+    twice(&mut s, vec2(70.0, 65.0));
+    s.frame([Event::Modifiers(COMMAND), Event::Key(Key::Char('c'))]);
+    assert!(
+        copied(&s, "สวัสดี"),
+        "a double click selects the Thai word under the pointer: {:?}",
+        s.out.commands
+    );
+
+    let mut s = Sim::new(Form { text: "こんにちは世界".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, option, Key::Right);
+    s.type_text("X");
+    assert_eq!(s.state.text, "こんにちはX世界", "Option+Right keeps こんにちは as one word");
+
+    let mut s = Sim::new(Form { text: "こんにちは世界".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, option, Key::Delete);
+    assert_eq!(s.state.text, "世界", "Option+Delete removes こんにちは as one word");
+
+    let mut s = Sim::new(Form { text: "漢字かな交じり文".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, option, Key::Right);
+    s.type_text("X");
+    assert_eq!(s.state.text, "漢字Xかな交じり文", "Option+Right stops after 漢字");
+
+    let mut s = Sim::new(Form { text: "ສະບາຍດີ".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, option, Key::Right);
+    s.type_text("X");
+    assert_eq!(s.state.text, "ສະບາຍດີX", "Option+Right keeps a Lao word whole");
+}
+
+/// On a wrapped line, Command and Home stop at the line that is shown, not at the paragraph.
+#[cfg(target_os = "macos")]
+#[test]
+fn command_and_home_stop_at_the_wrapped_line_on_macos() {
+    let command = Modifiers { command: true, ..Modifiers::default() };
+    let select = Modifiers { shift: true, command: true, ..Modifiers::default() };
+    let text = "word ".repeat(40);
+
+    let mut s = Sim::new(Form { text: text.clone(), ..Form::default() }, many_lines);
+    s.click(vec2(120.0, 70.0));
+    hold(&mut s, command, Key::End);
+    hold(&mut s, command, Key::Left);
+    s.type_text("X");
+    let (before, after) = s.state.text.split_once('X').expect("X was typed");
+    assert!(
+        !before.is_empty() && !after.is_empty(),
+        "Command+Left on a wrapped line stays inside the paragraph: {:?}",
+        s.state.text
+    );
+
+    let mut s = Sim::new(Form { text: text.clone(), ..Form::default() }, many_lines);
+    s.click(vec2(120.0, 70.0));
+    hold(&mut s, command, Key::End);
+    s.key(Key::Home);
+    s.type_text("X");
+    let (before, after) = s.state.text.split_once('X').expect("X was typed");
+    assert!(
+        !before.is_empty() && !after.is_empty(),
+        "Home on a wrapped line stays inside the paragraph: {:?}",
+        s.state.text
+    );
+
+    let mut s = Sim::new(Form { text: text.clone(), ..Form::default() }, many_lines);
+    s.click(vec2(120.0, 70.0));
+    hold(&mut s, command, Key::Home);
+    hold(&mut s, command, Key::Right);
+    s.type_text("X");
+    let (before, after) = s.state.text.split_once('X').expect("X was typed");
+    assert!(
+        !before.is_empty() && !after.is_empty(),
+        "Command+Right on a wrapped line stays inside the paragraph: {:?}",
+        s.state.text
+    );
+
+    let mut s = Sim::new(Form { text: text.clone(), ..Form::default() }, many_lines);
+    s.click(vec2(120.0, 70.0));
+    hold(&mut s, command, Key::End);
+    hold(&mut s, command, Key::Backspace);
+    assert!(
+        !s.state.text.is_empty() && s.state.text.len() < text.len(),
+        "Command+Backspace deletes the wrapped line and leaves the rest: {:?}",
+        s.state.text
+    );
+    assert!(text.starts_with(&s.state.text), "the start of the paragraph stays");
+
+    let mut s = Sim::new(Form { text: text.clone(), ..Form::default() }, many_lines);
+    s.click(vec2(120.0, 70.0));
+    hold(&mut s, command, Key::Home);
+    hold(&mut s, command, Key::Delete);
+    assert!(
+        !s.state.text.is_empty() && s.state.text.len() < text.len(),
+        "Command+Delete deletes the wrapped line and leaves the rest: {:?}",
+        s.state.text
+    );
+    assert!(text.ends_with(&s.state.text), "the end of the paragraph stays");
+
+    let mut s = Sim::new(Form { text: text.clone(), ..Form::default() }, many_lines);
+    s.click(vec2(120.0, 70.0));
+    hold(&mut s, command, Key::End);
+    hold(&mut s, select, Key::Left);
+    s.type_text("X");
+    assert!(
+        s.state.text.starts_with("word ") && s.state.text.ends_with('X'),
+        "Command+Shift+Left selects the wrapped line, not the whole paragraph: {:?}",
+        s.state.text
+    );
+    assert!(s.state.text.len() < text.len(), "the selection was shorter than the paragraph");
 }

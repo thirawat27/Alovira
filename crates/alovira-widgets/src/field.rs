@@ -40,6 +40,32 @@ const ALL_TOOLS: [Tool; 5] = [
     Tool { name: |w| w.code, sign: "</>", mark: Mark::MONOSPACE },
 ];
 
+/// The line the caret is on. On macOS a wrapped line ends at the wrap, and a caret sitting on
+/// that wrap belongs to the line before it.
+fn shown_line(
+    ui: &mut Ui,
+    text: &str,
+    marks: &[Span],
+    wrap: Option<f32>,
+    caret: usize,
+) -> Range<usize> {
+    if !cfg!(target_os = "macos") {
+        return Editor::line(text, caret);
+    }
+    let style = ui.ctx.theme.body();
+    let layout = lay_out_marked(ui, text, marks, &style, wrap);
+    let mut row = layout.line_of(caret);
+    if row > 0 {
+        let prev = &layout.lines[row - 1];
+        let line = &layout.lines[row];
+        if caret == line.start && prev.end == caret && !text[..caret].ends_with('\n') {
+            row -= 1;
+        }
+    }
+    let line = &layout.lines[row];
+    line.start..line.end
+}
+
 /// Lays out text with marks.
 fn lay_out_marked(
     ui: &mut Ui,
@@ -428,8 +454,14 @@ impl<'a> TextField<'a> {
                         }
                     }
                 }
-                Key::Left if to_ends => e.go(Editor::line(self.text, e.caret).start, m.shift),
-                Key::Right if to_ends => e.go(Editor::line(self.text, e.caret).end, m.shift),
+                Key::Left if to_ends => {
+                    let line = shown_line(ui, self.text, &e.marks, wrap, e.caret);
+                    e.go(line.start, m.shift);
+                }
+                Key::Right if to_ends => {
+                    let line = shown_line(ui, self.text, &e.marks, wrap, e.caret);
+                    e.go(line.end, m.shift);
+                }
                 // A plain arrow collapses a selection. A step of a word still moves from the caret.
                 Key::Left if !m.shift && !chosen.is_empty() && !by_words => {
                     e.go(chosen.start, false)
@@ -441,8 +473,14 @@ impl<'a> TextField<'a> {
                 Key::Right => e.go(Editor::after(self.text, e.caret, step), m.shift),
                 Key::Home if m.command => e.go(0, m.shift),
                 Key::End if m.command => e.go(self.text.len(), m.shift),
-                Key::Home => e.go(Editor::line(self.text, e.caret).start, m.shift),
-                Key::End => e.go(Editor::line(self.text, e.caret).end, m.shift),
+                Key::Home => {
+                    let line = shown_line(ui, self.text, &e.marks, wrap, e.caret);
+                    e.go(line.start, m.shift);
+                }
+                Key::End => {
+                    let line = shown_line(ui, self.text, &e.marks, wrap, e.caret);
+                    e.go(line.end, m.shift);
+                }
                 Key::Up if to_ends || !many => e.go(0, m.shift),
                 Key::Down if to_ends || !many => e.go(self.text.len(), m.shift),
                 // On macOS, Option with Up or Down goes to the ends of the paragraph.
@@ -497,7 +535,7 @@ impl<'a> TextField<'a> {
                 }
                 Key::Backspace if edits && to_ends => {
                     if e.selection().is_empty() {
-                        let start = Editor::line(self.text, e.caret).start;
+                        let start = shown_line(ui, self.text, &e.marks, wrap, e.caret).start;
                         if e.caret > start {
                             #[cfg(target_os = "macos")]
                             {
@@ -528,11 +566,19 @@ impl<'a> TextField<'a> {
                 }
                 Key::Delete if edits && to_ends => {
                     if e.selection().is_empty() {
-                        let end = Editor::line(self.text, e.caret).end;
-                        if e.caret < end {
+                        let end = shown_line(ui, self.text, &e.marks, wrap, e.caret).end;
+                        // At the end of a line, Command+Delete removes the line break.
+                        let to = if e.caret < end {
+                            Some(end)
+                        } else if self.text[e.caret..].starts_with('\n') {
+                            Some(Editor::after(self.text, e.caret, Step::Letter))
+                        } else {
+                            None
+                        };
+                        if let Some(to) = to {
                             #[cfg(target_os = "macos")]
                             {
-                                let piece = self.text[e.caret..end].to_string();
+                                let piece = self.text[e.caret..to].to_string();
                                 if kill_chain {
                                     killed.push_str(&piece);
                                 } else {
@@ -540,7 +586,7 @@ impl<'a> TextField<'a> {
                                 }
                                 kept = true;
                             }
-                            e.go(end, true);
+                            e.go(to, true);
                             e.delete(self.text, true, Step::Letter, time);
                         }
                     } else {

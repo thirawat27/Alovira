@@ -4,6 +4,11 @@
 
 Fixed:
 
+- On macOS, Command+Delete at the end of a line removes the line break, as in other programs there.
+- On macOS, Command with Left, Right, Backspace and Delete, and Home and End, stop at the ends of
+  the line that is shown, including a line that wraps.
+- Words of Thai, Japanese, Lao and the other scripts that have no spaces follow a dictionary, so
+  Option, a double click and a step of a word keep those words whole.
 - On macOS, Command with the arrow keys, Backspace and Delete goes to the ends of the line or of
   the text, as in other programs there.
 - On macOS, Control with A, E, B, F, P, N, H, D and K edits a field as other programs there do, and
