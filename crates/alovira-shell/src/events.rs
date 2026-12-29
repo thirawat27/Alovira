@@ -95,6 +95,9 @@ impl Translator {
             return false;
         }
         let shortcut = makes_shortcut(self.modifiers, cfg!(windows));
+        let desktop =
+            !cfg!(any(target_vendor = "apple", target_os = "android", target_family = "wasm"));
+        let types = !shortcut && !takes_letters(self.modifiers, desktop);
         let key = meant(&e.logical_key, &plain(e), e.physical_key, shortcut);
         if shortcut && key == Some(Key::Char('v')) {
             return true;
@@ -102,7 +105,7 @@ impl Translator {
         if let Some(k) = key {
             push(Event::Key(k));
         }
-        let text = e.text.as_ref().filter(|t| !shortcut && t.chars().any(|c| !c.is_control()));
+        let text = e.text.as_ref().filter(|t| types && t.chars().any(|c| !c.is_control()));
         if let Some(t) = text {
             push(Event::Text(t.to_string()));
         }
@@ -115,6 +118,13 @@ impl Translator {
 /// as good for a shortcut as any others.
 fn makes_shortcut(held: Modifiers, windows: bool) -> bool {
     held.command && !(windows && held.alt)
+}
+
+/// Whether Alt keeps letters from being typed. On Windows and Linux it is for menus and shortcuts,
+/// unless it comes with Control as AltGr. On a Mac, and the keyboards of some phones, it is how one
+/// types further letters.
+fn takes_letters(held: Modifiers, desktop: bool) -> bool {
+    desktop && held.alt && !held.command
 }
 
 /// The pointer of winit with this shape.
@@ -342,6 +352,14 @@ mod tests {
         let place = PhysicalKey::Code(KeyCode::KeyA);
         let shortcut = makes_shortcut(held(true, true), true);
         assert_eq!(meant(&typed, &plain, place, shortcut), Some(Key::Char('ą')));
+    }
+
+    #[test]
+    fn alt_alone_types_nothing_where_it_is_for_menus() {
+        let held = |command, alt| Modifiers { command, alt, ..Modifiers::default() };
+        let cases = [(false, false), (false, true), (true, true)].map(|(c, a)| held(c, a));
+        assert_eq!(cases.map(|m| takes_letters(m, true)), [false, true, false]);
+        assert_eq!(cases.map(|m| takes_letters(m, false)), [false; 3]);
     }
 
     #[test]
