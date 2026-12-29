@@ -1,11 +1,11 @@
 //! Buttons that open a menu, and the choice of options made of one.
 
 use alovira_core::access::{AccessNode, Role};
-use alovira_core::{Corners, Icon, Response, Sense, Ui, vec2};
+use alovira_core::{Corners, Icon, Id, Response, Sense, Surface, Ui, vec2};
 
 use super::item::MenuItem;
 use super::{popup, presence};
-use crate::press::press;
+use crate::press::{Press, press};
 use crate::util::{Text, glass, offer_hand, one_line, room, semibold};
 
 /// A button that opens a menu.
@@ -127,16 +127,7 @@ impl<'a> MenuButton<'a> {
         // The bubble takes the place of the button.
         let fade = 1.0 - before;
         let corners = ui.ctx.theme.corners(Corners::Capsule, p.rect.size());
-        let surface = if ui.surface.glass {
-            let fill = ui.surface.fill().fade(fade * (1.0 + 0.5 * p.hover));
-            ui.painter().fill(p.rect, corners, fill);
-            ui.surface
-        } else {
-            let mut g = glass(p.rect, corners, ui.ctx.theme.regular);
-            p.apply(&mut g);
-            g.presence = fade;
-            ui.glass(id, g, true)
-        };
+        let surface = draw_body(ui, id, &p, corners, fade);
         let (ink, k) = (surface.text(), p.scale);
         let center = p.rect.center();
         let start = if from_left {
@@ -167,6 +158,19 @@ impl<'a> MenuButton<'a> {
         let shown = popup(ui, popup_id, p.rect, menu_width, menu);
         (r, shown)
     }
+}
+
+/// Draws a button of which the bubble that grows out of it leaves only `presence`.
+fn draw_body(ui: &mut Ui, id: Id, p: &Press, corners: Corners, presence: f32) -> Surface {
+    if ui.surface.glass {
+        let fill = ui.surface.fill().fade(presence * (1.0 + 0.5 * p.hover));
+        ui.painter().fill(p.rect, corners, fill);
+        return ui.surface;
+    }
+    let mut g = glass(p.rect, corners, ui.ctx.theme.regular);
+    p.apply(&mut g);
+    g.presence = presence;
+    ui.glass(id, g, true)
 }
 
 /// Shows a choice of options in a menu.
