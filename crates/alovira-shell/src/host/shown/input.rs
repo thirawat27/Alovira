@@ -7,11 +7,21 @@ use alovira_core::Id;
 use alovira_core::input::Event;
 use winit::dpi::PhysicalPosition;
 use winit::event::{ElementState, MouseButton, WindowEvent};
+use winit::window::ResizeDirection;
 
 use super::super::window::{bytes, edge_at};
-use super::{Common, Shown};
+use super::{Common, Open, Shown};
 use crate::events::at;
 use crate::{Program, access, display};
+
+impl Open {
+    /// The edge that the pointer could pull there. A window that fills the screen has none.
+    fn edge_below(&self, pointer: PhysicalPosition<f64>) -> Option<ResizeDirection> {
+        let reach = Shown::EDGE * self.window.scale_factor();
+        let edge = edge_at(pointer, self.window.inner_size(), reach);
+        edge.filter(|_| !self.window.is_maximized())
+    }
+}
 
 impl Shown {
     /// How far from the edge of a window without a border the user can pull at it, in points.
@@ -90,8 +100,7 @@ impl Shown {
             WindowEvent::ThemeChanged(_) => self.pace.need(),
             WindowEvent::CursorMoved { position, .. } => {
                 let free = self.options.frameless && self.options.resizable;
-                let edge = || edge_at(position, open.window.inner_size(), Self::EDGE * scale);
-                open.edge = if free && !open.window.is_maximized() { edge() } else { None };
+                open.edge = open.edge_below(position).filter(|_| free);
                 self.push(Event::PointerMoved(at(position, scale)));
             }
             WindowEvent::MouseInput {
