@@ -1,7 +1,7 @@
 //! A floating button with more buttons.
 
 use alovira_core::access::{AccessNode, Role};
-use alovira_core::{Color, Icon, Id, Motion, Order, Rect, Sense, Ui, Vec2, rect, vec2};
+use alovira_core::{Color, Icon, Id, Motion, Order, Part, Rect, Sense, Ui, Vec2, rect, vec2};
 
 use crate::press::press;
 use crate::util::{Text, appears, glass, medium, offer_hand, on_glass, smoothstep};
@@ -99,7 +99,7 @@ impl<'a> SpeedDial<'a> {
             let mut g = glass(
                 p.rect,
                 ui.ctx.theme.pill(p.rect.size()),
-                crate::tinted_glass(ui.ctx.theme.regular, tint),
+                crate::tinted_glass(ui.ctx.theme.material_of(Part::Button), tint),
             );
             p.apply(&mut g);
             ui.glass(id, g, false);
@@ -147,7 +147,11 @@ impl<'a> SpeedDial<'a> {
         offer_hand(ui, &r);
         let p = press(ui, &r, 0.6);
         for (n, place) in [label, button].into_iter().enumerate() {
-            let mut g = glass(place, ui.ctx.theme.pill(place.size()), ui.ctx.theme.regular);
+            let mut g = glass(
+                place,
+                ui.ctx.theme.pill(place.size()),
+                ui.ctx.theme.material_of(Part::Button),
+            );
             p.apply(&mut g);
             g.presence = seen;
             let s = ui.glass(id.with(n), g, true);
