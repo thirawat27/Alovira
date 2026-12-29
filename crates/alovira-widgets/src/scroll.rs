@@ -41,6 +41,18 @@ pub struct Scroll {
     stick: bool,
 }
 
+/// Shows something in areas that can go somewhere, and then leaves things as they were `before`.
+fn around_what<R>(
+    ui: &mut Ui,
+    (before, areas): (Around, Around),
+    show: impl FnOnce(&mut Ui) -> R,
+) -> R {
+    ui.ctx.set(around_key(), areas);
+    let result = show(ui);
+    ui.ctx.set(around_key(), before);
+    result
+}
+
 fn part(v: Vec2, axis: usize) -> f32 {
     if axis == 0 { v.x } else { v.y }
 }
@@ -183,16 +195,14 @@ impl Scroll {
         let mut s: State = ui.ctx.get(id);
         let mut before = (s.target, s.shown.value());
 
-        // Content behind the area gets the wheel where this one cannot use it.
-        let seen = view.intersect(ui.clip());
         let most = s.most(view);
-        // One whose content fits only gives way like rubber, and leaves the wheel to an area around
-        // it that can go somewhere.
         let around: Around = ui.ctx.get(around_key());
         let moves = [0, 1].map(|axis| scrolls[axis] && part(most, axis) > 0.0);
-        let [x, y] = [0, 1].map(|axis| scrolls[axis] && (moves[axis] || !around.0[axis]));
         if ui.is_enabled() {
-            s.target -= ui.ctx.wheel(id, seen, x, y);
+            // One whose content fits only gives way like rubber, and leaves the wheel to an area
+            // around it that can go somewhere. Content behind the area gets what is left.
+            let [x, y] = [0, 1].map(|axis| scrolls[axis] && (moves[axis] || !around.0[axis]));
+            s.target -= ui.ctx.wheel(id, view.intersect(ui.clip()), x, y);
         }
         let at_end = self.stick && s.end.is_none_or(|end| s.target.y >= end - 1.0);
         s.glide(ui, id, scrolls, most);
@@ -214,12 +224,13 @@ impl Scroll {
                 }
             })
         };
-        ui.ctx.set(around_key(), Around([0, 1].map(|axis| moves[axis] || around.0[axis])));
-        let placed = ui.clipped(clip, |ui| match mask {
-            Some(m) => ui.masked(m, inside),
-            None => inside(ui),
+        let inner = Around([0, 1].map(|axis| moves[axis] || around.0[axis]));
+        let placed = around_what(ui, (around, inner), |ui| {
+            ui.clipped(clip, |ui| match mask {
+                Some(m) => ui.masked(m, inside),
+                None => inside(ui),
+            })
         });
-        ui.ctx.set(around_key(), around);
 
         let (content, shift) = placed.inner;
         let mut content_size = placed.rect.size();
