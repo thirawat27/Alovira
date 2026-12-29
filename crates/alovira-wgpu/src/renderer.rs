@@ -429,17 +429,25 @@ mod tests {
         setup::make_texture(device, "target", (64, 64), 1, format, usage)
     }
 
+    /// A graphics card to test with, if there is one.
+    fn some_gpu() -> Option<crate::Gpu> {
+        use crate::{Gpu, Power};
+
+        let gpu = pollster::block_on(Gpu::open(&Gpu::instance(), None, Power::Low)).ok();
+        if gpu.is_none() {
+            eprintln!("skipped, there is no graphics card");
+        }
+        gpu
+    }
+
     #[test]
     fn emoji_come_back_after_their_atlas_was_full() {
         use alovira_core::paint::{Limits, Painter};
         use alovira_core::{Color, Context, TextStyle, rect, vec2};
 
-        use crate::{Gpu, Power, read_pixels};
+        use crate::read_pixels;
 
-        let Ok(gpu) = pollster::block_on(Gpu::open(&Gpu::instance(), None, Power::Low)) else {
-            eprintln!("skipped, there is no graphics card");
-            return;
-        };
+        let Some(gpu) = some_gpu() else { return };
         let format = wgpu::TextureFormat::Rgba8Unorm;
         let target = window_like(&gpu.device, format);
         let view = Viewport::new(vec2(64.0, 64.0), 1.0);
@@ -473,12 +481,9 @@ mod tests {
         use alovira_core::paint::{Limits, Painter};
         use alovira_core::{Color, Context, TextStyle, rect, vec2};
 
-        use crate::{Gpu, Power, read_pixels};
+        use crate::read_pixels;
 
-        let Ok(gpu) = pollster::block_on(Gpu::open(&Gpu::instance(), None, Power::Low)) else {
-            eprintln!("skipped, there is no graphics card");
-            return;
-        };
+        let Some(gpu) = some_gpu() else { return };
         let format = wgpu::TextureFormat::Rgba8Unorm;
         let target = setup::make_texture(
             &gpu.device,
@@ -528,7 +533,6 @@ mod tests {
         use alovira_core::{Color, Context, Finish, Glass, Icon, Material, TextStyle, rect, vec2};
 
         use crate::plan::mix;
-        use crate::{Gpu, Power};
 
         /// One thing in the window.
         #[derive(Clone, Copy)]
@@ -539,10 +543,7 @@ mod tests {
             masked: usize,
         }
 
-        let Ok(gpu) = pollster::block_on(Gpu::open(&Gpu::instance(), None, Power::Low)) else {
-            eprintln!("skipped, there is no graphics card");
-            return;
-        };
+        let Some(gpu) = some_gpu() else { return };
         let new = || Renderer::new(&gpu.device, &gpu.queue, wgpu::TextureFormat::Rgba8Unorm);
         let (mut quick, mut thorough) = (new(), new());
         let mut state = 1;
@@ -642,12 +643,9 @@ mod tests {
         use alovira_core::paint::{Limits, Painter};
         use alovira_core::{Context, rect, vec2};
 
-        use crate::{Gpu, Power, read_pixels};
+        use crate::read_pixels;
 
-        let Ok(gpu) = pollster::block_on(Gpu::open(&Gpu::instance(), None, Power::Low)) else {
-            eprintln!("skipped, there is no graphics card");
-            return;
-        };
+        let Some(gpu) = some_gpu() else { return };
         let format = wgpu::TextureFormat::Rgba8Unorm;
         let target = window_like(&gpu.device, format);
         let view = Viewport::new(vec2(64.0, 64.0), 1.0);
