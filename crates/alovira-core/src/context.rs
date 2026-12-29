@@ -342,18 +342,8 @@ impl Context {
             }
         }
         let draws = self.take_draws();
-        if !self.input.down && self.active.is_some() {
-            self.active = None;
-            // What is hovered changes once the button is free again.
-            self.request_repaint();
-        }
-        if self.has_finger() && !self.input.down {
-            // Nothing is hovered once the finger is gone.
-            self.request_repaint();
-        }
-        if self.drag.is_some() && !self.input.down {
-            self.drag = None;
-            self.request_repaint();
+        if !self.input.down {
+            self.let_go();
         }
         self.dropped = false;
         if self.relayout {
@@ -395,6 +385,15 @@ impl Context {
                 std::mem::replace(&mut self.access_nodes, next)
             }),
             focus: self.focus,
+        }
+    }
+
+    /// Ends what goes on while a button or a finger is down.
+    fn let_go(&mut self) {
+        // What is hovered changes once the button is free again, and nothing is hovered once the
+        // finger is gone.
+        if self.active.take().is_some() | self.drag.take().is_some() | self.has_finger() {
+            self.request_repaint();
         }
     }
 
