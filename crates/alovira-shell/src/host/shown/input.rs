@@ -69,7 +69,13 @@ impl Shown {
         open.access.process_event(&open.window, &e);
         let scale = open.window.scale_factor();
         match e {
-            WindowEvent::RedrawRequested => self.draw(c),
+            WindowEvent::RedrawRequested => {
+                // X11 forgets what was under another window. Windows and macOS keep it.
+                if cfg!(not(any(windows, target_os = "macos"))) && self.pace.has_lost_picture() {
+                    self.expose();
+                }
+                self.draw(c);
+            }
             WindowEvent::CloseRequested => {
                 self.pace.need();
                 self.close(c);

@@ -41,6 +41,7 @@ Fixed:
   and a command palette, and leaves the number or the list where it is.
 - On macOS, Option with Left or Right still moves by words when some of the text is selected.
 - A minimized window on Linux rests, and draws again when it comes back.
+- On Linux without a compositor, what passed over a window no longer stays in its picture.
 
 ## 0.10.0
 
