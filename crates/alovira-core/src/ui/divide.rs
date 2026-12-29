@@ -16,6 +16,52 @@ pub enum Length {
     Fit,
 }
 
+/// The room that columns share.
+struct Shares {
+    /// What the ones that fill have together, and how much of it they ask for.
+    left: f32,
+    weights: f32,
+    /// What the ones that fit their content may still take. Each only depends on the ones before
+    /// it, so all of them come to rest.
+    room: f32,
+}
+
+impl Shares {
+    /// Of a `whole` length, without the `gaps`. `fitting` is what a column that fits took before.
+    fn new(
+        lengths: &[Length],
+        whole: f32,
+        gaps: f32,
+        mut fitting: impl FnMut(usize) -> f32,
+    ) -> Self {
+        /// More than any screen has is the inside of something that scrolls.
+        const ENDLESS: f32 = 1e5;
+        let (mut fixed, mut fit) = (gaps, 0.0);
+        for (i, l) in lengths.iter().enumerate() {
+            match l {
+                Length::Fixed(v) => fixed += v.max(0.0),
+                Length::Fit => fit += fitting(i),
+                Length::Fill(_) => {}
+            }
+        }
+        Self {
+            left: if whole < ENDLESS { (whole - fixed - fit).max(0.0) } else { 0.0 },
+            weights: lengths.iter().map(|l| l.weight()).sum(),
+            room: (whole - fixed).max(0.0),
+        }
+    }
+
+    /// What a column may take.
+    fn length(&self, l: Length) -> f32 {
+        match l {
+            Length::Fixed(v) => v.max(0.0),
+            Length::Fill(_) if self.weights > 0.0 => self.left * l.weight() / self.weights,
+            Length::Fill(_) => 0.0,
+            Length::Fit => self.room,
+        }
+    }
+}
+
 impl Length {
     fn weight(self) -> f32 {
         match self {
@@ -65,34 +111,14 @@ impl Ui<'_> {
         let id = self.name(if across { "columns" } else { "rows" });
         let (area, gap) = (self.part(id), self.spacing);
         let gaps = gap * lengths.len().saturating_sub(1) as f32;
-        let whole = way.along(area.size());
-        let mut fixed = gaps;
-        let mut fitting = 0.0;
-        for (i, l) in lengths.iter().enumerate() {
-            match l {
-                Length::Fixed(v) => fixed += v.max(0.0),
-                Length::Fit => {
-                    fitting += way.along(self.remembered(id.with(i)).unwrap_or_default());
-                }
-                Length::Fill(_) => {}
-            }
-        }
-        let weights: f32 = lengths.iter().map(|l| l.weight()).sum();
-        // More than any screen has is the inside of something that scrolls.
-        let left = if whole < 1e5 { (whole - fixed - fitting).max(0.0) } else { 0.0 };
-        // What the columns that fit their content may still take. Each only depends on the ones
-        // before it, so all of them come to rest.
-        let mut room = (whole - fixed).max(0.0);
+        let mut shares = Shares::new(lengths, way.along(area.size()), gaps, |i| {
+            way.along(self.remembered(id.with(i)).unwrap_or_default())
+        });
         let (from, side) = (way.along(area.min), way.across(area.min));
         let mut start = from;
         let mut most = 0.0f32;
         for (i, l) in lengths.iter().enumerate() {
-            let length = match l {
-                Length::Fixed(v) => v.max(0.0),
-                Length::Fill(_) if weights > 0.0 => left * l.weight() / weights,
-                Length::Fill(_) => 0.0,
-                Length::Fit => room,
-            };
+            let length = shares.length(*l);
             let end = way.vec2(start + length, way.across(area.max));
             let cell = Rect::from_min_max(way.vec2(start, side), end);
             let id = id.with(i);
@@ -101,7 +127,7 @@ impl Ui<'_> {
             let taken = if *l == Length::Fit {
                 self.remember(id, size);
                 let taken = way.along(size);
-                room = (room - taken).max(0.0);
+                shares.room = (shares.room - taken).max(0.0);
                 taken
             } else {
                 length
