@@ -29,8 +29,28 @@ impl Planner {
         self.tiles.clear();
         self.tiles.resize(count, 0);
         let full = self.old_tiles.len() != count;
-        self.looks.clear();
         let mut dirty = vec![false; count];
+        self.find_rereads(items, plan, &mut dirty, full);
+        if full {
+            plan.redraw.push(screen);
+        } else {
+            for (d, (a, b)) in dirty.iter_mut().zip(self.tiles.iter().zip(&self.old_tiles)) {
+                *d |= a != b;
+            }
+            plan.redraw = areas(&mut dirty, self.size.0 / TILE);
+        }
+        plan.captures =
+            plan.passes.iter().map(|list| what_to_copy(list, items, plan, screen)).collect();
+        std::mem::swap(&mut self.tiles, &mut self.old_tiles);
+        self.looks.sort_unstable();
+        std::mem::swap(&mut self.looks, &mut self.old_looks);
+    }
+
+    /// Finds the glass that has to look at its backdrop again, which is all of it when the frame is
+    /// drawn in `full`. Marks what it reads and covers as `dirty`, and notes what is in each tile.
+    fn find_rereads(&mut self, items: &[Item], plan: &mut Plan, dirty: &mut [bool], full: bool) {
+        let screen = self.screen();
+        self.looks.clear();
         // Glass that changed, by its area. Glass above it has to look again.
         let mut changed: Vec<Area> = Vec::new();
 
@@ -64,20 +84,5 @@ impl Planner {
                 }
             }
         }
-
-        if full {
-            plan.redraw.push(screen);
-        } else {
-            for (d, (a, b)) in dirty.iter_mut().zip(self.tiles.iter().zip(&self.old_tiles)) {
-                *d |= a != b;
-            }
-            plan.redraw = areas(&mut dirty, self.size.0 / TILE);
-        }
-
-        plan.captures =
-            plan.passes.iter().map(|list| what_to_copy(list, items, plan, screen)).collect();
-        std::mem::swap(&mut self.tiles, &mut self.old_tiles);
-        self.looks.sort_unstable();
-        std::mem::swap(&mut self.looks, &mut self.old_looks);
     }
 }
