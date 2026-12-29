@@ -1,5 +1,6 @@
 //! What a program sees from frame to frame: presses, keys, places, motion and rest.
 
+use alovira_core::access::AccessRequest;
 use alovira_core::context::{Repaint, Viewport};
 use alovira_core::input::{Event, Key};
 use alovira_core::paint::{Mask, Outline};
@@ -208,4 +209,28 @@ fn parts_of_a_region_share_its_limits() {
     assert_eq!([0, 1, 2, 3, 4, 5].map(|i| of(i).len()), [1, 1, 2, 1, 1, 0]);
     assert!(draws[..5].iter().all(|d| d.clip == room) && draws[5].clip == Rect::EVERYTHING);
     assert_eq!(draws[0].masks, draws[1].masks, "neighbors have them in common");
+}
+
+/// A screen reader may ask for a widget that is gone by then.
+#[test]
+fn a_widget_that_was_not_there_is_not_scrolled_to_later() {
+    let mut w = Window::new();
+    let page = |there: bool| {
+        move |ui: &mut Ui| {
+            if there {
+                let r = ui.allocate_response(Id::new("a"), vec2(50.0, 20.0), Sense::Click);
+                ui.focusable(&r);
+            }
+        }
+    };
+    w.idle(2, page(false));
+    w.ctx.access_request(Id::new("a"), AccessRequest::Focus);
+    w.idle(3, page(false));
+    assert_eq!(w.ctx.focus(), None);
+    w.show(&[], page(true));
+    assert_eq!((w.ctx.focus(), w.ctx.scroll_target()), (None, None));
+    w.ctx.access_request(Id::new("a"), AccessRequest::Focus);
+    w.show(&[], page(true));
+    assert_eq!(w.ctx.focus(), Some(Id::new("a")));
+    assert!(w.ctx.scroll_target().is_some());
 }

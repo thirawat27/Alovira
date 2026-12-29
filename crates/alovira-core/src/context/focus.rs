@@ -37,6 +37,8 @@ impl Context {
         if holder.is_none() {
             self.lost_focus.clear();
         }
+        // One that is not there may appear much later, when nobody waits for it any more.
+        self.reveal = self.reveal.filter(|r| self.focus == Some(*r));
     }
 
     pub(super) fn route_focus(&mut self) {
