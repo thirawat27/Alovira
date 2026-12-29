@@ -86,6 +86,23 @@ fn glyph_of(g: &cosmic_text::LayoutGlyph, line: f32, color: Option<Color>) -> Gl
     }
 }
 
+/// Adds a glyph to the letter that it belongs to, or as a new one.
+fn add_cluster(clusters: &mut Vec<Cluster>, g: &cosmic_text::LayoutGlyph) {
+    let (start, end) = (g.start as u32, g.end as u32);
+    match clusters.last_mut() {
+        // Marks above and below a letter belong to the same cluster.
+        Some(c) if c.start == start && c.end == end => {
+            let right = (c.x + c.width).max(g.x + g.w);
+            c.x = c.x.min(g.x);
+            c.width = right - c.x;
+        }
+        _ if end > start => {
+            clusters.push(Cluster { start, end, x: g.x, width: g.w, rtl: g.level.is_rtl() })
+        }
+        _ => {}
+    }
+}
+
 /// Shaped and wrapped text, ready to measure and draw.
 #[derive(Clone, Debug, PartialEq)]
 pub struct TextLayout {
@@ -194,19 +211,7 @@ impl TextLayout {
         for g in run.glyphs {
             let color = parts.get(g.metadata).and_then(|p| p.mark.color);
             self.glyphs.push(glyph_of(g, run.line_y, color));
-            let (start, end) = (g.start as u32, g.end as u32);
-            match clusters.last_mut() {
-                // Marks above and below a letter belong to the same cluster.
-                Some(c) if c.start == start && c.end == end => {
-                    let right = (c.x + c.width).max(g.x + g.w);
-                    c.x = c.x.min(g.x);
-                    c.width = right - c.x;
-                }
-                _ if end > start => {
-                    clusters.push(Cluster { start, end, x: g.x, width: g.w, rtl: g.level.is_rtl() })
-                }
-                _ => {}
-            }
+            add_cluster(&mut clusters, g);
         }
         let start = clusters.iter().map(|c| c.start).min().unwrap_or(0);
         let end = clusters.iter().map(|c| c.end).max().unwrap_or(0);
