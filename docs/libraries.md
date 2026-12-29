@@ -43,9 +43,11 @@ library that holds the old one has to change.
 
 ## Where a fork would help
 
-1. **`accesskit_winit`**, small. Its features choose the part for Linux, but not those for macOS and iOS. With
-   that choice, `nexaccess-macos` could take over, which is on `objc2` 0.6. Calling it from here instead needs
-   `unsafe`, which Alovira forbids. `winit` would still hold `objc2` 0.5.
+1. **`accesskit_winit`**, small. It is about 640 lines, and always brings the parts for macOS and iOS. A crate such
+   as `nexaccess-winit`, beside `nexaccess-unix` and `nexaccess-macos`, could use those two and take the rest from
+   AccessKit. `nexaccess-macos` is on `objc2` 0.6, and its adapter has the same methods. Alovira cannot call it
+   itself, because that needs `unsafe`, which is forbidden here. `access/linux.rs` in `alovira-shell` would no
+   longer be needed either. `winit` and `accesskit_ios` would still hold `objc2` 0.5.
 2. **`png`**, **`gpu-allocator`** and **`petgraph`**, probably small. Try the new number first, and run their
    tests.
 3. **`cosmic-text`**, larger. `harfrust` has to move together with `skrifa`.
