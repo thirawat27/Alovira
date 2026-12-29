@@ -377,6 +377,23 @@ impl<'a> DataGrid<'a> {
         })
     }
 
+    /// Follows a cell that was selected `before` and whose row went elsewhere since it was edited. It
+    /// may be gone, and there is nothing to follow in most frames.
+    fn selected_now(
+        &self,
+        ui: &mut Ui,
+        id: Id,
+        s: &mut State,
+        rows: usize,
+        before: Option<GridCell>,
+    ) -> Option<Option<GridCell>> {
+        let (from, to) = self.follow_row(s, rows)?;
+        if to.is_none() {
+            ui.ctx.set_focus(Some(id));
+        }
+        (from == before).then_some(to)
+    }
+
     fn show_in<'t>(
         &mut self,
         ui: &mut Ui,
@@ -402,16 +419,8 @@ impl<'a> DataGrid<'a> {
         // What lies in the cells is registered later, and gets its clicks.
         let r = ui.interact(id, body, Sense::Click);
         let before = self.selected.as_deref().copied().flatten();
-        let mut at = before.filter(|c| c.row < rows && c.column < self.columns.len());
-        let known = at;
-        if let Some((from, to)) = self.follow_row(&mut s, rows) {
-            if from == before {
-                at = to;
-            }
-            if to.is_none() {
-                ui.ctx.set_focus(Some(id));
-            }
-        }
+        let known = before.filter(|c| c.row < rows && c.column < self.columns.len());
+        let mut at = self.selected_now(ui, id, &mut s, rows, before).unwrap_or(known);
         let mut event = self.select(ui, &mut s, &r, shown, &table, &mut at);
         if at != before
             && let Some(c) = at
