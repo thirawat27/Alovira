@@ -55,6 +55,13 @@ struct State {
     scrolled: Option<f64>,
 }
 
+/// How far the hand went to the side since it was put down, and whether it went mostly there.
+fn pulled(ui: &Ui) -> (f32, bool) {
+    let pull = ui.ctx.input.pointer.map_or(Vec2::ZERO, |p| p - ui.ctx.input.press_origin);
+    let sideways = pull.x.abs() > 6.0 && pull.x.abs() > pull.y.abs();
+    (pull.x, sideways)
+}
+
 impl State {
     /// Shows what is in the row, pulled to the left by `x`. Returns its height.
     fn show_content(
@@ -131,8 +138,7 @@ impl<'a> Swipe<'a> {
         let mut chosen = None;
 
         // It is registered first, so what lies in the row gets its clicks, but not the pull.
-        let pull = ui.ctx.input.pointer.map_or(Vec2::ZERO, |p| p - ui.ctx.input.press_origin);
-        let sideways = pull.x.abs() > 6.0 && pull.x.abs() > pull.y.abs();
+        let (pull, sideways) = pulled(ui);
         let enabled = ui.is_enabled() && !self.actions.is_empty();
         if sideways && enabled {
             ui.ctx.take_press(id, row.intersect(ui.clip()));
@@ -142,7 +148,7 @@ impl<'a> Swipe<'a> {
             ui.focusable(&r);
             // Its actions are in a menu, which a screen reader has to find.
             ui.describe(|| AccessNode::new(id, Role::ListItem, row, ""));
-            if self.pull(ui, &mut s, &r, sideways, pull.x) {
+            if self.pull(ui, &mut s, &r, sideways, pull) {
                 chosen = Some(self.actions.len() - 1);
             }
             s.use_keys(ui, &r);
