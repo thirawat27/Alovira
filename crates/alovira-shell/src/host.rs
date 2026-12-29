@@ -99,6 +99,21 @@ impl<P: Program> Host<P> {
         self.open_and_close(events);
     }
 
+    /// Opens windows again that lost their graphics card, once it is time.
+    fn reopen(&mut self, now: Instant) {
+        for i in 0..self.windows.len() {
+            if self.windows[i].reopen_at.is_none_or(|t| t > now) {
+                continue;
+            }
+            // The first window looks for a card, and the others draw with the same.
+            match self.windows.split_first_mut() {
+                Some((first, _)) if i == 0 => first.reopen(&mut self.common),
+                Some((first, others)) => others[i - 1].draw_like(first),
+                None => {}
+            }
+        }
+    }
+
     /// Opens and closes the windows that the program asked for.
     fn open_and_close(&mut self, events: &ActiveEventLoop) {
         let c = &mut self.common;
@@ -228,17 +243,7 @@ impl<P: Program> ApplicationHandler<Message> for Host<P> {
     fn about_to_wait(&mut self, events: &ActiveEventLoop) {
         let now = Instant::now();
         self.windows.iter_mut().for_each(Shown::notice_loss);
-        for i in 0..self.windows.len() {
-            if self.windows[i].reopen_at.is_none_or(|t| t > now) {
-                continue;
-            }
-            // The first window looks for a card, and the others draw with the same.
-            match self.windows.split_first_mut() {
-                Some((first, _)) if i == 0 => first.reopen(&mut self.common),
-                Some((first, others)) => others[i - 1].draw_like(first),
-                None => {}
-            }
-        }
+        self.reopen(now);
         // A window that just opened may have had news for all of them.
         self.share(usize::MAX, events);
         let next = self.windows.iter_mut().filter_map(Shown::wait).min();
