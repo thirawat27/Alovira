@@ -565,7 +565,8 @@ impl<'a> DataGrid<'a> {
         if selects {
             ui.focusable(r);
         }
-        if !selects || s.edit.is_some() || table.rows == 0 {
+        let nowhere = table.rows == 0 || self.columns.is_empty();
+        if !selects || s.edit.is_some() || nowhere {
             s.keys.clear();
             return clicked;
         }

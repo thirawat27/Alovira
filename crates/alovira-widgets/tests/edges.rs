@@ -1014,3 +1014,14 @@ fn an_item_of_the_menus_is_chosen_once() {
     s.idle(3);
     assert_eq!(s.state.clicks, 1);
 }
+
+#[test]
+fn a_grid_without_columns_stands_the_keyboard() {
+    let mut s = Sim::new(None::<GridCell>, |ui, at| {
+        DataGrid::new("none", &[]).by_cell().selected(at).height(200.0).show(ui, 5, |_| "".into());
+    });
+    for key in [Key::Tab, Key::Down, Key::Right, Key::End, Key::Enter] {
+        s.key(key);
+    }
+    s.rests();
+}
