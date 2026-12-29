@@ -161,17 +161,8 @@ pub(super) fn popups(s: &mut Studio<'_>) -> Result {
     Ok(())
 }
 
-/// Every view of the shop for plants, and what opens in it.
-pub(super) fn nursery(s: &mut Studio<'_>) -> Result {
-    s.app.noting = false;
-    for (look, name) in [(1, "light"), (2, "dark")] {
-        s.app.appearance = look;
-        for (view, part) in [(1, "order"), (2, "status"), (3, "desk"), (4, "guide")] {
-            s.app.nursery.view = view;
-            s.open("Nursery", 4)?;
-            s.save(&format!("nursery-{part}-{name}"))?;
-        }
-    }
+/// What opens on the way from the first page of an order to the last.
+fn order(s: &mut Studio<'_>) -> Result {
     s.app.nursery.view = 1;
     s.open("Nursery", 4)?;
     s.click_on("Where to")?;
@@ -206,7 +197,21 @@ pub(super) fn nursery(s: &mut Studio<'_>) -> Result {
     }
     s.save_after(60, "still-wishes")?;
     s.click_on("Continue")?;
+    Ok(())
+}
 
+/// Every view of the shop for plants, and what opens in it.
+pub(super) fn nursery(s: &mut Studio<'_>) -> Result {
+    s.app.noting = false;
+    for (look, name) in [(1, "light"), (2, "dark")] {
+        s.app.appearance = look;
+        for (view, part) in [(1, "order"), (2, "status"), (3, "desk"), (4, "guide")] {
+            s.app.nursery.view = view;
+            s.open("Nursery", 4)?;
+            s.save(&format!("nursery-{part}-{name}"))?;
+        }
+    }
+    order(s)?;
     s.app.nursery.view = 3;
     s.open("Nursery", 4)?;
     let (from, to) = (s.find("Sales")?, s.place("Greenhouse")?.center());
