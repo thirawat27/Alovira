@@ -6,8 +6,8 @@ use std::hash::Hash;
 
 use alovira_core::access::{AccessNode, Role};
 use alovira_core::{
-    Color, Corners, Icon, Id, Material, Rect, Response, Sense, Surface, Ui, Vec2, Widget, rect,
-    vec2,
+    Color, Corners, Icon, Id, Material, Part, Rect, Response, Sense, Surface, Ui, Vec2, Widget,
+    rect, vec2,
 };
 
 pub(crate) use self::split::split_button;
@@ -194,6 +194,7 @@ impl Button<'_> {
         }
         let theme = &ui.ctx.theme;
         let m = if self.kind == Kind::Clear { theme.clear } else { theme.regular };
+        let m = theme.made_like(Part::Button, m);
         let m = color.map_or(m, |c| tinted_glass(m, c));
         let mut g = glass(p.rect, corners, m);
         p.apply(&mut g);
@@ -240,7 +241,11 @@ impl Widget for Button<'_> {
         offer_hand(ui, &r);
         let p = press(ui, &r, if ui.is_enabled() { 1.0 } else { 0.0 });
 
-        let corners = self.corners.unwrap_or(ui.ctx.theme.corners(Corners::Capsule, p.rect.size()));
+        let corners = self.corners.unwrap_or(ui.ctx.theme.corners_of(
+            Part::Button,
+            Corners::Capsule,
+            p.rect.size(),
+        ));
         let ink = self.draw_body(ui, id, &p, corners);
 
         let center = p.rect.center();
@@ -298,14 +303,17 @@ pub(crate) fn button_group(ui: &mut Ui, items: &[(Icon, &str)]) -> Option<usize>
         ui.describe(|| AccessNode::new(r.id, Role::Button, place, *name));
         cells.push((r.id, p));
     }
-    let mut g =
-        glass(body, ui.ctx.theme.corners(Corners::Capsule, body.size()), ui.ctx.theme.regular);
+    let mut g = glass(
+        body,
+        ui.ctx.theme.corners_of(Part::Button, Corners::Capsule, body.size()),
+        ui.ctx.theme.material_of(Part::Button),
+    );
     g.brightness = 0.02 * most;
     g.glow = glow;
     let surface = ui.glass(id, g, true);
     for ((icon, _), (cell_id, p)) in items.iter().zip(&cells) {
         let light = p.rect.shrink(4.0);
-        let corners = ui.ctx.theme.corners(Corners::Capsule, light.size());
+        let corners = ui.ctx.theme.corners_of(Part::Button, Corners::Capsule, light.size());
         let mut painter = ui.painter();
         painter.fill(light, corners, surface.fill().fade(0.8 * p.hover));
         painter.icon(p.rect.center(), 18.0 * p.scale, *icon, surface.text());
@@ -344,7 +352,7 @@ pub(crate) fn control_surface(
     material: Material,
     light: (f32, Option<(Vec2, f32)>),
 ) -> Surface {
-    let corners = ui.ctx.theme.corners(corners, r.size());
+    let corners = ui.ctx.theme.corners_of(Part::Button, corners, r.size());
     if ui.surface.glass {
         let fill = ui.surface.fill();
         ui.painter().fill(r, corners, fill);

@@ -2,7 +2,7 @@
 
 use alovira_core::access::{AccessNode, Role};
 use alovira_core::{
-    Color, Glass, Icon, Id, Motion, Outline, Rect, Response, Sense, Spring, Ui, Vec2, vec2,
+    Color, Glass, Icon, Id, Motion, Outline, Part, Rect, Response, Sense, Spring, Ui, Vec2, vec2,
 };
 
 use crate::press::{brighter, press, pressed_light};
@@ -87,7 +87,7 @@ fn draw_glass(
         ));
         glow = brighter(glow, d.press.glow);
     }
-    let mut g = Glass::group(shapes, ui.ctx.theme.regular);
+    let mut g = Glass::group(shapes, ui.ctx.theme.material_of(Part::Button));
     g.fuse = fuse(lead, tail);
     g.brightness = pressed_light(p.amount);
     g.glow = glow;
