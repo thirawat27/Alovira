@@ -3,8 +3,10 @@
 mod pagination;
 mod tags;
 
+use std::sync::Arc;
+
 use alovira_core::access::{AccessNode, Role};
-use alovira_core::{Corners, Icon, Rect, Response, Sense, Ui, Vec2, rect, vec2};
+use alovira_core::{Corners, Icon, Id, Rect, Response, Sense, TextLayout, Ui, Vec2, rect, vec2};
 
 pub(crate) use self::pagination::pagination;
 pub use self::tags::TagField;
@@ -66,6 +68,19 @@ fn hidden_names<S: AsRef<str>>(ui: &mut Ui, names: &[S], hidden: usize) -> Optio
     MenuButton::icon_only(Icon::More).menu_width(200.0).show(ui, menu).flatten()
 }
 
+/// Shows a name that leads back. Returns whether it was clicked.
+fn trail_link(ui: &mut Ui, id: Id, place: Rect, name: &str, text: &Arc<TextLayout>) -> bool {
+    let r = ui.interact(id, place.expand2(vec2(4.0, 5.0)), Sense::Click);
+    ui.focusable(&r);
+    offer_hand(ui, &r);
+    let hover = fade(ui.ctx, id, r.hovered);
+    let ink = ui.surface.secondary().lerp(ui.ctx.theme.accent, hover);
+    ui.painter().text(place.min, text, ink);
+    ui.focus_ring(id, place, 4.0);
+    ui.describe(|| AccessNode::new(id, Role::Link, place, name));
+    r.clicked
+}
+
 /// Shows the way to a page. Returns the index of a name that was clicked. The last one is the page
 /// itself. Names in the middle go into a menu where there is little room.
 pub(crate) fn breadcrumbs<S: AsRef<str>>(ui: &mut Ui, names: &[S]) -> Option<usize> {
@@ -78,7 +93,7 @@ pub(crate) fn breadcrumbs<S: AsRef<str>>(ui: &mut Ui, names: &[S]) -> Option<usi
     let room = ui.available_width();
     let (hidden, wide, limit) = fit_trail(&widths, height, room);
     let line = ui.allocate(vec2(wide.min(room), height));
-    let (s, accent, y) = (ui.surface, ui.ctx.theme.accent, line.center().y);
+    let (s, y) = (ui.surface, line.center().y);
     let mut x = line.min.x;
     let mut clicked = None;
     for (i, name) in names.iter().enumerate() {
@@ -103,18 +118,8 @@ pub(crate) fn breadcrumbs<S: AsRef<str>>(ui: &mut Ui, names: &[S]) -> Option<usi
         if i == last {
             ui.painter().text(place.min, &text, s.text());
             ui.describe(|| AccessNode::new(own, Role::Label, place, name));
-        } else {
-            let r = ui.interact(own, place.expand2(vec2(4.0, 5.0)), Sense::Click);
-            ui.focusable(&r);
-            offer_hand(ui, &r);
-            if r.clicked {
-                clicked = Some(i);
-            }
-            let hover = fade(ui.ctx, own, r.hovered);
-            let ink = s.secondary().lerp(accent, hover);
-            ui.painter().text(place.min, &text, ink);
-            ui.focus_ring(own, place, 4.0);
-            ui.describe(|| AccessNode::new(own, Role::Link, place, name));
+        } else if trail_link(ui, own, place, name, &text) {
+            clicked = Some(i);
         }
         x += text.size.x;
     }
