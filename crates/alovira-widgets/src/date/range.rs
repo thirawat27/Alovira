@@ -110,14 +110,7 @@ impl<'a> DateRangePicker<'a> {
         }
         let mut done = None;
         if let Some(d) = clicked.or(entered.then_some(p.at)) {
-            p.at = d;
-            match p.first.take() {
-                Some(f) => {
-                    done = Some((f.min(d), f.max(d)));
-                    close_shown(ui);
-                }
-                None => p.first = Some(d),
-            }
+            done = p.take(ui, d);
             ui.ctx.request_repaint();
         }
         if done.is_some() {
@@ -126,6 +119,19 @@ impl<'a> DateRangePicker<'a> {
         }
         ui.ctx.set(id, p);
         done
+    }
+}
+
+impl Picking {
+    /// Takes a day. Returns the range once it has both ends.
+    fn take(&mut self, ui: &mut Ui, d: Date) -> Option<(Date, Date)> {
+        self.at = d;
+        let Some(first) = self.first.take() else {
+            self.first = Some(d);
+            return None;
+        };
+        close_shown(ui);
+        Some((first.min(d), first.max(d)))
     }
 }
 
