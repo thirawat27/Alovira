@@ -12,7 +12,9 @@ use winit::window::Window;
 
 use super::super::kept::Kept;
 use super::super::picture::Picture;
-use super::super::window::{attributes, beside, bytes, card_of, fit, is_dark, set_title_bar};
+use super::super::window::{
+    appear, attributes, beside, bytes, card_of, fit, is_dark, set_title_bar,
+};
 use super::super::{Error, ErrorKind, Loading, Message, no_window};
 use super::{Common, Open, Shown};
 use crate::{Options, Program, display};
@@ -97,7 +99,7 @@ impl Shown {
         new.open = Some(Open::new(window.clone(), access));
         // Its first frame is ready before it appears.
         new.draw(c);
-        window.set_visible(true);
+        appear(&window, new.options.on_top, false);
         window.focus_window();
         new.pace.need();
         Ok(new)
@@ -159,8 +161,12 @@ impl Shown {
         self.open = Some(Open::new(window.clone(), access));
         // Where the window does not appear early, its first frame is ready before it does.
         self.draw(c);
+        let maximized = self.options.resizable
+            && self.kept.as_ref().and_then(Kept::shape).is_some_and(|s| s.maximized);
         if visible {
-            window.set_visible(true);
+            appear(&window, self.options.on_top, maximized);
+        } else if let Some(open) = &mut self.open {
+            open.maximized = maximized;
         }
         for e in std::mem::take(&mut self.early) {
             self.window_event(c, e);

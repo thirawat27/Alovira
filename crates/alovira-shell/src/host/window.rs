@@ -39,6 +39,10 @@ pub fn attributes(o: &Options) -> WindowAttributes {
         .with_blur(o.frosted)
         .with_window_level(level(o.on_top))
         .with_visible(false);
+    // Window managers of X11 choose a place of their own for a window that is made without one, no
+    // matter where `fit` puts it before it appears.
+    #[cfg(all(unix, not(target_os = "macos")))]
+    let attributes = attributes.with_position(PhysicalPosition::new(0, 0));
     #[cfg(windows)]
     let attributes = {
         use winit::platform::windows::{
@@ -61,6 +65,21 @@ pub fn attributes(o: &Options) -> WindowAttributes {
     #[cfg(not(windows))]
     let _ = large;
     attributes
+}
+
+/// Shows a window. Window managers of X11 know nothing of a hidden one, so what was asked of it
+/// before got lost, and they hear it again.
+pub fn appear(window: &Window, on_top: bool, maximized: bool) {
+    let hidden = window.is_visible() == Some(false);
+    window.set_visible(true);
+    if cfg!(all(unix, not(target_os = "macos"))) && hidden {
+        if on_top {
+            window.set_window_level(level(true));
+        }
+        if maximized {
+            window.set_maximized(true);
+        }
+    }
 }
 
 pub fn level(on_top: bool) -> WindowLevel {
