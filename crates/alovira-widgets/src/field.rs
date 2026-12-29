@@ -356,6 +356,23 @@ pub(crate) fn left_its_place(input: &Input, pointer: Vec2) -> bool {
     pointer.distance(input.press_origin) > Input::DOUBLE_CLICK_DISTANCE
 }
 
+impl State {
+    /// Gives the field the focus when it is clicked. Returns whether a finger tapped it.
+    fn take_focus(&mut self, ui: &mut Ui, r: &mut Response) -> bool {
+        // A finger that lands may be about to scroll, so it counts when it is lifted.
+        let finger = ui.ctx.has_finger();
+        let tapped = finger && r.released && r.clicked;
+        if r.pressed {
+            self.tapped = r.double_clicked;
+        }
+        if tapped || (r.pressed && !finger) {
+            ui.ctx.set_focus(Some(r.id));
+            r.focused = true;
+        }
+        tapped
+    }
+}
+
 impl Widget for TextField<'_> {
     fn show(mut self, ui: &mut Ui) -> Response {
         let id = ui.name(("field", self.name.as_ref().unwrap_or(&self.hint)));
@@ -378,16 +395,7 @@ impl Widget for TextField<'_> {
         let mut s: State = ui.ctx.take(id).unwrap_or_default();
         s.editor.sync(self.text, self.marks.as_deref().map_or(&[], |m| m));
 
-        // A finger that lands may be about to scroll, so it counts when it is lifted.
-        let finger = ui.ctx.has_finger();
-        let tapped = finger && r.released && r.clicked;
-        if r.pressed {
-            s.tapped = r.double_clicked;
-        }
-        if tapped || (r.pressed && !finger) {
-            ui.ctx.set_focus(Some(id));
-            r.focused = true;
-        }
+        let tapped = s.take_focus(ui, &mut r);
         if r.hovered {
             ui.ctx.set_cursor(Cursor::Text);
         }
