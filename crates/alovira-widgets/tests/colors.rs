@@ -411,6 +411,24 @@ fn option_moves_by_words_of_a_hex_color_on_macos() {
     assert_eq!(value.as_deref(), Some("#A1E90FF"), "Option+Left moves one word of the hex color");
 }
 
+/// On macOS, Option with Up goes to the start of a hex color.
+#[cfg(target_os = "macos")]
+#[test]
+fn option_moves_to_the_start_of_a_hex_color_on_macos() {
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+    let mut s = Sim::new(Color::hex(0x1E90FF), |ui, c| {
+        ui.add(ColorPicker::new("Ink", c).inline().hex_field());
+    });
+    s.click(s.rect("#RRGGBB").center());
+    s.key(Key::End);
+    s.frame([Event::Modifiers(option), Event::Key(Key::Up)]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.frame([Event::Text("A".into())]);
+    s.idle(3);
+    let value = s.find("#RRGGBB").and_then(|n| n.value.clone());
+    assert_eq!(value.as_deref(), Some("A#1E90FF"), "Option+Up goes to the start of the hex color");
+}
+
 #[test]
 fn what_is_no_color_can_still_be_picked() {
     let odd = Color::rgba(f32::NAN, f32::INFINITY, -3.0, f32::NAN);

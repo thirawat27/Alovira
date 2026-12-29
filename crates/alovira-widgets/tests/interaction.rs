@@ -3510,3 +3510,123 @@ fn option_moves_to_the_ends_of_a_palette_query_on_macos() {
     sim.idle(40);
     assert_eq!(sim.state.chosen, Some(14), "Option+Down went to the end, and the query became 14");
 }
+
+#[test]
+fn a_shift_click_selects_up_to_the_click() {
+    let mut s = Sim::new(Form { text: "one two three".into(), ..Form::default() }, field);
+    s.click(vec2(78.0, 65.0));
+    s.frame([Event::Modifiers(Modifiers { shift: true, ..Modifiers::default() })]);
+    s.click(vec2(160.0, 65.0));
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.frame([Event::Modifiers(COMMAND), Event::Key(Key::Char('c'))]);
+    assert!(copied(&s, "e two three"), "Shift+click selects up to the click: {:?}", s.out.commands);
+}
+
+#[test]
+fn typing_replaces_the_word_of_a_double_click() {
+    let mut s = Sim::new(Form { text: "one two three".into(), ..Form::default() }, field);
+    twice(&mut s, vec2(78.0, 65.0));
+    s.type_text("X");
+    assert_eq!(s.state.text, "X two three", "typing replaces the word of a double click");
+}
+
+#[test]
+fn a_drag_past_the_edge_keeps_selecting() {
+    let long = (0..40).map(|i| format!("word{i}")).collect::<Vec<_>>().join(" ");
+    let mut s = Sim::new(Form { text: long.clone(), ..Form::default() }, field);
+    s.click(vec2(80.0, 65.0));
+    s.frame([Event::PointerDown]);
+    s.frame([Event::PointerMoved(vec2(700.0, 65.0))]);
+    s.idle(20);
+    s.frame([Event::PointerUp]);
+    s.frame([Event::Modifiers(COMMAND), Event::Key(Key::Char('c'))]);
+    assert!(
+        copied(&s, &long),
+        "a drag past the edge selects the rest of the line: {:?}",
+        s.out.commands
+    );
+
+    let lines = (0..20).map(|i| format!("line {i}")).collect::<Vec<_>>().join("\n");
+    let mut s = Sim::new(Form { text: lines, ..Form::default() }, many_lines_anywhere);
+    s.click(vec2(90.0, 70.0));
+    s.frame([Event::PointerDown]);
+    s.frame([Event::PointerMoved(vec2(90.0, 220.0))]);
+    s.idle(20);
+    s.frame([Event::PointerUp]);
+    s.frame([Event::Modifiers(COMMAND), Event::Key(Key::Char('c'))]);
+    let down = s.out.commands.iter().find_map(|c| match c {
+        Command::Copy(t) => Some(t.as_str()),
+        _ => None,
+    });
+    assert!(
+        down.is_some_and(|t| t.contains("line 19") && t.contains('\n')),
+        "a drag past the bottom selects the rest of the text: {:?}",
+        s.out.commands
+    );
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn option_shift_down_selects_to_the_end_of_the_paragraph_on_macos() {
+    let select = Modifiers { shift: true, alt: true, ..Modifiers::default() };
+    let mut s =
+        Sim::new(Form { text: "one two\nthree four\nfive".into(), ..Form::default() }, many_lines);
+    s.click(vec2(120.0, 70.0));
+    s.key(Key::Home);
+    hold(&mut s, select, Key::Down);
+    s.frame([Event::Modifiers(COMMAND), Event::Key(Key::Char('c'))]);
+    assert!(
+        copied(&s, "one two"),
+        "Option+Shift+Down selects to the end of the paragraph: {:?}",
+        s.out.commands
+    );
+}
+
+/// On macOS, Option with Left or Right still moves by words when some of the text is selected.
+#[cfg(target_os = "macos")]
+#[test]
+fn option_moves_by_words_of_a_selection_on_macos() {
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one two three".into(), ..Form::default() }, field);
+    twice(&mut s, vec2(78.0, 65.0));
+    hold(&mut s, option, Key::Right);
+    s.type_text("X");
+    assert_eq!(
+        s.state.text, "one twoX three",
+        "Option+Right leaves the selected word for the next"
+    );
+
+    let mut s = Sim::new(Form { text: "one two three".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.frame([Event::Modifiers(COMMAND), Event::Key(Key::Char('a'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    hold(&mut s, option, Key::Left);
+    s.type_text("X");
+    assert_eq!(
+        s.state.text, "one two Xthree",
+        "Option+Left leaves a whole selection for the last word"
+    );
+
+    let mut s = Sim::new(Form { text: "one two three".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::End);
+    s.key(Key::Left);
+    s.frame([Event::Modifiers(Modifiers { shift: true, ..Modifiers::default() })]);
+    s.key(Key::Left);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    hold(&mut s, option, Key::Left);
+    s.type_text("X");
+    assert_eq!(
+        s.state.text, "one two Xthree",
+        "Option+Left leaves a selection for the start of the word"
+    );
+}
+
+#[test]
+fn a_plain_arrow_still_collapses_a_selection() {
+    let mut s = Sim::new(Form { text: "one two three".into(), ..Form::default() }, field);
+    twice(&mut s, vec2(78.0, 65.0));
+    s.key(Key::Right);
+    s.type_text("X");
+    assert_eq!(s.state.text, "oneX two three", "Right still collapses a selection to its end");
+}

@@ -430,8 +430,13 @@ impl<'a> TextField<'a> {
                 }
                 Key::Left if to_ends => e.go(Editor::line(self.text, e.caret).start, m.shift),
                 Key::Right if to_ends => e.go(Editor::line(self.text, e.caret).end, m.shift),
-                Key::Left if !m.shift && !chosen.is_empty() => e.go(chosen.start, false),
-                Key::Right if !m.shift && !chosen.is_empty() => e.go(chosen.end, false),
+                // A plain arrow collapses a selection. A step of a word still moves from the caret.
+                Key::Left if !m.shift && !chosen.is_empty() && !by_words => {
+                    e.go(chosen.start, false)
+                }
+                Key::Right if !m.shift && !chosen.is_empty() && !by_words => {
+                    e.go(chosen.end, false)
+                }
                 Key::Left => e.go(Editor::before(self.text, e.caret, step), m.shift),
                 Key::Right => e.go(Editor::after(self.text, e.caret, step), m.shift),
                 Key::Home if m.command => e.go(0, m.shift),

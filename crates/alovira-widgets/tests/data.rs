@@ -453,6 +453,23 @@ fn option_moves_by_words_of_a_cell_on_macos() {
     assert_eq!(s.state.rows[1][0], "Row X1", "Option+Left moves one word of the cell");
 }
 
+/// On macOS, Option with Up goes to the start of a cell that is being written into.
+#[cfg(target_os = "macos")]
+#[test]
+fn option_moves_to_the_ends_of_a_cell_on_macos() {
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+    let mut s = sheet(5, true);
+    s.click(first(1));
+    s.key(Key::Enter);
+    s.idle(3);
+    s.key(Key::End);
+    s.frame([Event::Modifiers(option), Event::Key(Key::Up)]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.write("X");
+    s.key(Key::Enter);
+    assert_eq!(s.state.rows[1][0], "XRow 1", "Option+Up goes to the start of the cell");
+}
+
 #[test]
 fn a_title_sorts_also_while_a_cell_is_written_into() {
     let mut s = sheet(5, true);

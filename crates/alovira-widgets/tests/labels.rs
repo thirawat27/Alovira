@@ -479,6 +479,25 @@ fn option_moves_and_deletes_by_words_of_a_tag_on_macos() {
     );
 }
 
+/// On macOS, Option with Up goes to the start of the tag being typed.
+#[cfg(target_os = "macos")]
+#[test]
+fn option_moves_to_the_start_of_a_tag_on_macos() {
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+    let mut s = sim(tags);
+    s.state.tags = vec!["red".into()];
+    click_on(&mut s, "Add");
+    s.frame([Event::Text("hello world".into())]);
+    s.idle(2);
+    s.key(Key::End);
+    s.frame([Event::Modifiers(option), Event::Key(Key::Up)]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.frame([Event::Text("X".into())]);
+    s.idle(2);
+    s.key(Key::Enter);
+    assert_eq!(s.state.tags, ["red", "Xhello world"], "Option+Up goes to the start of the tag");
+}
+
 #[test]
 fn tags_wrap_and_stay_inside() {
     let mut s = sim(tags);

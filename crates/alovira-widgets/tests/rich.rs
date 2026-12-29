@@ -403,6 +403,19 @@ fn option_moves_by_words_of_marked_text_on_macos() {
     assert_eq!(sim.state.text.text(), "oneY Xtwo", "Option+Right moves one word of marked text");
 }
 
+/// On macOS, Option with Up goes to the start of marked text.
+#[cfg(target_os = "macos")]
+#[test]
+fn option_moves_to_the_start_of_marked_text_on_macos() {
+    let mut sim = note(StyledText::new("one two"));
+    sim.key(Key::End);
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+    sim.frame([Event::Modifiers(option), Event::Key(Key::Up)]);
+    sim.frame([Event::Modifiers(Modifiers::default())]);
+    sim.write("X");
+    assert_eq!(sim.state.text.text(), "Xone two", "Option+Up goes to the start of marked text");
+}
+
 #[test]
 fn marks_are_copied_within_the_field() {
     let mut sim = note(StyledText::with_spans("ab", &[Span::new(1..2, Mark::BOLD)]));
