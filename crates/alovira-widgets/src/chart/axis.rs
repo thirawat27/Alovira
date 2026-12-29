@@ -1,11 +1,13 @@
 //! The numbers beside a chart.
 
+use alovira_core::{Corners, Rect, Ui, Vec2, rect, vec2};
+
 /// The numbers at the left side.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct Axis {
     pub(super) low: f32,
     pub(super) high: f32,
-    step: f32,
+    pub(super) step: f32,
 }
 
 impl Axis {
@@ -86,6 +88,55 @@ pub(super) fn tick(v: f32, axis: Axis) -> String {
         }
         Some(_) => "0".into(),
         None => number(v, axis.decimals()),
+    }
+}
+
+/// Draws the numbers at the left side with their lines, and keeps some room below for names. Returns
+/// the space that is left for the values.
+pub(super) fn draw_axis(ui: &mut Ui, space: Rect, axis: Axis, unit: &str, below: f32) -> Rect {
+    let (caption, soft) = (ui.ctx.theme.caption(), ui.surface.secondary());
+    let ticks: Vec<_> = axis
+        .ticks()
+        .map(|v| (v, ui.layout_text(&(tick(v, axis) + unit), &caption, None)))
+        .collect();
+    let gutter = ticks.iter().map(|t| t.1.size.x).fold(0.0, f32::max) + 10.0;
+    let min = space.min + vec2(gutter, 7.0);
+    let max = vec2(space.max.x - 6.0, space.max.y - 7.0 - below);
+    let left = Rect::from_min_max(min, max.max(min + Vec2::splat(1.0)));
+    let ppp = ui.ctx.pixels_per_point();
+    let line = ui.surface.separator();
+    let mut painter = ui.painter();
+    for (v, text) in &ticks {
+        let y = left.max.y - axis.part(*v) * left.height();
+        let rule = rect(left.min.x, y - 0.5, left.width(), 1.0).snap(ppp);
+        painter.fill(rule, Corners::Sharp, line);
+        let at = vec2(left.min.x - 10.0 - text.size.x, y - text.size.y * 0.5);
+        painter.text(at, text, soft);
+    }
+    left
+}
+
+/// Draws numbers below a chart, as many as there is room for. With `lines` they go up through it.
+pub(super) fn draw_axis_below(ui: &mut Ui, plot: Rect, axis: Axis, unit: &str, lines: bool) {
+    let (caption, soft) = (ui.ctx.theme.caption(), ui.surface.secondary());
+    let ticks: Vec<_> = axis
+        .ticks()
+        .map(|v| (v, ui.layout_text(&(tick(v, axis) + unit), &caption, None)))
+        .collect();
+    let widest = ticks.iter().map(|t| t.1.size.x).fold(0.0, f32::max) + 10.0;
+    let pace = axis.part(axis.low + axis.step) * plot.width();
+    let every = (widest / pace.max(0.01)).ceil().max(1.0) as usize;
+    let ppp = ui.ctx.pixels_per_point();
+    let line = ui.surface.separator();
+    let mut painter = ui.painter();
+    for (v, text) in ticks.iter().step_by(every) {
+        let x = plot.min.x + axis.part(*v) * plot.width();
+        if lines {
+            let rule = rect(x - 0.5, plot.min.y, 1.0, plot.height()).snap(ppp);
+            painter.fill(rule, Corners::Sharp, line.fade(0.6));
+        }
+        let at = (x - 0.5 * text.size.x).min(plot.max.x + 6.0 - text.size.x);
+        painter.text(vec2(at, plot.max.y + 8.0), text, soft);
     }
 }
 
