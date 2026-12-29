@@ -1037,3 +1037,30 @@ fn the_marked_option_is_one_that_there_is() {
     s.key(Key::Enter);
     assert_eq!(s.state.0, 2);
 }
+
+#[test]
+fn selecting_text_in_a_search_field_chooses_no_option() {
+    let mut s = Sim::new(0_usize, |ui, at| {
+        let days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
+        ComboBox::new("Day", at, &days).hint("Find").show(ui);
+    });
+    s.click_on("Day");
+    let (from, to) = (s.rect("Find").center(), s.rect("Friday").center());
+    s.drag(from, to);
+    assert_eq!(s.state, 0);
+    assert!(s.find("Friday").is_some(), "it is still open");
+    s.click_on("Friday");
+    assert_eq!(s.state, 4);
+}
+
+#[test]
+fn a_press_may_slide_from_one_item_to_another() {
+    let mut s = Sim::new(0_usize, |ui, at| {
+        let days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
+        ComboBox::new("Day", at, &days).show(ui);
+    });
+    s.click_on("Day");
+    let (from, to) = (s.rect("Tuesday").center(), s.rect("Friday").center());
+    s.drag(from, to);
+    assert_eq!(s.state, 4);
+}

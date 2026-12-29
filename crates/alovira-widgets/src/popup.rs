@@ -21,6 +21,11 @@ struct State {
     height: f32,
     anchor: Rect,
     opened: u64,
+    /// It is open, and not on its way out.
+    open: bool,
+    /// Letting go of the press on an item chooses it. That press opened the menu or began on
+    /// another item, and did not select text or move a scroll bar in here.
+    slides: bool,
     /// What had the focus when it opened, and what has it in here.
     opener: Option<Id>,
     inside: Option<Id>,
@@ -33,6 +38,7 @@ struct Shown {
     /// It has just been opened.
     new: bool,
     ready: bool,
+    slides: bool,
 }
 
 fn shown_key() -> Id {
@@ -117,6 +123,14 @@ fn popup_at<R>(
         return None;
     }
     s.follow(anchor);
+    if open && !s.open {
+        // It opens again before it was gone.
+        (s.opened, s.opener, s.slides) = (frame, focus, true);
+    }
+    s.open = open;
+    if ui.ctx.input.pressed && frame != s.opened {
+        s.slides = false;
+    }
     if !open && s.inside.take().is_some_and(|i| focus == Some(i)) {
         ui.ctx.set_focus(s.opener);
     }
@@ -159,8 +173,10 @@ fn popup_at<R>(
         let area = (place.shrink(GAP), GAP);
         let content = |ui: &mut Ui| fitted(ui, id.with("content"), place, area, content);
         let content = |ui: &mut Ui| ui.clipped(clip, |ui| ui.reachable(open, content));
-        let shown = Shown { id, new: frame == s.opened, ready: seen > 0.6 };
-        let (inner, height) = noted(ui, shown, |ui| ui.faded(seen, content));
+        let (new, ready) = (frame == s.opened, seen > 0.6);
+        let shown = Shown { id, new, ready, slides: s.slides };
+        let ((inner, height), shown) = noted(ui, shown, |ui| ui.faded(seen, content));
+        s.slides = shown.slides;
         let soft = 10.0 * (1.0 - smoothstep(0.30, 0.95, t));
         ui.painter().blur(clip, corners, soft, presence);
         if (height - s.height).abs() > 0.5 {
@@ -211,7 +227,8 @@ impl State {
     fn new(source: Rect, anchor: Rect, opened: u64, opener: Option<Id>) -> Self {
         let (shape, t) = (SpringRect::new(source), Spring::new(0.0));
         // The height is a guess, until that of the content is known.
-        Self { shape, t, height: 60.0, anchor, opened, opener, inside: None }
+        let (open, slides, inside) = (true, true, None);
+        Self { shape, t, height: 60.0, anchor, opened, open, slides, opener, inside }
     }
 
     /// Moves the focus through the content with the arrow keys that nothing in it took, unless
@@ -250,16 +267,17 @@ impl State {
     }
 }
 
-/// Runs `f` while `shown` is known as the popup whose content is being shown.
-fn noted<R>(ui: &mut Ui, shown: Shown, f: impl FnOnce(&mut Ui) -> R) -> R {
+/// Runs `f` while `shown` is known as the popup whose content is being shown. Returns what became
+/// of that as well.
+fn noted<R>(ui: &mut Ui, shown: Shown, f: impl FnOnce(&mut Ui) -> R) -> (R, Shown) {
     let before = ui.ctx.try_get::<Shown>(shown_key());
     ui.ctx.set(shown_key(), shown);
     let result = f(ui);
-    match before {
-        Some(b) => ui.ctx.set(shown_key(), b),
-        None => _ = ui.ctx.take::<Shown>(shown_key()),
+    let after = ui.ctx.take(shown_key()).unwrap_or(shown);
+    if let Some(b) = before {
+        ui.ctx.set(shown_key(), b);
     }
-    result
+    (result, after)
 }
 
 /// One line of a menu. Clicking it closes the menu.
@@ -324,13 +342,18 @@ impl Widget for MenuItem<'_> {
         ui.focusable(&r);
         offer_hand(ui, &r);
         let menu = ui.ctx.try_get::<Shown>(shown_key());
+        if r.pressed
+            && let Some(m) = menu
+        {
+            ui.ctx.set(shown_key(), Shown { slides: true, ..m });
+        }
         // Press on the menu button, slide to an item and let go there.
         if ui.is_enabled()
             && ui.ctx.input.released
             && !ui.ctx.input.canceled
             && !r.clicked
             && ui.ctx.may_lift()
-            && menu.is_some_and(|m| m.ready)
+            && menu.is_some_and(|m| m.ready && m.slides)
             && let Some(p) = ui.ctx.input.pointer
             && r.rect.intersect(ui.clip()).contains(p)
         {
