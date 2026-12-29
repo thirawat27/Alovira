@@ -5,14 +5,18 @@ What to change in a program when it moves to a new version. The
 
 | From | What to do |
 |---|---|
-| [0.10](#from-010-to-the-next-version) | Nothing. A few keys and presses do something else |
+| [0.10](#from-010-to-011) | Nothing. A few keys and presses do something else |
 | [0.9](#from-09-to-010) | Add `.changed()` or `.clicked()` to some widgets, and follow a few new names |
 | [0.8](#from-08-to-09) | Change how themes, words and materials are written |
 
 Go one version at a time, from the bottom of the table to the top. The compiler points at every place, and
 where a name is only deprecated, its warning tells the new one.
 
-## From 0.10 to the next version
+## From 0.10 to 0.11
+
+```sh
+cargo add alovira@0.11
+```
 
 No code has to change. If your program relies on one of these, look at it once:
 

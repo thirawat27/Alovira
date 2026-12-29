@@ -39,7 +39,9 @@ dialogs, dragging, touch and screen readers.
 - **Lists that move.** What is new makes room, what is gone fades, and the rest glides.
 - **Asleep when nothing moves.** A window that rests draws no frames.
 - **Text in every script.** Shaping, emoji, input methods, and shortcuts that work on keyboards
-  without Latin letters.
+  without Latin letters. Any font, for one word or for everything.
+- **Fits every width.** Columns stack, tiles line up anew and the navigation moves to the bottom
+  when the window gets narrow.
 - **Accessible.** Screen readers see the widgets, and the Tab key reaches them.
 - **Testable.** Run a program without a window, send it input and take pictures.
 - **Safe.** No `unsafe` code in any of its crates.
@@ -263,7 +265,10 @@ the screen turns into pixels.
 | `ui.transformed(…)` | Turned, scaled or moved, see [Motion](#motion) |
 | `ui.space(8.0)` | More space before the next widget |
 | `ui.spacing = 14.0` | The gap between widgets, until the region ends |
-| `ui.available_width()` | What is left, to build layouts that follow the window |
+| `ui.stacking(&[…], …)` | Like `ui.columns`, and below each other where the region is narrow |
+| `ui.tiles(180.0, count, …)` | As many of the same width side by side as fit, each at least that wide |
+| `ui.room()` | Whether the region is `Room::Narrow`, `Medium` or `Wide`, see [Layouts that adapt](#layouts-that-adapt) |
+| `ui.available_width()` | What is left, in points |
 
 ```rust
 use alovira::prelude::*;
@@ -274,8 +279,7 @@ fn page(ui: &mut Ui) {
             ui.heading("Reports");
             ui.row_right(|ui| ui.button("Export"));
         });
-        let columns = if ui.available_width() > 700.0 { 3 } else { 1 };
-        ui.grid(columns, 16.0, |ui, column| {
+        ui.grid(3, 16.0, |ui, column| {
             ui.section(format!("Part {}", column + 1), |ui| ui.label("Text wraps by itself."));
         });
         // The side stays 220 points wide, and the page gets the rest.
@@ -285,6 +289,37 @@ fn page(ui: &mut Ui) {
     });
 }
 ```
+
+### Layouts that adapt
+
+A `NavFrame` puts the pages of a program into a frame. Where there is room, their names are in a list at the
+side. With less room only their icons are left, and in a narrow window they are a bar at the lower edge:
+
+```rust
+use alovira::prelude::*;
+
+const PAGES: [(Icon, &str); 3] =
+    [(Icon::Home, "Home"), (Icon::Photo, "Photos"), (Icon::Gear, "Settings")];
+
+fn program(ui: &mut Ui, page: &mut usize, photos: &[String]) {
+    NavFrame::new(page, &PAGES).show(ui, |ui, page| {
+        ui.heading(PAGES[page].1);
+        // Beside each other, and below each other in a narrow window.
+        ui.stacking(&[Length::Fixed(220.0), Length::Fill(1.0)], |ui, column| {
+            ui.label(if column == 0 { "Side" } else { "Page" });
+        });
+        // As many in a row as fit when each has 160 points or more.
+        ui.tiles(160.0, photos.len(), |ui, i| _ = ui.label(&photos[i]));
+        // Anything else.
+        let space = ui.room().pick(8.0, 16.0, 32.0);
+        ui.space(space);
+    });
+}
+```
+
+`ui.room()` counts the region it is asked in and not the window, so the same code fits into a dialog too. A
+region is narrow below 600 points and wide from 960. `theme.breakpoints` changes both for the whole window,
+`ui.stacking_below(500.0, …)` has a width of its own, and `NavFrame::style` keeps one of the three looks.
 
 ## Widgets
 
@@ -317,9 +352,22 @@ Every widget has a short method. Where you need more options, build it and pass 
 | | `CodeField::new("Code", &mut code, 6)`, a box for each digit |
 | | `ChoiceCards::new(&mut index).card("By post", "Two days").icon(Icon::Mail).note("฿40")`, one of a few large cards |
 | | `ToggleGroup::new(&mut on, &[(Icon::Sun, "Sunny"), (Icon::Cloud, "Rainy")])`, buttons that stay down, each on its own |
+| | `TransferList::new(&items, &mut chosen).titles("Left out", "Shown").show(ui)`, two lists between which items move |
+| | `Knob::new("Heat", &mut v, 0.0..=100.0).step(1.0).diameter(56.0)`, a dial to turn |
+| | `NumberPad::new("Amount", &mut text).decimals(2)`, large digits for fingers |
+| | `ShortcutField::new("Search", &mut shortcut)`, takes the keys that are pressed. `shortcut.is_pressed(ui)` asks for them later |
+| | `StrengthMeter::new("Strength", &password)`, how hard a password is to guess |
+| | `FontPicker::new("Font", &mut name)`, all installed fonts, each written in itself |
+| | `IconPicker::new("Icon", &mut icon, icons::ALL)`, icons that are found by their name |
+| | `GradientEditor::new("Colors", &mut stops)`, `CurveEditor::new("Motion", &mut curve)`, colors that run into each other, and how a motion speeds up and slows down |
+| | `Checklist::new("Packing", &mut items).show(ui)`, a list to tick off and add to |
+| | `Poll::new("Which day?", &mut mine).answer("Monday", 12).answer("Friday", 31)`, one answer, and what others chose |
+| | `SignaturePad::new("Signature", &mut lines).hint("Sign here")`, a field to write in by hand |
 | | `Tabs::new(&mut index).tab("Open").icon(Icon::Mail).count(3).tab("Done")`, the tabs of a page |
 | | `PageHeader::new("Members").text("Since 1998").show(ui, …)`, a title with buttons at its end |
 | `nav_list` `tab_bar` | `TabBar::new(&mut index, &tabs).center(point).show(ui)` |
+| | `NavFrame::new(&mut page, &pages).show(ui, …)`, see [Layouts that adapt](#layouts-that-adapt) |
+| | `SpeedDial::new("New", Icon::Plus).action(Icon::Mail, "Letter").show(ui)`, a round button in the corner that opens more |
 | `breadcrumbs` `pagination` `steps` | |
 | `badge` `skeleton` | `Badge::new("Late").icon(Icon::Clock).tint(Color::RED).solid()` |
 | | `Avatar::new("Ada Lovelace").image(photo).status(Color::GREEN)` |
@@ -330,8 +378,20 @@ Every widget has a short method. Where you need more options, build it and pass 
 | | `EmptyState::new(Icon::Photo, "No photos yet").text("…").action("Choose a folder")` |
 | | `PriceCard::new("Family", "฿290").per("a month").feature("…").missing("…").action("Join")` |
 | | `Stat::new("Visitors", "1,284").change(4.2).note("since May").values(&visits)`, a number and where it goes |
-| | `Breakdown::new("Disk").part("Photos", 120.0).part("Music", 64.0)`, the parts of a whole |
+| | `Breakdown::new("Disk").part("Photos", 120.0).part("Music", 64.0)`, the parts of a whole, and with `.ring(120.0).middle("184 GB")` as a ring |
+| | `Rings::new("Today").ring("Steps", 0.8).ring("Sleep", 0.6)`, how much of each goal is reached |
+| | `Radar::new("Bread", &["Taste", "Crust", "Price"], 10.0).series("Rye", &values)`, several qualities at once |
+| | `Funnel::new("Shop").step("Looked", 640).step("Bought", 352)`, how many are left after each step |
+| | `Treemap::new("Disk").part("Photos", 120.0).show(ui)`, areas as large as their share |
+| | `RollingNumber::new("Sold", sold).suffix(" sold")`, a number whose digits roll to the next one |
 | | `Heatmap::new("Visits", &values, 24).rows(&days).columns(&hours)`, a square for each value |
+| | `Waveform::new("Message", &loudness, &mut at).seconds(24.0)`, a sound and where it plays |
+| | `Countdown::new("Race", left).paused(false)`, the time until something |
+| | `CodeBlock::new(code).title("main.rs").numbers().mark(3..=5)`, code to read and copy |
+| | `DiffView::new(before, after).title("notes.txt").around(3)`, what is different between two texts |
+| | `LogView::new("Log", &lines).least(LogLevel::Warning).show(ui)`, lines that can be searched and left out by their level |
+| | `Marquee::new("Closed on Mondays")`, a line that goes past when it does not fit |
+| | `Compare::new("Photo", &mut at).show(ui, …)`, two pictures with a line to drag between them |
 | | `Banner::warning("You are offline").text("…").action("Try again").show(ui)` |
 | `progress` `gauge` `spinner` | `Progress::new("Copying", 0.4).height(6.0)`, `Gauge::new("54%", 0.54).diameter(90.0)`, `Spinner::new().diameter(18.0)` |
 | `card` `section` `glass_card` `separator` `divider(text)` | |
@@ -341,11 +401,17 @@ Every widget has a short method. Where you need more options, build it and pass 
 | | `Accordion::new(&mut open).show(ui, &titles, …)`, of which one is open at a time |
 | | `Drawer::new("Filters", &mut open).width(320.0).show(ui, …)`, a panel that comes in from the side |
 | | `Carousel::new("Photos", &mut page, count).height(240.0).show(ui, …)`, pages to pull aside |
+| | `Gallery::new("Photos", &photos).tile(150.0).show(ui)`, small pictures, one of which opens over everything |
+| | `PlayerBar::new("Song", &mut playing, &mut at, 227.0).skips(true, true).show(ui)`, for sound that your program plays |
+| | `Board::new("Tasks", &["To do", "Done"]).show(ui, &mut lists, …)`, columns of cards that are dragged, or moved with the arrow keys |
+| | `Gantt::new("Plan").task("Floor", first, last).progress(0.5).show(ui)`, tasks over days |
 | | `FileDrop::new("Drop photos here").show(ui, &mut files)`, takes files from other programs |
 | | `DatePicker::new("Due", &mut date).range(today..=last).show(ui)` |
 | | `TimePicker::new("Alarm", &mut time).step(5).show(ui)`, `Wheel::new("Size", &mut index, &sizes)` |
 | | `Chart::new("Week").line("High", &high).labels(&days).unit("°")`, also `.area(…)` and `.bars(…)` |
 | | `DateRangePicker::new("Stay", &mut (from, to)).show(ui)` |
+| | `MonthView::new("Trips", &mut date).mark(day, "Race").tint(Color::RED)`, a month that is always open |
+| | `WeekView::new("Week", monday).event("Race", day, from, to).show(ui)`, days beside each other with their hours |
 | | `DataGrid::new("Parts", &columns)` and `Tree::new("Files")`, see [Large data](#large-data) |
 | | `DockArea::new("tools").show(ui, &mut dock, …)`, panes that are arranged by dragging their tabs |
 | | `Split::new("main", &mut width).open(&mut shown).show(ui, …)`, two panes with a line to drag |
@@ -438,6 +504,37 @@ fn help(ui: &mut Ui, notes: &str, page: &mut usize) {
     }
 }
 ```
+
+`ui.text` shows a text in any `TextStyle`, with a font of its own, as much room between letters and
+lines as you like, and at either side, in the middle or from edge to edge:
+
+```rust
+use alovira::FontFeature;
+use alovira::prelude::*;
+
+fn poster(ui: &mut Ui, chosen: &Option<String>) {
+    let ink = ui.surface.text();
+    let title = TextStyle::new(40.0).weight(Weight::Black).letter_spacing(-0.02).line_height(1.1);
+    ui.text("Fresh since four", &title.align(TextAlign::Center), ink);
+
+    // A font that the user chose, such as with a `FontPicker`.
+    let mut text = ui.ctx.theme.body().line_height(1.6).align(TextAlign::Justify);
+    if let Some(name) = chosen {
+        text = text.font(Font::named(name));
+    }
+    ui.text("Our bread needs a night to rise, and four minutes to be gone.", &text, ink);
+
+    // Digits of one width, so that prices line up.
+    let price = ui.ctx.theme.body().features(&[FontFeature::TABULAR_DIGITS]);
+    ui.text("111.10", &price, ink);
+    // One word in another font, and a small letter above the line.
+    let formula = RichText::new("E = mc").marked("2", Mark::SUPERSCRIPT).push(", says ");
+    ui.add(formula.marked("Albert", Mark::font(Font::new("Georgia"))));
+}
+```
+
+Room between letters is a multiple of the size of the text, so 0.05 is a lot already. Thai vowels and tone
+marks stay with their letter.
 
 For own widgets, `ui.layout_marked(text, &spans, &style, width)` takes a `Mark` for any range of
 bytes, for example to color code.
@@ -596,10 +693,12 @@ fn toolbar(ui: &mut Ui, ask: &mut bool, tools: &mut bool, grid: &mut bool) {
 | `ui.menu(label, …)` with `ui.item(label)` | A simple menu |
 | `response.context_menu(ui, …)` | A menu for the secondary mouse button |
 | `response.popover(ui, width, …)` | A bubble next to a widget, with anything in it. `ui.close_popover()` closes it |
+| `response.hover_card(ui, width, …)` | A card that opens while the pointer rests on a widget, and that the pointer can go into |
 | `response.tooltip(ui, text)` | A hint while the pointer rests on a widget |
 | `ui.toast(text)` | A short message at the top |
 | `Window::new(title)` | A window inside of the window, see [Floating](#floating) |
 | `Bubble::new(name, icon)` | A round button above everything, which can be put anywhere |
+| `Tour::new(&mut stop).stop(rect, title, text)` | Shows one place after the other and darkens the rest |
 | `CommandPalette::new(hint, &mut open)` | A field that finds and runs commands from the keyboard |
 | `Panel::new(name, rect)` | Glass at a fixed place, for tool bars and side bars |
 
@@ -949,7 +1048,10 @@ your own.
 | `dark` `accent` | Light or dark, and the color of main buttons, links and the focus |
 | `info` `success` `warning` `danger` | The colors of messages, of switches that are on and of what deletes something |
 | `roundness` | 1 is the usual, 0 has square corners. Switches and sliders stay round |
-| `font` `mono_font` | Names of installed fonts, or of those from `ui.ctx.text.add_font`, for text and for code |
+| `font` `mono_font` `title_font` | Names of installed fonts, or of those from `ui.ctx.text.add_font`, for text, for code and for headings |
+| `fallback_fonts` | Fonts for characters that those lack, in their order, such as one for Thai |
+| `line_height` | Height of a line as a multiple of its size |
+| `breakpoints` | From which width a region is medium or wide, see [Layouts that adapt](#layouts-that-adapt) |
 | `words` | What widgets say by themselves, see [Words](#words) |
 | `glass_tint` | From 0, the clearest, to 1, fully tinted |
 | `adaptive` | Small glass turns light or dark with its backdrop |
@@ -972,7 +1074,9 @@ fn own_look() -> Theme {
 }
 ```
 
-A font that is not installed changes nothing. Characters it does not have come from other fonts.
+A font that is not installed changes nothing. Characters it does not have come from `fallback_fonts`, and
+after those from any font that has them. `ui.ctx.text.families()` lists the fonts there are, and
+`has_family` tells about one.
 
 ### Words
 
@@ -1424,8 +1528,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## Showcase
 
-Ten small apps in one window: music, messages, weather, photos, tasks, files, a
-plant nursery, a club, settings and a studio to play with the glass. [Their code](https://github.com/thirawat27/Alovira/tree/main/examples/showcase/src/apps) is a good place to copy
+Eleven small apps in one window: music, messages, weather, photos, tasks, files, a
+plant nursery, a club, a bakery, settings and a studio to play with the glass. [Their code](https://github.com/thirawat27/Alovira/tree/main/examples/showcase/src/apps) is a good place to copy
 from.
 
 ```sh

@@ -50,13 +50,13 @@ fn order(ui: &mut Ui, o: &mut Order) {
 
 | | |
 |---|---|
-| Choices | `Button` `Toggle` `Segmented` `Slider` `RangeSlider` `ComboBox` `MultiSelect` `ColorPicker` `Rating` `Chip` `ChoiceCards` `ToggleGroup` |
-| Text | `TextField` `CodeField` `Autocomplete` `TagField` `RichText` `StyledText` `Markdown` |
-| Numbers and dates | `NumberField` `DragValue` `Stepper` `DatePicker` `DateRangePicker` `TimePicker` `Wheel` |
-| Data | `DataGrid` `Tree` `Chart` `Heatmap` `Breakdown` `Stat` `Gauge` `Progress` `Timeline` |
-| People and things | `ListRow` `Avatar` `AvatarGroup` `ChatBubble` `Badge` `PriceCard` `EmptyState` `FileDrop` |
-| Places | `Scroll` `Split` `DockArea` `TabBar` `Tabs` `PageHeader` `Accordion` `Carousel` `Swipe` `Window` `Panel` `Island` |
-| Above the rest | `MenuButton` `CommandPalette` `Drawer` `Banner`, and the sheets, alerts and toasts of `Widgets` |
+| Choices | `Button` `Toggle` `Segmented` `Slider` `RangeSlider` `ComboBox` `MultiSelect` `ColorPicker` `Rating` `Chip` `ChoiceCards` `ToggleGroup` `TransferList` `Checklist` `Poll` `FontPicker` `IconPicker` `GradientEditor` `CurveEditor` |
+| Text | `TextField` `CodeField` `Autocomplete` `TagField` `RichText` `StyledText` `Markdown` `CodeBlock` `DiffView` `LogView` `Marquee` `SignaturePad` `ShortcutField` `StrengthMeter` |
+| Numbers and dates | `NumberField` `NumberPad` `RollingNumber` `DragValue` `Stepper` `Knob` `DatePicker` `DateRangePicker` `TimePicker` `Wheel` `MonthView` `WeekView` `Countdown` |
+| Data | `DataGrid` `Tree` `Chart` `Heatmap` `Breakdown` `Stat` `Gauge` `Progress` `Timeline` `Gantt` `Waveform` `Rings` `Radar` `Funnel` `Treemap` |
+| People and things | `ListRow` `Avatar` `AvatarGroup` `ChatBubble` `Badge` `PriceCard` `EmptyState` `FileDrop` `Board` `Gallery` `PlayerBar` |
+| Places | `NavFrame` `Scroll` `Split` `DockArea` `TabBar` `Tabs` `PageHeader` `Accordion` `Carousel` `Compare` `Swipe` `Window` `Panel` `Island` |
+| Above the rest | `MenuButton` `CommandPalette` `Drawer` `Banner` `Tour` `SpeedDial`, and the sheets, alerts and toasts of `Widgets` |
 
 Screen readers see the widgets, and the Tab key reaches them.
 
