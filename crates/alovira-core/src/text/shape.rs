@@ -91,6 +91,17 @@ fn with_fonts<'a>(parts: Vec<(&'a str, Attrs<'a>)>, torn: &'a [Torn]) -> Vec<(&'
     split
 }
 
+/// Makes a buffer ready for text of this style in lines of this width.
+fn set_up(buffer: &mut Buffer, style: &TextStyle, width: Option<f32>, metrics: Metrics) {
+    buffer.set_metrics(metrics);
+    buffer.set_wrap(if width.is_some() { Wrap::WordOrGlyph } else { Wrap::None });
+    buffer.set_ellipsize(match style.max_lines {
+        0 => Ellipsize::None,
+        n => Ellipsize::End(EllipsizeHeightLimit::Lines(n)),
+    });
+    buffer.set_size(width, None);
+}
+
 /// Finds letters that the shaper tore apart, and returns which ones need which font.
 ///
 /// It first tries the main font. When that has no Thai, the letter before such a vowel and the
@@ -231,13 +242,7 @@ impl TextEngine {
         });
         let marked: Vec<_> = marked.collect();
         let mut buffer = self.buffer.take().unwrap_or_else(|| Buffer::new_empty(metrics));
-        buffer.set_metrics(metrics);
-        buffer.set_wrap(if width.is_some() { Wrap::WordOrGlyph } else { Wrap::None });
-        buffer.set_ellipsize(match style.max_lines {
-            0 => Ellipsize::None,
-            n => Ellipsize::End(EllipsizeHeightLimit::Lines(n)),
-        });
-        buffer.set_size(width, None);
+        set_up(&mut buffer, style, width, metrics);
         if marked.is_empty() {
             buffer.set_text(text, &attrs, Shaping::Advanced, None);
         } else {
