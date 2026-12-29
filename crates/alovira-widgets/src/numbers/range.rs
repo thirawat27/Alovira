@@ -86,8 +86,7 @@ impl<T: Number> Widget for RangeSlider<'_, T> {
         let (rest, lifted) = (vec2(30.0, 24.0) * k, vec2(42.0, 34.6) * k);
         let mut all = ui.allocate_response(id, vec2(width, height), Sense::Hover);
         let area = all.rect;
-        let step = self.step.map(T::to_f64).filter(|s| *s > 0.0);
-        let step = step.or(T::WHOLE.then_some(1.0));
+        let step = super::usual_step::<T>(self.step.map(T::to_f64));
         let scale = Scale::new(limits(&self.range), step, (width, rest.x));
         let before = *self.value;
         mend(&mut self.value.0, scale.ends);

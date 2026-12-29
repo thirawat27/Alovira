@@ -109,7 +109,7 @@ impl<'a, T: Number> Slider<'a, T> {
             name: name.into(),
             value,
             range,
-            step: T::WHOLE.then_some(1.0),
+            step: usual_step::<T>(None),
             width: None,
             scale: 1.0,
             tint: None,
@@ -120,7 +120,7 @@ impl<'a, T: Number> Slider<'a, T> {
 
     /// Only allows values this far apart.
     pub fn step(mut self, step: T) -> Self {
-        self.step = Some(step.to_f64()).filter(|s| *s > 0.0).or(T::WHOLE.then_some(1.0));
+        self.step = usual_step::<T>(Some(step.to_f64()));
         self
     }
 
@@ -167,6 +167,11 @@ impl<T: Number> Slider<'_, T> {
             }
         }
     }
+}
+
+/// The step that a number has when the program asks for this one. Whole numbers always have one.
+fn usual_step<T: Number>(asked: Option<f64>) -> Option<f64> {
+    asked.filter(|s| *s > 0.0).or(T::WHOLE.then_some(1.0))
 }
 
 impl<T: Number> Widget for Slider<'_, T> {
