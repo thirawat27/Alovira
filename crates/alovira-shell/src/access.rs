@@ -119,6 +119,16 @@ fn actions(n: &AccessNode) -> &'static [Action] {
     }
 }
 
+fn layer_kind(order: Order) -> Kind {
+    match order {
+        Order::Window => Kind::Window,
+        Order::Dialog => Kind::Dialog,
+        Order::Toast => Kind::Alert,
+        Order::Tooltip => Kind::Tooltip,
+        _ => Kind::GenericContainer,
+    }
+}
+
 /// The tree of a frame. Widgets are grouped by the layer they lie on.
 pub fn tree(
     title: &str,
@@ -148,15 +158,8 @@ pub fn tree(
     root.set_bounds(area(alovira_core::rect(0.0, 0.0, w, h)));
     root.set_transform(Affine::scale(viewport.pixels_per_point.into()));
     for (layer, bounds, children) in layers {
-        let role = match layer.0 {
-            Order::Window => Kind::Window,
-            Order::Dialog => Kind::Dialog,
-            Order::Toast => Kind::Alert,
-            Order::Tooltip => Kind::Tooltip,
-            _ => Kind::GenericContainer,
-        };
         let id = NodeId(layer.1.with(("layer", layer.0)).value());
-        let mut k = Node::new(role);
+        let mut k = Node::new(layer_kind(layer.0));
         k.set_bounds(area(bounds));
         k.set_children(children);
         root.push_child(id);
