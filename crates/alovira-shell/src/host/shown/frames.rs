@@ -29,7 +29,7 @@ impl Shown {
         window: &Window,
         begin: Instant,
     ) -> Option<Frame> {
-        let viewport = viewport_of(window);
+        let viewport = viewport_of(window, self.scale_of(window));
         #[cfg(feature = "tray")]
         let viewport = {
             // One that is in the task bar has no size, and still gets clicks in the tray.
@@ -68,7 +68,7 @@ impl Shown {
         let Some(mut first) = self.first.take() else { return self.describe(c, window, now) };
         // The time until the window appears does not count for what moves in it.
         self.start += now - first.begin;
-        if Some(first.viewport) == viewport_of(window) {
+        if Some(first.viewport) == viewport_of(window, self.scale_of(window)) {
             return Some(Frame { begin: now, ..first });
         }
         // The window changed in the meantime. What the program asked for still counts.
@@ -139,7 +139,8 @@ impl Shown {
             let tree = || access::tree(&self.options.title, *viewport, nodes, out.focus);
             open.access.update_if_active(tree);
         }
-        open.sync_caret(out.text_caret);
+        let scale = self.scale.unwrap_or_else(|| open.window.scale_factor());
+        open.sync_caret(out.text_caret, scale);
         out.commands.iter().for_each(|c| picture.renderer.apply(c));
 
         // The window keeps its picture, so one that looks the same is not sent again.

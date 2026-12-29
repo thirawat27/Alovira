@@ -5,10 +5,10 @@ use std::time::Instant;
 use accesskit_winit::WindowEvent as AccessEvent;
 use alovira_core::Id;
 use alovira_core::input::Event;
-use winit::dpi::PhysicalPosition;
+use winit::dpi::{PhysicalPosition, validate_scale_factor};
 use winit::event::{ElementState, MouseButton, WindowEvent};
 
-use super::super::window::{bytes, edge_at};
+use super::super::window::{bytes, edge_at, rescale};
 use super::{Common, Shown};
 use crate::events::at;
 use crate::{Program, access, display};
@@ -26,7 +26,8 @@ impl Shown {
         let Some(open) = self.open.as_mut().filter(|o| !o.through) else { return };
         let place = display::pointer().zip(open.window.inner_position().ok());
         let Some((pointer, corner)) = place else { return };
-        let (size, scale) = (open.window.inner_size(), open.window.scale_factor());
+        let size = open.window.inner_size();
+        let scale = self.scale.unwrap_or_else(|| open.window.scale_factor());
         let p =
             PhysicalPosition::new(f64::from(pointer.0 - corner.x), f64::from(pointer.1 - corner.y));
         let inside =
@@ -62,12 +63,21 @@ impl Shown {
     }
 
     /// Something happens to the window.
-    pub fn window_event(&mut self, c: &mut Common<impl Program>, e: WindowEvent) {
+    pub fn window_event(&mut self, c: &mut Common<impl Program>, mut e: WindowEvent) {
+        if let WindowEvent::ScaleFactorChanged { scale_factor, inner_size_writer } = &mut e
+            && let Some(old) = self.scale
+            && let Some(window) = self.window()
+        {
+            // The settings of a desktop can hold any number.
+            let new = if validate_scale_factor(*scale_factor) { *scale_factor } else { old };
+            self.limit_due |= rescale(window, &self.options, (old, new), inner_size_writer);
+            self.scale = Some(new);
+        }
         let Some(open) = &mut self.open else {
             return self.early_event(c, e);
         };
         open.access.process_event(&open.window, &e);
-        let scale = open.window.scale_factor();
+        let scale = self.scale.unwrap_or_else(|| open.window.scale_factor());
         match e {
             WindowEvent::RedrawRequested => {
                 // X11 forgets what was under another window. Windows and macOS keep it.

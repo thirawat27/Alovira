@@ -71,7 +71,7 @@ impl Kept {
     }
 
     /// Notes how the window is now.
-    pub fn look(&mut self, window: &Window) {
+    pub fn look(&mut self, window: &Window, scale: f64) {
         // Under X11, a hidden window does not know that it was maximized.
         let hidden = window.is_visible() == Some(false);
         if hidden || window.is_minimized() == Some(true) || window.fullscreen().is_some() {
@@ -81,7 +81,7 @@ impl Kept {
             self.maximize(Instant::now());
             return;
         }
-        let size: LogicalSize<f32> = window.inner_size().to_logical(window.scale_factor());
+        let size: LogicalSize<f32> = window.inner_size().to_logical(scale);
         if size.width >= 1.0 && size.height >= 1.0 {
             let corner = window.outer_position().ok().map(|p| (p.x, p.y));
             let size = (size.width, size.height);

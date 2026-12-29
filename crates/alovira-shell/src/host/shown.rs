@@ -25,7 +25,7 @@ use super::Message;
 use super::kept::Kept;
 use super::pace::Pace;
 use super::picture::Picture;
-use super::window::{can_show, set_title_bar};
+use super::window::{can_show, limit, set_title_bar};
 use crate::clipboard::Clipboard;
 use crate::events::Translator;
 use crate::performance::remark;
@@ -37,7 +37,8 @@ struct Open {
     window: Arc<Window>,
     translator: Translator,
     cursor: Cursor,
-    caret: Option<Rect>,
+    /// Where text is written, and the scale it was told with.
+    caret: Option<(Rect, f64)>,
     dark: Option<bool>,
     occluded: bool,
     /// The pointer is over a gap between the widgets, and the window lets it through.
@@ -78,6 +79,11 @@ pub struct Shown {
     instance: Option<wgpu::Instance>,
     /// The window while its graphics card opens.
     window: Option<(Arc<Window>, Adapter)>,
+    /// The scale of a window of X11, as the last event told it. winit goes on with the old one until
+    /// the window moves.
+    scale: Option<f64>,
+    /// The smallest size of the window is still that of another scale.
+    limit_due: bool,
     /// What happened to the window while its graphics card opened.
     early: Vec<WindowEvent>,
     /// The first frame, described while the graphics card opens.
@@ -117,6 +123,8 @@ impl Shown {
             events: Vec::new(),
             instance: None,
             window: None,
+            scale: None,
+            limit_due: false,
             early: Vec::new(),
             first: None,
             picture: None,
@@ -144,6 +152,11 @@ impl Shown {
     /// The window of the system, as soon as there is one.
     pub fn window(&self) -> Option<&Arc<Window>> {
         self.open.as_ref().map(|o| &o.window).or(self.window.as_ref().map(|(w, _)| w))
+    }
+
+    /// How many pixels a point of the window has.
+    fn scale_of(&self, window: &Window) -> f64 {
+        self.scale.unwrap_or_else(|| window.scale_factor())
     }
 
     /// How often to look for results of the graphics card while nothing else happens.
@@ -197,7 +210,10 @@ impl Shown {
         self.watch_gaps();
         let Some(open) = &mut self.open else { return None };
         if let Some(kept) = &mut self.kept {
-            kept.look(&open.window);
+            kept.look(&open.window, self.scale.unwrap_or_else(|| open.window.scale_factor()));
+        }
+        if let Some(scale) = self.scale.filter(|_| self.limit_due) {
+            self.limit_due = limit(&open.window, &self.options, scale);
         }
         let now = Instant::now();
         let measuring = |p: &&mut Picture| p.renderer.is_measuring();
@@ -247,17 +263,21 @@ impl Open {
         Duration::from_secs_f64(1000.0 / f64::from(rate.unwrap_or(60_000).clamp(24_000, 1_000_000)))
     }
 
-    fn sync_caret(&mut self, caret: Option<Rect>) {
+    fn sync_caret(&mut self, caret: Option<Rect>, scale: f64) {
+        let caret = caret.map(|r| (r, scale));
         if caret == self.caret {
             return;
         }
         if caret.is_some() != self.caret.is_some() {
             self.window.set_ime_allowed(caret.is_some());
         }
-        if let Some(r) = caret {
+        if let Some((r, scale)) = caret {
+            // In pixels, because winit may still have the scale from before.
+            let corner = LogicalPosition::new(r.min.x, r.min.y);
+            let size = LogicalSize::new(r.width().max(1.0), r.height().max(1.0));
             self.window.set_ime_cursor_area(
-                LogicalPosition::new(r.min.x, r.min.y),
-                LogicalSize::new(r.width().max(1.0), r.height().max(1.0)),
+                corner.to_physical::<i32>(scale),
+                size.to_physical::<u32>(scale),
             );
         }
         self.caret = caret;

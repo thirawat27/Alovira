@@ -35,6 +35,13 @@ pub fn pointer() -> Option<(i32, i32)> {
     None
 }
 
+/// Whether a window belongs to X11.
+pub fn is_x11(window: &Window) -> bool {
+    use winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
+    let handle = window.window_handle().map(|h| h.as_raw());
+    matches!(handle, Ok(RawWindowHandle::Xlib(_) | RawWindowHandle::Xcb(_)))
+}
+
 /// Fills a window with a color, without a graphics card.
 #[cfg(windows)]
 pub fn fill(window: &Window, [r, g, b]: [u8; 3]) {
