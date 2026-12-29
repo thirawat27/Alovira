@@ -144,6 +144,18 @@ pub struct Words {
     pub show_all: &'static str,
     /// Hint of a field that hides the rows of a table that do not fit.
     pub filter: &'static str,
+    /// Goes to the next place that was found.
+    pub find_next: &'static str,
+    /// Goes to the place that was found before.
+    pub find_previous: &'static str,
+    /// Tells large and small letters apart.
+    pub match_case: &'static str,
+    /// Hint of a field with what comes instead of what was found.
+    pub replace_with: &'static str,
+    /// Puts something else in place of what was found.
+    pub replace: &'static str,
+    /// The same everywhere.
+    pub replace_all: &'static str,
 }
 
 impl Words {
@@ -211,6 +223,12 @@ impl Words {
         zoom_out: "Zoom out",
         show_all: "Show all",
         filter: "Filter",
+        find_next: "Next match",
+        find_previous: "Previous match",
+        match_case: "Match case",
+        replace_with: "Replace with",
+        replace: "Replace",
+        replace_all: "Replace all",
     };
 
     /// Thai, with years of the Buddhist Era.
@@ -277,6 +295,12 @@ impl Words {
         zoom_out: "ย่อ",
         show_all: "แสดงทั้งหมด",
         filter: "กรอง",
+        find_next: "จุดถัดไป",
+        find_previous: "จุดก่อนหน้า",
+        match_case: "แยกตัวพิมพ์เล็กใหญ่",
+        replace_with: "แทนที่ด้วย",
+        replace: "แทนที่",
+        replace_all: "แทนที่ทั้งหมด",
     };
 }
 
