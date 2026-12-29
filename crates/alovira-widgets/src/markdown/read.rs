@@ -236,10 +236,10 @@ fn end_of(text: &str, sign: &str, from: usize, dead: &mut Dead) -> Option<usize>
     loop {
         let i = at + text[at..].find(['\\', '`', char::from(first)])?;
         let rest = &text[i..];
-        if rest.starts_with('\\') {
+        if let Some(next) = rest.strip_prefix('\\') {
             // The signs right behind one that only stands for itself end nothing either.
-            let signs = rest.bytes().skip(1).take_while(|b| *b == first).count();
-            let escapes = rest[1..].starts_with(|c: char| c.is_ascii_punctuation());
+            let signs = next.bytes().take_while(|b| *b == first).count();
+            let escapes = next.starts_with(|c: char| c.is_ascii_punctuation());
             at = i + 1 + signs.max(usize::from(escapes));
             continue;
         }
