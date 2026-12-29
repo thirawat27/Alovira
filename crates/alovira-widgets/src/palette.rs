@@ -150,11 +150,12 @@ impl<'a> CommandPalette<'a> {
             let found = &s.found.places;
             let n = found.len();
             s.selected = s.selected.min(n.saturating_sub(1));
-            let height = (screen.height() - 190.0)
-                .clamp(Self::ROW, 8.0 * (Self::ROW + Self::SPACING) - Self::SPACING);
+            let tall = row_height(ui);
+            let height =
+                (screen.height() - 190.0).clamp(tall, 8.0 * (tall + Self::SPACING) - Self::SPACING);
             if keys.steps != 0 && n > 0 {
                 s.selected = (s.selected as i64 + keys.steps).rem_euclid(n as i64) as usize;
-                scroll_to_row(ui, &scroll, (s.selected, Self::ROW, Self::SPACING), height);
+                scroll_to_row(ui, &scroll, (s.selected, tall, Self::SPACING), height);
             }
             let entered = (keys.enter && n > 0).then(|| found[s.selected]);
             // The height stays, so the panel does not jump while the user types.
@@ -246,7 +247,8 @@ fn show_found(
     let mut chosen = None;
     let moved = ui.ctx.input.pointer_delta != Vec2::ZERO;
     let spacing = std::mem::replace(&mut ui.spacing, CommandPalette::SPACING);
-    scroll.show_rows(ui, CommandPalette::ROW, found.len(), |ui, rows| {
+    let tall = row_height(ui);
+    scroll.show_rows(ui, tall, found.len(), |ui, rows| {
         for i in rows {
             let r = row(ui, id.with(found[i]), &items[found[i]], i == *selected);
             if r.hovered && moved && i != *selected {
@@ -262,8 +264,12 @@ fn show_found(
     chosen
 }
 
+fn row_height(ui: &Ui) -> f32 {
+    ui.ctx.theme.dense(CommandPalette::ROW)
+}
+
 fn row(ui: &mut Ui, id: Id, item: &PaletteItem, selected: bool) -> alovira_core::Response {
-    let size = vec2(ui.available_width(), CommandPalette::ROW);
+    let size = vec2(ui.available_width(), row_height(ui));
     let r = ui.allocate_response(id, size, Sense::Click);
     offer_hand(ui, &r);
     let (s, accent) = (ui.surface, ui.ctx.theme.accent);
