@@ -2,7 +2,6 @@
 
 use std::hash::Hash;
 
-use alovira_core::spring::Spring;
 use alovira_core::{
     Align, Color, Corners, Cursor, Id, Insets, Motion, Order, Rect, Response, Sense, TextStyle, Ui,
     Vec2, vec2,
@@ -11,7 +10,9 @@ use alovira_core::{
 use crate::button::Button;
 use crate::press::rubber;
 use crate::scroll::fitted;
-use crate::util::{centered_text, follow, glass, mix, on_glass, scale_about, semibold, smoothstep};
+use crate::util::{
+    appears, centered_text, follow, glass, mix, on_glass, scale_about, semibold, smoothstep,
+};
 
 /// Distance from the edge of the window.
 pub(crate) const MARGIN: f32 = 14.0;
@@ -45,13 +46,7 @@ pub(crate) fn modal<R>(
         return None;
     }
     let id = Id::new(("modal", Id::new(key)));
-    let (goal, motion) =
-        if *open { (1.0, Motion::new(0.42, 0.72)) } else { (0.0, Motion::new(0.28, 1.0)) };
-    let motion = ui.ctx.motion(motion);
-    let t = follow(ui.ctx, id, 0.0, goal, motion, Spring::PRECISION);
-    if !*open && t < 0.004 {
-        return None;
-    }
+    let t = appears(ui, id, *open, [Motion::new(0.42, 0.72), Motion::new(0.28, 1.0)])?;
     let k = t.clamp(0.0, 1.0);
     let seen = smoothstep(0.35, 1.0, k);
     let screen = ui.ctx.screen();

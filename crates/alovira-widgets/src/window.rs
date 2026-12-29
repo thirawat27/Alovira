@@ -7,7 +7,7 @@ mod snap;
 use std::hash::Hash;
 
 use alovira_core::access::{AccessNode, Role};
-use alovira_core::spring::{Spring, SpringVec2};
+use alovira_core::spring::SpringVec2;
 use alovira_core::{
     Corners, Icon, Id, Material, Motion, Order, Rect, Response, Sense, Ui, Vec2, rect, vec2,
 };
@@ -18,7 +18,7 @@ use self::snap::{note_place, snap, targets};
 use crate::press::press;
 use crate::scroll::fitted;
 use crate::util::{
-    Text, follow, glass, keep_inside, mix, offer_hand, one_line, scale_about, semibold, smoothstep,
+    Text, appears, glass, keep_inside, mix, offer_hand, one_line, scale_about, semibold, smoothstep,
 };
 
 /// A window inside of the window. It can be dragged by its title and folded, and when asked for
@@ -52,15 +52,6 @@ struct State {
     pull: Vec2,
     /// The way that is left to the place it snapped to.
     slide: SpringVec2,
-}
-
-/// How far a window has come in, or nothing once it is gone.
-fn appears(ui: &mut Ui, id: Id, open: bool) -> Option<f32> {
-    let (goal, motion) =
-        if open { (1.0, Motion::new(0.44, 0.70)) } else { (0.0, Motion::new(0.26, 1.0)) };
-    let motion = ui.ctx.motion(motion);
-    let k = follow(ui.ctx, id, 0.0, goal, motion, Spring::PRECISION);
-    (open || k >= 0.005).then_some(k)
 }
 
 impl<'a> Window<'a> {
@@ -150,7 +141,7 @@ impl<'a> Window<'a> {
         let closes = self.open.take();
         let kept = self.place.take();
         let open = closes.as_ref().is_none_or(|o| **o);
-        let k = appears(ui, id, open)?;
+        let k = appears(ui, id, open, [Motion::new(0.44, 0.70), Motion::new(0.26, 1.0)])?;
         // It may come from a file, and be no place at all.
         let is_place = |r: &&Rect| !r.is_empty() && r.min.is_finite() && r.max.is_finite();
         let mut s = self.load(ui, id, kept.as_deref().filter(is_place));

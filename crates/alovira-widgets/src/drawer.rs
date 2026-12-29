@@ -1,11 +1,11 @@
 //! A panel that comes out of the side of the window.
 
 use alovira_core::access::{AccessNode, Role};
-use alovira_core::{Icon, Id, Insets, Motion, Order, Rect, Sense, Spring, Ui, Vec2, vec2};
+use alovira_core::{Icon, Id, Insets, Motion, Order, Rect, Sense, Ui, Vec2, vec2};
 
 use crate::dialog::{MARGIN, cover};
 use crate::scroll::fitted;
-use crate::util::{Text, follow, glass, on_glass, one_line, semibold};
+use crate::util::{Text, appears, glass, on_glass, one_line, semibold};
 use crate::window::corner_button;
 
 /// A panel that comes out of the side of the window, with room for more than a dialog has. The user
@@ -73,12 +73,7 @@ impl<'a> Drawer<'a> {
         }
         let id = Id::new(("drawer", &*self.title));
         let usable = *self.open;
-        let motion = ui.ctx.motion(Motion::new(0.38, 0.9));
-        let goal = if usable { 1.0 } else { 0.0 };
-        let t = follow(ui.ctx, id, 0.0, goal, motion, Spring::PRECISION);
-        if !usable && t < 0.004 {
-            return None;
-        }
+        let t = appears(ui, id, usable, [Motion::new(0.38, 0.9); 2])?;
         let (screen, surface) = (ui.ctx.screen(), on_glass(&ui.ctx.theme));
         let body = self.place(screen, t);
         let placed = ui.layer(Order::Dialog, id, screen, surface, |ui| {

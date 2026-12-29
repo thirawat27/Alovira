@@ -59,6 +59,17 @@ pub(crate) fn follow(
     s.value
 }
 
+/// How far something has come in that is `open` or on its way out, or nothing once it is gone. It
+/// has one motion to come and one to go.
+pub(crate) fn appears(ui: &mut Ui, id: Id, open: bool, [come, go]: [Motion; 2]) -> Option<f32> {
+    /// It cannot be seen any more when so little is left.
+    const GONE: f32 = 0.004;
+    let (goal, motion) = if open { (1.0, come) } else { (0.0, go) };
+    let motion = ui.ctx.motion(motion);
+    let t = follow(ui.ctx, id, 0.0, goal, motion, Spring::PRECISION);
+    (open || t >= GONE).then_some(t)
+}
+
 /// Follows 1 while `on` and 0 otherwise, fast and without overshoot.
 pub(crate) fn fade(ctx: &mut Context, id: Id, on: bool) -> f32 {
     let target = if on { 1.0 } else { 0.0 };
