@@ -3,7 +3,7 @@
 use alovira_core::access::{AccessNode, Role};
 use alovira_core::{
     Color, Corners, Glass, Icon, Id, Insets, Mask, Material, Motion, Order, Outline, Painter, Rect,
-    Response, Sense, Spring, Ui, Vec2, Widget, vec2,
+    Response, Sense, Spring, Theme, Ui, Vec2, Widget, vec2,
 };
 
 use crate::choice::choose;
@@ -154,16 +154,7 @@ impl<'a, S: AsRef<str>> TabBar<'a, S> {
         let veil =
             if theme.reduce_transparency { 1.0 } else { 0.75 * theme.glass_tint.clamp(0.0, 1.0) };
         let accent = theme.accent.lerp(Color::WHITE, if dark > 0.5 { 0.15 } else { 0.0 });
-        let lens = with(theme.blob, |m| {
-            m.refraction = theme.blob.refraction * (1.0 - 0.55 * veil);
-            m.pinch = theme.blob.pinch * (1.0 - 0.6 * veil);
-            m.dispersion = theme.blob.dispersion * (1.0 - 0.7 * veil);
-            m.inner_glow = theme.blob.inner_glow + 0.10 * veil;
-        });
-        let warp = with(theme.blob_labels, |m| {
-            m.refraction = theme.blob_labels.refraction * (1.0 - 0.55 * veil);
-            m.dispersion = theme.blob_labels.dispersion * (1.0 - 0.7 * veil);
-        });
+        let (lens, warp) = drop_glass(theme, veil);
 
         let shade = Color::BLACK.alpha(mix(0.09, 0.50, dark) * (1.0 - 1.5 * lift).max(0.0));
         let milk = Color::WHITE.lerp(Color::gray(0.30), dark).alpha(0.85 * veil * lift);
@@ -197,6 +188,22 @@ impl<'a, S: AsRef<str>> TabBar<'a, S> {
             .feather(Insets::all(6.0));
         ui.painter().masked(over).glass(piece(warp));
     }
+}
+
+/// What the drop is made of, and what bends the labels in it. Both bend less the more the theme veils
+/// what is below glass.
+fn drop_glass(theme: &Theme, veil: f32) -> (Material, Material) {
+    let lens = with(theme.blob, |m| {
+        m.refraction *= 1.0 - 0.55 * veil;
+        m.pinch *= 1.0 - 0.6 * veil;
+        m.dispersion *= 1.0 - 0.7 * veil;
+        m.inner_glow += 0.10 * veil;
+    });
+    let warp = with(theme.blob_labels, |m| {
+        m.refraction *= 1.0 - 0.55 * veil;
+        m.dispersion *= 1.0 - 0.7 * veil;
+    });
+    (lens, warp)
 }
 
 /// The bar as it is drawn, which gives a little under the finger.
