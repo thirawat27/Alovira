@@ -118,27 +118,14 @@ impl<'a> ListRow<'a> {
     }
 }
 
-impl Widget for ListRow<'_> {
-    fn show(self, ui: &mut Ui) -> Response {
+impl ListRow<'_> {
+    /// Draws the sign, the words and the arrow of a row at this place.
+    fn draw_words(&self, ui: &mut Ui, row: Rect) {
         const PADDING: f32 = 10.0;
         const GAP: f32 = 12.0;
         const BETWEEN: f32 = 2.0;
-        const IN_ROW: f32 = 280.0;
-        let id = ui.name(("row", &*self.title));
-        let width = if ui.is_horizontal() { room(ui).min(IN_ROW) } else { ui.available_width() };
-        let has_text = !self.text.is_empty();
-        let size = vec2(width, if has_text { 56.0 } else { 44.0 });
-        let r = ui.allocate_response(id, size, Sense::Click);
-        ui.focusable(&r);
-        offer_hand(ui, &r);
-        let hover = fade(ui.ctx, id.with("hover"), r.hovered && !self.selected);
-        let chosen = fade(ui.ctx, id.with("chosen"), self.selected);
-        let (s, y) = (ui.surface, r.rect.center().y);
-        let corners = ui.ctx.theme.corners(12.0, size);
-        let fill = s.fill().fade(0.8 * hover).lerp(s.strong_fill(), chosen);
-        ui.painter().fill(r.rect, corners, fill);
-
-        let (mut left, mut right) = (r.rect.min.x + PADDING, r.rect.max.x - PADDING);
+        let (s, y) = (ui.surface, row.center().y);
+        let (mut left, mut right) = (row.min.x + PADDING, row.max.x - PADDING);
         if let Some(sign) = &self.sign {
             let place = rect(left, y - 0.5 * Sign::SIDE, Sign::SIDE, Sign::SIDE);
             sign.draw(ui, place);
@@ -157,13 +144,34 @@ impl Widget for ListRow<'_> {
         }
         let title = one_line(ui, &self.title, &semibold(ui.ctx.theme.body_size), right - left);
         let mut top = y - 0.5 * title.size.y;
-        if has_text {
+        if !self.text.is_empty() {
             let text = one_line(ui, &self.text, &small, right - left);
             top -= 0.5 * (BETWEEN + text.size.y);
             let below = vec2(left, top + title.size.y + BETWEEN);
             ui.painter().text(below, &text, s.secondary());
         }
         ui.painter().text(vec2(left, top), &title, s.text());
+    }
+}
+
+impl Widget for ListRow<'_> {
+    fn show(self, ui: &mut Ui) -> Response {
+        const IN_ROW: f32 = 280.0;
+        let id = ui.name(("row", &*self.title));
+        let width = if ui.is_horizontal() { room(ui).min(IN_ROW) } else { ui.available_width() };
+        let has_text = !self.text.is_empty();
+        let size = vec2(width, if has_text { 56.0 } else { 44.0 });
+        let r = ui.allocate_response(id, size, Sense::Click);
+        ui.focusable(&r);
+        offer_hand(ui, &r);
+        let hover = fade(ui.ctx, id.with("hover"), r.hovered && !self.selected);
+        let chosen = fade(ui.ctx, id.with("chosen"), self.selected);
+        let s = ui.surface;
+        let corners = ui.ctx.theme.corners(12.0, size);
+        let fill = s.fill().fade(0.8 * hover).lerp(s.strong_fill(), chosen);
+        ui.painter().fill(r.rect, corners, fill);
+
+        self.draw_words(ui, r.rect);
         ui.focus_ring(id, r.rect.shrink(3.5), corners.concentric(3.5));
         ui.describe(|| {
             let node = AccessNode::new(id, Role::ListItem, r.rect, &*self.title);
