@@ -122,6 +122,11 @@ cargo run --release -p showcase
 
 [More pictures](https://github.com/thirawat27/Alovira/blob/main/docs/guide/showcase.md) are in the guide.
 
+## Versions
+
+Until 1.0, a new number in the middle may break programs, such as 0.11 to 0.12. The last number never does.
+[Upgrading](https://github.com/thirawat27/Alovira/blob/main/docs/upgrading.md) shows what to change, and [Versions](https://github.com/thirawat27/Alovira/blob/main/docs/versions.md) what is promised.
+
 ## Contributing
 
 Contributions are welcome. [CONTRIBUTING.md](https://github.com/thirawat27/Alovira/blob/main/CONTRIBUTING.md) tells where things are, which checks to run, and how
