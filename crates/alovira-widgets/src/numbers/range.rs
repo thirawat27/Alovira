@@ -174,7 +174,8 @@ impl<T: Number> RangeSlider<'_, T> {
         let filled = rect(at[0], track.min.y, (at[1] - at[0]).max(0.0), line);
         let empty = self.track.unwrap_or(ui.surface.strong_fill());
         let tint = self.tint.unwrap_or(ui.ctx.theme.accent);
-        ui.painter().fill(track, Corners::Capsule, empty);
+        let corners = ui.ctx.theme.pill(track.size());
+        ui.painter().fill(track, corners, empty);
         ui.painter().fill(filled, Corners::Sharp, tint);
         let words = [ui.ctx.theme.words.from, ui.ctx.theme.words.to];
         for (i, (id, t)) in thumbs.into_iter().enumerate() {
@@ -182,7 +183,7 @@ impl<T: Number> RangeSlider<'_, T> {
             let g =
                 thumb_glass(ui, &t, thumb, self.scale, self.thumb.unwrap_or(ui.surface.thumb()));
             ui.painter().glass(g);
-            ui.focus_ring(id, thumb, Corners::Capsule);
+            ui.focus_ring(id, thumb, ui.ctx.theme.pill(thumb.size()));
             t.save(ui.ctx, id);
             let (lo, hi) = if i == 0 { (scale.ends.0, now[1]) } else { (now[0], scale.ends.1) };
             ui.describe(|| {
