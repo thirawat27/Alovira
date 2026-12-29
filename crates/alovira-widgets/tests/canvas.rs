@@ -248,7 +248,12 @@ fn nodes_are_moved_chosen_and_removed() {
     assert_eq!(s.state.selected, Some(0));
     assert_eq!(s.state.view.center, Vec2::ZERO, "the canvas stays");
     s.key(Key::Left);
-    assert!(near(s.state.places[0], vec2(-250.0, -90.0)), "{:?} {:?}", s.state.places, s.state.view);
+    assert!(
+        near(s.state.places[0], vec2(-250.0, -90.0)),
+        "{:?} {:?}",
+        s.state.places,
+        s.state.view
+    );
     s.key(Key::Delete);
     assert_eq!(s.events(), [NodeEvent::Remove(0)]);
     // Pulling the canvas keeps the choice, a click beside everything takes it away.
