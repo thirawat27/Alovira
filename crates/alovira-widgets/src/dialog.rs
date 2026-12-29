@@ -3,8 +3,8 @@
 use std::hash::Hash;
 
 use alovira_core::{
-    Align, Color, Corners, Cursor, Id, Insets, Motion, Order, Rect, Response, Sense, TextStyle, Ui,
-    Vec2, vec2,
+    Align, Color, Corners, Cursor, Id, Insets, Motion, Order, Part, Rect, Response, Sense,
+    TextStyle, Ui, Vec2, vec2,
 };
 
 use crate::button::Button;
@@ -60,9 +60,9 @@ pub(crate) fn modal<R>(
     let result = ui.layer(Order::Dialog, id, screen, surface, |ui| {
         cover(ui, id.with("dim"), usable, 0.28 * k);
         let panel = scale_about(place, screen.center(), mix(1.16, 1.0, t));
-        let mut m = ui.ctx.theme.thick;
+        let mut m = ui.ctx.theme.material_of(Part::Window);
         m.blur *= 1.4;
-        let corners = ui.ctx.theme.corners(CORNERS, panel.size());
+        let corners = ui.ctx.theme.corners_of(Part::Window, CORNERS, panel.size());
         let mut g = glass(panel, corners, m);
         let corners = corners.concentric(2.0);
         g.presence = k;
@@ -222,8 +222,8 @@ pub(crate) fn sheet<R>(
         if dim.clicked {
             *open = false;
         }
-        let corners = ui.ctx.theme.corners(CORNERS, body.size());
-        let mut g = glass(body, corners, ui.ctx.theme.thick);
+        let corners = ui.ctx.theme.corners_of(Part::Window, CORNERS, body.size());
+        let mut g = glass(body, corners, ui.ctx.theme.material_of(Part::Window));
         let corners = corners.concentric(2.0);
         g.presence = k.max(0.4);
         ui.surface = ui.glass(id, g, false);
