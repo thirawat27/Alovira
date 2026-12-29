@@ -89,7 +89,15 @@ fn node(n: &AccessNode) -> Node {
         k.set_disabled();
         return k;
     }
-    let mut actions = Vec::new();
+    actions(n).iter().for_each(|a| k.add_action(*a));
+    if n.focusable {
+        k.add_action(Action::Focus);
+    }
+    k
+}
+
+/// What a screen reader can do with a widget, besides giving it the focus.
+fn actions(n: &AccessNode) -> &'static [Action] {
     match n.role {
         Role::Button
         | Role::Link
@@ -100,20 +108,15 @@ fn node(n: &AccessNode) -> Node {
         | Role::MenuItem
         | Role::ComboBox
         | Role::ListItem
-        | Role::ColorWell => actions.push(Action::Click),
+        | Role::ColorWell => &[Action::Click],
         Role::Slider | Role::SpinButton if n.number.is_some() => {
-            actions.extend([Action::Increment, Action::Decrement, Action::SetValue]);
+            &[Action::Increment, Action::Decrement, Action::SetValue]
         }
         Role::TextInput | Role::MultilineTextInput | Role::SearchInput | Role::PasswordInput => {
-            actions.push(Action::SetValue);
+            &[Action::SetValue]
         }
-        _ => {}
+        _ => &[],
     }
-    if n.focusable {
-        actions.push(Action::Focus);
-    }
-    actions.into_iter().for_each(|a| k.add_action(a));
-    k
 }
 
 /// The tree of a frame. Widgets are grouped by the layer they lie on.
