@@ -165,23 +165,12 @@ impl<'a> Island<'a> {
             let corners = Corners::Smooth(round);
             let surface = self.draw_body(ui, id, &p, corners, t);
 
-            let stages = [(Stage::Compact, compact), (Stage::Expanded, expanded)];
-            for (stage, size) in stages {
-                let small = stage == Stage::Compact;
-                let shown = show_stage(ui, id, (stage, size), p.rect, (t, s.height), |ui| {
-                    ui.surface = surface;
-                    content(ui, stage);
-                });
-                let Some(height) = shown else { continue };
-                if small == *open {
-                    // What melts away does not react any more.
-                    ui.interact(id.with((stage, "cover")), body, Sense::Hover);
-                }
-                if small && (height - s.height).abs() > 0.25 {
-                    s.height = height;
-                    ui.ctx.request_relayout();
-                }
-            }
+            let sizes = [(Stage::Compact, compact), (Stage::Expanded, expanded)];
+            let (opens, content) = (*open, |ui: &mut Ui, stage| {
+                ui.surface = surface;
+                content(ui, stage);
+            });
+            show_stages(ui, id, &mut s, (opens, t), sizes, (body, p.rect), content);
             self.draw_melting(ui, p.rect, round, t);
             ui.focus_ring(id, p.rect, corners);
             let expanded = *open;
@@ -275,6 +264,34 @@ impl State {
             ui.ctx.request_repaint();
         }
         grows
+    }
+}
+
+/// Shows the stages, of which two can be seen while it opens or closes. It is `t` on its way to the
+/// expanded one. They lie on `glass`, which is a little larger than its place while it is pressed.
+fn show_stages(
+    ui: &mut Ui,
+    id: Id,
+    s: &mut State,
+    (open, t): (bool, f32),
+    sizes: [(Stage, Vec2); 2],
+    (place, glass): (Rect, Rect),
+    mut content: impl FnMut(&mut Ui, Stage),
+) {
+    for (stage, size) in sizes {
+        let small = stage == Stage::Compact;
+        let shown = |ui: &mut Ui| content(ui, stage);
+        let Some(height) = show_stage(ui, id, (stage, size), glass, (t, s.height), shown) else {
+            continue;
+        };
+        if small == open {
+            // What melts away does not react any more.
+            ui.interact(id.with((stage, "cover")), place, Sense::Hover);
+        }
+        if small && (height - s.height).abs() > 0.25 {
+            s.height = height;
+            ui.ctx.request_relayout();
+        }
     }
 }
 
