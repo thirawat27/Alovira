@@ -296,3 +296,15 @@ fn a_stepper_leaves_a_number_alone_until_it_is_used() {
     s.click_on("Increase");
     assert_eq!(s.state, 2.3);
 }
+
+#[test]
+fn a_step_of_nothing_still_moves_whole_numbers() {
+    let mut s = Sim::new(5, |ui, n| _ = ui.add(Slider::new("Seats", n, 0..=10).step(0)));
+    s.key(Key::Tab);
+    s.key(Key::Right);
+    assert_eq!(s.state, 6);
+    let id = s.find("Seats").expect("a slider").id;
+    s.ctx.access_request(id, AccessRequest::Decrement);
+    s.idle(3);
+    assert_eq!(s.state, 5);
+}

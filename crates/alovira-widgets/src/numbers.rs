@@ -165,7 +165,7 @@ impl<'a, T: Number> Slider<'a, T> {
 
     /// Only allows values this far apart.
     pub fn step(mut self, step: T) -> Self {
-        self.step = Some(step.to_f64()).filter(|s| *s > 0.0);
+        self.step = Some(step.to_f64()).filter(|s| *s > 0.0).or(T::WHOLE.then_some(1.0));
         self
     }
 
