@@ -529,10 +529,18 @@ impl<'a> TextField<'a> {
                 Key::Delete if edits && to_ends => {
                     if e.selection().is_empty() {
                         let end = Editor::line(self.text, e.caret).end;
-                        if e.caret < end {
+                        // At the end of a line, Command+Delete removes the line break.
+                        let to = if e.caret < end {
+                            Some(end)
+                        } else if e.caret < self.text.len() {
+                            Some(Editor::after(self.text, e.caret, Step::Letter))
+                        } else {
+                            None
+                        };
+                        if let Some(to) = to {
                             #[cfg(target_os = "macos")]
                             {
-                                let piece = self.text[e.caret..end].to_string();
+                                let piece = self.text[e.caret..to].to_string();
                                 if kill_chain {
                                     killed.push_str(&piece);
                                 } else {
@@ -540,7 +548,7 @@ impl<'a> TextField<'a> {
                                 }
                                 kept = true;
                             }
-                            e.go(end, true);
+                            e.go(to, true);
                             e.delete(self.text, true, Step::Letter, time);
                         }
                     } else {

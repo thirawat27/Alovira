@@ -4,6 +4,7 @@
 
 Fixed:
 
+- On macOS, Command+Delete at the end of a line removes the line break, as in other programs there.
 - On macOS, Command with the arrow keys, Backspace and Delete goes to the ends of the line or of
   the text, as in other programs there.
 - On macOS, Control with A, E, B, F, P, N, H, D and K edits a field as other programs there do, and

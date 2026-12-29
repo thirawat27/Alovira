@@ -327,7 +327,7 @@ fn command_moves_and_deletes_to_the_ends_of_the_line() {
     hold(&mut s, command, Key::Delete);
     assert_eq!(s.state.text, "\n", "Command+Delete deletes to the end of the line");
     hold(&mut s, command, Key::Delete);
-    assert_eq!(s.state.text, "\n", "nothing is deleted at the end of the line");
+    assert_eq!(s.state.text, "", "Command+Delete at the end of the line removes the line break");
 
     let mut s =
         Sim::new(Form { text: "one two\nthree four".into(), ..Form::default() }, many_lines);
@@ -4738,4 +4738,176 @@ fn command_deletes_from_the_middle_of_a_line_on_macos() {
         s.state.text, "one \nthree",
         "Command+Shift+Delete from the middle still deletes to the end of the line"
     );
+}
+
+/// Command+Delete at the end of a line removes the line break, as on macOS.
+#[cfg(target_os = "macos")]
+#[test]
+fn command_delete_at_the_end_of_a_line_joins_the_next_on_macos() {
+    let command = Modifiers { command: true, ..Modifiers::default() };
+    let command_shift = Modifiers { shift: true, command: true, ..Modifiers::default() };
+    let command_option = Modifiers { command: true, alt: true, ..Modifiers::default() };
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+
+    let mut s =
+        Sim::new(Form { text: "one two\nthree four".into(), ..Form::default() }, many_lines);
+    s.click(vec2(120.0, 70.0));
+    s.key(Key::Home);
+    s.key(Key::End);
+    hold(&mut s, command, Key::Delete);
+    assert_eq!(
+        s.state.text, "one twothree four",
+        "Command+Delete at the end of a line joins the next"
+    );
+
+    let mut s =
+        Sim::new(Form { text: "one two\nthree four".into(), ..Form::default() }, many_lines);
+    s.click(vec2(120.0, 70.0));
+    s.key(Key::Home);
+    s.key(Key::End);
+    hold(&mut s, command_shift, Key::Delete);
+    assert_eq!(
+        s.state.text, "one twothree four",
+        "Command+Shift+Delete at the end of a line still joins the next"
+    );
+
+    let mut s =
+        Sim::new(Form { text: "one two\nthree four".into(), ..Form::default() }, many_lines);
+    s.click(vec2(120.0, 70.0));
+    s.key(Key::Home);
+    s.key(Key::End);
+    hold(&mut s, command_option, Key::Delete);
+    assert_eq!(
+        s.state.text, "one twothree four",
+        "Command+Option+Delete at the end of a line still joins the next"
+    );
+
+    let mut s = Sim::new(Form { text: "\nthree".into(), ..Form::default() }, many_lines);
+    s.click(vec2(120.0, 70.0));
+    s.key(Key::Home);
+    hold(&mut s, command, Key::Delete);
+    assert_eq!(s.state.text, "three", "Command+Delete removes an empty line");
+
+    let mut s = Sim::new(Form { text: "one two\n".into(), ..Form::default() }, many_lines);
+    s.click(vec2(120.0, 70.0));
+    s.key(Key::Home);
+    s.key(Key::End);
+    hold(&mut s, command, Key::Delete);
+    assert_eq!(s.state.text, "one two", "Command+Delete removes a trailing line break");
+
+    let mut s =
+        Sim::new(Form { text: "one two\nthree four".into(), ..Form::default() }, many_lines);
+    s.click(vec2(120.0, 70.0));
+    s.key(Key::Down);
+    s.key(Key::Home);
+    hold(&mut s, command, Key::Backspace);
+    assert_eq!(
+        s.state.text, "one two\nthree four",
+        "Command+Backspace at the start of a line leaves the line break"
+    );
+
+    let mut s =
+        Sim::new(Form { text: "one two\nthree four".into(), ..Form::default() }, many_lines);
+    s.click(vec2(120.0, 70.0));
+    s.key(Key::Home);
+    s.key(Key::End);
+    hold(&mut s, command, Key::Delete);
+    hold(&mut s, control, Key::Char('y'));
+    assert_eq!(
+        s.state.text, "one two\nthree four",
+        "Control+Y puts back the line break that Command+Delete removed"
+    );
+
+    let mut s =
+        Sim::new(Form { text: "one two\nthree four".into(), ..Form::default() }, many_lines);
+    s.click(vec2(120.0, 70.0));
+    s.key(Key::Home);
+    hold(&mut s, command, Key::Delete);
+    hold(&mut s, command, Key::Delete);
+    hold(&mut s, control, Key::Char('y'));
+    assert_eq!(
+        s.state.text, "one two\nthree four",
+        "two Command+Delete kills in a row stay together"
+    );
+
+    let mut s =
+        Sim::new(Form { text: "one two\nthree four".into(), ..Form::default() }, |ui, s| {
+            region(ui, |ui| {
+                let r =
+                    ui.add(TextField::new("Name", &mut s.text).width(300.0).rows(4).read_only());
+                s.rect = r.rect;
+            });
+        });
+    s.click(vec2(120.0, 70.0));
+    s.key(Key::Home);
+    s.key(Key::End);
+    hold(&mut s, command, Key::Delete);
+    assert_eq!(
+        s.state.text, "one two\nthree four",
+        "Command+Delete leaves a read-only field at the end of a line"
+    );
+}
+
+/// Option stops at a hyphen, keeps a decimal together, and stops at the pieces of an email.
+#[cfg(target_os = "macos")]
+#[test]
+fn option_stops_at_hyphens_decimals_and_email_pieces_on_macos() {
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+
+    let mut s = Sim::new(Form { text: "well-known word".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, option, Key::Right);
+    s.type_text("X");
+    assert_eq!(s.state.text, "wellX-known word", "Option+Right stops before the hyphen");
+
+    let mut s = Sim::new(Form { text: "well-known word".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::Home);
+    for _ in 0..4 {
+        s.key(Key::Right);
+    }
+    hold(&mut s, option, Key::Right);
+    s.type_text("Y");
+    assert_eq!(s.state.text, "well-knownY word", "Option+Right from the hyphen goes to known");
+
+    let mut s = Sim::new(Form { text: "well-known word".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, option, Key::Delete);
+    assert_eq!(s.state.text, "-known word", "Option+Delete removes well and leaves the hyphen");
+
+    let mut s = Sim::new(Form { text: "3.14 plus".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, option, Key::Right);
+    s.type_text("X");
+    assert_eq!(s.state.text, "3.14X plus", "Option+Right keeps a decimal as one word");
+
+    let mut s = Sim::new(Form { text: "3.14 plus".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, option, Key::Delete);
+    assert_eq!(s.state.text, " plus", "Option+Delete removes a decimal as one word");
+
+    let mut s = Sim::new(Form { text: "user@host.com".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, option, Key::Right);
+    s.type_text("X");
+    assert_eq!(s.state.text, "userX@host.com", "Option+Right stops after the name of an email");
+    s.key(Key::End);
+    hold(&mut s, option, Key::Left);
+    s.type_text("Y");
+    assert_eq!(
+        s.state.text, "userX@Yhost.com",
+        "Option+Left from the end of an email stops before the host"
+    );
+
+    let mut s = Sim::new(Form { text: "\"hello\" there".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, option, Key::Right);
+    s.type_text("X");
+    assert_eq!(s.state.text, "\"helloX\" there", "Option+Right stops after the quoted word");
 }
