@@ -145,6 +145,14 @@ impl<'a> Bubble<'a> {
         self
     }
 
+    /// Its name for screen readers, with the number on it.
+    fn spoken(&self) -> String {
+        match self.badge {
+            0 => self.name.to_string(),
+            n => format!("{}, {n}", self.name),
+        }
+    }
+
     /// Rests where the program wants it at first.
     fn first_state(&self, room: Rect) -> State {
         let (right, height) = (self.start.x >= 0.5, self.start.y.clamp(0.0, 1.0));
@@ -190,11 +198,7 @@ impl<'a> Bubble<'a> {
             self.draw(ui, id, &p, fade);
             let open = ui.ctx.is_open(popup_id);
             ui.describe(|| {
-                let name = match self.badge {
-                    0 => self.name.to_string(),
-                    n => format!("{}, {n}", self.name),
-                };
-                AccessNode::new(id, Role::Button, now.rect, name).expanded(open)
+                AccessNode::new(id, Role::Button, now.rect, self.spoken()).expanded(open)
             });
             now.rect
         });
