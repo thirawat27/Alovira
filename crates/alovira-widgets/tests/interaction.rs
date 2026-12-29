@@ -3631,3 +3631,93 @@ fn a_plain_arrow_still_collapses_a_selection() {
     s.type_text("X");
     assert_eq!(s.state.text, "oneX two three", "Right still collapses a selection to its end");
 }
+
+#[cfg(target_os = "macos")]
+#[test]
+fn option_deletes_a_selected_word_on_macos() {
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one two three".into(), ..Form::default() }, field);
+    twice(&mut s, vec2(78.0, 65.0));
+    hold(&mut s, option, Key::Backspace);
+    assert_eq!(s.state.text, " two three", "Option+Backspace removes the selected word");
+
+    let mut s = Sim::new(Form { text: "one two three".into(), ..Form::default() }, field);
+    twice(&mut s, vec2(78.0, 65.0));
+    hold(&mut s, option, Key::Delete);
+    assert_eq!(s.state.text, " two three", "Option+Delete removes the selected word");
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn command_left_after_a_double_click_goes_to_the_start_on_macos() {
+    let mut s = Sim::new(Form { text: "one two three".into(), ..Form::default() }, field);
+    twice(&mut s, vec2(78.0, 65.0));
+    hold(&mut s, COMMAND, Key::Left);
+    s.type_text("X");
+    assert_eq!(s.state.text, "Xone two three", "Command+Left leaves a selected word for the start");
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn option_moves_around_punctuation_on_macos() {
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "hello, world".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, option, Key::Right);
+    s.type_text("X");
+    assert_eq!(s.state.text, "helloX, world", "Option+Right stops at the end of the first word");
+    s.key(Key::Home);
+    hold(&mut s, option, Key::Right);
+    hold(&mut s, option, Key::Right);
+    s.type_text("Y");
+    assert_eq!(s.state.text, "helloX, worldY", "the next Option+Right goes to the next word");
+    s.key(Key::End);
+    hold(&mut s, option, Key::Left);
+    s.type_text("Z");
+    assert_eq!(s.state.text, "helloX, ZworldY", "Option+Left goes to the start of the last word");
+
+    let mut s = Sim::new(Form { text: "hello, world".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, option, Key::Delete);
+    assert_eq!(
+        s.state.text, ", world",
+        "Option+Delete removes the first word and leaves the comma"
+    );
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn a_password_option_left_of_a_selection_goes_to_the_start_on_macos() {
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "secret word".into(), ..Form::default() }, |ui, s| {
+        region(ui, |ui| s.rect = ui.add(TextField::new("Password", &mut s.text).password()).rect);
+    });
+    s.click(s.state.rect.center());
+    s.frame([Event::Modifiers(COMMAND), Event::Key(Key::Char('a'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    hold(&mut s, option, Key::Left);
+    s.type_text("X");
+    assert_eq!(
+        s.state.text, "Xsecret word",
+        "Option+Left of a password selection goes to the start, and keeps the words hidden"
+    );
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn option_right_at_the_end_of_a_line_goes_to_the_next_word_on_macos() {
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+    let mut s =
+        Sim::new(Form { text: "one two\nthree four".into(), ..Form::default() }, many_lines);
+    s.click(vec2(120.0, 70.0));
+    s.key(Key::Home);
+    s.key(Key::End);
+    hold(&mut s, option, Key::Right);
+    s.type_text("X");
+    assert_eq!(
+        s.state.text, "one two\nthreeX four",
+        "Option+Right at the end of a line goes to the next word"
+    );
+}

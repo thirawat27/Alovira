@@ -1234,6 +1234,38 @@ fn option_moves_to_the_ends_of_a_combo_and_a_suggestion_on_macos() {
     assert_eq!(s.state.text, "xbangy", "Option+Down goes to the end of the suggestion");
 }
 
+/// On macOS, Option with Left or Right still moves by words when a query is selected.
+#[cfg(target_os = "macos")]
+#[test]
+fn option_moves_by_words_of_a_selected_query_on_macos() {
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+    let command = Modifiers { command: true, ..Modifiers::default() };
+    let mut s = cities();
+    s.click_on("City");
+    s.write("New York");
+    s.frame([Event::Modifiers(command), Event::Key(Key::Char('a'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.frame([Event::Modifiers(option), Event::Key(Key::Left)]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.write("X");
+    let query = s.find("Search").and_then(|n| n.value.clone());
+    assert_eq!(
+        query.as_deref(),
+        Some("New XYork"),
+        "Option+Left leaves a selected combo query for the last word"
+    );
+    s.key(Key::Escape);
+
+    s.click_on("Town");
+    s.write("New York");
+    s.frame([Event::Modifiers(command), Event::Key(Key::Char('a'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.frame([Event::Modifiers(option), Event::Key(Key::Right)]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.write("X");
+    assert_eq!(s.state.text, "New YorkX", "Option+Right leaves a selected suggestion at the end");
+}
+
 // ---- Ranges ----
 
 struct Ranges {

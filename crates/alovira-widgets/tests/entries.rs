@@ -1150,6 +1150,22 @@ fn option_moves_to_the_ends_of_a_multi_select_query_on_macos() {
     );
 }
 
+/// On macOS, Option with Left still moves when the whole number is selected.
+#[cfg(target_os = "macos")]
+#[test]
+fn option_left_of_a_number_selection_goes_to_the_start_on_macos() {
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+    let mut s = Sim::new(12345_u32, |ui, n| {
+        ui.add(NumberField::new("Seats", n).range(1..=999_999));
+    });
+    s.click_on("Seats");
+    s.shortcut('a');
+    s.frame([Event::Modifiers(option), Event::Key(Key::Left)]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.write("9");
+    assert_eq!(s.state, 912345, "Option+Left of a selected number goes to the start");
+}
+
 #[test]
 fn odd_values_do_no_harm() {
     let state = (f64::NAN, "\u{e01}\u{1f600}\u{301}toolong".to_owned(), vec![usize::MAX], 0_u8);
