@@ -56,7 +56,7 @@ jobs:
       - if: runner.os == 'Linux'
         run: >
           sudo apt-get update && sudo apt-get install -y --no-install-recommends
-          mesa-vulkan-drivers xvfb xauth openbox xdotool
+          mesa-vulkan-drivers xvfb xauth openbox xdotool xsettingsd
           libx11-xcb1 libxcursor1 libxi6 libxkbcommon-x11-0
       # One after the other: with many at once on the card made of software, the tests that draw
       # have crashed now and then. For Windows see https://github.com/gfx-rs/wgpu/issues/11159.
@@ -76,6 +76,7 @@ jobs:
           openbox & sleep 1
           python3 .github/window.py target/debug/showcase
           python3 .github/window.py target/lose/debug/showcase --lose-card
+          python3 .github/window.py target/debug/showcase --scale
           END
           xvfb-run -s "-screen 0 1280x800x24" bash -e check.sh
       - if: runner.os == 'macOS'

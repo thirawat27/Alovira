@@ -43,8 +43,11 @@ fn main() {
             let losses = args.next().and_then(|n| n.parse().ok()).unwrap_or(0);
             window::run(losses, args.next().as_deref() != Some("stay"))
         }
+        Some("--scales") => {
+            window::run_on_scales(args.next().and_then(|n| n.parse().ok()).unwrap_or(1))
+        }
         Some(other) => {
-            let known = "--float, --capture DIR, --film DIR, --bench FILE or --window";
+            let known = "--float, --capture DIR, --film DIR, --bench FILE, --window or --scales";
             Err(format!("unknown option {other}; use {known}").into())
         }
     };

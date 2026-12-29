@@ -56,6 +56,8 @@ Fixed:
   number leaves the value as it is. Before, the value could become `NaN`.
 - `Segmented` and `Toggle` with a scale beyond all reason, and `FileDrop` with such a height, no longer end or stop
   the program.
+- On Linux with X11, a window follows a scale that changes while it is open, and keeps its size in points. Before, its
+  content stayed small, or the window became twice as large.
 
 ## 0.10.0
 

@@ -6,6 +6,7 @@ use alovira_core::context::Viewport;
 use alovira_core::{Color, Cursor};
 use alovira_wgpu::Card;
 use winit::dpi::{LogicalSize, PhysicalPosition, PhysicalSize};
+use winit::event::InnerSizeWriter;
 use winit::event_loop::ActiveEventLoop;
 use winit::window::{Icon, ResizeDirection, Window, WindowAttributes, WindowLevel};
 
@@ -149,9 +150,62 @@ pub fn bytes(c: Color) -> [u8; 3] {
 }
 
 /// What a window shows. `None` when it has no size.
-pub fn viewport_of(window: &Window) -> Option<Viewport> {
-    let (size, scale) = (window.inner_size(), window.scale_factor() as f32);
-    (size.width > 0 && size.height > 0).then(|| viewport((size.width, size.height), scale))
+pub fn viewport_of(window: &Window, scale: f64) -> Option<Viewport> {
+    let size = window.inner_size();
+    (size.width > 0 && size.height > 0).then(|| viewport((size.width, size.height), scale as f32))
+}
+
+/// Keeps the size of a window of X11 in points when its scale changes. Returns whether [`limit`] has
+/// to follow.
+///
+/// winit tells of a new scale once more when the window moves, and wants it to grow again. It also
+/// leaves the limits of the size as they were, which may not let the window grow at all.
+pub fn rescale(
+    window: &Window,
+    o: &Options,
+    (old, new): (f64, f64),
+    answer: &mut InnerSizeWriter,
+) -> bool {
+    let (mut size, changes, full) = (window.inner_size(), old != new, fills_screen(window));
+    if changes && !full {
+        size = scaled(size, new / old);
+        let fixed = (!o.resizable).then_some(size);
+        window.set_min_inner_size(Some(fixed.unwrap_or_else(|| smallest(o, new))));
+        window.set_max_inner_size(fixed);
+    }
+    // It only fails when the system no longer waits for the answer.
+    _ = answer.request_inner_size(size);
+    changes && full
+}
+
+/// Tells X11 the smallest size of a window whose scale changed while it filled the screen. Returns
+/// whether that has to wait: Xfwm4 never gives a window its old size back when that is too small by
+/// now.
+pub fn limit(window: &Window, o: &Options, scale: f64) -> bool {
+    if fills_screen(window) {
+        return true;
+    }
+    let min = smallest(o, scale);
+    window.set_min_inner_size(Some(min));
+    let size = window.inner_size();
+    if size.width < min.width || size.height < min.height {
+        let (w, h) = (size.width.max(min.width), size.height.max(min.height));
+        _ = window.request_inner_size(PhysicalSize::new(w, h));
+    }
+    false
+}
+
+fn smallest(o: &Options, scale: f64) -> PhysicalSize<u32> {
+    LogicalSize::<f32>::from(o.min_size).to_physical(scale)
+}
+
+fn fills_screen(window: &Window) -> bool {
+    window.is_maximized() || window.fullscreen().is_some()
+}
+
+fn scaled(size: PhysicalSize<u32>, by: f64) -> PhysicalSize<u32> {
+    let side = |v: u32| (f64::from(v) * by).round() as u32;
+    PhysicalSize::new(side(size.width), side(size.height))
 }
 
 /// Whether a window can show a frame. A minimized window keeps its size on some systems, and

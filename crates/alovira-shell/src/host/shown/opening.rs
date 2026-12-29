@@ -57,6 +57,7 @@ impl Shown {
 
         let (fonts, instance) = loading.map_or((None, None), |(f, i)| (Some(f), i.join().ok()));
         let instance = instance.unwrap_or_else(Gpu::instance);
+        self.scale = display::is_x11(&window).then(|| window.scale_factor());
         self.window = Some((window.clone(), access));
 
         let beside = self.connect(c, window.clone(), instance);
@@ -96,6 +97,7 @@ impl Shown {
         let mut new = Self::new(options, ctx);
         new.theme = c.theme.1;
         new.picture = Some(picture);
+        new.scale = display::is_x11(&window).then(|| window.scale_factor());
         new.open = Some(Open::new(window.clone(), access));
         // Its first frame is ready before it appears.
         new.draw(c);

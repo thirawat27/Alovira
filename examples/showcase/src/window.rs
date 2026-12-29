@@ -176,6 +176,28 @@ impl Check {
     }
 }
 
+/// Tells the size in points and the scale of a window each time they changed and then stay, for
+/// `window.py --scale`. The window closes after `times`.
+pub fn run_on_scales(times: usize) -> Result<(), Box<dyn std::error::Error>> {
+    let (mut last, mut since, mut told, mut is_told) = (String::new(), Instant::now(), 0, false);
+    App::new(TITLE).size(400.0, 300.0).run(move |ui| {
+        let (size, scale) = (ui.ctx.screen().size(), ui.ctx.pixels_per_point());
+        let now = format!("{:.0} x {:.0} at {scale}", size.x, size.y);
+        if now != last {
+            (last, since, is_told) = (now, Instant::now(), false);
+        } else if !is_told && since.elapsed() > AWAY {
+            println!("{last}");
+            (told, is_told) = (told + 1, true);
+            if told == times {
+                ui.ctx.command(Command::Close);
+            }
+        }
+        ui.ctx.request_repaint();
+    })?;
+    println!("closed");
+    Ok(())
+}
+
 /// `losses` is how often the graphics card is lost.
 pub fn run(losses: u32, minimizes: bool) -> Result<(), Box<dyn std::error::Error>> {
     let now = Instant::now();
