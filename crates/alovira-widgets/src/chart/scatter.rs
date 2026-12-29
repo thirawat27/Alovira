@@ -144,6 +144,37 @@ impl<'a> Scatter<'a> {
     }
 }
 
+/// Which small squares of a place have a dot already, each in one bit.
+struct Cells {
+    corner: Vec2,
+    /// Squares in a point.
+    scale: f32,
+    row: usize,
+    bits: Vec<u64>,
+}
+
+impl Cells {
+    fn new(place: Rect, scale: f32) -> Self {
+        let along = |length: f32| (length.max(0.0) * scale).ceil() as usize + 1;
+        let (row, rows) = (along(place.width()), along(place.height()));
+        Self { corner: place.min, scale, row, bits: vec![0; (row * rows).div_ceil(64)] }
+    }
+
+    /// Takes the square around a point. Returns whether it was free.
+    fn take(&mut self, at: Vec2) -> bool {
+        let cell = (at - self.corner) * self.scale;
+        let i = cell.y as usize * self.row + cell.x as usize;
+        let Some(bits) = self.bits.get_mut(i / 64) else { return true };
+        let before = *bits;
+        *bits |= 1 << (i % 64);
+        *bits != before
+    }
+
+    fn clear(&mut self) {
+        self.bits.fill(0);
+    }
+}
+
 impl Widget for Scatter<'_> {
     fn show(self, ui: &mut Ui) -> Response {
         let id = ui.name(("scatter", &*self.name));
@@ -183,7 +214,8 @@ impl Widget for Scatter<'_> {
         // Where many lie over each other it is darker.
         let ink = if many { 0.5 } else { 0.8 };
         // Of points in the same half of a dot one is enough, or a million of them would take long.
-        let mut taken = std::collections::HashSet::new();
+        let mut taken = Cells::new(clip, 4.0 / self.size.max(2.0));
+        let mut group = 0;
         for (n, i, p) in self.known() {
             let at = place(p);
             if !clip.contains(at) {
@@ -195,8 +227,11 @@ impl Widget for Scatter<'_> {
                     nearest = Some((far, n, i, at));
                 }
             }
-            let cell = (at - plot.min) * (4.0 / self.size.max(2.0));
-            if many && !taken.insert((n, cell.x.round() as i32, cell.y.round() as i32)) {
+            if n != group {
+                taken.clear();
+                group = n;
+            }
+            if many && !taken.take(at) {
                 continue;
             }
             let dot = Rect::from_center_size(at, Vec2::splat(self.size));
