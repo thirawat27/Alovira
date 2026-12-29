@@ -43,20 +43,8 @@ impl Translator {
                 _ => {}
             },
             WindowEvent::Touch(t) => {
-                let touch = match t.phase {
-                    TouchPhase::Started => Touch::Down,
-                    TouchPhase::Moved => Touch::Moved,
-                    TouchPhase::Ended => Touch::Up,
-                    TouchPhase::Cancelled => Touch::Canceled,
-                };
-                if touch == Touch::Down {
-                    self.finger.get_or_insert(t.id);
-                }
-                if self.finger == Some(t.id) {
+                if let Some(touch) = self.follow_finger(t) {
                     push(Event::Touch(touch, at(t.location, scale)));
-                    if matches!(touch, Touch::Up | Touch::Canceled) {
-                        self.finger = None;
-                    }
                 }
             }
             WindowEvent::MouseWheel { delta, .. } => push(Event::Scroll(match delta {
@@ -93,6 +81,26 @@ impl Translator {
             _ => {}
         }
         false
+    }
+
+    /// What the finger that counts did. `None` for the others.
+    fn follow_finger(&mut self, t: &winit::event::Touch) -> Option<Touch> {
+        let touch = match t.phase {
+            TouchPhase::Started => Touch::Down,
+            TouchPhase::Moved => Touch::Moved,
+            TouchPhase::Ended => Touch::Up,
+            TouchPhase::Cancelled => Touch::Canceled,
+        };
+        if touch == Touch::Down {
+            self.finger.get_or_insert(t.id);
+        }
+        if self.finger != Some(t.id) {
+            return None;
+        }
+        if matches!(touch, Touch::Up | Touch::Canceled) {
+            self.finger = None;
+        }
+        Some(touch)
     }
 
     fn key(&self, e: &KeyEvent, mut push: impl FnMut(Event)) -> bool {
