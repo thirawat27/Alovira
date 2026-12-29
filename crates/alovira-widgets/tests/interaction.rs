@@ -4638,3 +4638,48 @@ fn option_shift_left_from_the_end_of_a_word_selects_it_on_macos() {
         s.out.commands
     );
 }
+
+/// Option+Delete and Option+Backspace remove the pieces of a URL, as on macOS.
+#[cfg(target_os = "macos")]
+#[test]
+fn option_delete_and_backspace_take_the_pieces_of_a_url_on_macos() {
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "http://a.b".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::Home);
+    for _ in 0..4 {
+        s.key(Key::Right);
+    }
+    hold(&mut s, option, Key::Delete);
+    assert_eq!(s.state.text, "http", "Option+Delete after http removes the rest of the URL");
+
+    let mut s = Sim::new(Form { text: "http://a.b".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::Home);
+    for _ in 0..7 {
+        s.key(Key::Right);
+    }
+    hold(&mut s, option, Key::Backspace);
+    assert_eq!(s.state.text, "a.b", "Option+Backspace before a removes http and the slashes");
+}
+
+/// Option+Shift+Left twice selects two words.
+#[cfg(target_os = "macos")]
+#[test]
+fn option_shift_left_twice_selects_two_words_on_macos() {
+    let option_shift = Modifiers { shift: true, alt: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one two three".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::Home);
+    for _ in 0..7 {
+        s.key(Key::Right);
+    }
+    hold(&mut s, option_shift, Key::Left);
+    hold(&mut s, option_shift, Key::Left);
+    s.frame([Event::Modifiers(COMMAND), Event::Key(Key::Char('c'))]);
+    assert!(
+        copied(&s, "one two"),
+        "Option+Shift+Left twice selects two words: {:?}",
+        s.out.commands
+    );
+}
