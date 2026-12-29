@@ -173,6 +173,29 @@ fn looks_same(a: &Draw, b: &Draw) -> bool {
         }
 }
 
+impl Start {
+    /// The same numbers, changed one by one. The version stays.
+    fn with(self, o: &Self, f: fn(u32, u32) -> u32) -> Self {
+        Self {
+            shapes: f(self.shapes, o.shapes),
+            glasses: f(self.glasses, o.glasses),
+            outlines: f(self.outlines, o.outlines),
+            items: f(self.items, o.items),
+            measures: f(self.measures, o.measures),
+            version: self.version,
+        }
+    }
+
+    /// How far it is after another one, which may be less than nothing.
+    fn after(self, from: &Self) -> Self {
+        self.with(from, u32::wrapping_sub)
+    }
+
+    fn moved(self, by: &Self) -> Self {
+        self.with(by, u32::wrapping_add)
+    }
+}
+
 impl Encoded {
     /// Where the data of the next drawing begins.
     fn start(&self) -> Start {
@@ -209,14 +232,7 @@ impl Encoded {
         let (from, to, here) = (old.start_of(range.start), old.start_of(range.end), self.start());
         // What names others by their number has to follow them. These may go below zero, and wrap
         // around then.
-        let moved = Start {
-            shapes: here.shapes.wrapping_sub(from.shapes),
-            glasses: here.glasses.wrapping_sub(from.glasses),
-            outlines: here.outlines.wrapping_sub(from.outlines),
-            items: here.items.wrapping_sub(from.items),
-            measures: here.measures.wrapping_sub(from.measures),
-            version: 0,
-        };
+        let moved = Start { version: 0, ..here.after(&from) };
         self.shapes.extend_from_slice(part(&old.shapes, (from.shapes, to.shapes)));
         self.glasses.extend_from_slice(part(&old.glasses, (from.glasses, to.glasses)));
         self.outlines.extend_from_slice(part(&old.outlines, (from.outlines, to.outlines)));
@@ -238,14 +254,7 @@ impl Encoded {
             let glasses = &mut self.glasses[here.glasses as usize..];
             glasses.iter_mut().for_each(|g| g.move_outlines(moved.outlines));
         }
-        self.starts.extend(old.starts[range.clone()].iter().map(|s| Start {
-            shapes: s.shapes.wrapping_add(moved.shapes),
-            glasses: s.glasses.wrapping_add(moved.glasses),
-            outlines: s.outlines.wrapping_add(moved.outlines),
-            items: s.items.wrapping_add(moved.items),
-            measures: s.measures.wrapping_add(moved.measures),
-            version: s.version,
-        }));
+        self.starts.extend(old.starts[range.clone()].iter().map(|s| s.moved(&moved)));
         let first = self.starts.len() - range.len();
         for (i, (a, b)) in olds[range].iter().zip(draws).enumerate() {
             if a.masks != b.masks {
