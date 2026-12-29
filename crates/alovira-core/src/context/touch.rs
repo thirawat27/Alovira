@@ -157,11 +157,11 @@ impl Context {
         self.layers.values().any(|l| l.wheels.iter().any(|w| w.id == id))
     }
 
-    /// The topmost area at a point that scrolls along an axis, from what the last frame placed.
+    /// The topmost area at a point that scrolls along an axis, or that zooms for 2, from what the last frame placed.
     pub(super) fn wheel_at(&self, p: Vec2, axis: usize) -> Option<Id> {
         for key in self.layer_order.iter().rev() {
             let Some(layer) = self.layers.get(key) else { continue };
-            let fits = |w: &&super::Wheel| w.is_at(p) && if axis == 0 { w.x } else { w.y };
+            let fits = |w: &&super::Wheel| w.is_at(p) && [w.x, w.y, w.zooms][axis];
             if let Some(w) = layer.wheels.iter().rev().find(fits) {
                 return Some(w.id);
             }

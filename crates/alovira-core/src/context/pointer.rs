@@ -26,6 +26,8 @@ pub(super) struct Wheel {
     pub(super) turned: Option<Turned>,
     pub(super) x: bool,
     pub(super) y: bool,
+    /// Whether it zooms, which is all that it takes then.
+    pub(super) zooms: bool,
 }
 
 impl Wheel {
@@ -38,8 +40,10 @@ impl Context {
     /// Finds what lies under the pointer, from what the last frame placed.
     pub(super) fn find_targets(&mut self) {
         (self.hot, self.hot_in, self.wheel_x, self.wheel_y) = (None, None, None, None);
+        self.zoomed = None;
         let Some(p) = self.input.pointer else { return };
         (self.wheel_x, self.wheel_y) = (self.wheel_at(p, 0), self.wheel_at(p, 1));
+        self.zoomed = self.wheel_at(p, 2);
         for key in self.layer_order.iter().rev() {
             let Some(layer) = self.layers.get(key) else { continue };
             if let Some(hit) = layer.hits.iter().rev().find(|h| h.is_at(p)) {
@@ -130,7 +134,11 @@ impl Context {
             return Vec2::ZERO;
         }
         let turned = self.turned;
-        self.layer().wheels.push(Wheel { id, rect, turned, x, y });
+        self.layer().wheels.push(Wheel { id, rect, turned, x, y, zooms: false });
+        if self.input.modifiers.ctrl && self.zoomed.is_some() {
+            // It turns for the area that zooms there.
+            return Vec2::ZERO;
+        }
         // What is larger moves as far in the window as anything else.
         let d = self.input.scroll / turned.map_or(1.0, |t| t.to.scale);
         vec2(
@@ -140,14 +148,14 @@ impl Context {
     }
 
     /// Registers an area that zooms and returns what two fingers did on it, or on a touch pad while
-    /// the pointer was over it. Turning the wheel with Ctrl counts as well, and is taken away from
-    /// [`Context::wheel`]. Call it with an area that also calls that one, and before.
+    /// the pointer was over it. Turning the wheel with Ctrl counts as well. Nothing scrolls then,
+    /// and without Ctrl the wheel still belongs to what lies around it.
     pub fn pinch(&mut self, id: Id, rect: Rect) -> Option<Pinch> {
         if self.hidden > 0 {
             return None;
         }
         let turned = self.turned;
-        self.layer().wheels.push(Wheel { id, rect, turned, x: true, y: true });
+        self.layer().wheels.push(Wheel { id, rect, turned, x: false, y: false, zooms: true });
         let place = |p: Pinch| match turned {
             None => p,
             Some(t) => Pinch {
@@ -156,13 +164,13 @@ impl Context {
                 scale: p.scale,
             },
         };
-        if let Some(p) = self.input.pinch.filter(|p| self.wheel_at(p.center, 1) == Some(id)) {
+        if let Some(p) = self.input.pinch.filter(|p| self.wheel_at(p.center, 2) == Some(id)) {
             self.input.pinch = None;
             return Some(place(p));
         }
         let pointer = self.input.pointer?;
         let turns = self.input.modifiers.ctrl && self.input.scroll != Vec2::ZERO;
-        if !turns || self.wheel_y != Some(id) {
+        if !turns || self.zoomed != Some(id) {
             return None;
         }
         /// How far the wheel goes, in points, to make everything about 2.7 times as large.

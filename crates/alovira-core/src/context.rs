@@ -90,6 +90,8 @@ pub struct Context {
     active: Option<Id>,
     /// Layer of the pressed widget, and what it does with the press.
     active_in: ((Order, Id), Sense),
+    /// The area under the pointer that zooms.
+    zoomed: Option<Id>,
     wheel_x: Option<Id>,
     wheel_y: Option<Id>,
     finger: touch::Finger,
@@ -191,6 +193,7 @@ impl Context {
             hot_in: None,
             active: None,
             active_in: (root, Sense::Hover),
+            zoomed: None,
             wheel_x: None,
             wheel_y: None,
             finger: touch::Finger::default(),
