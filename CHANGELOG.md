@@ -13,12 +13,13 @@ Fixed:
 
 - A `DataGrid` without columns no longer ends the program at the first arrow key.
 - Undo in a text field brings back runs of deleted letters in every script, and not only in some.
-- Alt with a letter types nothing, because it belongs to menus and shortcuts. This is only so on the desktop.
+- Alt with a letter types nothing on Windows and Linux, because it belongs to menus and shortcuts. AltGr and the
+  Option key of a Mac still type.
 - A key that was held before the window got the focus is not taken as pressed, such as the Enter that started
   the program.
 - Arrow keys move a slider of whole numbers whose step is nothing.
 - Combo boxes mark an option that there is after the options became fewer.
-- A press that began in an open menu chooses no item unless it was on one.
+- A press that begins inside of an open menu, but not on an item, no longer chooses the item it ends on.
 - A `Carousel` shows a page when its last pages are gone.
 - `PageHeader` and `Setting` with nothing in them no longer draw frame after frame.
 - A widget that did not get the focus no longer scrolls the page later.
