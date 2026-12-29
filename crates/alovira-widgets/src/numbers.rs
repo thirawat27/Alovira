@@ -1,18 +1,19 @@
 //! Controls for numbers.
 
 mod keys;
+mod scale;
 
 use std::ops::RangeInclusive;
 
 use alovira_core::access::{AccessNode, Role};
-use alovira_core::input::Key;
 use alovira_core::{
     Color, Corners, Cursor, Icon, Id, Motion, Rect, Response, Sense, Ui, Vec2, Widget, rect, vec2,
 };
 
 pub(crate) use self::keys::{Asked, PAGE, arrows, steps};
+use self::scale::Scale;
 use crate::button::control_surface;
-use crate::press::{brighter, press, pressed_light, rubber};
+use crate::press::{brighter, press, pressed_light};
 use crate::thumb::{Flex, Goal, Thumb, thumb_glass};
 use crate::util::{
     Text, medium, offer_hand, one_line, room, sealed, smoothstep, usual_width, with,
@@ -137,100 +138,6 @@ fn track_height(ui: &Ui, scale: f32) -> f32 {
 pub(crate) fn mend<T: Number>(value: &mut T, (lo, hi): (f64, f64)) {
     if value.to_f64().is_nan() {
         *value = T::from_f64(0.0_f64.clamp(lo, hi));
-    }
-}
-
-/// Where the values of a slider are along its track.
-#[derive(Clone, Copy)]
-struct Scale {
-    /// Smallest and largest value.
-    ends: (f64, f64),
-    /// Positions of these two.
-    track: (f32, f32),
-    step: Option<f64>,
-}
-
-impl Scale {
-    /// For a track of this `width`, whose ends a thumb of a `rest` width does not pass.
-    fn new(ends: (f64, f64), step: Option<f64>, (width, rest): (f32, f32)) -> Self {
-        let first = rest * 0.5;
-        Self { ends, track: (first, (width - first).max(first)), step }
-    }
-
-    fn span(&self) -> f64 {
-        let span = self.ends.1 - self.ends.0;
-        if span > 0.0 { span } else { 1.0 }
-    }
-
-    fn position(&self, v: f64) -> f32 {
-        let (x0, x1) = self.track;
-        x0 + (x1 - x0) * ((v - self.ends.0) / self.span()).clamp(0.0, 1.0) as f32
-    }
-
-    /// The closest value that is allowed at a position.
-    fn value(&self, x: f32) -> f64 {
-        let (x0, x1) = self.track;
-        let at = ((x - x0) / (x1 - x0).max(1.0)).clamp(0.0, 1.0) as f64;
-        self.allowed(self.ends.0 + self.span() * at)
-    }
-
-    /// The closest value that a step reaches, for the pointer, the keys and screen readers alike.
-    fn allowed(&self, v: f64) -> f64 {
-        /// Of a step. Ten times 0.1 is a little less than one.
-        const SLACK: f64 = 1e-6;
-        let (lo, hi) = self.ends;
-        let v = v.clamp(lo, hi);
-        let Some(step) = self.step else { return v };
-        let most = ((hi - lo) / step + SLACK).floor();
-        (lo + ((v - lo) / step).round().min(most) * step).clamp(lo, hi)
-    }
-
-    fn clamp(&self, v: f64) -> f64 {
-        v.clamp(self.ends.0, self.ends.1)
-    }
-
-    /// Moves the value with the pointer. Grabbing the thumb keeps it in place, pressing the track
-    /// moves it there. `reach` is how far the thumb goes past an end, and `k` is its scale. Returns
-    /// how far it is pulled past an end.
-    fn drag<T: Number>(
-        &self,
-        value: &mut T,
-        t: &mut Thumb,
-        r: &Response,
-        (reach, k): (f32, f32),
-    ) -> f32 {
-        let (left, (x0, x1)) = (r.rect.min.x, self.track);
-        let Some(x) = t.drag(r, left, self.track, reach) else { return 0.0 };
-        let new = T::from_f64(self.value(x));
-        let way = self.position(new.to_f64()) - self.position(value.to_f64());
-        if (r.pressed || r.delta.x != 0.0) && way.abs() > 1e-3 {
-            *value = new;
-        }
-        let pointer = r.pointer.map_or(0.0, |p| p.x - left) - t.grab();
-        rubber(pointer - pointer.clamp(x0, x1), 10.0 * k)
-    }
-
-    /// Moves the value with the keys, and for a screen reader.
-    fn use_keys<T: Number>(&self, ui: &mut Ui, value: &mut T, r: &Response) {
-        let (now, step) = (value.to_f64(), self.key_step());
-        let mut to = now;
-        if r.focused {
-            to += (arrows(ui) + PAGE * steps(ui, [Key::PageUp, Key::PageDown])) * step;
-            for (key, end) in [(Key::Home, self.ends.0), (Key::End, self.ends.1)] {
-                if ui.ctx.input.take_key(key) {
-                    to = end;
-                }
-            }
-        }
-        let new = Asked::take(ui, r.id).apply(to, step);
-        if new != now {
-            *value = T::from_f64(self.allowed(new));
-        }
-    }
-
-    /// How far a key moves the value.
-    fn key_step(&self) -> f64 {
-        self.step.unwrap_or(self.span() / 40.0)
     }
 }
 
