@@ -146,17 +146,12 @@ impl Default for Context {
 impl Context {
     /// Most times the layout of one frame runs while sizes are still settling.
     const MAX_PASSES: u32 = 3;
-    /// What lies behind everything in a light and in a dark window. Both leave glass room to be
-    /// brighter and darker than they are.
-    const LIGHT: Color = Color::gray(0.85);
-    const DARK: Color = Color::gray(0.11);
 
     /// Turns `clear` light or dark with the theme, unless it was set. Every frame does this.
     /// Windows do it as well, to have the right color before their first frame.
     pub fn follow_theme(&mut self) {
         if self.clear == self.usual_clear {
-            let [light, dark] = self.theme.background.unwrap_or([Self::LIGHT, Self::DARK]);
-            self.clear = if self.theme.dark { dark } else { light };
+            self.clear = self.theme.page_color();
             self.usual_clear = self.clear;
         }
     }
@@ -168,8 +163,8 @@ impl Context {
             theme: Theme::default(),
             text,
             input: Input::new(),
-            clear: Self::LIGHT,
-            usual_clear: Self::LIGHT,
+            clear: Theme::PAGE[0],
+            usual_clear: Theme::PAGE[0],
             tilt: 0.0,
             performance: Performance::default(),
             waker: None,
