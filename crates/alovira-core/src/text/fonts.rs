@@ -276,19 +276,22 @@ impl TextEngine {
             if self.asked[i].as_deref() == name {
                 continue;
             }
-            if let Some(name) = name {
-                let is = |f: &fontdb::FaceInfo| f.families.iter().any(|(n, _)| n == name);
-                self.bring_in(is);
-                // Its file may still come.
-                if !self.fonts.db().faces().any(is) {
-                    continue;
-                }
+            let found = name.map(|names| {
+                names.split(',').map(str::trim).find(|name| {
+                    let is = |f: &fontdb::FaceInfo| f.families.iter().any(|(n, _)| n == name);
+                    self.bring_in(is);
+                    self.fonts.db().faces().any(is)
+                })
+            });
+            // Its file may still come.
+            if found == Some(None) {
+                continue;
             }
             let family = if i == 0 { &mut self.family } else { &mut self.mono_family };
             if self.asked[i].is_none() {
                 self.usual[i].clone_from(family);
             }
-            *family = name.map_or_else(|| self.usual[i].take(), |n| Some(n.to_owned()));
+            *family = found.flatten().map_or_else(|| self.usual[i].take(), |n| Some(n.to_owned()));
             self.asked[i] = name.map(str::to_owned);
             self.forget_layouts();
         }
@@ -328,7 +331,19 @@ impl TextEngine {
         (font, monospace): (Option<Font>, bool),
     ) -> Family {
         let asked = if monospace { [font, None] } else { [font, style.font] };
-        let found = asked.into_iter().flatten().find(|f| self.find_named(*f));
+        let mut found = None;
+        for font in asked.into_iter().flatten() {
+            // Several names may stand there, the best first.
+            let names = font.name().split(',').map(str::trim);
+            let more = names.clone().nth(1).is_some();
+            found = match more {
+                true => names.map(Font::named).find(|f| self.find_named(*f)),
+                false => Some(font).filter(|f| self.find_named(*f)),
+            };
+            if found.is_some() {
+                break;
+            }
+        }
         let usual = Family::Usual { monospace: monospace || style.monospace };
         found.map_or(usual, Family::Named)
     }
