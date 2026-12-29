@@ -324,6 +324,7 @@ impl<'a> DataGrid<'a> {
         text: impl Fn(GridCell) -> Text<'t>,
     ) -> Option<GridEvent> {
         let id = ui.name(("grid", &*self.name));
+        self.row_height = ui.ctx.theme.dense(self.row_height);
         let height = self.height.unwrap_or(ui.available_height());
         let height = height.max(Self::HEAD + self.row_height);
         let area = ui.allocate(vec2(ui.available_width(), height));
