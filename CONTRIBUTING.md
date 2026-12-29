@@ -91,6 +91,7 @@ cargo test -p alovira-shell --all-features --locked -- --ignored an_address_reac
   comes from wgpu or winit goes behind `unstable`.
 - A change that breaks programs shows the code before and after in `docs/upgrading.md`.
 - New dependencies and changes that break programs are talked about first.
+- One version of each library, the newest. [Libraries](docs/libraries.md) lists what still comes in two, and why.
 - Sentences are short, in plain English. Comments tell why, not what.
 - Changes that users notice go into `CHANGELOG.md` under `Unreleased`.
 
