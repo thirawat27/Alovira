@@ -5,7 +5,7 @@ use std::sync::Arc;
 use alovira_core::access::{AccessNode, Role};
 use alovira_core::input::Key;
 use alovira_core::{
-    Color, Corners, Motion, Rect, Response, Sense, TextLayout, Ui, Widget, rect, vec2,
+    Color, Corners, Motion, Rect, Response, Sense, TextLayout, Ui, Vec2, Widget, rect, vec2,
 };
 
 use super::{TAP, pulled};
@@ -95,24 +95,32 @@ fn switched(ui: &mut Ui, r: &Response, before: bool, beyond: bool, pull: f32) ->
     now ^ key
 }
 
-impl Widget for Toggle<'_> {
-    fn show(self, ui: &mut Ui) -> Response {
+impl Toggle<'_> {
+    /// The label, and the size of all of it around a track of this size.
+    fn measure(&self, ui: &mut Ui, track: Vec2) -> (Option<Arc<TextLayout>>, Vec2) {
         const GAP: f32 = 12.0;
-        let k = self.scale;
-        let id = ui.name(("switch", &*self.label));
-        let (width, height) = (60.0 * k, 27.0 * k);
         let label = (self.shows_label && !self.label.is_empty()).then(|| {
-            let (style, wrap) = (ui.ctx.theme.body(), wrap_width(ui, width + GAP));
+            let (style, wrap) = (ui.ctx.theme.body(), wrap_width(ui, track.x + GAP));
             ui.layout_text(&self.label, &style, wrap)
         });
-        let needed = width + label.as_ref().map_or(0.0, |l| l.size.x + GAP);
-        let tall = label.as_ref().map_or(0.0, |l| l.size.y).max(height + 4.0);
+        let needed = track.x + label.as_ref().map_or(0.0, |l| l.size.x + GAP);
+        let tall = label.as_ref().map_or(0.0, |l| l.size.y).max(track.y + 4.0);
         let wide = if label.is_some() && !ui.is_horizontal() {
             ui.available_width().max(needed)
         } else {
             needed
         };
-        let mut r = ui.allocate_response(id, vec2(wide, tall), Sense::Drag);
+        (label, vec2(wide, tall))
+    }
+}
+
+impl Widget for Toggle<'_> {
+    fn show(self, ui: &mut Ui) -> Response {
+        let k = self.scale;
+        let id = ui.name(("switch", &*self.label));
+        let (width, height) = (60.0 * k, 27.0 * k);
+        let (label, size) = self.measure(ui, vec2(width, height));
+        let mut r = ui.allocate_response(id, size, Sense::Drag);
         ui.focusable(&r);
         offer_hand(ui, &r);
         let y = r.rect.center().y;
