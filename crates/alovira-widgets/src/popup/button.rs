@@ -1,7 +1,9 @@
 //! Buttons that open a menu, and the choice of options made of one.
 
+use std::sync::Arc;
+
 use alovira_core::access::{AccessNode, Role};
-use alovira_core::{Corners, Icon, Id, Response, Sense, Surface, Ui, vec2};
+use alovira_core::{Corners, Icon, Id, Response, Sense, Surface, TextLayout, Ui, vec2};
 
 use super::item::MenuItem;
 use super::{popup, presence};
@@ -76,6 +78,33 @@ impl<'a> MenuButton<'a> {
         self
     }
 
+    /// Draws the icon, the label and the arrows on a button that can only be seen as far as `presence`.
+    /// They are in the middle if they are all `wide` together, and begin at the left otherwise.
+    fn draw_label(
+        &self,
+        ui: &mut Ui,
+        p: &Press,
+        (surface, presence): (Surface, f32),
+        label: Option<&Arc<TextLayout>>,
+        (icon, gap): (f32, f32),
+        wide: Option<f32>,
+    ) {
+        let (ink, k, center) = (surface.text(), p.scale, p.rect.center());
+        let start = wide.map_or(p.rect.min.x + 15.0 * k, |wide| center.x - wide * k * 0.5);
+        let mut painter = ui.painter().faded(presence);
+        if let Some(i) = self.icon {
+            painter.icon(vec2(start + icon * k * 0.5, center.y), icon * k, i, ink);
+        }
+        if let Some(l) = label {
+            let at = vec2(start + (icon + gap) * k, center.y - l.size.y * k * 0.5);
+            painter.text_scaled(at, l, ink, k);
+        }
+        if self.chevron {
+            let at = vec2(p.rect.max.x - 18.0 * k, center.y);
+            painter.icon(at, 15.0 * k, Icon::ChevronUpDown, surface.secondary());
+        }
+    }
+
     /// What a screen reader calls it. `menu` is the word for one without a name of its own.
     fn spoken(&self, menu: &str) -> String {
         match (&self.name, self.icon) {
@@ -107,7 +136,6 @@ impl<'a> MenuButton<'a> {
         let room = room(ui).max(self.min_width) - icon - gap - arrows - 30.0;
         let label = (!self.label.is_empty()).then(|| one_line(ui, &self.label, &style, room));
         let content = label.as_ref().map_or(0.0, |l| l.size.x) + icon + gap;
-        let from_left = label.is_some() && self.min_width > 0.0;
         let width = if label.is_some() || self.chevron {
             (content + arrows + 30.0).max(self.min_width)
         } else {
@@ -128,25 +156,9 @@ impl<'a> MenuButton<'a> {
         let fade = 1.0 - before;
         let corners = ui.ctx.theme.corners(Corners::Capsule, p.rect.size());
         let surface = draw_body(ui, id, &p, corners, fade);
-        let (ink, k) = (surface.text(), p.scale);
-        let center = p.rect.center();
-        let start = if from_left {
-            p.rect.min.x + 15.0 * k
-        } else {
-            center.x - (content + arrows) * k * 0.5
-        };
-        let mut painter = ui.painter().faded(fade);
-        if let Some(i) = self.icon {
-            painter.icon(vec2(start + icon * k * 0.5, center.y), icon * k, i, ink);
-        }
-        if let Some(l) = &label {
-            let at = vec2(start + (icon + gap) * k, center.y - l.size.y * k * 0.5);
-            painter.text_scaled(at, l, ink, k);
-        }
-        if self.chevron {
-            let at = vec2(p.rect.max.x - 18.0 * k, center.y);
-            painter.icon(at, 15.0 * k, Icon::ChevronUpDown, surface.secondary());
-        }
+        let from_left = label.is_some() && self.min_width > 0.0;
+        let wide = (!from_left).then_some(content + arrows);
+        self.draw_label(ui, &p, (surface, fade), label.as_ref(), (icon, gap), wide);
         ui.focus_ring(id, p.rect, corners);
         let (open, menu_word) = (ui.ctx.is_open(popup_id), ui.ctx.theme.words.menu);
         ui.describe(|| {
