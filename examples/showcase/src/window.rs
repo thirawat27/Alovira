@@ -38,6 +38,25 @@ struct Check {
     second_closed: bool,
 }
 
+impl Check {
+    /// Minimizes the window, and ends the program once it was seen again.
+    fn go_on(&mut self, ui: &mut Ui) {
+        let passes = ui.ctx.performance.passes;
+        if (self.back || !self.minimizes) && cfg!(target_os = "macos") {
+            println!("waits to be quit with {passes} passes");
+            self.quits = true;
+        } else if self.back || !self.minimizes {
+            println!("closes with {passes} passes");
+            self.closes = true;
+            ui.ctx.command(Command::Close);
+        } else if !self.minimized {
+            println!("minimizes after {} frames with {passes} passes", ui.ctx.frame());
+            self.minimized = true;
+            ui.ctx.command(Command::Minimize);
+        }
+    }
+}
+
 impl Program for Check {
     fn setup(&mut self, ctx: &mut Context) {
         self.image = Some(ctx.new_image());
@@ -102,19 +121,7 @@ impl Program for Check {
         {
             return;
         }
-        let passes = ui.ctx.performance.passes;
-        if (self.back || !self.minimizes) && cfg!(target_os = "macos") {
-            println!("waits to be quit with {passes} passes");
-            self.quits = true;
-        } else if self.back || !self.minimizes {
-            println!("closes with {passes} passes");
-            self.closes = true;
-            ui.ctx.command(Command::Close);
-        } else if !self.minimized {
-            println!("minimizes after {} frames with {passes} passes", ui.ctx.frame());
-            self.minimized = true;
-            ui.ctx.command(Command::Minimize);
-        }
+        self.go_on(ui);
     }
 }
 
