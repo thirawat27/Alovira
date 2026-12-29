@@ -1,5 +1,35 @@
 # Changelog
 
+## Unreleased
+
+Changed:
+
+- On Linux, screen readers and the tray are on zbus 6, and zbus 5 is no longer built. Screen readers are reached
+  through `nexaccess-unix`, and the tray uses `ksni` 0.4.
+- Markdown is shown without a copy of its text in every frame, rows of a table that cannot be seen cost less, and
+  a list with a search field that is empty is not made anew.
+
+Fixed:
+
+- A `DataGrid` without columns no longer ends the program at the first arrow key.
+- Undo in a text field brings back runs of deleted letters in every script, and not only in some.
+- Alt with a letter types nothing, because it belongs to menus and shortcuts. This is only so on the desktop.
+- A key that was held before the window got the focus is not taken as pressed, such as the Enter that started
+  the program.
+- Arrow keys move a slider of whole numbers whose step is nothing.
+- Combo boxes mark an option that there is after the options became fewer.
+- A press that began in an open menu chooses no item unless it was on one.
+- A `Carousel` shows a page when its last pages are gone.
+- `PageHeader` and `Setting` with nothing in them no longer draw frame after frame.
+- A widget that did not get the focus no longer scrolls the page later.
+- Markdown reads a table right below a line of text.
+- Lines of marked text are as large as their largest letters, and large letters in tight lines are not cut off at
+  the edge.
+- Glass whose body is beyond the edge of the window shows its shadow, which falls on everything below it.
+- Glass that is gone no longer keeps the window looking at the backdrop again.
+- The renderer shows the same picture again when it is asked twice for one frame, and not an empty one.
+- Nothing is drawn at places that are no numbers.
+
 ## 0.10.0
 
 Programs look and work as before. This version puts right what cannot change any more after 1.0.
