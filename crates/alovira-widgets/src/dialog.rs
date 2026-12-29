@@ -4,8 +4,8 @@ use std::hash::Hash;
 
 use alovira_core::spring::Spring;
 use alovira_core::{
-    Align, Color, Corners, Cursor, Id, Insets, Motion, Order, Rect, Sense, TextStyle, Ui, Vec2,
-    vec2,
+    Align, Color, Corners, Cursor, Id, Insets, Motion, Order, Rect, Response, Sense, TextStyle, Ui,
+    Vec2, vec2,
 };
 
 use crate::button::Button;
@@ -15,6 +15,20 @@ use crate::util::{centered_text, follow, glass, mix, on_glass, scale_about, semi
 
 /// Distance from the edge of the window.
 pub(crate) const MARGIN: f32 = 14.0;
+
+/// Darkens the window below a panel by `dark`, and takes the clicks there. The focus stays in the
+/// panel while that is `usable`. The response is that of the part beside the panel.
+pub(crate) fn cover(ui: &mut Ui, id: Id, usable: bool, dark: f32) -> Response {
+    /// The window may be drawn a little larger than it is, such as while it is resized.
+    const BEYOND: f32 = 64.0;
+    let screen = ui.ctx.screen();
+    let beside = ui.interact(id, screen, Sense::Click);
+    if usable {
+        ui.ctx.hold_focus();
+    }
+    ui.painter().fill(screen.expand(BEYOND), Corners::Sharp, Color::BLACK.alpha(dark));
+    beside
+}
 
 /// Shows a panel in the middle of the window that has to be dealt with first. Returns what
 /// the content returned while it is visible.
@@ -49,11 +63,7 @@ pub(crate) fn modal<R>(
     let surface = on_glass(&ui.ctx.theme);
     let usable = *open;
     let result = ui.layer(Order::Dialog, id, screen, surface, |ui| {
-        ui.interact(id.with("dim"), screen, Sense::Click);
-        if usable {
-            ui.ctx.hold_focus();
-        }
-        ui.painter().fill(screen.expand(64.0), Corners::Sharp, Color::BLACK.alpha(0.28 * k));
+        cover(ui, id.with("dim"), usable, 0.28 * k);
         let panel = scale_about(place, screen.center(), mix(1.16, 1.0, t));
         let mut m = ui.ctx.theme.thick;
         m.blur *= 1.4;
@@ -193,11 +203,7 @@ pub(crate) fn sheet<R>(
     let surface = on_glass(&ui.ctx.theme);
     let usable = *open;
     let result = ui.layer(Order::Dialog, id, screen, surface, |ui| {
-        let dim = ui.interact(id.with("dim"), screen, Sense::Click);
-        if usable {
-            ui.ctx.hold_focus();
-        }
-        ui.painter().fill(screen.expand(64.0), Corners::Sharp, Color::BLACK.alpha(0.22 * k));
+        let dim = cover(ui, id.with("dim"), usable, 0.22 * k);
         ui.interact(id.with("body"), body, Sense::Hover);
         let held = pull_down(ui, id, body, size.y, open);
         if dim.clicked {
