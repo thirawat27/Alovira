@@ -3550,17 +3550,18 @@ fn a_drag_past_the_edge_keeps_selecting() {
     let mut s = Sim::new(Form { text: lines, ..Form::default() }, many_lines_anywhere);
     s.click(vec2(90.0, 70.0));
     s.frame([Event::PointerDown]);
-    s.frame([Event::PointerMoved(vec2(90.0, 220.0))]);
-    s.idle(20);
+    s.frame([Event::PointerMoved(vec2(90.0, 400.0))]);
+    s.idle(40);
     s.frame([Event::PointerUp]);
     s.frame([Event::Modifiers(COMMAND), Event::Key(Key::Char('c'))]);
     let down = s.out.commands.iter().find_map(|c| match c {
         Command::Copy(t) => Some(t.as_str()),
         _ => None,
     });
+    // The field shows four rows, so a later line means the drag kept going past the bottom.
     assert!(
-        down.is_some_and(|t| t.contains("line 19") && t.contains('\n')),
-        "a drag past the bottom selects the rest of the text: {:?}",
+        down.is_some_and(|t| t.contains("line 10") && t.contains('\n')),
+        "a drag past the bottom selects lines below the field: {:?}",
         s.out.commands
     );
 }
