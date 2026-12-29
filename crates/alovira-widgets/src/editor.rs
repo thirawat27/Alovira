@@ -2,6 +2,7 @@
 
 use std::ops::Range;
 
+use alovira_core::text::{word_after, word_at, word_before};
 use alovira_core::{Mark, Span};
 use unicode_segmentation::UnicodeSegmentation;
 
@@ -126,17 +127,15 @@ impl Editor {
         let part = &text[..at];
         match step {
             Step::Letter => part.grapheme_indices(true).next_back().map_or(0, |(i, _)| i),
-            Step::Word => part.unicode_word_indices().next_back().map_or(0, |(i, _)| i),
+            Step::Word => word_before(text, at),
         }
     }
 
     pub fn after(text: &str, at: usize, step: Step) -> usize {
         let part = &text[at..];
-        at + match step {
-            Step::Letter => part.graphemes(true).next().map_or(0, str::len),
-            Step::Word => {
-                part.unicode_word_indices().next().map_or(part.len(), |(i, w)| i + w.len())
-            }
+        match step {
+            Step::Letter => at + part.graphemes(true).next().map_or(0, str::len),
+            Step::Word => word_after(text, at),
         }
     }
 
@@ -149,13 +148,7 @@ impl Editor {
 
     /// Selects the word, or the gap between words, at the caret.
     pub fn select_word(&mut self, text: &str) {
-        let mut range = 0..0;
-        for (i, part) in text.split_word_bound_indices() {
-            range = i..i + part.len();
-            if self.caret < range.end {
-                break;
-            }
-        }
+        let range = word_at(text, self.caret);
         (self.anchor, self.caret) = (range.start, range.end);
     }
 
