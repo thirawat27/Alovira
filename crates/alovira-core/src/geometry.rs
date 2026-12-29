@@ -1,10 +1,12 @@
 //! Points, rectangles and corner shapes. All lengths are in logical points.
 
 mod corners;
+mod rect;
 
 use std::ops::{Add, AddAssign, Div, Mul, Neg, Sub, SubAssign};
 
 pub use self::corners::{Corners, rounded_distance};
+pub use self::rect::{Insets, Rect, rect};
 
 /// A point or a size.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -116,208 +118,9 @@ impl From<(f32, f32)> for Vec2 {
     }
 }
 
-/// Distances from the four sides of a rectangle.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct Insets {
-    /// Distance from the left side.
-    pub left: f32,
-    /// Distance from the top side.
-    pub top: f32,
-    /// Distance from the right side.
-    pub right: f32,
-    /// Distance from the bottom side.
-    pub bottom: f32,
-}
-
-impl Insets {
-    /// The same distance on every side.
-    pub const fn all(v: f32) -> Self {
-        Self { left: v, top: v, right: v, bottom: v }
-    }
-
-    /// `x` on the left and right, `y` at the top and bottom.
-    pub const fn symmetric(x: f32, y: f32) -> Self {
-        Self { left: x, top: y, right: x, bottom: y }
-    }
-
-    /// Space taken on both axes together.
-    pub fn size(self) -> Vec2 {
-        vec2(self.left + self.right, self.top + self.bottom)
-    }
-}
-
-impl From<f32> for Insets {
-    fn from(v: f32) -> Self {
-        Self::all(v)
-    }
-}
-impl From<(f32, f32)> for Insets {
-    fn from((x, y): (f32, f32)) -> Self {
-        Self::symmetric(x, y)
-    }
-}
-
-/// An axis aligned rectangle.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct Rect {
-    /// Top left corner.
-    pub min: Vec2,
-    /// Bottom right corner.
-    pub max: Vec2,
-}
-
-/// A rectangle from its top left corner and size.
-pub const fn rect(x: f32, y: f32, width: f32, height: f32) -> Rect {
-    Rect { min: vec2(x, y), max: vec2(x + width, y + height) }
-}
-
-impl Rect {
-    /// An empty rectangle at the origin.
-    pub const ZERO: Self = rect(0.0, 0.0, 0.0, 0.0);
-
-    /// A rectangle that contains every point.
-    pub const EVERYTHING: Self = Self { min: Vec2::splat(-1e9), max: Vec2::splat(1e9) };
-
-    /// Creates a rectangle from two corners.
-    pub const fn from_min_max(min: Vec2, max: Vec2) -> Self {
-        Self { min, max }
-    }
-
-    /// Creates a rectangle from its top left corner and size.
-    pub fn from_min_size(min: Vec2, size: Vec2) -> Self {
-        Self { min, max: min + size }
-    }
-
-    /// Creates a rectangle around a point.
-    pub fn from_center_size(center: Vec2, size: Vec2) -> Self {
-        Self::from_min_size(center - size * 0.5, size)
-    }
-
-    /// Distance from left to right.
-    pub fn width(self) -> f32 {
-        self.max.x - self.min.x
-    }
-
-    /// Distance from top to bottom.
-    pub fn height(self) -> f32 {
-        self.max.y - self.min.y
-    }
-
-    /// Width and height.
-    pub fn size(self) -> Vec2 {
-        self.max - self.min
-    }
-
-    /// Point in the middle.
-    pub fn center(self) -> Vec2 {
-        (self.min + self.max) * 0.5
-    }
-
-    /// Covered area, zero when the rectangle is empty.
-    pub fn area(self) -> f32 {
-        if self.is_empty() { 0.0 } else { self.width() * self.height() }
-    }
-
-    /// Whether nothing fits inside. Also true when a side is not a number.
-    pub fn is_empty(self) -> bool {
-        !(self.width() > 0.0 && self.height() > 0.0)
-    }
-
-    /// Whether the point is inside. The right and bottom sides are outside, so touching
-    /// rectangles never both contain a point.
-    pub fn contains(self, p: Vec2) -> bool {
-        p.x >= self.min.x && p.x < self.max.x && p.y >= self.min.y && p.y < self.max.y
-    }
-
-    /// Whether `other` lies fully inside.
-    pub fn contains_rect(self, other: Self) -> bool {
-        other.min.x >= self.min.x
-            && other.min.y >= self.min.y
-            && other.max.x <= self.max.x
-            && other.max.y <= self.max.y
-    }
-
-    /// Whether the two rectangles share some area.
-    pub fn intersects(self, other: Self) -> bool {
-        !self.intersect(other).is_empty()
-    }
-
-    /// The shared part. It is empty, never inverted, when nothing is shared.
-    pub fn intersect(self, other: Self) -> Self {
-        let min = self.min.max(other.min);
-        Self { min, max: self.max.min(other.max).max(min) }
-    }
-
-    /// The smallest rectangle around both. Empty rectangles do not count.
-    pub fn union(self, other: Self) -> Self {
-        if self.is_empty() {
-            other
-        } else if other.is_empty() {
-            self
-        } else {
-            Self { min: self.min.min(other.min), max: self.max.max(other.max) }
-        }
-    }
-
-    /// Grows every side by `d`.
-    pub fn expand(self, d: f32) -> Self {
-        self.expand2(Vec2::splat(d))
-    }
-
-    /// Grows the sides by a different amount per axis.
-    pub fn expand2(self, d: Vec2) -> Self {
-        Self { min: self.min - d, max: self.max + d }
-    }
-
-    /// Shrinks every side by `d`, stopping at the center.
-    pub fn shrink(self, d: f32) -> Self {
-        self.inset(Insets::all(d))
-    }
-
-    /// Shrinks by a distance per side, stopping at the center instead of turning inside out.
-    pub fn inset(self, i: Insets) -> Self {
-        let center = self.center();
-        let mut r =
-            Self { min: self.min + vec2(i.left, i.top), max: self.max - vec2(i.right, i.bottom) };
-        if r.min.x > r.max.x {
-            (r.min.x, r.max.x) = (center.x, center.x);
-        }
-        if r.min.y > r.max.y {
-            (r.min.y, r.max.y) = (center.y, center.y);
-        }
-        r
-    }
-
-    /// Moves the rectangle.
-    pub fn translate(self, d: Vec2) -> Self {
-        Self { min: self.min + d, max: self.max + d }
-    }
-
-    /// Scales around the center.
-    pub fn scale(self, k: f32) -> Self {
-        Self::from_center_size(self.center(), self.size() * k)
-    }
-
-    /// Linear blend towards `other`.
-    pub fn lerp(self, other: Self, t: f32) -> Self {
-        Self { min: self.min.lerp(other.min, t), max: self.max.lerp(other.max, t) }
-    }
-
-    /// The closest point inside the rectangle.
-    pub fn clamp(self, p: Vec2) -> Vec2 {
-        p.max(self.min).min(self.max)
-    }
-
-    /// Snaps the top left corner and the size to whole pixels.
-    pub fn snap(self, pixels_per_point: f32) -> Self {
-        let s = |v: f32| (v * pixels_per_point).round() / pixels_per_point;
-        let min = vec2(s(self.min.x), s(self.min.y));
-        Self::from_min_size(min, vec2(s(self.width()), s(self.height())))
-    }
-}
-
 #[cfg(test)]
 mod tests {
+    use super::rect::rect;
     use super::*;
 
     #[test]
@@ -326,18 +129,6 @@ mod tests {
         assert_eq!(r.width(), 0.0);
         assert_eq!(r.height(), 24.0);
         assert_eq!(r.center(), vec2(5.0, 20.0));
-    }
-
-    #[test]
-    fn union_ignores_empty() {
-        let a = rect(5.0, 5.0, 2.0, 2.0);
-        assert_eq!(Rect::ZERO.union(a), a);
-        assert_eq!(a.union(Rect::ZERO), a);
-    }
-
-    #[test]
-    fn not_a_number_is_empty() {
-        assert!(rect(0.0, 0.0, f32::NAN, 5.0).is_empty());
     }
 
     #[test]
