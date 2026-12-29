@@ -126,16 +126,8 @@ impl<'a> Split<'a> {
             strong = r.hovered || r.held || ui.ctx.shows_focus(line_id);
             let dragged = frame.drag(&mut s, &r, middle).filter(|_| was_open);
             is_open = was_open && (self.open.is_none() || dragged.is_none_or(|w| w > low * 0.5));
-            let wanted = if r.double_clicked {
-                // The line jumps, and the pointer holds it where it is then.
-                s.grab += middle - frame.turn(s.first_size.clamp(low, high));
-                s.first_size
-            } else {
-                dragged.unwrap_or(before)
-            };
-            let wanted = frame.use_keys(ui, &r, wanted);
-            let wanted = Asked::take(ui, line_id).apply(wanted.into(), KEY_STEP.into());
-            let wanted = (wanted as f32).clamp(low, high);
+            let usual = dragged.unwrap_or(before);
+            let wanted = frame.wanted(ui, &mut s, &r, middle, (low, high), usual);
             if is_open && (wanted - before).abs() > 0.01 {
                 shown = wanted;
                 *self.size = wanted;
@@ -222,6 +214,29 @@ impl Frame {
             return None;
         }
         Some(self.turn(p - s.grab))
+    }
+
+    /// The size after a double click, the keys and a screen reader, or else the `usual` one. The line
+    /// is at `middle`.
+    fn wanted(
+        &self,
+        ui: &mut Ui,
+        s: &mut State,
+        r: &Response,
+        middle: f32,
+        (low, high): (f32, f32),
+        usual: f32,
+    ) -> f32 {
+        let wanted = if r.double_clicked {
+            // The line jumps, and the pointer holds it where it is then.
+            s.grab += middle - self.turn(s.first_size.clamp(low, high));
+            s.first_size
+        } else {
+            usual
+        };
+        let wanted = self.use_keys(ui, r, wanted);
+        let wanted = Asked::take(ui, r.id).apply(wanted.into(), KEY_STEP.into());
+        (wanted as f32).clamp(low, high)
     }
 
     /// Moves the line with the arrow keys.
