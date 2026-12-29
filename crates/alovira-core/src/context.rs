@@ -9,6 +9,7 @@ mod frame;
 mod images;
 mod layers;
 mod motion;
+mod pointer;
 mod reading;
 mod response;
 mod state;
@@ -22,9 +23,9 @@ use std::time::Duration;
 
 use crate::access::{AccessNode, AccessRequest};
 use crate::color::Color;
-use crate::geometry::{Rect, Vec2, rect, vec2};
+use crate::geometry::{Rect, rect, vec2};
 use crate::id::{Id, IdMap};
-use crate::input::{Event, Input, Key};
+use crate::input::{Event, Input};
 use crate::paint::DrawList;
 use crate::spring::{Motion, Spring};
 use crate::text::TextEngine;
@@ -37,35 +38,10 @@ pub use self::frame::{Command, FrameOutput, Look, Performance, Repaint, Viewport
 pub use self::layers::Order;
 use self::layers::{Layer, Turned};
 use self::motion::Morph;
+use self::pointer::{Hit, Wheel};
 pub use self::response::{Cursor, Response, Sense};
 use self::state::Stored;
 pub use self::windows::NewWindow;
-
-struct Hit {
-    id: Id,
-    rect: Rect,
-    turned: Option<Turned>,
-}
-
-impl Hit {
-    fn is_at(&self, p: Vec2) -> bool {
-        Turned::shows(self.turned, self.rect, p)
-    }
-}
-
-struct Wheel {
-    id: Id,
-    rect: Rect,
-    turned: Option<Turned>,
-    x: bool,
-    y: bool,
-}
-
-impl Wheel {
-    fn is_at(&self, p: Vec2) -> bool {
-        Turned::shows(self.turned, self.rect, p)
-    }
-}
 
 /// Everything the framework remembers between frames.
 pub struct Context {
@@ -455,26 +431,6 @@ impl Context {
         self.raised.retain(|_, r| frame - r.1 < 2);
     }
 
-    /// Finds what lies under the pointer, from what the last frame placed.
-    fn find_targets(&mut self) {
-        (self.hot, self.hot_in, self.wheel_x, self.wheel_y) = (None, None, None, None);
-        let Some(p) = self.input.pointer else { return };
-        (self.wheel_x, self.wheel_y) = (self.wheel_at(p, 0), self.wheel_at(p, 1));
-        for key in self.layer_order.iter().rev() {
-            let Some(layer) = self.layers.get(key) else { continue };
-            if let Some(hit) = layer.hits.iter().rev().find(|h| h.is_at(p)) {
-                (self.hot, self.hot_in) = (Some(hit.id), Some(*key));
-                // The page itself stays below everything that floats over it.
-                let clicked = self.input.pressed || self.input.secondary_clicked;
-                if clicked && *key != Self::root() {
-                    self.raise_counter += 1;
-                    self.raised.insert(*key, (self.raise_counter, self.frame));
-                }
-                break;
-            }
-        }
-    }
-
     // ---- The window ----
 
     /// The whole window, in points.
@@ -538,110 +494,6 @@ impl Context {
 
     pub(crate) fn set_hidden(&mut self, on: bool) {
         if on { self.hidden += 1 } else { self.hidden -= 1 }
-    }
-
-    // ---- Interaction ----
-
-    /// Registers a widget and tells what happened to it. `clip` is the part of the window
-    /// that shows it.
-    pub fn interact(
-        &mut self,
-        id: Id,
-        rect: Rect,
-        clip: Rect,
-        sense: Sense,
-        enabled: bool,
-    ) -> Response {
-        let mut r = Response::idle(id, rect);
-        if self.hidden > 0 {
-            return r;
-        }
-        let (visible, turned) = (rect.intersect(clip), self.turned);
-        self.layer().hits.push(Hit { id, rect: visible, turned });
-        r.pointer = self.input.pointer;
-        if !enabled {
-            return r;
-        }
-        let over = self.hot == Some(id) && self.input.pointer.is_some_and(|p| visible.contains(p));
-        r.hovered = over && self.active.is_none_or(|a| a == id);
-        r.secondary_clicked = over && self.input.secondary_clicked;
-        r.focused = self.focus == Some(id);
-        if sense == Sense::Hover {
-            return r;
-        }
-        if over && self.input.pressed {
-            self.active = Some(id);
-            self.active_in = (self.current, sense);
-            r.pressed = true;
-            r.double_clicked = self.input.double_clicked;
-        }
-        if self.active == Some(id) {
-            r.held = self.input.down;
-            r.released = self.input.released;
-            r.delta = if r.held { self.input.pointer_delta } else { Vec2::ZERO };
-        }
-        r.clicked = match sense {
-            // A finger that lands may be about to scroll.
-            Sense::Press if !self.input.touch => r.pressed,
-            _ => r.released && over && !self.input.canceled,
-        };
-        if sense != Sense::Drag && r.focused && self.focus_visible {
-            r.clicked |= self.input.take_key(Key::Enter) || self.input.take_key(Key::Space);
-        }
-        r.clicked |= self.take_access(id, |q| matches!(q, AccessRequest::Click)).is_some();
-        if r.clicked || r.released {
-            self.request_repaint();
-        }
-        r
-    }
-
-    /// Lets a widget take over a press that began on another one inside of it, such as when a row
-    /// is pulled by a button in it. The other one is not clicked then. Widgets that are dragged
-    /// themselves keep the press.
-    pub fn take_press(&mut self, id: Id, area: Rect) {
-        let (layer, sense) = self.active_in;
-        let free = self.active.is_some() && layer == self.current && sense != Sense::Drag;
-        if self.input.down && free && area.contains(self.input.press_origin) {
-            self.active = Some(id);
-        }
-    }
-
-    /// Registers an area that scrolls and returns the wheel movement it receives.
-    pub fn wheel(&mut self, id: Id, rect: Rect, x: bool, y: bool) -> Vec2 {
-        if self.hidden > 0 {
-            return Vec2::ZERO;
-        }
-        let turned = self.turned;
-        self.layer().wheels.push(Wheel { id, rect, turned, x, y });
-        // What is larger moves as far in the window as anything else.
-        let d = self.input.scroll / turned.map_or(1.0, |t| t.to.scale);
-        vec2(
-            if x && self.wheel_x == Some(id) { d.x } else { 0.0 },
-            if y && self.wheel_y == Some(id) { d.y } else { 0.0 },
-        )
-    }
-
-    /// Whether the pointer belongs to the interface: it is over a widget, or drags one. A program
-    /// around the interface should ignore the pointer then.
-    pub fn wants_pointer(&self) -> bool {
-        self.hot.is_some() || self.active.is_some()
-    }
-
-    /// Whether the last frame placed a widget at this point.
-    pub fn is_widget_at(&self, p: Vec2) -> bool {
-        let layers = self.layer_order.iter().filter_map(|k| self.layers.get(k));
-        layers.flat_map(|l| &l.hits).any(|h| h.is_at(p))
-    }
-
-    /// Whether the pointer is over a widget of a layer above the current one, such as a menu that
-    /// was opened from here.
-    pub fn is_covered(&self) -> bool {
-        self.hot_in.is_some_and(|l| self.is_above(l))
-    }
-
-    /// Whether the pointer is over nothing that reacts.
-    pub fn pointer_is_free(&self) -> bool {
-        self.hot.is_none()
     }
 
     // ---- Popups ----
