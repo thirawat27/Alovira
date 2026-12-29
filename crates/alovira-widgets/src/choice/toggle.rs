@@ -1,8 +1,12 @@
 //! A switch that is on or off.
 
+use std::sync::Arc;
+
 use alovira_core::access::{AccessNode, Role};
 use alovira_core::input::Key;
-use alovira_core::{Color, Corners, Motion, Response, Sense, Ui, Widget, rect, vec2};
+use alovira_core::{
+    Color, Corners, Motion, Rect, Response, Sense, TextLayout, Ui, Widget, rect, vec2,
+};
 
 use super::{TAP, pulled};
 use crate::thumb::{Flex, Goal, Thumb, thumb_glass};
@@ -40,6 +44,30 @@ impl<'a> Toggle<'a> {
     pub fn hide_label(mut self) -> Self {
         self.shows_label = false;
         self
+    }
+}
+
+impl Toggle<'_> {
+    /// Draws the label at the start of the row, and the switch, of which this `part` is on.
+    fn draw(
+        &self,
+        ui: &mut Ui,
+        (row, track): (Rect, Rect),
+        label: Option<&Arc<TextLayout>>,
+        t: &Thumb,
+        part: f32,
+    ) {
+        let y = row.center().y;
+        let thumb = t.rect(track.min.x, y, ui.ctx.pixels_per_point());
+        let (s, tint) = (ui.surface, self.tint.unwrap_or(ui.ctx.theme.success));
+        let mut painter = ui.painter();
+        if let Some(l) = label {
+            painter.text(vec2(row.min.x, y - l.size.y * 0.5), l, s.text());
+        }
+        painter.fill(track, Corners::Capsule, s.strong_fill());
+        painter.fill(track, Corners::Capsule, tint.fade(part));
+        let g = thumb_glass(ui, t, thumb, self.scale, s.thumb());
+        ui.painter().glass(g);
     }
 }
 
@@ -101,16 +129,7 @@ impl Widget for Toggle<'_> {
         t.step(&goal, &ui.ctx.theme, ui.ctx.dt());
 
         let part = ((t.position() - ends.0) / (ends.1 - ends.0)).clamp(0.0, 1.0);
-        let thumb = t.rect(left, y, ui.ctx.pixels_per_point());
-        let (s, tint) = (ui.surface, self.tint.unwrap_or(ui.ctx.theme.success));
-        let mut painter = ui.painter();
-        if let Some(l) = &label {
-            painter.text(vec2(r.rect.min.x, y - l.size.y * 0.5), l, s.text());
-        }
-        painter.fill(track, Corners::Capsule, s.strong_fill());
-        painter.fill(track, Corners::Capsule, tint.fade(part));
-        let g = thumb_glass(ui, &t, thumb, k, s.thumb());
-        ui.painter().glass(g);
+        self.draw(ui, (r.rect, track), label.as_ref(), &t, part);
         ui.focus_ring(id, track, Corners::Capsule);
         t.save(ui.ctx, id);
         let on = *self.on;
