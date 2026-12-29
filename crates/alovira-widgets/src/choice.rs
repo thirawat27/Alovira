@@ -5,11 +5,11 @@ mod toggle;
 
 use alovira_core::access::{AccessNode, AccessRequest, Role};
 use alovira_core::input::Key;
-use alovira_core::{Corners, Motion, Rect, Response, Sense, Ui, Vec2, vec2};
+use alovira_core::{Corners, Id, Motion, Rect, Response, Sense, Ui, Vec2, vec2};
 
 pub use self::segmented::Segmented;
 pub use self::toggle::Toggle;
-use crate::press::{press, pressed_light};
+use crate::press::{Press, press, pressed_light};
 use crate::thumb::Thumb;
 use crate::util::{asked, glass, offer_hand, with, wrap_width};
 
@@ -58,6 +58,30 @@ pub(crate) fn choose(
     now
 }
 
+/// Draws the place of a mark that has come in as far as `t`.
+fn draw_well(ui: &mut Ui, id: Id, (well, corners): (Rect, Corners), p: &Press, t: f32) {
+    let (accent, seen) = (ui.ctx.theme.accent, t.clamp(0.0, 1.0));
+    if ui.surface.glass {
+        let fill = ui.surface.strong_fill().lerp(accent, seen);
+        ui.painter().fill(well, corners, fill);
+    } else {
+        let m = ui.ctx.theme.regular;
+        let m = with(m, |new| {
+            new.refraction = 8.0;
+            new.depth = 7.0;
+            new.shadow = 0.8 * m.shadow;
+            new.shadow_radius = 6.0;
+            new.shadow_offset = 2.0;
+            new.dark_edge = 0.24;
+            new.tint = accent.alpha(0.92 * seen);
+        });
+        let mut g = glass(well, corners, m);
+        g.brightness = pressed_light(p.amount);
+        g.glow = p.glow;
+        ui.glass(id, g, true);
+    }
+}
+
 /// Row of a check box or radio button. Draws the well and the label, and returns the place of
 /// the well and how far its mark is visible.
 fn marked(ui: &mut Ui, role: Role, label: &str, on: bool) -> (Response, Rect, f32) {
@@ -87,26 +111,7 @@ fn marked(ui: &mut Ui, role: Role, label: &str, on: bool) -> (Response, Rect, f3
     } else {
         ui.ctx.theme.corners(Corners::Smooth(7.0), well.size())
     };
-    let (accent, seen) = (ui.ctx.theme.accent, t.clamp(0.0, 1.0));
-    if ui.surface.glass {
-        let fill = ui.surface.strong_fill().lerp(accent, seen);
-        ui.painter().fill(well, corners, fill);
-    } else {
-        let m = ui.ctx.theme.regular;
-        let m = with(m, |new| {
-            new.refraction = 8.0;
-            new.depth = 7.0;
-            new.shadow = 0.8 * m.shadow;
-            new.shadow_radius = 6.0;
-            new.shadow_offset = 2.0;
-            new.dark_edge = 0.24;
-            new.tint = accent.alpha(0.92 * seen);
-        });
-        let mut g = glass(well, corners, m);
-        g.brightness = pressed_light(p.amount);
-        g.glow = p.glow;
-        ui.glass(id, g, true);
-    }
+    draw_well(ui, id, (well, corners), &p, t);
     let ink = ui.surface.text();
     let origin = vec2(r.rect.min.x + SIDE + GAP, y - line * 0.5);
     ui.painter().text(origin, &layout, ink);
