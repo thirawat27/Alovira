@@ -20,6 +20,13 @@ enum Axes {
     Both,
 }
 
+impl Axes {
+    /// Whether it scrolls sideways, and up and down.
+    fn each(self) -> [bool; 2] {
+        [self != Self::Vertical, self != Self::Horizontal]
+    }
+}
+
 /// An area that scrolls what does not fit.
 #[derive(Clone, Debug)]
 #[must_use = "a scroll area only appears with `show`"]
@@ -172,7 +179,7 @@ impl Scroll {
             self.size.1.unwrap_or(ui.available_height()),
         );
         let view = ui.allocate(size);
-        let scrolls = [self.axes != Axes::Vertical, self.axes != Axes::Horizontal];
+        let scrolls = self.axes.each();
         let mut s: State = ui.ctx.get(id);
         let mut before = (s.target, s.shown.value());
 
@@ -297,9 +304,8 @@ impl Scroll {
     fn reveal(&self, ui: &mut Ui, s: &mut State, r: Rect, view: Rect, offset: Vec2) {
         let lo = view.min + vec2(12.0, 12.0 + self.insets.top);
         let hi = view.max - vec2(12.0, 12.0 + self.insets.bottom);
-        let scrolls = [self.axes != Axes::Vertical, self.axes != Axes::Horizontal];
         let most = s.most(view);
-        for (axis, on) in scrolls.into_iter().enumerate() {
+        for (axis, on) in self.axes.each().into_iter().enumerate() {
             let before = part(r.min, axis) < part(lo, axis);
             let too_large = part(r.size(), axis) > part(hi - lo, axis);
             let by = if before || too_large {
