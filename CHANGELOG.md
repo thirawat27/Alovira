@@ -58,6 +58,8 @@ Fixed:
   the program.
 - On Linux with X11, a window follows a scale that changes while it is open, and keeps its size in points. Before, its
   content stayed small, or the window became twice as large.
+- Glass that stays the same keeps its backdrop when other glass of the same pass needs a new one. Before, it could
+  show black where the window was drawn again in full.
 
 ## 0.10.0
 

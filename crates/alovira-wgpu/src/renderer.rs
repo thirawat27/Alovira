@@ -293,11 +293,12 @@ impl Renderer {
         // A pass that has glass for the first time needs its backdrop, and that is empty.
         let created =
             scene.keep_backdrops(&self.device, &self.layouts.picture, &plan, &self.encoded);
-        if created && plan.redraw.first() != Some(&scene.whole()) {
+        // Glass that did not change is still drawn again when the whole window is, and would
+        // look at that empty backdrop outside what was copied.
+        if created {
             self.planner.invalidate();
             plan = self.planner.plan(size, &self.encoded.items);
         }
-
         let changed = !plan.redraw.is_empty();
         let frame = GpuFrame {
             scene: [size.0 as f32, size.1 as f32],
