@@ -131,8 +131,7 @@ impl<'a> Island<'a> {
         let id = Id::new(("island", &*self.name));
         let screen = ui.ctx.screen();
         let now = ui.ctx.time();
-        let room = vec2((screen.width() - 16.0).max(8.0), (screen.height() - self.top).max(8.0));
-        let (compact, expanded) = (self.compact.min(room), self.expanded.min(room));
+        let (compact, expanded) = self.sizes(screen);
         if ui.ctx.is_hidden() {
             return Response::idle(id, Rect::ZERO);
         }
@@ -185,6 +184,12 @@ impl<'a> Island<'a> {
         *self.open = *open;
         ui.ctx.set(id, s);
         result.inner
+    }
+
+    /// Its small and its large size, which have room in the window.
+    fn sizes(&self, screen: Rect) -> (Vec2, Vec2) {
+        let room = vec2((screen.width() - 16.0).max(8.0), (screen.height() - self.top).max(8.0));
+        (self.compact.min(room), self.expanded.min(room))
     }
 
     /// Opens with a click, and closes with Escape, a click elsewhere, or when the pointer was away
