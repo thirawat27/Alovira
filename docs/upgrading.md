@@ -3,10 +3,30 @@
 What to change in a program when it moves to a new version. The
 [changelog](../CHANGELOG.md) tells everything else that is new.
 
+| From | What to do |
+|---|---|
+| [0.10](#from-010-to-the-next-version) | Nothing. A few keys and presses do something else |
+| [0.9](#from-09-to-010) | Add `.changed()` or `.clicked()` to some widgets, and follow a few new names |
+| [0.8](#from-08-to-09) | Change how themes, words and materials are written |
+
+Go one version at a time, from the bottom of the table to the top. The compiler points at every place, and
+where a name is only deprecated, its warning tells the new one.
+
+## From 0.10 to the next version
+
+No code has to change. If your program relies on one of these, look at it once:
+
+- On Windows and Linux, Alt with a letter no longer types into a text field. It belongs to menus and shortcuts.
+- A key that was already held when the window got the focus is not taken as pressed.
+- A press that begins inside of an open menu, but not on an item, no longer chooses the item it ends on.
+
+On Linux, screen readers and the tray use zbus 6. A program that uses zbus itself shares it if it asks for
+version 6 as well.
+
 ## From 0.9 to 0.10
 
 Programs look and work the same. This version puts right what could not be changed any more after 1.0: names,
-what widgets return, and where they take their state. The compiler points at every place.
+what widgets return, and where they take their state.
 
 ```sh
 cargo add alovira@0.10
@@ -117,7 +137,7 @@ let view = Viewport::new(vec2(800.0, 600.0), 1.0);
 
 ### Names
 
-The old names still work and warn. They go with the next version.
+The old names still work and warn. They go before 1.0.
 
 | Before | After |
 |---|---|
@@ -134,8 +154,8 @@ of your own with `Widget`, and a trait of your own for more methods of `Ui`.
 ## From 0.8 to 0.9
 
 Programs look and work the same. What changes is how some code is written, so that later versions can
-add things without breaking it. The compiler points at every place. A program that only uses `run`,
-`App` and widgets most likely needs nothing but the new number:
+add things without breaking it. A program that only uses `run`, `App` and widgets most likely needs
+nothing but the new number:
 
 ```sh
 cargo add alovira@0.9
@@ -190,8 +210,8 @@ const ICE: Material = {
 
 The same goes for `Finish`, `Glass`, `Mark`, `TextStyle`, `CalendarNames`, `Response` and `AccessNode`.
 `Mark`, `TextStyle` and `AccessNode` have methods for most of it, such as
-`Mark::BOLD.and(Mark::color(Color::RED))`. `Vec2`, `Rect`, `Color`, `Motion`, `Surface`, `Mask`
-and `Outline` are written as before.
+`Mark::BOLD.and(Mark::color(Color::RED))`. `Vec2`, `Rect`, `Color` and `Motion` are written as before.
+`Surface`, `Mask` and `Outline` are too, but [only until 0.10](#more-structs-that-may-grow).
 
 ### `match`
 
@@ -222,7 +242,7 @@ match event {
 ```
 
 These are `GridEvent`, `Key`, `Event`, `Role`, `AccessRequest`, `Cursor`, `Sense`, `Order`, `Corners`,
-`Paint`, `Length`, `Weight`, `Power` and `Quality`.
+`Paint`, `Length`, `Weight`, `Power` and `Quality`. `Stage` and `Dock` follow in 0.10.
 
 ### wgpu and winit
 
