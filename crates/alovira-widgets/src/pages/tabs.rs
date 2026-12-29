@@ -97,9 +97,14 @@ impl<'a> Tabs<'a> {
         all
     }
 
+    fn height(ui: &Ui) -> f32 {
+        ui.ctx.theme.dense(Self::HEIGHT)
+    }
+
     /// Shows all of them from a point on, and takes clicks and keys.
     fn show_row(&mut self, ui: &mut Ui, id: Id, start: Vec2, laid: &[Laid]) {
-        let place = |l: &Laid| rect(start.x + l.x, start.y, l.width, Self::HEIGHT);
+        let height = Self::height(ui);
+        let place = |l: &Laid| rect(start.x + l.x, start.y, l.width, height);
         let mut hovered = None;
         for (i, l) in laid.iter().enumerate() {
             let own = id.with(i);
@@ -128,7 +133,7 @@ impl<'a> Tabs<'a> {
             // From the start of the row, so that it does not lag behind while the row moves.
             let ends = vec2(open.x + Self::PADDING, open.width - 2.0 * Self::PADDING);
             let line = ui.ctx.animate_vec2(id.with("line"), ends, Motion::new(0.32, 0.86));
-            let y = start.y + Self::HEIGHT - THICK;
+            let y = start.y + height - THICK;
             let place = rect(start.x + line.x, y, line.y.max(0.0), THICK);
             let accent = ui.ctx.theme.accent;
             ui.painter().fill(place, Corners::Capsule, accent);
@@ -144,6 +149,7 @@ impl Tab<'_> {
         let ink = s.secondary().lerp(s.text(), open.max(hover));
         let y = place.center().y;
         let mut x = place.min.x + Tabs::PADDING;
+        let corners = ui.ctx.theme.pill(vec2(18.0, 18.0));
         let mut painter = ui.painter();
         if let Some(icon) = self.icon {
             painter.icon(vec2(x + 8.0, y), 17.0, icon, ink.lerp(accent, open));
@@ -153,7 +159,7 @@ impl Tab<'_> {
         if let Some(count) = &l.count {
             x += l.label.size.x + Tabs::GAP;
             let plate = rect(x, y - 9.0, plate_width(count), 18.0);
-            painter.fill(plate, Corners::Capsule, s.fill().lerp(accent, open));
+            painter.fill(plate, corners, s.fill().lerp(accent, open));
             let ink = s.text().lerp(accent.contrasting(), open);
             painter.text_centered(plate, count, ink, 1.0);
         }
@@ -181,7 +187,8 @@ impl Widget for Tabs<'_> {
         let whole = laid.last().map_or(0.0, |l| l.x + l.width);
         let room = ui.available_width();
         let width = if ui.is_horizontal() { whole.min(room) } else { room };
-        let area = ui.allocate(vec2(width, Self::HEIGHT));
+        let height = Self::height(ui);
+        let area = ui.allocate(vec2(width, height));
         let line = rect(area.min.x, area.max.y - 1.0, area.width(), 1.0);
         let color = ui.surface.separator();
         ui.painter().fill(line, Corners::Sharp, color);
@@ -191,7 +198,7 @@ impl Widget for Tabs<'_> {
             if whole <= width + 0.5 {
                 return self.show_row(ui, id, area.min, &laid);
             }
-            let scroll = Scroll::horizontal().width(width).height(Self::HEIGHT);
+            let scroll = Scroll::horizontal().width(width).height(height);
             // The open one comes into sight, whoever opened it.
             let shown = id.with("shown");
             if ui.ctx.try_get(shown) != Some(before) {
@@ -202,7 +209,7 @@ impl Widget for Tabs<'_> {
                 }
             }
             scroll.fade_sides(12.0, 12.0).show(ui, |ui| {
-                let start = ui.allocate(vec2(whole, Self::HEIGHT)).min;
+                let start = ui.allocate(vec2(whole, height)).min;
                 self.show_row(ui, id, start, &laid);
             });
         });
