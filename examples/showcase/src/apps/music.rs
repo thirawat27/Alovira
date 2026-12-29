@@ -195,6 +195,44 @@ impl Music {
         });
     }
 
+    /// The cover of a record on the shelf, which plays it.
+    fn record(&mut self, ui: &mut Ui, i: usize, image: ImageId, size: f32) {
+        let title = RECORDS[i].0;
+        let id = ui.name("record");
+        let r = ui.allocate_response(id, Vec2::splat(size), Sense::Click);
+        ui.focusable(&r);
+        ui.describe(|| AccessNode::new(id, Role::Button, r.rect, title));
+        if i == self.playing {
+            // Its place stays free until it comes back.
+            let line = ui.surface.separator();
+            ui.painter().stroke(r.rect, 14.0, 1.5, line);
+        } else {
+            cover(ui, i, "shelf", r.rect, 14.0, image);
+            if r.hovered {
+                ui.ctx.set_cursor(Cursor::Hand);
+            }
+            if r.clicked {
+                self.play(i, ui.ctx.time());
+            }
+        }
+        ui.focus_ring(id, r.rect, 14.0);
+        r.context_menu(ui, |ui| {
+            if ui.add(MenuItem::new("Play later").icon(Icon::Plus)).clicked() {
+                self.add_to_queue(i);
+            }
+        });
+        if i != self.playing && ui.ctx.input.pointer.is_some_and(|p| r.rect.contains(p)) {
+            let corner = vec2(r.rect.max.x - 38.0, r.rect.min.y + 8.0);
+            let corner = Rect::from_min_size(corner, Vec2::splat(30.0));
+            ui.at(id.with("later"), corner, |ui| {
+                let later = Button::icon_only(Icon::Plus).small();
+                if ui.add(later).tooltip(ui, "Play later").clicked() {
+                    self.add_to_queue(i);
+                }
+            });
+        }
+    }
+
     fn shelf(&mut self, ui: &mut Ui, covers: &[ImageId]) {
         const SIZE: f32 = 124.0;
         let shelf = Scroll::horizontal().id("shelf").height(SIZE + 66.0).fade_sides(24.0, 24.0);
@@ -205,41 +243,7 @@ impl Music {
                 ui.keyed(i, |ui| {
                     ui.column(SIZE, |ui| {
                         ui.spacing = 3.0;
-                        let id = ui.name("record");
-                        let r = ui.allocate_response(id, Vec2::splat(SIZE), Sense::Click);
-                        ui.focusable(&r);
-                        ui.describe(|| AccessNode::new(id, Role::Button, r.rect, title));
-                        if i == self.playing {
-                            // Its place stays free until it comes back.
-                            let line = ui.surface.separator();
-                            ui.painter().stroke(r.rect, 14.0, 1.5, line);
-                        } else {
-                            cover(ui, i, "shelf", r.rect, 14.0, *image);
-                            if r.hovered {
-                                ui.ctx.set_cursor(Cursor::Hand);
-                            }
-                            if r.clicked {
-                                self.play(i, ui.ctx.time());
-                            }
-                        }
-                        ui.focus_ring(id, r.rect, 14.0);
-                        r.context_menu(ui, |ui| {
-                            if ui.add(MenuItem::new("Play later").icon(Icon::Plus)).clicked() {
-                                self.add_to_queue(i);
-                            }
-                        });
-                        if i != self.playing
-                            && ui.ctx.input.pointer.is_some_and(|p| r.rect.contains(p))
-                        {
-                            let corner = vec2(r.rect.max.x - 38.0, r.rect.min.y + 8.0);
-                            let corner = Rect::from_min_size(corner, Vec2::splat(30.0));
-                            ui.at(id.with("later"), corner, |ui| {
-                                let later = Button::icon_only(Icon::Plus).small();
-                                if ui.add(later).tooltip(ui, "Play later").clicked() {
-                                    self.add_to_queue(i);
-                                }
-                            });
-                        }
+                        self.record(ui, i, *image, SIZE);
                         ui.space(4.0);
                         let (ink, soft) = (ui.surface.text(), ui.surface.secondary());
                         let body = ui.ctx.theme.body().max_lines(1);
