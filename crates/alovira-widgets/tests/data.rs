@@ -1266,6 +1266,43 @@ fn option_moves_by_words_of_a_selected_query_on_macos() {
     assert_eq!(s.state.text, "New YorkX", "Option+Right leaves a selected suggestion at the end");
 }
 
+/// Option+Delete removes the next word of a cell, a combo box query and a suggestion.
+#[cfg(target_os = "macos")]
+#[test]
+fn option_delete_removes_the_next_word_of_queries_and_cells_on_macos() {
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+    let mut s = sheet(5, true);
+    s.click(first(1));
+    s.key(Key::Enter);
+    s.idle(3);
+    s.key(Key::Home);
+    s.frame([Event::Modifiers(option), Event::Key(Key::Delete)]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.key(Key::Enter);
+    assert_eq!(s.state.rows[1][0], " 1", "Option+Delete removes the first word of the cell");
+
+    let mut s = cities();
+    s.click_on("City");
+    s.write("New York");
+    s.key(Key::Home);
+    s.frame([Event::Modifiers(option), Event::Key(Key::Delete)]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    let query = s.find("Search").and_then(|n| n.value.clone());
+    assert_eq!(
+        query.as_deref(),
+        Some(" York"),
+        "Option+Delete removes the first word of the combo query"
+    );
+    s.key(Key::Escape);
+
+    s.click_on("Town");
+    s.write("New York");
+    s.key(Key::Home);
+    s.frame([Event::Modifiers(option), Event::Key(Key::Delete)]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    assert_eq!(s.state.text, " York", "Option+Delete removes the first word of the suggestion");
+}
+
 // ---- Ranges ----
 
 struct Ranges {

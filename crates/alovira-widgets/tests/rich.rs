@@ -484,3 +484,19 @@ fn typing_what_was_copied_is_no_paste() {
     assert_eq!(sim.state.text.text(), "a ba");
     assert_eq!(sim.marks(), [(0, 1, Mark::BOLD)]);
 }
+
+/// Option+Delete removes the next word of marked text.
+#[cfg(target_os = "macos")]
+#[test]
+fn option_delete_removes_the_next_word_of_marked_text_on_macos() {
+    let mut sim = note(StyledText::new("one two"));
+    sim.key(Key::Home);
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+    sim.frame([Event::Modifiers(option), Event::Key(Key::Delete)]);
+    sim.frame([Event::Modifiers(Modifiers::default())]);
+    assert_eq!(
+        sim.state.text.text(),
+        " two",
+        "Option+Delete removes the first word of marked text"
+    );
+}
