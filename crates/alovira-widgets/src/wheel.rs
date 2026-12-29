@@ -189,6 +189,40 @@ impl State {
     }
 }
 
+impl State {
+    /// A wheel that rests at an option.
+    fn new(at: usize) -> Self {
+        Self {
+            pos: Spring::new(at as f32),
+            target: at as i64,
+            grab: 0.0,
+            dragged: false,
+            speed: 0.0,
+            scrolled: 0.0,
+        }
+    }
+
+    /// Follows the wheel of the mouse, from which small steps add up.
+    fn scroll(&mut self, ui: &mut Ui, r: &Response, stops: Stops) {
+        /// Points for one option.
+        const STEP: f32 = 56.0;
+        if ui.is_enabled() {
+            let seen = r.rect.intersect(ui.clip());
+            self.scrolled -= ui.ctx.wheel(r.id, seen, false, true).y / STEP;
+        }
+        self.target = stops.limit(self.target + self.scrolled.trunc() as i64);
+        self.scrolled = self.scrolled.fract();
+    }
+
+    /// Turns on toward the option that it belongs to.
+    fn settle(&mut self, ui: &mut Ui) {
+        let motion = ui.ctx.motion(Motion::new(0.34, 0.88));
+        if self.pos.step(self.target as f32, motion, ui.ctx.dt()) {
+            ui.ctx.request_repaint();
+        }
+    }
+}
+
 impl<S: AsRef<str>> Widget for Wheel<'_, S> {
     fn show(self, ui: &mut Ui) -> Response {
         let id = ui.name(("wheel", &*self.name));
@@ -201,28 +235,14 @@ impl<S: AsRef<str>> Widget for Wheel<'_, S> {
         ui.focusable(&r);
         let stops = Stops { count: count as i64, wraps: self.wraps() };
         let now = (*self.selected).min(count - 1);
-        let mut s = ui.ctx.try_get(id).unwrap_or(State {
-            pos: Spring::new(now as f32),
-            target: now as i64,
-            grab: 0.0,
-            dragged: false,
-            speed: 0.0,
-            scrolled: 0.0,
-        });
+        let mut s = ui.ctx.try_get(id).unwrap_or(State::new(now));
         // The program may have picked another option, or changed how many there are.
         s.target = stops.closest(s.target, now as i64);
-        if ui.is_enabled() {
-            s.scrolled -= ui.ctx.wheel(id, r.rect.intersect(ui.clip()), false, true).y / 56.0;
-        }
-        s.target = stops.limit(s.target + s.scrolled.trunc() as i64);
-        s.scrolled = s.scrolled.fract();
+        s.scroll(ui, &r, stops);
         s.turn(ui, &r, stops);
         s.use_keys(ui, &r, stops);
         if !(r.held && s.dragged) {
-            let motion = ui.ctx.motion(Motion::new(0.34, 0.88));
-            if s.pos.step(s.target as f32, motion, ui.ctx.dt()) {
-                ui.ctx.request_repaint();
-            }
+            s.settle(ui);
         }
         let chosen = s.target.rem_euclid(stops.count) as usize;
         if chosen != now {
