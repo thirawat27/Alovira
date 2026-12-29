@@ -113,19 +113,23 @@ impl Again {
             (old, new) = (found + count, new + count);
         }
         data.copy(&self.data, old_end..olds, &self.draws, &draws[new_end..]);
+        self.keep(draws, before..old_end, before..new_end);
+        Ok(())
+    }
 
-        if aligned {
-            for (old, new) in self.draws[before..old_end].iter_mut().zip(&draws[before..new_end]) {
+    /// Remembers the drawings of this frame, of which only those at `new` took the place of `old`.
+    fn keep(&mut self, draws: &[Draw], old: Range<usize>, new: Range<usize>) {
+        if old == new {
+            for (old, new) in self.draws[old].iter_mut().zip(&draws[new]) {
                 if !looks_same(old, new) {
                     old.clone_from(new);
                 }
             }
         } else {
-            self.draws.splice(before..old_end, draws[before..new_end].iter().cloned());
+            self.draws.splice(old, draws[new].iter().cloned());
         }
         // What looks the same may still have its masks at another place of their list.
         self.draws.iter_mut().zip(draws).for_each(|(old, new)| old.masks = new.masks);
-        Ok(())
     }
 }
 
