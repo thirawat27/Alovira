@@ -9,6 +9,7 @@ use winit::dpi::PhysicalPosition;
 use winit::event::{
     ElementState, Ime, KeyEvent, MouseButton, MouseScrollDelta, TouchPhase, WindowEvent,
 };
+use winit::keyboard::ModifiersState;
 use winit::window::CursorIcon;
 
 use self::keys::{makes_shortcut, meant, plain, takes_letters};
@@ -17,6 +18,15 @@ pub use self::web::open_url;
 /// A place in points.
 pub fn at(p: PhysicalPosition<f64>, scale: f64) -> Vec2 {
     vec2((p.x / scale) as f32, (p.y / scale) as f32)
+}
+
+fn modifiers(s: ModifiersState) -> Modifiers {
+    Modifiers {
+        shift: s.shift_key(),
+        ctrl: s.control_key(),
+        alt: s.alt_key(),
+        command: if cfg!(target_os = "macos") { s.super_key() } else { s.control_key() },
+    }
 }
 
 /// Turns the events of a window into input.
@@ -52,15 +62,7 @@ impl Translator {
                 MouseScrollDelta::PixelDelta(p) => at(*p, scale),
             })),
             WindowEvent::ModifiersChanged(m) => {
-                let s = m.state();
-                let command =
-                    if cfg!(target_os = "macos") { s.super_key() } else { s.control_key() };
-                self.modifiers = Modifiers {
-                    shift: s.shift_key(),
-                    ctrl: s.control_key(),
-                    alt: s.alt_key(),
-                    command,
-                };
+                self.modifiers = modifiers(m.state());
                 push(Event::Modifiers(self.modifiers));
             }
             // The system makes them up for keys that were held when the window got the focus, such as
