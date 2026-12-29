@@ -18,6 +18,8 @@ struct Outline {
     center: vec2f,
     half_size: vec2f,
     radii: vec2f,
+    // 2 is a circle, more is softer, 1 a straight cut and 0 a curve that goes in. A negative one means that
+    // `radii` holds four.
     exponent: f32,
     // 1 keeps the outside. Only masks use it.
     outside: f32,
@@ -57,13 +59,28 @@ fn coverage(distance: f32) -> f32 {
 fn edge_of(o: Outline, p: vec2f) -> Edge {
     let v = p - o.center;
     let side = select(vec2f(-1.0), vec2f(1.0), v >= vec2f(0.0));
-    let r = clamp(o.radii, vec2f(0.001), max(o.half_size, vec2f(0.001)));
+    var radii = o.radii;
+    if o.exponent < 0.0 {
+        // Every corner has its own radius: the upper two in one number, the lower two in the other.
+        let pair = select(o.radii.x, o.radii.y, v.y >= 0.0);
+        let left = floor(pair / 4096.0);
+        radii = vec2f(select(left, pair - left * 4096.0, v.x >= 0.0) / 4.0);
+    } else if o.exponent < 0.5 {
+        // The circle around the corner is taken away.
+        let past = abs(v) - o.half_size;
+        let d = o.radii.x - length(past);
+        if d > max(past.x, past.y) {
+            return Edge(d, side * -past / max(length(past), 1e-6));
+        }
+        radii = vec2f(0.0);
+    }
+    let r = clamp(radii, vec2f(0.001), max(o.half_size, vec2f(0.001)));
     let q = abs(v) - (o.half_size - r);
     if q.x > 0.0 && q.y > 0.0 {
         // In a corner the outline is a superellipse. Dividing its value by its slope gives
         // a good distance near the edge, which is where it matters.
         let u = q / r;
-        let n = o.exponent;
+        let n = select(abs(o.exponent), 2.0, abs(o.exponent) < 0.5);
         let size = pow(pow(u.x, n) + pow(u.y, n), 1.0 / n);
         let slope = pow(u, vec2f(n - 1.0)) * pow(size, 1.0 - n) / r;
         let steep = max(length(slope), 1e-6);

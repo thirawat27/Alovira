@@ -2,6 +2,7 @@
 
 use alovira_core::backdrop::Measurement;
 use alovira_core::context::{Command, FrameOutput, Viewport};
+use alovira_core::geometry::rounded_distance;
 use alovira_core::paint::{DrawList, Limits, Mask, Outline, Painter};
 use alovira_core::{
     Color, Context, Corners, Finish, Glass, Icon, Id, Insets, Material, Paint, Rect, TextEngine,
@@ -974,4 +975,40 @@ fn the_shadow_of_glass_beyond_the_edge_is_seen() {
     let pixels = b.pixels();
     assert!(b.at(&pixels, 128, 3)[1] < 245, "{:?}", b.at(&pixels, 128, 3));
     assert!(b.at(&pixels, 128, 120)[1] > 250);
+}
+
+/// The shader and `rounded_distance` have to mean the same corners.
+#[test]
+fn every_kind_of_corner_is_where_it_was_computed() {
+    let Some(mut b) = Bench::new(256, 256, 2.0) else { return };
+    b.ctx.clear = Color::WHITE;
+    let black = Finish::flat(Color::BLACK, Color::BLACK);
+    let solid = Finish::plain(Color::BLACK, Color::BLACK);
+    let r = rect(14.0, 24.0, 100.0, 80.0);
+    for c in [
+        Corners::Sharp,
+        Corners::Round(20.0),
+        Corners::Smooth(20.0),
+        Corners::Capsule,
+        Corners::Cut(20.0),
+        Corners::Scoop(20.0),
+        Corners::Each([0.0, 10.0, 20.0, 30.0]),
+        Corners::Each([90.0, 0.0, 6.5, 0.0]),
+    ] {
+        for finish in [black, solid] {
+            let mut material = Material::REGULAR.made_of(finish);
+            (material.shadow, material.rim) = (0.0, 0.0);
+            b.show(|ctx| {
+                painter(ctx.draw_list()).glass(Glass::new(Outline::new(r, c), material));
+            });
+            let p = b.pixels();
+            for (x, y) in (0..256).flat_map(|y| (0..256).map(move |x| (x, y))) {
+                let at = vec2(x as f32 + 0.5, y as f32 + 0.5) * 0.5;
+                let d = 2.0 * rounded_distance(r, c, at);
+                let dark = b.at(&p, x, y)[0] < 128;
+                // The edge itself may be anything, and a raised one is brighter.
+                assert!(d.abs() < 1.2 || dark == (d < 0.0), "{c:?} at {at:?}, {d} away: {dark}");
+            }
+        }
+    }
 }

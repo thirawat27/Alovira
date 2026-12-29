@@ -30,6 +30,13 @@ impl GpuOutline {
 
 pub(super) fn gpu_outline(o: &Outline, k: f32) -> GpuOutline {
     let (radii, exponent) = o.curve();
+    let mut radii = [radii.x * k, radii.y * k];
+    let mut exponent = exponent;
+    if let Some((all, curve)) = o.corners.each(o.rect.size()) {
+        // Two in a number, in quarters of a pixel. The shader knows it from the sign.
+        let [a, b, c, d] = all.map(|r| (4.0 * r * k).round().clamp(0.0, 4095.0));
+        (radii, exponent) = ([a * 4096.0 + b, d * 4096.0 + c], -curve);
+    }
     let (mut c, mut h) = (o.rect.center() * k, o.rect.size() * (0.5 * k));
     if !(h.x < FARTHEST && h.y < FARTHEST) {
         // It may go on without an end, which has no center.
@@ -39,7 +46,7 @@ pub(super) fn gpu_outline(o: &Outline, k: f32) -> GpuOutline {
     GpuOutline {
         center: [c.x, c.y],
         half_size: [h.x.max(0.0), h.y.max(0.0)],
-        radii: [radii.x * k, radii.y * k],
+        radii,
         exponent,
         turn: [o.angle.cos(), o.angle.sin()],
         ..GpuOutline::default()
