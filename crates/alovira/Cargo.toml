@@ -32,8 +32,18 @@ tray = ["alovira-core/tray", "alovira-shell/tray"]
 notifications = ["alovira-core/notifications", "alovira-shell/notifications"]
 # Themes in TOML files, which are read again when they change.
 theme-files = ["alovira-core/theme-files"]
+# Pages for a printer, and PDF files of them.
+print = ["alovira-shell/print"]
+# Shows PDF files.
+pdf = ["alovira-widgets/pdf"]
+# The program `alovira-live`, which starts yours again whenever its files change.
+live = []
 # What belongs to wgpu and winit or to the inside of Alovira. It may change in every version.
 unstable = ["alovira-shell/unstable"]
+
+[[bin]]
+name = "alovira-live"
+required-features = ["live"]
 
 [[example]]
 name = "embed"

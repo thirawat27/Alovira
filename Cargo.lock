@@ -153,6 +153,7 @@ dependencies = [
  "alovira-widgets",
  "arboard",
  "ksni",
+ "miniz_oxide 0.9.1",
  "muda",
  "nexaccess-winit",
  "notify-rust",
