@@ -76,22 +76,28 @@ impl Shown {
             Command::UploadImage { .. } | Command::RemoveImage(_) => c.images.push(command),
             #[cfg(feature = "dialogs")]
             Command::ChooseFiles(d) => {
-                // Not every system keeps the user from asking twice.
-                if self.dialogs.contains(&d.name) {
-                    return;
-                }
-                self.dialogs.push(d.name.clone());
-                let (id, name, proxy) = (open.window.id(), d.name.clone(), c.proxy.clone());
-                crate::dialogs::open(d, &open.window, move |files| {
-                    // It can only fail when the program is ending anyway.
-                    _ = proxy.send_event(Message::Files(id, name, files));
-                });
+                self.choose_files(c, d);
             }
             #[cfg(feature = "notifications")]
             Command::Notify { title, body } => notify(self.options.id.clone(), title, body),
             Command::OpenWindow(_) | Command::CloseWindow(_) => c.asked.push(command),
             _ => {}
         }
+    }
+
+    #[cfg(feature = "dialogs")]
+    fn choose_files(&mut self, c: &Common<impl Program>, d: alovira_core::FileDialog) {
+        let Some(open) = &self.open else { return };
+        // Not every system keeps the user from asking twice.
+        if self.dialogs.contains(&d.name) {
+            return;
+        }
+        self.dialogs.push(d.name.clone());
+        let (id, name, proxy) = (open.window.id(), d.name.clone(), c.proxy.clone());
+        crate::dialogs::open(d, &open.window, move |files| {
+            // It can only fail when the program is ending anyway.
+            _ = proxy.send_event(Message::Files(id, name, files));
+        });
     }
 
     /// Shows the window above all others.
