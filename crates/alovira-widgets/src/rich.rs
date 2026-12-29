@@ -134,7 +134,8 @@ impl RichText {
         spans.collect()
     }
 
-    /// Shows it in a style, or in the usual one. Returns also the address of a link that was clicked.
+    /// Shows it in a style, or in the usual one. Returns also the address of a link that was
+    /// clicked.
     pub(crate) fn show_in(
         &self,
         ui: &mut Ui,

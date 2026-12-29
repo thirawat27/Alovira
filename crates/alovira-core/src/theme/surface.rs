@@ -12,7 +12,7 @@ pub struct Surface {
     /// 0 is light, 1 is dark.
     pub darkness: f32,
     /// Colors that stand out more. Every [`Ui`](crate::Ui) takes it from
-    /// [`Theme::increase_contrast`].
+    /// [`Theme::increase_contrast`](crate::Theme::increase_contrast).
     pub contrast: bool,
 }
 

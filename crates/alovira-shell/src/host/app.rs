@@ -85,7 +85,8 @@ impl App {
         self
     }
 
-    /// Starts without showing the window, until [`Command::ShowWindow`].
+    /// Starts without showing the window, until
+    /// [`Command::ShowWindow`](alovira_core::context::Command::ShowWindow).
     pub fn hidden(mut self) -> Self {
         self.0.visible = false;
         self

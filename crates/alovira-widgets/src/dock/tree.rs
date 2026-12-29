@@ -1,6 +1,6 @@
 //! How the panes of a dock lie beside each other, and the text it is saved as.
 
-/// An arrangement of tabs in panes. [`DockArea`] shows it.
+/// An arrangement of tabs in panes. [`DockArea`](crate::DockArea) shows it.
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
 pub enum Dock<T> {

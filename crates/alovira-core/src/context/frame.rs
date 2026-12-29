@@ -19,7 +19,8 @@ use crate::paint::{DrawList, ImageId};
 pub enum Command {
     /// Put text on the clipboard.
     Copy(String),
-    /// Ask for the text on the clipboard. It arrives as [`Event::Paste`].
+    /// Ask for the text on the clipboard. It arrives as
+    /// [`Event::Paste`](crate::input::Event::Paste).
     Paste,
     /// Open an address in the browser.
     OpenUrl(String),
@@ -43,14 +44,16 @@ pub enum Command {
     ClickThrough(bool),
     /// Change the window title.
     SetTitle(String),
-    /// Open another window, or bring it to the front. See [`Context::open_window`].
+    /// Open another window, or bring it to the front. See
+    /// [`Context::open_window`](crate::Context::open_window).
     OpenWindow(NewWindow),
     /// Close the window with this name.
     CloseWindow(String),
-    /// Let the user pick files, and answer with [`Context::give_files`].
+    /// Let the user pick files, and answer with
+    /// [`Context::give_files`](crate::Context::give_files).
     #[cfg(feature = "dialogs")]
     ChooseFiles(FileDialog),
-    /// Show a message of the system. See [`Context::notify`].
+    /// Show a message of the system. See [`Context::notify`](crate::Context::notify).
     #[cfg(feature = "notifications")]
     Notify {
         /// The first line.
@@ -120,11 +123,11 @@ pub struct Look {
     pub clear: Color,
     /// Direction the light on glass comes from, in radians. 0 is the top.
     pub light_angle: f32,
-    /// See [`Theme::glass_tint`].
+    /// See [`Theme::glass_tint`](crate::Theme::glass_tint).
     pub glass_tint: f32,
-    /// See [`Theme::reduce_transparency`].
+    /// See [`Theme::reduce_transparency`](crate::Theme::reduce_transparency).
     pub reduce_transparency: bool,
-    /// See [`Theme::increase_contrast`].
+    /// See [`Theme::increase_contrast`](crate::Theme::increase_contrast).
     pub increase_contrast: bool,
 }
 

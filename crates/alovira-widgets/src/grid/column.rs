@@ -2,7 +2,7 @@
 
 use crate::util::Text;
 
-/// A column of a [`DataGrid`].
+/// A column of a [`DataGrid`](crate::DataGrid).
 #[derive(Clone, Debug)]
 #[must_use = "a column does nothing by itself"]
 pub struct Column<'a> {
@@ -64,7 +64,8 @@ impl<'a> Column<'a> {
         self
     }
 
-    /// Lets the user write into the cells, in a grid with [`DataGrid::by_cell`].
+    /// Lets the user write into the cells, in a grid with
+    /// [`DataGrid::by_cell`](crate::DataGrid::by_cell).
     pub fn editable(mut self) -> Self {
         self.editable = true;
         self

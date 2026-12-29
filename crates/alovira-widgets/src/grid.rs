@@ -377,8 +377,8 @@ impl<'a> DataGrid<'a> {
         })
     }
 
-    /// Follows a cell that was selected `before` and whose row went elsewhere since it was edited. It
-    /// may be gone, and there is nothing to follow in most frames.
+    /// Follows a cell that was selected `before` and whose row went elsewhere since it was edited.
+    /// It may be gone, and there is nothing to follow in most frames.
     fn selected_now(
         &self,
         ui: &mut Ui,
