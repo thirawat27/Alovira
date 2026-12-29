@@ -9,8 +9,16 @@ authors.workspace = true
 repository.workspace = true
 
 [dependencies]
+hayro = { workspace = true, optional = true }
 alovira-core.workspace = true
 unicode-segmentation.workspace = true
+
+[features]
+# See the features of `alovira`.
+pdf = ["dep:hayro"]
+
+[package.metadata.docs.rs]
+all-features = true
 
 [lints]
 workspace = true

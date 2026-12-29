@@ -26,6 +26,10 @@ icu_segmenter = { version = "2.4", default-features = false, features = ["compil
 zeno = "0.3.3"
 # Only with the feature `theme-files`.
 toml = { version = "1.2", default-features = false, features = ["std", "parse", "serde"] }
+# Draws the pages of a PDF file. Only with the feature `pdf`.
+hayro = "0.10"
+# Packs the pictures of printed pages. Only with the feature `print`.
+miniz_oxide = "0.9"
 # Without OpenGL and the web, which nothing here uses.
 wgpu = { version = "31", default-features = false, features = ["std", "wgsl", "vulkan", "dx12", "metal"] }
 pollster = "1"
