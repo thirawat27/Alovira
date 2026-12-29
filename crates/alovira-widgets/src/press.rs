@@ -62,60 +62,70 @@ struct State {
 pub fn press(ui: &mut Ui, r: &Response, strength: f32) -> Press {
     let id = r.id.with("press");
     let mut s: State = ui.ctx.get(id);
-    let (dt, calm) = (ui.ctx.dt(), ui.ctx.theme.reduce_motion);
-    let rest = r.rect;
-    let pointer = r.pointer.unwrap_or(rest.center());
-
-    let (target, motion) = match r.held {
-        true if rest.contains(pointer) => (1.0, Motion::new(0.24, 0.78)),
-        true => (0.55, Motion::new(0.24, 0.78)),
-        false => (0.0, Motion::new(0.40, 0.80)),
-    };
-    let mut moving = s.amount.step(target, ui.ctx.motion(motion), dt);
-
-    let limit = (0.42 * rest.height()).clamp(8.0, 18.0);
-    let (pull, motion) = if r.held {
-        let d = pointer - ui.ctx.input.press_origin;
-        (
-            vec2(rubber(d.x, limit), rubber(d.y, limit)),
-            by_hand(&ui.ctx.theme, Motion::new(0.16, 0.62)),
-        )
-    } else {
-        (Vec2::ZERO, ui.ctx.motion(Motion::new(0.42, 0.62)))
-    };
-    moving |= s.pull.step(pull, motion, dt);
-    moving |= s.hover.step(if r.hovered { 1.0 } else { 0.0 }, ui.ctx.motion(Motion::SNAP), dt);
-
-    let (light, response) = if r.held { (1.0, 0.16) } else { (0.0, 0.55) };
-    if r.pressed || s.glow.value < 0.05 {
-        s.glow_at = pointer - rest.center();
-    } else if r.held {
-        let at = rest.clamp(pointer) - rest.center();
-        s.glow_at = s.glow_at.lerp(at, catch_up(dt, 0.058));
-    }
-    moving |= s.glow.step(light, Motion::new(response, 1.0), dt);
-    if moving {
+    if s.step(ui, r) {
         ui.ctx.request_repaint();
     }
     ui.ctx.set(id, s);
+    s.look(r.rect, strength, ui.ctx.theme.reduce_motion)
+}
 
-    let m = if calm { 0.0 } else { strength };
-    let grow = (0.16 * rest.height()).min(7.0) * s.amount.value * m;
-    let p = s.pull.value() * m;
-    let stretch = vec2(0.55 * p.x.abs() - 0.22 * p.y.abs(), 0.55 * p.y.abs() - 0.22 * p.x.abs());
-    let (rect, mut scale) = (rest, 1.0);
-    let rect = if grow == 0.0 && p == Vec2::ZERO {
-        rect
-    } else {
-        scale += 0.45 * grow.max(0.0) / rest.height().max(1.0);
-        let size = (rest.size() + Vec2::splat(grow) + stretch).max(Vec2::splat(4.0));
-        Rect::from_center_size(rest.center() + p * 0.5, size)
-    };
-    let glow = (s.glow.value > 0.003 && strength > 0.0).then(|| {
-        let k = rect.width() / rest.width().max(1.0);
-        (rect.center() + s.glow_at * k, s.glow.value.clamp(0.0, 1.0))
-    });
-    Press { rect, scale, amount: s.amount.value, hover: s.hover.value, bend: 0.018 * p.x, glow }
+impl State {
+    /// Follows the pointer. Returns whether something still moves.
+    fn step(&mut self, ui: &mut Ui, r: &Response) -> bool {
+        let (rest, dt) = (r.rect, ui.ctx.dt());
+        let pointer = r.pointer.unwrap_or(rest.center());
+
+        let (target, motion) = match r.held {
+            true if rest.contains(pointer) => (1.0, Motion::new(0.24, 0.78)),
+            true => (0.55, Motion::new(0.24, 0.78)),
+            false => (0.0, Motion::new(0.40, 0.80)),
+        };
+        let mut moving = self.amount.step(target, ui.ctx.motion(motion), dt);
+
+        let limit = (0.42 * rest.height()).clamp(8.0, 18.0);
+        let (pull, motion) = if r.held {
+            let d = pointer - ui.ctx.input.press_origin;
+            (
+                vec2(rubber(d.x, limit), rubber(d.y, limit)),
+                by_hand(&ui.ctx.theme, Motion::new(0.16, 0.62)),
+            )
+        } else {
+            (Vec2::ZERO, ui.ctx.motion(Motion::new(0.42, 0.62)))
+        };
+        moving |= self.pull.step(pull, motion, dt);
+        let hover = if r.hovered { 1.0 } else { 0.0 };
+        moving |= self.hover.step(hover, ui.ctx.motion(Motion::SNAP), dt);
+
+        let (light, response) = if r.held { (1.0, 0.16) } else { (0.0, 0.55) };
+        if r.pressed || self.glow.value < 0.05 {
+            self.glow_at = pointer - rest.center();
+        } else if r.held {
+            let at = rest.clamp(pointer) - rest.center();
+            self.glow_at = self.glow_at.lerp(at, catch_up(dt, 0.058));
+        }
+        self.glow.step(light, Motion::new(response, 1.0), dt) | moving
+    }
+
+    /// The look of a surface that is at `rest` there. A `calm` one only lights up.
+    fn look(&self, rest: Rect, strength: f32, calm: bool) -> Press {
+        let m = if calm { 0.0 } else { strength };
+        let grow = (0.16 * rest.height()).min(7.0) * self.amount.value * m;
+        let p = self.pull.value() * m;
+        let (mut rect, mut scale) = (rest, 1.0);
+        if grow != 0.0 || p != Vec2::ZERO {
+            let (x, y) = (p.x.abs(), p.y.abs());
+            let stretch = vec2(0.55 * x - 0.22 * y, 0.55 * y - 0.22 * x);
+            scale += 0.45 * grow.max(0.0) / rest.height().max(1.0);
+            let size = (rest.size() + Vec2::splat(grow) + stretch).max(Vec2::splat(4.0));
+            rect = Rect::from_center_size(rest.center() + p * 0.5, size);
+        }
+        let glow = (self.glow.value > 0.003 && strength > 0.0).then(|| {
+            let k = rect.width() / rest.width().max(1.0);
+            (rect.center() + self.glow_at * k, self.glow.value.clamp(0.0, 1.0))
+        });
+        let (amount, hover) = (self.amount.value, self.hover.value);
+        Press { rect, scale, amount, hover, bend: 0.018 * p.x, glow }
+    }
 }
 
 /// The brighter of two lights.
