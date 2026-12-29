@@ -1,7 +1,7 @@
 //! The numbers of pages, to go to one of them.
 
 use alovira_core::access::{AccessNode, Role};
-use alovira_core::{Corners, Cursor, Icon, Response, Sense, Ui, rect, vec2};
+use alovira_core::{Corners, Cursor, Icon, Id, Rect, Response, Sense, Ui, rect, vec2};
 
 use crate::util::{changed, fade, semibold};
 
@@ -27,6 +27,25 @@ pub(super) fn numbers(page: usize, count: usize, most: usize) -> Vec<Option<usiz
     [Some(0), None].into_iter().chain(near).chain([None, Some(count - 1)]).collect()
 }
 
+/// Shows the place of a page or of an arrow, without what is on it. One that `leads` nowhere cannot be
+/// clicked, and that of the page the user is `on` is filled. Returns whether it was clicked.
+fn page_button(ui: &mut Ui, id: Id, place: Rect, name: &str, (leads, on): (bool, bool)) -> bool {
+    let r = ui.interact(id, place, Sense::Click);
+    if leads {
+        ui.focusable(&r);
+        if r.hovered {
+            ui.ctx.set_cursor(Cursor::Hand);
+        }
+    }
+    let hover = fade(ui.ctx, id, r.hovered && leads && !on);
+    let disc = place.shrink(1.5);
+    let fill = if on { ui.ctx.theme.accent } else { ui.surface.fill().fade(hover) };
+    ui.painter().fill(disc, Corners::Capsule, fill);
+    ui.focus_ring(id, disc.shrink(2.0), Corners::Capsule);
+    ui.describe(|| AccessNode::new(id, Role::Button, place, name).selected(on).disabled(!leads));
+    r.clicked && leads
+}
+
 /// Shows buttons for pages. `page` starts at 0.
 pub(crate) fn pagination(ui: &mut Ui, page: &mut usize, count: usize) -> Response {
     const CELL: f32 = 34.0;
@@ -45,27 +64,10 @@ pub(crate) fn pagination(ui: &mut Ui, page: &mut usize, count: usize) -> Respons
     let mut to = now;
     let mut button = |ui: &mut Ui, at: usize, target: Option<usize>, name: &str, on: bool| {
         let place = rect(line.min.x + cell * at as f32, line.min.y, cell, CELL);
-        let r = ui.interact(id.with(at), place, Sense::Click);
-        if target.is_some() {
-            ui.focusable(&r);
+        if page_button(ui, id.with(at), place, name, (target.is_some(), on)) {
+            to = target.unwrap_or(to);
         }
-        if r.hovered && target.is_some() {
-            ui.ctx.set_cursor(Cursor::Hand);
-        }
-        if let Some(t) = target.filter(|_| r.clicked) {
-            to = t;
-        }
-        let hover = fade(ui.ctx, r.id, r.hovered && target.is_some() && !on);
-        let disc = place.shrink(1.5);
-        let fill = ui.surface.fill().fade(hover);
-        let fill = if on { ui.ctx.theme.accent } else { fill };
-        ui.painter().fill(disc, Corners::Capsule, fill);
-        ui.focus_ring(r.id, disc.shrink(2.0), Corners::Capsule);
-        ui.describe(|| {
-            let node = AccessNode::new(r.id, Role::Button, place, name).selected(on);
-            node.disabled(target.is_none())
-        });
-        disc.center()
+        place.center()
     };
     let back = now.checked_sub(1);
     let next = Some(now + 1).filter(|n| *n < count);
