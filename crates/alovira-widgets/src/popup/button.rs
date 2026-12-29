@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use alovira_core::access::{AccessNode, Role};
-use alovira_core::{Corners, Icon, Id, Response, Sense, Surface, TextLayout, Ui, vec2};
+use alovira_core::{Corners, Icon, Id, Rect, Response, Sense, Surface, TextLayout, Ui, vec2};
 
 use super::item::MenuItem;
 use super::{popup, presence};
@@ -121,6 +121,16 @@ impl<'a> MenuButton<'a> {
         self.show_with_button(ui, menu).1
     }
 
+    /// Tells screen readers about the button at this place.
+    fn tell(&self, ui: &mut Ui, id: Id, place: Rect, open: bool) {
+        let menu_word = ui.ctx.theme.words.menu;
+        ui.describe(|| {
+            let role = if self.chevron { Role::ComboBox } else { Role::Button };
+            let node = AccessNode::new(id, role, place, self.spoken(menu_word)).expanded(open);
+            if self.chevron { node.value(self.label.to_string()) } else { node }
+        });
+    }
+
     /// The same, with the response of the button.
     pub(crate) fn show_with_button<R>(
         self,
@@ -161,12 +171,8 @@ impl<'a> MenuButton<'a> {
         let wide = (!from_left).then_some(content + arrows);
         self.draw_label(ui, &p, (surface, fade), label.as_ref(), (icon, gap), wide);
         ui.focus_ring(id, p.rect, corners);
-        let (open, menu_word) = (ui.ctx.is_open(popup_id), ui.ctx.theme.words.menu);
-        ui.describe(|| {
-            let role = if self.chevron { Role::ComboBox } else { Role::Button };
-            let node = AccessNode::new(id, role, r.rect, self.spoken(menu_word)).expanded(open);
-            if self.chevron { node.value(self.label.to_string()) } else { node }
-        });
+        let open = ui.ctx.is_open(popup_id);
+        self.tell(ui, id, r.rect, open);
         let menu_width = if self.narrow { self.menu_width } else { self.menu_width.max(width) };
         let shown = popup(ui, popup_id, p.rect, menu_width, menu);
         (r, shown)
