@@ -238,9 +238,10 @@ impl Editor {
         if part.is_empty() && with.is_empty() {
             return;
         }
-        let edit = if with.is_empty() && part.len() <= 4 {
+        let one = |text: &str| text.graphemes(true).nth(1).is_none();
+        let edit = if with.is_empty() && one(&text[part.clone()]) {
             Edit::Delete
-        } else if part.is_empty() && with != "\n" && with.graphemes(true).count() == 1 {
+        } else if part.is_empty() && with != "\n" && one(with) {
             Edit::Insert
         } else {
             Edit::Other
@@ -341,6 +342,20 @@ mod tests {
         assert_eq!(Editor::before("hello big world", 15, Step::Word), 10);
         assert_eq!(Editor::after("hello big", 0, Step::Word), 5);
         assert_eq!(Editor::line("ab\ncd\nef", 4), 3..5);
+    }
+
+    #[test]
+    fn deleting_is_undone_in_runs_in_every_script() {
+        for letter in ["a", "กี่", "👨‍👩‍👧"] {
+            let whole = letter.repeat(3);
+            let (mut text, mut e) = (whole.clone(), at(whole.len()));
+            e.sync(&text, &[]);
+            e.delete(&mut text, false, Step::Letter, 0.0);
+            e.delete(&mut text, false, Step::Letter, 0.1);
+            assert_eq!(text, letter);
+            assert!(e.travel(&mut text, false));
+            assert_eq!(text, whole, "{letter}");
+        }
     }
 
     #[test]
