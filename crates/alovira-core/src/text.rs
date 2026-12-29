@@ -274,6 +274,37 @@ mod tests {
     }
 
     #[test]
+    fn thai_fits_into_its_own_width() {
+        let mut t = TextEngine::new();
+        let text = "ขนมปังของเราต้องหมักไว้หนึ่งคืน";
+        // Leelawadee moves some words closer together.
+        for name in ["Leelawadee", "Leelawadee UI", "Tahoma", "Noto Sans Thai", "Thonburi"] {
+            if !t.has_family(name) {
+                continue;
+            }
+            let style = BODY.font(Font::named(name));
+            let whole = t.layout(text, &style, None).size.x;
+            let l = t.layout(text, &style, Some(whole));
+            assert_eq!(l.lines.len(), 1, "{name}");
+            assert!((l.size.x - whole).abs() < 0.05, "{name}: {} {whole}", l.size.x);
+        }
+    }
+
+    #[test]
+    fn all_thai_words_have_one_font() {
+        let mut t = TextEngine::new();
+        let text = "ขนมปังของเราต้องหมักไว้หนึ่งคืน";
+        for width in [None, Some(60.0), Some(900.0)] {
+            let l = t.layout(text, &BODY, width);
+            let first = &l.glyphs[0];
+            for (i, g) in l.glyphs.iter().enumerate() {
+                assert_eq!(g.font, first.font, "{width:?}: letter {i}");
+                assert_ne!(g.index, 0, "{width:?}: letter {i} is missing");
+            }
+        }
+    }
+
+    #[test]
     fn a_final_line_break_opens_one_line() {
         let mut t = TextEngine::new();
         assert_eq!(t.layout("a", &BODY, None).lines.len(), 1);

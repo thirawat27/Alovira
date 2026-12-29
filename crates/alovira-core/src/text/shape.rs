@@ -202,7 +202,9 @@ impl TextEngine {
             return TextLayout::without_fonts(text, row);
         }
         let clean = without_separators(text);
-        let breaks = width.and_then(|_| Breaks::find(&clean));
+        // Also without a width: some fonts move words closer together, which a break between them ends.
+        // A text would be wider in a line that was measured for it, and wrap.
+        let breaks = Breaks::find(&clean);
         let buffer = match &breaks {
             Some(b) => self.shape_buffer(b.text(), &b.spans(parts), style, width, metrics),
             None => self.shape_buffer(&clean, parts, style, width, metrics),
