@@ -7,6 +7,29 @@ use super::column::{Column, Places};
 use super::{DataGrid, Sort, State};
 use crate::util::{offer_hand, semibold};
 
+/// Lets the user drag the end of a title, which is at this place, to change the width of its column.
+/// A double click gives the column its usual width again.
+fn use_edge(ui: &mut Ui, id: Id, s: &mut State, column: usize, title: Rect) {
+    /// As wide as a pointer needs it.
+    const WIDTH: f32 = 10.0;
+    let edge = rect(title.max.x - 0.5 * WIDTH, title.min.y, WIDTH, title.height());
+    let r = ui.interact(id, edge, Sense::Drag);
+    if r.hovered || r.held {
+        ui.ctx.set_cursor(Cursor::ResizeHorizontal);
+    }
+    if r.pressed {
+        (s.grabbed, s.double) = (title.width(), r.double_clicked);
+    }
+    if r.double_clicked {
+        s.widths[column] = None;
+        ui.ctx.request_repaint();
+    } else if r.held && r.delta.x != 0.0 && !s.double {
+        let pulled = r.pointer.map_or(0.0, |p| p.x - ui.ctx.input.press_origin.x);
+        s.widths[column] = Some((s.grabbed + pulled).max(Column::LEAST));
+        ui.ctx.request_repaint();
+    }
+}
+
 impl DataGrid<'_> {
     /// Takes the widths that the program keeps.
     pub(super) fn load_widths(&self, s: &mut State) {
@@ -61,22 +84,7 @@ impl DataGrid<'_> {
             }
             for i in 0..self.columns.len() {
                 let place = Self::title_place(head, places.span(i), shown);
-                let edge = rect(place.max.x - 5.0, head.min.y, 10.0, head.height());
-                let r = ui.interact(id.with(("edge", i)), edge, Sense::Drag);
-                if r.hovered || r.held {
-                    ui.ctx.set_cursor(Cursor::ResizeHorizontal);
-                }
-                if r.pressed {
-                    (s.grabbed, s.double) = (place.width(), r.double_clicked);
-                }
-                if r.double_clicked {
-                    s.widths[i] = None;
-                    ui.ctx.request_repaint();
-                } else if r.held && r.delta.x != 0.0 && !s.double {
-                    let pulled = r.pointer.map_or(0.0, |p| p.x - ui.ctx.input.press_origin.x);
-                    s.widths[i] = Some((s.grabbed + pulled).max(Column::LEAST));
-                    ui.ctx.request_repaint();
-                }
+                use_edge(ui, id.with(("edge", i)), s, i, place);
             }
         });
         asked
