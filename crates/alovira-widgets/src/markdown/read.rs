@@ -116,6 +116,10 @@ fn begins(line: &str) -> bool {
 fn flow(first: &str, lines: &[&str], i: &mut usize) -> RichText {
     let mut text = first.to_owned();
     while let Some(line) = lines.get(*i).map(|l| l.trim_start()).filter(|l| !begins(l)) {
+        // Only the line after its head tells that a table begins.
+        if line.contains('|') && lines.get(*i + 1).is_some_and(|l| parts_table(l)) {
+            break;
+        }
         if text.ends_with("  ") || text.ends_with('\\') {
             text.truncate(text.strip_suffix('\\').unwrap_or(&text).trim_end().len());
             text.push('\n');
@@ -494,6 +498,13 @@ mod tests {
             p("end"),
         ];
         assert_eq!(read_all(text), expected);
+    }
+
+    #[test]
+    fn a_table_ends_the_text_above_it() {
+        let got = read_all("Results:\n| a | b |\n|---|---|\n| 1 | 2 |");
+        let rows = vec![vec![rich("a"), rich("b")], vec![rich("1"), rich("2")]];
+        assert_eq!(got, [Block::Paragraph(rich("Results:")), Block::Table(rows)]);
     }
 
     #[test]
