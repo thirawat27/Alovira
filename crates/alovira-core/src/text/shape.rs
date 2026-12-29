@@ -71,6 +71,26 @@ const SPLIT_VOWELS: [(RangeInclusive<char>, char); 2] =
 /// The letters of a script, and the family and its weights that they need.
 type Torn = (RangeInclusive<char>, String, Vec<(f32, f32)>);
 
+/// Asks for the torn letters in these parts of a text by the name of their font.
+fn with_fonts<'a>(parts: Vec<(&'a str, Attrs<'a>)>, torn: &'a [Torn]) -> Vec<(&'a str, Attrs<'a>)> {
+    let font_of = |c: char| torn.iter().position(|(letters, ..)| letters.contains(&c));
+    let mut split = Vec::with_capacity(parts.len());
+    for (mut rest, attrs) in parts {
+        while let Some(first) = rest.chars().next() {
+            let font = font_of(first);
+            let end = rest.find(|c| font_of(c) != font).unwrap_or(rest.len());
+            let mut a = attrs.clone();
+            if let Some((_, family, weights)) = font.map(|i| &torn[i]) {
+                let weight = nearest(weights, f32::from(a.weight.0));
+                a = a.family(Family::Name(family)).weight(weight);
+            }
+            split.push((&rest[..end], a));
+            rest = &rest[end..];
+        }
+    }
+    split
+}
+
 /// Finds letters that the shaper tore apart, and returns which ones need which font.
 ///
 /// It first tries the main font. When that has no Thai, the letter before such a vowel and the
@@ -231,22 +251,8 @@ impl TextEngine {
         if !torn.is_empty() {
             // Asked for their font by its name, they come out as one piece.
             let all = if marked.is_empty() { vec![(0..text.len(), attrs.clone())] } else { marked };
-            let font_of = |c: char| torn.iter().position(|(letters, ..)| letters.contains(&c));
-            let mut split: Vec<(&str, Attrs<'_>)> = Vec::new();
-            for (mut rest, attrs) in cut_at_lines(text, &all) {
-                while let Some(first) = rest.chars().next() {
-                    let font = font_of(first);
-                    let end = rest.find(|c| font_of(c) != font).unwrap_or(rest.len());
-                    let mut a = attrs.clone();
-                    if let Some((_, family, weights)) = font.map(|i| &torn[i]) {
-                        let weight = nearest(weights, f32::from(a.weight.0));
-                        a = a.family(Family::Name(family)).weight(weight);
-                    }
-                    split.push((&rest[..end], a));
-                    rest = &rest[end..];
-                }
-            }
-            buffer.set_rich_text(split, &attrs, Shaping::Advanced, None);
+            let whole = with_fonts(cut_at_lines(text, &all), &torn);
+            buffer.set_rich_text(whole, &attrs, Shaping::Advanced, None);
             buffer.shape_until_scroll(&mut self.fonts, false);
         }
         buffer
