@@ -4,6 +4,24 @@ use super::area::{Area, areas, join};
 use super::hash::{digest, follow, mix};
 use super::{Capture, Item, Plan, Planner, TILE};
 
+/// What a pass with these items copies for the glass that looks again.
+fn what_to_copy(list: &[u32], items: &[Item], plan: &Plan, screen: Area) -> Capture {
+    let mut capture = Capture::default();
+    let again = list.iter().filter(|i| plan.rereads[**i as usize]);
+    for g in again.filter_map(|i| items[*i as usize].glass) {
+        capture.level = capture.level.max(g.level);
+        capture.sharp |= g.sharp;
+        // What is copied has to be drawn again in this frame, or it would show things that lie
+        // above the glass. The window ends at whole tiles, and glass may be larger than numbers
+        // can say.
+        let read = g.read.intersect(screen).align(TILE);
+        if !read.is_empty() {
+            join(&mut capture.areas, read, &plan.redraw);
+        }
+    }
+    capture
+}
+
 impl Planner {
     pub(super) fn find_changes(&mut self, items: &[Item], plan: &mut Plan) {
         let screen = self.screen();
@@ -56,23 +74,8 @@ impl Planner {
             plan.redraw = areas(&mut dirty, self.size.0 / TILE);
         }
 
-        for list in plan.passes.iter() {
-            let mut capture = Capture::default();
-            for &i in list.iter().filter(|i| plan.rereads[**i as usize]) {
-                if let Some(g) = items[i as usize].glass {
-                    capture.level = capture.level.max(g.level);
-                    capture.sharp |= g.sharp;
-                    // What is copied has to be drawn again in this frame, or it would show
-                    // things that lie above the glass.
-                    // The window ends at whole tiles, and glass may be larger than numbers can say.
-                    let read = g.read.intersect(screen).align(TILE);
-                    if !read.is_empty() {
-                        join(&mut capture.areas, read, &plan.redraw);
-                    }
-                }
-            }
-            plan.captures.push(capture);
-        }
+        plan.captures =
+            plan.passes.iter().map(|list| what_to_copy(list, items, plan, screen)).collect();
         std::mem::swap(&mut self.tiles, &mut self.old_tiles);
         self.looks.sort_unstable();
         std::mem::swap(&mut self.looks, &mut self.old_looks);
