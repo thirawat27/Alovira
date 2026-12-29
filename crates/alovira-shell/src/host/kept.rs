@@ -1,6 +1,7 @@
 //! Keeps the size and the place of a window until the program runs again.
 
 use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
 use std::{fs, io};
 
 use winit::dpi::{LogicalSize, PhysicalPosition};
@@ -50,12 +51,19 @@ impl Shape {
 pub struct Kept {
     file: PathBuf,
     shape: Option<Shape>,
+    /// How the window was before it began to change, and when it last did.
+    before: Option<Shape>,
+    changed: Instant,
 }
 
 impl Kept {
+    /// A window that did not change for this long is as the user wants it.
+    const SETTLES: Duration = Duration::from_millis(500);
+
     pub fn open(file: &Path) -> Self {
         let text = fs::read_to_string(file).unwrap_or_default();
-        Self { file: file.into(), shape: Shape::from_text(&text) }
+        let shape = Shape::from_text(&text);
+        Self { file: file.into(), shape, before: shape, changed: Instant::now() }
     }
 
     pub fn shape(&self) -> Option<Shape> {
@@ -70,16 +78,38 @@ impl Kept {
             return;
         }
         if window.is_maximized() {
-            if let Some(s) = &mut self.shape {
-                s.maximized = true;
-            }
+            self.maximize(Instant::now());
             return;
         }
         let size: LogicalSize<f32> = window.inner_size().to_logical(window.scale_factor());
         if size.width >= 1.0 && size.height >= 1.0 {
             let corner = window.outer_position().ok().map(|p| (p.x, p.y));
             let size = (size.width, size.height);
-            self.shape = Some(Shape { corner, size, maximized: false });
+            self.change(Shape { corner, size, maximized: false }, Instant::now());
+        }
+    }
+
+    fn change(&mut self, shape: Shape, now: Instant) {
+        if self.shape == Some(shape) {
+            return;
+        }
+        if now.duration_since(self.changed) >= Self::SETTLES {
+            self.before = self.shape;
+        }
+        (self.shape, self.changed) = (Some(shape), now);
+    }
+
+    /// Some systems let the window grow step by step, and only then tell that it is maximized. It
+    /// goes back to how it was before that.
+    fn maximize(&mut self, now: Instant) {
+        if self.shape.is_some_and(|s| s.maximized) {
+            return;
+        }
+        if now.duration_since(self.changed) < Self::SETTLES {
+            self.shape = self.before.or(self.shape);
+        }
+        if let Some(s) = &mut self.shape {
+            s.maximized = true;
         }
     }
 
@@ -125,6 +155,28 @@ mod tests {
         }
         let far = Shape::from_text("900 600 normal 99999999999 4").unwrap();
         assert_eq!(far.corner, None);
+    }
+
+    #[test]
+    fn a_window_that_is_being_maximized_keeps_its_size() {
+        let shape = |x, w| Shape { corner: Some((x, 100)), size: (w, 400.0), maximized: false };
+        let mut kept = Kept::open(Path::new("there is no such file"));
+        let start = kept.changed;
+        let at = |ms| start + Duration::from_millis(ms);
+        let maximized = |s| Some(Shape { maximized: true, ..s });
+
+        kept.change(shape(200, 600.0), at(10));
+        kept.change(shape(-1, 1278.0), at(2000));
+        kept.maximize(at(2020));
+        assert_eq!(kept.shape(), maximized(shape(200, 600.0)), "not how it was on the way");
+        kept.maximize(at(9000));
+        assert_eq!(kept.shape(), maximized(shape(200, 600.0)));
+
+        // It goes back, and the user makes it wider before it is maximized again.
+        kept.change(shape(200, 600.0), at(10_000));
+        kept.change(shape(200, 700.0), at(12_000));
+        kept.maximize(at(15_000));
+        assert_eq!(kept.shape(), maximized(shape(200, 700.0)));
     }
 
     #[test]
