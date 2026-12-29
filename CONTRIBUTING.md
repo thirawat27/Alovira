@@ -44,7 +44,7 @@ The other examples are `form`, `dock`, `greenhouse`, `island`, `live_image`, `mo
    does not draw.
 5. Test it in `crates/alovira-widgets/tests` with the pointer, the keys and odd values, and end with
    `rests()`.
-6. Show it in the showcase, and add it to the README and the changelog.
+6. Show it in the showcase, and add it to the [guide](docs/guide/widgets.md) and the changelog.
 
 ## Before a pull request
 
@@ -61,7 +61,7 @@ cargo semver-checks --workspace --exclude alovira-wgpu --exclude showcase
 The last one finds what would break programs. `cargo install cargo-semver-checks --locked` gets it.
 
 These run for every pull request on Windows, Linux and macOS. Tests that draw need a graphics card
-and are skipped without one. The examples of the README are compiled as well.
+and are skipped without one. The examples of the README and the guide are compiled as well.
 
 If something looks different, save pictures of every page and look at them, also at the small ones:
 
@@ -86,7 +86,7 @@ cargo test -p alovira-shell --all-features --locked -- --ignored an_address_reac
 
 - A bug that is fixed gets a test that fails without the fix.
 - There is no `unsafe` code, and everything public has documentation.
-- What `alovira` names without the feature `unstable` stays, see [Versions](README.md#versions).
+- What `alovira` names without the feature `unstable` stays, see [Versions](docs/versions.md).
   `crates/alovira/tests/names.rs` lists it. A struct or enum that may grow is `#[non_exhaustive]`, and what
   comes from wgpu or winit goes behind `unstable`.
 - A change that breaks programs shows the code before and after in `docs/upgrading.md`.
@@ -96,3 +96,13 @@ cargo test -p alovira-shell --all-features --locked -- --ignored an_address_reac
 - Changes that users notice go into `CHANGELOG.md` under `Unreleased`.
 
 What you contribute is under the [Apache-2.0 license](LICENSE), like the rest.
+
+## Releasing
+
+1. Change `version` in `Cargo.toml`, also that of the crates under `workspace.dependencies`,
+   and describe the release in `CHANGELOG.md`.
+2. Push a tag with the same version, such as `v0.1.0`.
+
+GitHub Actions then runs all checks and publishes the crates on crates.io with the secret
+`CARGO_REGISTRY_TOKEN`. If that stops halfway, run the job again: it goes on with the crates
+that are missing. A published version cannot be replaced, only withdrawn with `cargo yank`.
