@@ -127,7 +127,8 @@ impl MenuItem<'_> {
 impl Widget for MenuItem<'_> {
     fn show(self, ui: &mut Ui) -> Response {
         let id = ui.name(("item", &*self.label));
-        let mut r = ui.allocate_response(id, vec2(ui.available_width(), 36.0), Sense::Click);
+        let size = vec2(ui.available_width(), ui.ctx.theme.dense(36.0));
+        let mut r = ui.allocate_response(id, size, Sense::Click);
         ui.focusable(&r);
         offer_hand(ui, &r);
         self.choose(ui, &mut r);
