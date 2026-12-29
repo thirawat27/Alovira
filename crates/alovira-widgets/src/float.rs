@@ -12,7 +12,7 @@ use alovira_core::{
 
 pub use self::title::TitleBar;
 use crate::popup::{popup, presence};
-use crate::press::press;
+use crate::press::{Press, press};
 use crate::util::{Text, by_hand, entered, glass, offer_hand, semibold, with};
 
 /// A round button above everything else. The user can drag it anywhere, and it goes to the
@@ -184,21 +184,7 @@ impl<'a> Bubble<'a> {
             let p = press(ui, &with(now, |r| r.held = held), 1.0);
 
             let fade = 1.0 - presence(ui.ctx, popup_id);
-            let mut m = self.material.unwrap_or(ui.ctx.theme.regular);
-            if let Some(c) = self.color {
-                m = crate::tinted_glass(m, c);
-            }
-            let mut g = glass(p.rect, Corners::Capsule, m);
-            p.apply(&mut g);
-            g.presence = fade;
-            let surface = ui.glass(id, g, true);
-            let ink = self.color.map_or(surface.text(), Color::contrasting);
-            let mut painter = ui.painter().faded(fade);
-            painter.icon(p.rect.center(), 0.46 * self.size * p.scale, self.icon, ink);
-            ui.focus_ring(id, p.rect, Corners::Capsule);
-            if self.badge > 0 {
-                self.draw_badge(ui, p.rect, fade);
-            }
+            self.draw(ui, id, &p, fade);
             let open = ui.ctx.is_open(popup_id);
             ui.describe(|| {
                 let name = match self.badge {
@@ -215,6 +201,25 @@ impl<'a> Bubble<'a> {
 }
 
 impl Bubble<'_> {
+    /// Draws the button. The bubble that grows out of it leaves only `presence` of it.
+    fn draw(&self, ui: &mut Ui, id: Id, p: &Press, presence: f32) {
+        let mut m = self.material.unwrap_or(ui.ctx.theme.regular);
+        if let Some(c) = self.color {
+            m = crate::tinted_glass(m, c);
+        }
+        let mut g = glass(p.rect, Corners::Capsule, m);
+        p.apply(&mut g);
+        g.presence = presence;
+        let surface = ui.glass(id, g, true);
+        let ink = self.color.map_or(surface.text(), Color::contrasting);
+        let mut painter = ui.painter().faded(presence);
+        painter.icon(p.rect.center(), 0.46 * self.size * p.scale, self.icon, ink);
+        ui.focus_ring(id, p.rect, Corners::Capsule);
+        if self.badge > 0 {
+            self.draw_badge(ui, p.rect, presence);
+        }
+    }
+
     fn draw_badge(&self, ui: &mut Ui, body: Rect, opacity: f32) {
         let text = if self.badge > 99 { "99+".into() } else { self.badge.to_string() };
         let label = ui.layout_text(&text, &semibold(11.0), None);
