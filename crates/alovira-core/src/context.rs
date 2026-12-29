@@ -155,7 +155,8 @@ impl Context {
     /// Windows do it as well, to have the right color before their first frame.
     pub fn follow_theme(&mut self) {
         if self.clear == self.usual_clear {
-            self.clear = if self.theme.dark { Self::DARK } else { Self::LIGHT };
+            let [light, dark] = self.theme.background.unwrap_or([Self::LIGHT, Self::DARK]);
+            self.clear = if self.theme.dark { dark } else { light };
             self.usual_clear = self.clear;
         }
     }
