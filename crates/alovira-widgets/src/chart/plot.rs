@@ -1,13 +1,16 @@
 //! Where the values of a chart are, and how they are drawn.
 
+use std::ops::Range;
+
 use alovira_core::{Color, Corners, Paint, Painter, Rect, Ui, Vec2, vec2};
 
+use super::Candle;
 use super::axis::Axis;
+use super::view::View;
 
-/// Points of a line, at most a few per pixel. Of many values in one pixel the lowest and the
+/// Points of a line, at most two for each bucket. Of many values in one the lowest and the
 /// highest are kept, so no peak gets lost.
-fn thinned(values: &[f32], x: impl Fn(usize) -> f32, pixels: f32) -> Vec<Vec<(f32, f32)>> {
-    let bucket = (values.len() as f32 / pixels.max(1.0)).ceil().max(1.0) as usize;
+fn thinned(values: &[f32], x: impl Fn(usize) -> f32, bucket: usize) -> Vec<Vec<(f32, f32)>> {
     let mut runs = vec![Vec::new()];
     for (n, part) in values.chunks(bucket).enumerate() {
         let start = n * bucket;
@@ -35,10 +38,14 @@ fn thinned(values: &[f32], x: impl Fn(usize) -> f32, pixels: f32) -> Vec<Vec<(f3
 pub(super) struct Plot {
     pub(super) rect: Rect,
     pub(super) axis: Axis,
+    /// The part from left to right that is seen.
+    pub(super) view: View,
     /// Places from left to right.
     pub(super) count: usize,
     /// Series of bars, which stand side by side at every place.
     pub(super) bars: usize,
+    /// Whether something stands in the middle of its place, such as a bar.
+    pub(super) bands: bool,
     pub(super) dark: bool,
     pub(super) ppp: f32,
 }
@@ -53,38 +60,72 @@ impl Plot {
         self.y(0f32.clamp(self.axis.low, self.axis.high))
     }
 
+    /// Width of everything, of which `rect` shows a part.
+    fn width(&self) -> f32 {
+        self.rect.width() / self.view.size
+    }
+
+    /// Left end of everything.
+    fn left(&self) -> f32 {
+        self.rect.min.x - self.view.from * self.width()
+    }
+
     fn band(&self) -> f32 {
-        self.rect.width() / self.count.max(1) as f32
+        self.width() / self.count.max(1) as f32
+    }
+
+    /// The places that are seen, and one more at each side.
+    fn seen(&self) -> Range<usize> {
+        Self::seen_of(self.view, self.count)
+    }
+
+    pub(super) fn seen_of(view: View, count: usize) -> Range<usize> {
+        let from = (view.from * count as f32).floor() as usize;
+        let to = ((view.from + view.size) * count as f32).ceil() as usize;
+        from.saturating_sub(1).min(count)..(to + 1).min(count)
     }
 
     /// Lines alone reach from side to side. Bars stand in the middle of their place.
     fn reaches(&self) -> bool {
-        self.bars == 0 && self.count > 1
+        !self.bands && self.count > 1
     }
 
     pub(super) fn x(&self, i: usize) -> f32 {
         if self.reaches() {
-            self.rect.min.x + self.rect.width() * i as f32 / (self.count - 1) as f32
+            self.left() + self.width() * i as f32 / (self.count - 1) as f32
         } else {
-            self.rect.min.x + self.band() * (i as f32 + 0.5)
+            self.left() + self.band() * (i as f32 + 0.5)
         }
     }
 
     /// The place that is closest to the pointer.
     pub(super) fn place(&self, x: f32) -> usize {
-        let x = x - self.rect.min.x;
+        // Not beyond what is seen.
+        let x = x.clamp(self.rect.min.x, self.rect.max.x - 0.01) - self.left();
         let last = self.count.saturating_sub(1) as f32;
         let i = if self.reaches() {
-            (x / self.rect.width() * last).round()
+            (x / self.width() * last).round()
         } else {
             (x / self.band()).floor()
         };
         i.clamp(0.0, last) as usize
     }
 
-    /// Lines at the edge are drawn in full.
+    /// Lines at the edge are drawn in full, but not those that go on past it.
     pub(super) fn clip(&self) -> Rect {
-        self.rect.expand(6.0)
+        let mut clip = self.rect.expand(6.0);
+        if self.view.from > 0.0 {
+            clip.min.x = self.rect.min.x;
+        }
+        if self.view.from + self.view.size < 1.0 {
+            clip.max.x = self.rect.max.x;
+        }
+        clip
+    }
+
+    /// How many places share a pixel.
+    fn each(&self) -> usize {
+        (self.count as f32 / (self.width() * self.ppp).max(1.0)).ceil().max(1.0) as usize
     }
 }
 
@@ -124,9 +165,12 @@ pub(super) fn draw_bars(
     let room = plot.band() * 0.74 / bars - gap;
     let width = room.clamp(1.0 / plot.ppp, MOST);
     let left = (n as f32 - 0.5 * bars) * (width + gap) + 0.5 * gap;
-    let pixels = (plot.rect.width() * plot.ppp).max(1.0) as usize;
-    let each = values.len().div_ceil(pixels).max(1);
-    for (i, v) in longest(values, each) {
+    let each = plot.each();
+    // From a place that all shares begin at, or the bars would change while the chart moves.
+    let seen = plot.seen();
+    let start = (seen.start / each * each).min(values.len());
+    for (i, v) in longest(&values[start..seen.end.clamp(start, values.len())], each) {
+        let i = start + i;
         let (x, y) = (plot.x(i) + left, plot.y(v));
         let body = Rect::from_min_max(vec2(x, y.min(base)), vec2(x + width, y.max(base)));
         let body = if width > 3.0 { body.snap(plot.ppp) } else { body };
@@ -150,7 +194,11 @@ pub(super) fn draw_bars(
 /// Draws the line of one series, over a thin color when it is an area.
 pub(super) fn draw_line(ui: &mut Ui, plot: &Plot, values: &[f32], color: Color, area: bool) {
     let mut painter = ui.painter().clipped(plot.clip());
-    for run in &thinned(values, |i| plot.x(i), plot.rect.width()) {
+    let seen = plot.seen();
+    let bucket = (values.len() as f32 / plot.width().max(1.0)).ceil().max(1.0) as usize;
+    let start = (seen.start / bucket * bucket).min(values.len());
+    let part = &values[start..seen.end.clamp(start, values.len())];
+    for run in &thinned(part, |i| plot.x(start + i), bucket) {
         if area {
             wash(&mut painter, run, plot, color);
         }
@@ -193,6 +241,53 @@ fn wash(painter: &mut Painter<'_>, run: &[(f32, f32)], plot: &Plot, color: Color
     }
 }
 
+/// Draws what something cost, with a thin line from the lowest to the highest and a body between the
+/// first and the last. Those that went up are hollow, so that nobody needs to tell red from green.
+pub(super) fn draw_candles(
+    ui: &mut Ui,
+    plot: &Plot,
+    candles: &[Candle],
+    (up, down): (Color, Color),
+    place: Option<usize>,
+) {
+    let each = plot.each();
+    let width = (plot.band() * each as f32 * 0.7).clamp(1.0 / plot.ppp, 16.0);
+    let seen = plot.seen();
+    let start = (seen.start / each * each).min(candles.len());
+    let part = &candles[start..seen.end.clamp(start, candles.len())];
+    let mut painter = ui.painter().clipped(plot.clip());
+    for (n, share) in part.chunks(each).enumerate() {
+        let Some(c) = Candle::together(share) else { continue };
+        let first = start + n * each;
+        let x = 0.5 * (plot.x(first) + plot.x(first + share.len() - 1));
+        let rises = c.close >= c.open;
+        let calm = if place.is_some_and(|p| p / each != first / each) { 0.6 } else { 1.0 };
+        let color = if rises { up } else { down }.fade(calm);
+        let (top, bottom) = (plot.y(c.open.max(c.close)), plot.y(c.open.min(c.close)));
+        let mut line = |from: f32, to: f32| {
+            if to > from {
+                let r = Rect::from_min_max(vec2(x - 0.5, from), vec2(x + 0.5, to));
+                painter.fill(r.snap(plot.ppp), Corners::Sharp, color);
+            }
+        };
+        line(plot.y(c.high), top);
+        line(bottom, plot.y(c.low));
+        let middle = 0.5 * (top + bottom);
+        let half = (0.5 * (bottom - top)).max(0.5);
+        let body = Rect::from_min_max(
+            vec2(x - 0.5 * width, middle - half),
+            vec2(x + 0.5 * width, middle + half),
+        );
+        let body = if width > 3.0 { body.snap(plot.ppp) } else { body };
+        let corners = Corners::Round(1.5f32.min(0.3 * width));
+        if rises && width >= 5.0 && body.height() >= 4.0 {
+            painter.stroke(body, corners, 1.4, color);
+        } else {
+            painter.fill(body, corners, color);
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -201,11 +296,11 @@ mod tests {
     fn peaks_survive_and_gaps_stay() {
         let mut many = vec![0.0; 100_000];
         many[54_321] = 9.0;
-        let runs = thinned(&many, |i| i as f32, 200.0);
+        let runs = thinned(&many, |i| i as f32, 500);
         assert_eq!(runs.len(), 1);
         assert!(runs[0].len() <= 400 && runs[0].contains(&(54_321.0, 9.0)));
         assert!(runs[0].windows(2).all(|p| p[0].0 < p[1].0));
-        let runs = thinned(&[1.0, f32::NAN, 2.0, 3.0, f32::INFINITY], |i| i as f32, 200.0);
+        let runs = thinned(&[1.0, f32::NAN, 2.0, 3.0, f32::INFINITY], |i| i as f32, 1);
         assert_eq!(runs, [vec![(0.0, 1.0)], vec![(2.0, 2.0), (3.0, 3.0)]]);
     }
 }
