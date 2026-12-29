@@ -56,11 +56,7 @@ impl Ui<'_> {
         let mut area = self.available();
         area.min.y += self.down_in_row(before.y);
         area.max.x = area.min.x + width;
-        let align = self.align;
-        let (inner, size) = self.nested(id, area, Direction::Down, 0.0, |ui| {
-            ui.align = align;
-            f(ui)
-        });
+        let (inner, size) = self.nested_alike(id, area, Direction::Down, 0.0, f);
         if self.is_horizontal() {
             self.remember(id, size);
         }
@@ -103,11 +99,7 @@ impl Ui<'_> {
         let p = padding.into();
         let id = self.name("padded");
         let area = self.part(id).inset(p);
-        let align = self.align;
-        let (inner, size) = self.nested(id, area, Direction::Down, 0.0, |ui| {
-            ui.align = align;
-            f(ui)
-        });
+        let (inner, size) = self.nested_alike(id, area, Direction::Down, 0.0, f);
         let width = if self.is_horizontal() { size.x } else { area.width().max(size.x) };
         let rect = self.take_part(id, vec2(width, size.y) + p.size());
         Placed { inner, rect }

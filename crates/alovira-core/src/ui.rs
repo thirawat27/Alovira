@@ -317,6 +317,22 @@ impl<'a> Ui<'a> {
         (placed.inner, placed.rect.size())
     }
 
+    /// Like [`Ui::nested`], for a part whose widgets are aligned like those around it.
+    fn nested_alike<R>(
+        &mut self,
+        id: Id,
+        area: Rect,
+        direction: Direction,
+        row_height: f32,
+        f: impl FnOnce(&mut Ui) -> R,
+    ) -> (R, Vec2) {
+        let align = self.align;
+        self.nested(id, area, direction, row_height, |ui| {
+            ui.align = align;
+            f(ui)
+        })
+    }
+
     /// The room that is left for a part which describes its content before it takes its space. In
     /// a row such a part lies in the middle like any other widget, so its height of the last frame
     /// tells where it starts. [`Ui::take_part`] takes the space.
@@ -364,11 +380,7 @@ impl<'a> Ui<'a> {
     pub fn keyed<R>(&mut self, key: impl Hash, f: impl FnOnce(&mut Ui) -> R) -> Placed<R> {
         let id = self.name(("key", Id::new(key)));
         let (area, direction, row) = (self.available(), self.direction, self.row_height);
-        let align = self.align;
-        let (inner, size) = self.nested(id, area, direction, row, |ui| {
-            ui.align = align;
-            f(ui)
-        });
+        let (inner, size) = self.nested_alike(id, area, direction, row, f);
         // The children were already centered in the row.
         let rect = Rect::from_min_size(area.min, size);
         match self.direction {
