@@ -1,6 +1,10 @@
 //! An icon in the tray next to the clock, with a menu.
 
+#[cfg(any(windows, target_os = "macos"))]
 #[path = "tray/native.rs"]
+mod system;
+#[cfg(not(any(windows, target_os = "macos")))]
+#[path = "tray/linux.rs"]
 mod system;
 
 pub(crate) use self::system::Installed;

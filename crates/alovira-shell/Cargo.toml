@@ -22,9 +22,12 @@ winit.workspace = true
 arboard.workspace = true
 notify-rust = { workspace = true, optional = true }
 rfd = { workspace = true, optional = true }
+
+[target.'cfg(any(windows, target_os = "macos"))'.dependencies]
 tray-icon = { workspace = true, optional = true }
 
 [target.'cfg(all(unix, not(any(target_os = "macos", target_os = "ios", target_os = "android"))))'.dependencies]
+ksni = { workspace = true, optional = true }
 nexaccess-unix.workspace = true
 
 # Tells which graphics card a screen is connected to.
@@ -38,7 +41,7 @@ muda.workspace = true
 [features]
 # See the features of `alovira`.
 dialogs = ["dep:rfd", "alovira-core/dialogs"]
-tray = ["dep:tray-icon", "alovira-core/tray"]
+tray = ["dep:ksni", "dep:tray-icon", "alovira-core/tray"]
 notifications = ["dep:notify-rust", "alovira-core/notifications"]
 unstable = []
 
