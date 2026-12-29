@@ -82,7 +82,6 @@ impl Renderer {
         }
         stats.passes = plan.passes.len().max(1) as u32;
         let count = plan.passes.len().max(1);
-        let backdrop = |pass: usize| scene.backdrops.get(pass).and_then(Option::as_ref);
         let looks = |pass: &usize| plan.captures.get(*pass).is_some_and(|c| !c.areas.is_empty());
         let mut next = 0;
         while next < count {
@@ -90,7 +89,7 @@ impl Renderer {
             // Glass that does not look again needs no pass of the graphics card for itself, and each
             // of those takes the processor longer than all that is drawn in it.
             next = (pass + 1..count).find(looks).unwrap_or(count);
-            if let (Some(b), Some(c)) = (backdrop(pass), plan.captures.get(pass))
+            if let (Some(b), Some(c)) = (scene.backdrop(pass), plan.captures.get(pass))
                 && !c.areas.is_empty()
             {
                 scene.capture(encoder, (&self.pipelines.halve, glass), b, c);
@@ -115,7 +114,7 @@ impl Renderer {
                     brush.wipe();
                 }
                 for pass in pass..next {
-                    brush.backdrop = backdrop(pass);
+                    brush.backdrop = scene.backdrop(pass);
                     for &i in plan.passes.get(pass).map_or(&[][..], Vec::as_slice) {
                         if self.encoded.items[i as usize].bounds.overlaps(*area) {
                             brush.item(self.encoded.sources[i as usize]);

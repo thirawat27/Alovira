@@ -70,6 +70,11 @@ impl Scene {
         Area::new(0, 0, self.size.0 as i32, self.size.1 as i32)
     }
 
+    /// What the glass of a pass sees, if it has some.
+    pub fn backdrop(&self, pass: usize) -> Option<&Backdrop> {
+        self.backdrops.get(pass)?.as_ref()
+    }
+
     /// Gives every pass with glass a backdrop, and frees those that nobody needs any more. Returns
     /// whether one is new, and so still empty.
     pub fn keep_backdrops(
