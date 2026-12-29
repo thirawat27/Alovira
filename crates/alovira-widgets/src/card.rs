@@ -15,10 +15,7 @@ fn backed<R>(
     content: impl FnOnce(&mut Ui) -> R,
 ) -> Placed<R> {
     let id = ui.name(kind);
-    let kept = ui.ctx.try_get::<Vec2>(id).unwrap_or_else(|| {
-        ui.ctx.request_relayout();
-        Vec2::ZERO
-    });
+    let kept: Vec2 = ui.ctx.get(id);
     // Beside other widgets it is as wide as its content.
     let in_row = ui.is_horizontal();
     let size = vec2(if in_row { kept.x } else { ui.available_width() }, kept.y);

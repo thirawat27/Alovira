@@ -411,10 +411,7 @@ impl<'a> Setting<'a> {
         const GAP: f32 = 16.0;
         let id = ui.name(("setting", &*self.title));
         let r = ui.allocate(vec2(ui.available_width(), 40.0));
-        let used: Vec2 = ui.ctx.try_get(id).unwrap_or_else(|| {
-            ui.ctx.request_relayout();
-            Vec2::ZERO
-        });
+        let used: Vec2 = ui.ctx.get(id);
         let style = ui.ctx.theme.body();
         let badge = if self.icon.is_some() { 40.0 } else { 0.0 };
         let natural = ui.layout_text(&self.title, &style, None).size.x;

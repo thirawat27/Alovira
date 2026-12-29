@@ -188,6 +188,15 @@ fn a_pull_that_begins_on_a_button_is_no_click() {
 }
 
 #[test]
+fn a_header_and_a_setting_with_nothing_in_them_rest() {
+    let mut s =
+        Sim::new((), |ui, _| on_page(ui, |ui| PageHeader::new("Projects").show(ui, |_| ())));
+    s.rests();
+    let mut s = Sim::new((), |ui, _| on_page(ui, |ui| ui.setting("Name", |_| ())));
+    s.rests();
+}
+
+#[test]
 fn a_carousel_shows_the_last_page_that_there_is() {
     let mut s = Sim::new(Album { page: 7, count: 0, ..ALBUM }, album);
     s.rests();

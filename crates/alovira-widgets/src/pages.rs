@@ -62,10 +62,7 @@ impl<'a> PageHeader<'a> {
         let id = ui.name(("page header", &*self.title));
         let width = ui.available_width();
         // The size of the actions is known from the last time.
-        let size = ui.ctx.try_get::<Vec2>(id).unwrap_or_else(|| {
-            ui.ctx.request_relayout();
-            Vec2::ZERO
-        });
+        let size: Vec2 = ui.ctx.get(id);
         let beside = width - size.x - BESIDE;
         let stacked = size.x > 0.0 && beside < NARROW;
         let room = Some(if stacked { width } else { beside }.max(40.0));
