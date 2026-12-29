@@ -1,0 +1,332 @@
+//! What the pictures of the showcase show.
+
+use std::fmt::Write as _;
+
+use alovira::input::{Event, Key};
+use alovira::prelude::*;
+
+use super::{Result, Studio, file_name, pages};
+use crate::apps::club::Club;
+use crate::apps::files;
+use crate::apps::nursery::Nursery;
+use crate::apps::photos::Photos;
+
+/// Every page in light and dark. Returns what each one cost.
+pub(super) fn every_page(s: &mut Studio<'_>) -> Result<String> {
+    let mut report = format!("{}, 1180 x 800 points at 1.5\n", s.h.describe());
+    for (page, wallpaper) in pages() {
+        for (look, name) in [(1, "light"), (2, "dark")] {
+            s.app.appearance = look;
+            s.open(page, wallpaper)?;
+            s.save(&format!("{}-{name}", file_name(page)))?;
+        }
+        let rests = s.h.settle(&mut s.app, 3.0);
+        let p = s.h.ctx.performance;
+        writeln!(
+            report,
+            "{page:10} UI {:5.2} ms  encode {:5.2} ms  passes {:2}  glass {:2}  shapes {:4}  {}",
+            p.ui_ms,
+            p.encode_ms,
+            p.passes,
+            p.glass,
+            p.shapes,
+            if rests { "rests" } else { "KEEPS DRAWING" }
+        )?;
+    }
+    s.app.appearance = 0;
+    Ok(report)
+}
+
+pub(super) fn music_and_messages(s: &mut Studio<'_>) -> Result {
+    s.open("Music", 0)?;
+    s.click_on("Nine Evenings")?;
+    s.save_after(6, "still-record-on-its-way")?;
+    s.save_after(60, "still-record")?;
+    // The time changes once a second, and nothing is drawn in between.
+    s.rests("a playing song")?;
+    // The first two records on the shelf wait for their turn.
+    for name in ["Monsoon Radio", "Umbrella Street"] {
+        let cover = s.place(name)?;
+        s.click(vec2(cover.max.x - 23.0, cover.min.y + 23.0));
+        s.frames(8);
+    }
+    s.save("still-queue-opening")?;
+    s.save_after(60, "still-queue")?;
+    s.rests("a queue")?;
+
+    s.open("Messages", 1)?;
+    s.click_on("Message")?;
+    s.send([Event::Text("The map is on its way".into())]);
+    s.key(Key::Enter);
+    s.save_after(8, "still-sending")?;
+    s.save_after(50, "still-answer")
+}
+
+pub(super) fn icons(s: &mut Studio<'_>) -> Result {
+    s.app.files.view = files::ICONS;
+    for (look, name) in [(1, "light"), (2, "dark")] {
+        s.app.appearance = look;
+        s.open("Files", 5)?;
+        s.save(&format!("still-icons-{name}"))?;
+    }
+    s.click_on("Search icons")?;
+    s.send([Event::Text("document".into())]);
+    s.save_after(60, "still-icons-found")?;
+    s.send([Event::Text(" nowhere".into())]);
+    s.save_after(60, "still-icons-none")?;
+    s.app.files = Default::default();
+    s.app.files.view = files::LOG;
+    for (look, name) in [(1, "light"), (2, "dark")] {
+        s.app.appearance = look;
+        s.open("Files", 5)?;
+        s.save(&format!("still-log-{name}"))?;
+    }
+    s.click_on("Battery at 20 %")?;
+    s.save_after(30, "still-log-open")?;
+    s.click_on("Live")?;
+    s.save_after(50, "still-log-live")?;
+    let middle = vec2(590.0, 400.0);
+    s.send([Event::PointerMoved(middle), Event::Scroll(vec2(0.0, 5000.0))]);
+    s.save_after(100, "still-log-up")?;
+    s.click_on("Live")?;
+    s.rests("a log")?;
+    s.app.files = Default::default();
+    s.app.appearance = 0;
+    Ok(())
+}
+
+pub(super) fn weather_and_photos(s: &mut Studio<'_>) -> Result {
+    s.open("Weather", 3)?;
+    s.click_on("Add")?;
+    s.save_after(70, "still-sheet")?;
+    s.key(Key::Escape);
+
+    s.open("Photos", 4)?;
+    s.click_on("Share")?;
+    s.save_after(7, "still-split-opening")?;
+    s.save_after(60, "still-split")?;
+    s.click_on("More")?;
+    s.save_after(60, "still-menu")?;
+    s.click_on("Delete")?;
+    s.save_after(60, "still-alert")?;
+    s.click_on("Delete")?;
+    s.save_after(50, "still-toast")
+}
+
+pub(super) fn moving_tasks(s: &mut Studio<'_>) -> Result {
+    s.open("Tasks", 0)?;
+    let (from, to) = (s.find("Choose a venue")?, s.find("Compare caterers")?);
+    s.pull(from, to + vec2(0.0, 60.0));
+    s.save_after(20, "still-drag")?;
+    s.send([Event::PointerUp]);
+    s.save_after(8, "still-drop")?;
+    s.frames(90);
+    let from = s.find("Call the printer")?;
+    s.pull(from, from + vec2(6.0, 110.0));
+    s.save_after(20, "still-reorder")
+}
+
+pub(super) fn popups(s: &mut Studio<'_>) -> Result {
+    s.open("Settings", 2)?;
+    s.send([Event::PointerMoved(vec2(590.0, 400.0)), Event::Scroll(vec2(0.0, -560.0))]);
+    s.save_after(60, "still-rhythm")?;
+    s.click_on("Reduce motion")?;
+    s.save_after(3, "still-rhythm-closing")?;
+    s.click_on("Reduce motion")?;
+    s.send([Event::Scroll(vec2(0.0, 900.0))]);
+    s.h.settle(&mut s.app, 1.0);
+    s.click_on("Accent color")?;
+    s.save_after(60, "still-color")?;
+    s.key(Key::Escape);
+    s.h.settle(&mut s.app, 1.0);
+    s.click_on("Look")?;
+    s.save_after(60, "still-look")?;
+    s.key(Key::Escape);
+
+    s.open("Tasks", 0)?;
+    s.click_on("Day of the party")?;
+    s.save_after(60, "still-calendar")?;
+    s.key(Key::Escape);
+    s.frames(60);
+    s.click_on("Focus timer, 4")?;
+    s.save_after(60, "still-timer")?;
+    s.key(Key::Escape);
+    s.app.noting = true;
+    s.frames(60);
+    s.app.commands = true;
+    s.frames(60);
+    s.send([Event::Text("made".into())]);
+    s.save_after(30, "still-commands")?;
+    s.key(Key::Escape);
+    Ok(())
+}
+
+/// Every view of the shop for plants, and what opens in it.
+pub(super) fn nursery(s: &mut Studio<'_>) -> Result {
+    s.app.noting = false;
+    for (look, name) in [(1, "light"), (2, "dark")] {
+        s.app.appearance = look;
+        for (view, part) in [(1, "order"), (2, "status"), (3, "desk"), (4, "guide")] {
+            s.app.nursery.view = view;
+            s.open("Nursery", 4)?;
+            s.save(&format!("nursery-{part}-{name}"))?;
+        }
+    }
+    s.app.nursery.view = 1;
+    s.open("Nursery", 4)?;
+    s.click_on("Where to")?;
+    s.frames(60);
+    s.send([Event::Text("chi".into())]);
+    s.save_after(60, "still-combo-box")?;
+    s.key(Key::Escape);
+    s.frames(60);
+    s.click_on("Days that suit you")?;
+    s.save_after(60, "still-date-range")?;
+    s.key(Key::Escape);
+    s.frames(60);
+    s.click_on("Such as in the evening")?;
+    s.send([Event::Text("in".into())]);
+    s.save_after(60, "still-autocomplete")?;
+    s.key(Key::Escape);
+    s.frames(60);
+    s.click_on("When we may call")?;
+    s.save_after(60, "still-multi-select")?;
+    s.key(Key::Escape);
+    s.frames(60);
+    s.click_on("Continue")?;
+    s.frames(30);
+    s.click_on("Code from the message")?;
+    s.send([Event::Text("71".into())]);
+    s.save_after(60, "still-payment")?;
+    s.click_on("Continue")?;
+    s.save_after(60, "still-packing")?;
+    for _ in 0..3 {
+        s.click_on("Back")?;
+        s.frames(30);
+    }
+    s.save_after(60, "still-wishes")?;
+    s.click_on("Continue")?;
+
+    s.app.nursery.view = 3;
+    s.open("Nursery", 4)?;
+    let (from, to) = (s.find("Sales")?, s.place("Greenhouse")?.center());
+    s.pull(from, to + vec2(40.0, 210.0));
+    s.save_after(30, "still-dock")?;
+    s.send([Event::PointerUp]);
+    s.save_after(60, "still-docked")?;
+    s.app.nursery = Nursery::default();
+    s.app.appearance = 0;
+    Ok(())
+}
+
+/// The views of the club that no other picture shows, each with its name.
+const CLUB: [(usize, &str); 3] = [(1, "members"), (2, "join"), (3, "help")];
+
+/// Every view of the club, and what is known about a member.
+pub(super) fn club(s: &mut Studio<'_>) -> Result {
+    for (look, name) in [(1, "light"), (2, "dark")] {
+        s.app.appearance = look;
+        for (view, part) in CLUB {
+            s.app.club.view = view;
+            s.open("Club", 1)?;
+            s.save(&format!("club-{part}-{name}"))?;
+        }
+    }
+    s.app.club.view = 1;
+    s.open("Club", 1)?;
+    s.click_on("Suda Klinhom")?;
+    s.save_after(60, "still-drawer")?;
+    s.rests("a drawer")?;
+    s.app.club = Club::default();
+    s.app.appearance = 0;
+    Ok(())
+}
+
+/// Pages with stronger colors, and what the inspector tells about one.
+pub(super) fn more_contrast(s: &mut Studio<'_>) -> Result {
+    s.h.ctx.theme.increase_contrast = true;
+    for (look, name) in [(1, "light"), (2, "dark")] {
+        s.app.appearance = look;
+        for (page, wallpaper) in [("Nursery", 4), ("Settings", 2)] {
+            s.open(page, wallpaper)?;
+            s.save(&format!("contrast-{}-{name}", file_name(page)))?;
+        }
+    }
+    s.h.ctx.theme.increase_contrast = false;
+    s.app.appearance = 0;
+    s.open("Nursery", 4)?;
+    s.h.ctx.set_inspecting(true);
+    let at = s.find("Kind")?;
+    s.send([Event::PointerMoved(at)]);
+    s.save_after(30, "still-inspector")?;
+    s.h.ctx.set_inspecting(false);
+    Ok(())
+}
+
+/// The settings made of everything but glass, which is on the other pictures.
+pub(super) fn every_finish(s: &mut Studio<'_>) -> Result {
+    for (name, finish) in Finish::ALL.iter().skip(1) {
+        s.h.ctx.theme = s.h.ctx.theme.clone().made_of(*finish);
+        for (look, dark) in [(1, "light"), (2, "dark")] {
+            s.app.appearance = look;
+            s.open("Settings", 2)?;
+            s.save(&format!("made-of-{}-{dark}", name.to_lowercase()))?;
+        }
+    }
+    s.app.appearance = 0;
+    s.h.ctx.theme = s.h.ctx.theme.clone().made_of(Finish::GLASS);
+    Ok(())
+}
+
+/// Square corners and other colors, with the texts of the widgets in Thai, and a tilted picture.
+pub(super) fn own_theme(s: &mut Studio<'_>) -> Result {
+    s.open("Photos", 0)?;
+    for (slider, by) in [("Tilt", 60.0), ("Size", -40.0)] {
+        let at = s.find(slider)?;
+        s.pull(at, at + vec2(by, 0.0));
+        s.send([Event::PointerUp]);
+    }
+    s.save_after(60, "photos-tilted")?;
+    s.app.photos = Photos::default();
+    let before = s.h.ctx.theme.clone();
+    let t = &mut s.h.ctx.theme;
+    (t.roundness, t.words, t.accent) = (0.25, &Words::THAI, Color::hex(0xB4552D));
+    t.font = Some("Georgia".into());
+    [t.success, t.danger] = [Color::hex(0x5E7F3A), Color::hex(0x9C2F2F)];
+    for (look, name) in [(1, "light"), (2, "dark")] {
+        s.app.appearance = look;
+        for (page, wallpaper) in [("Nursery", 4), ("Settings", 2)] {
+            s.open(page, wallpaper)?;
+            s.save(&format!("own-{}-{name}", file_name(page)))?;
+        }
+    }
+    s.app.appearance = 0;
+    s.h.ctx.theme = before;
+    Ok(())
+}
+
+pub(super) fn small_window(s: &mut Studio<'_>) -> Result {
+    s.h.resize(1140, 900, 1.5);
+    for (page, _) in pages() {
+        s.open(page, 0)?;
+        s.save(&format!("small-{}", file_name(page)))?;
+    }
+    for (view, part) in [(1, "order"), (2, "status"), (3, "desk"), (4, "guide")] {
+        s.app.nursery.view = view;
+        s.open("Nursery", 4)?;
+        s.save(&format!("small-nursery-{part}"))?;
+    }
+    for (view, part) in CLUB {
+        s.app.club.view = view;
+        s.open("Club", 1)?;
+        s.save(&format!("small-club-{part}"))?;
+    }
+    s.app.files.view = files::ICONS;
+    s.open("Files", 0)?;
+    s.save("small-icons")?;
+    s.app.files.view = files::LOG;
+    s.open("Files", 0)?;
+    s.save("small-log")?;
+    s.app.commands = true;
+    s.save_after(60, "small-commands")
+}
