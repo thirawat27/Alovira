@@ -73,6 +73,19 @@ pub(crate) struct Decoration {
     pub behind: bool,
 }
 
+/// What is drawn for a glyph of a line whose letters stand at `line`.
+fn glyph_of(g: &cosmic_text::LayoutGlyph, line: f32, color: Option<Color>) -> Glyph {
+    Glyph {
+        position: vec2(g.x + g.font_size * g.x_offset, line + g.y - g.font_size * g.y_offset),
+        size: g.font_size,
+        color,
+        font: g.font_id,
+        index: g.glyph_id,
+        weight: g.font_weight,
+        flags: g.cache_key_flags,
+    }
+}
+
 /// Shaped and wrapped text, ready to measure and draw.
 #[derive(Clone, Debug, PartialEq)]
 pub struct TextLayout {
@@ -179,18 +192,8 @@ impl TextLayout {
         let first = self.glyphs.len();
         self.glyphs.reserve(run.glyphs.len());
         for g in run.glyphs {
-            self.glyphs.push(Glyph {
-                position: vec2(
-                    g.x + g.font_size * g.x_offset,
-                    run.line_y + g.y - g.font_size * g.y_offset,
-                ),
-                size: g.font_size,
-                color: parts.get(g.metadata).and_then(|p| p.mark.color),
-                font: g.font_id,
-                index: g.glyph_id,
-                weight: g.font_weight,
-                flags: g.cache_key_flags,
-            });
+            let color = parts.get(g.metadata).and_then(|p| p.mark.color);
+            self.glyphs.push(glyph_of(g, run.line_y, color));
             let (start, end) = (g.start as u32, g.end as u32);
             match clusters.last_mut() {
                 // Marks above and below a letter belong to the same cluster.
