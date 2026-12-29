@@ -244,8 +244,7 @@ pub(crate) fn reorder<T: Hash>(
     let (found, reach) =
         copy.map_or((None, Rect::ZERO), |(from, copy)| find_gap(ui, &rects, from, copy));
     let target = found.or(dragged);
-    let started = dragged.is_some() && ui.ctx.try_get::<usize>(id) != dragged;
-    let ended = dragged.is_none() && ui.ctx.try_get::<usize>(id).is_some();
+    let (started, ended) = notice(ui, id, dragged);
 
     let height = dragged.and_then(|i| rects.get(i)).map_or(0.0, |r| r.height() + spacing);
     let mut places = Vec::with_capacity(items.len());
@@ -273,12 +272,6 @@ pub(crate) fn reorder<T: Hash>(
     if dragged.is_some() {
         open_gap(ui, slot_id(slot), target == Some(slot), height, started);
     }
-    if ended {
-        ui.ctx.take::<usize>(id);
-    }
-    if let Some(i) = dragged {
-        ui.ctx.set(id, i);
-    }
     ui.ctx.set(id, places);
     let end = vec2(start.x + ui.available_width(), (ui.cursor().y - spacing).max(start.y));
     let mut r = Response::idle(id, Rect::from_min_max(start, end));
@@ -294,6 +287,15 @@ pub(crate) fn reorder<T: Hash>(
         r.changed = true;
     }
     r
+}
+
+/// Remembers which item is dragged. Returns whether that has just begun, and whether it ended.
+fn notice(ui: &mut Ui, id: Id, dragged: Option<usize>) -> (bool, bool) {
+    let before = ui.ctx.take::<usize>(id);
+    if let Some(i) = dragged {
+        ui.ctx.set(id, i);
+    }
+    (dragged.is_some() && before != dragged, dragged.is_none() && before.is_some())
 }
 
 fn open_gap(ui: &mut Ui, id: Id, open: bool, height: f32, at_once: bool) {
