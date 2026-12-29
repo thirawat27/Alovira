@@ -334,6 +334,11 @@ impl<'a> Ui<'a> {
         if self.is_horizontal() {
             self.remember(id, size);
         }
+        self.allocate_at_start(size)
+    }
+
+    /// Takes space for something that was aligned already.
+    fn allocate_at_start(&mut self, size: Vec2) -> Rect {
         let align = std::mem::replace(&mut self.align, Align::Start);
         let rect = self.allocate(size);
         self.align = align;

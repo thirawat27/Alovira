@@ -1,6 +1,6 @@
 //! Parts that are turned, scaled or moved as a whole.
 
-use super::{Align, Direction, Placed, Ui};
+use super::{Direction, Placed, Ui};
 use crate::geometry::{Rect, vec2};
 use crate::paint::Limits;
 use crate::transform::Transform;
@@ -53,10 +53,7 @@ impl Ui<'_> {
             result
         };
         self.remember(id, size);
-        let (align, spacing) = (self.align, self.spacing);
-        self.align = Align::Start;
-        let taken = self.allocate(vec2(offset.x + size.x, size.y));
-        (self.align, self.spacing) = (align, spacing);
+        let taken = self.allocate_at_start(vec2(offset.x + size.x, size.y));
         Placed { inner, rect: Rect::from_min_size(taken.min + vec2(offset.x, 0.0), size) }
     }
 }

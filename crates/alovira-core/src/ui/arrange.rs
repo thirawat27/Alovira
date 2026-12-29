@@ -20,10 +20,7 @@ impl Ui<'_> {
         let area = Rect::from_min_max(self.cursor + vec2(offset, y), end);
         let (inner, size) = self.nested(id, area, Direction::Right, before.y, f);
         self.remember(id, size);
-        let (old_align, spacing) = (self.align, self.spacing);
-        self.align = Align::Start;
-        let taken = self.allocate(vec2(offset + size.x, size.y));
-        (self.align, self.spacing) = (old_align, spacing);
+        let taken = self.allocate_at_start(vec2(offset + size.x, size.y));
         Placed { inner, rect: Rect::from_min_size(taken.min + vec2(offset, 0.0), size) }
     }
 
@@ -67,9 +64,7 @@ impl Ui<'_> {
         if self.is_horizontal() {
             self.remember(id, size);
         }
-        self.align = Align::Start;
-        let rect = self.allocate(vec2(width, size.y));
-        self.align = align;
+        let rect = self.allocate_at_start(vec2(width, size.y));
         Placed { inner, rect }
     }
 
