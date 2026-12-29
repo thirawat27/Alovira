@@ -1,6 +1,6 @@
 [package]
 name = "alovira-icons"
-description = "More than a thousand icons for the Alovira UI framework, of which a program only holds those it uses"
+description = "More than 2,500 icons for the Alovira UI framework, of which a program only holds those it uses"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

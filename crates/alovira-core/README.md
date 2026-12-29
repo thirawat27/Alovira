@@ -81,7 +81,7 @@ without `alovira-shell`, so turn them on in `alovira`.
 | [`alovira-widgets`](https://crates.io/crates/alovira-widgets) | The widgets |
 | [`alovira-wgpu`](https://crates.io/crates/alovira-wgpu) | Draws the list on the graphics card |
 | [`alovira-shell`](https://crates.io/crates/alovira-shell) | Opens the window, draws into the one of another program, or runs without one |
-| [`alovira-icons`](https://crates.io/crates/alovira-icons) | More than a thousand icons |
+| [`alovira-icons`](https://crates.io/crates/alovira-icons) | More than 2,500 icons |
 
 All of them have the same version, and are made to be used together. The [manual](https://github.com/thirawat27/Alovira#readme) shows
 everything with examples, and the [changelog](https://github.com/thirawat27/Alovira/blob/main/CHANGELOG.md) tells what is new.

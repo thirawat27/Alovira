@@ -1070,7 +1070,7 @@ fn trip(ui: &mut Ui) {
 
 ### More icons
 
-There are 1,865 of them in a crate of their own, which costs nothing until you ask for it:
+There are 2,620 of them in a crate of their own, which costs nothing until you ask for it:
 
 ```sh
 cargo add alovira --features icons
@@ -1501,7 +1501,7 @@ when it moves to a new version, with the code before and after.
 | [`alovira-widgets`](https://github.com/thirawat27/Alovira/tree/main/crates/alovira-widgets) | The widgets |
 | [`alovira-wgpu`](https://github.com/thirawat27/Alovira/tree/main/crates/alovira-wgpu) | Draws the list on the graphics card |
 | [`alovira-shell`](https://github.com/thirawat27/Alovira/tree/main/crates/alovira-shell) | Opens the window, draws into the one of another program, or runs without one |
-| [`alovira-icons`](https://github.com/thirawat27/Alovira/tree/main/crates/alovira-icons) | More than a thousand icons, with the feature `icons` |
+| [`alovira-icons`](https://github.com/thirawat27/Alovira/tree/main/crates/alovira-icons) | More than 2,500 icons, with the feature `icons` |
 
 `alovira-core` knows nothing about windows or graphics cards, so Alovira can be put into other
 programs and frameworks. `cargo doc --open -p alovira` shows the documentation of every type.

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+Added:
+
+- 755 more icons, 2,620 in all: charts, parts of an interface, tools for drawing and text, medicine, science,
+  space, animals, food, sports, travel, energy, homes, clothes, faces and currencies.
+- Nine more small marks on the icons that have them: `EDIT`, `LOCK`, `GEAR`, `USER`, `LINK`, `REFRESH`, `HELP`,
+  `BOLT` and `SPARKLE`, such as `DOCUMENT_EDIT` and `USER_GEAR`.
+
 Changed:
 
 - On Linux, screen readers and the tray are on zbus 6, and zbus 5 is no longer built. Screen readers are reached
