@@ -5,7 +5,9 @@ mod person;
 
 use alovira_core::input::Key;
 use alovira_core::paint::Op;
-use alovira_core::{Corners, FieldForm, Finish, Icon, Style, Theme, Ui, rect, vec2};
+use alovira_core::{
+    Corners, FieldForm, Finish, Icon, Part, PartLook, Parts, Style, Theme, Ui, rect, vec2,
+};
 use alovira_widgets::{
     Button, ColorPicker, ComboBox, MenuButton, MenuItem, RangeSlider, SpeedDial, TabBar, Tabs,
     TextField, Tree, Widgets, Window,
@@ -168,4 +170,38 @@ fn a_pill_is_as_round_as_the_theme_says() {
     assert_eq!(t.pill(size), Corners::Capsule);
     t.pill_roundness = 0.5;
     assert_eq!(t.pill(size), Corners::Round(5.0));
+}
+
+#[test]
+fn a_kind_of_widget_can_look_different() {
+    let ink = alovira_core::Color::hex(0x123456);
+    let own = Finish::flat(ink, ink);
+    let shapes = |s: &Sim<Page>| {
+        let is = |d: &&alovira_core::paint::Draw| match &d.op {
+            Op::Fill { paint: alovira_core::Paint::Solid(c), .. } => *c == ink,
+            _ => false,
+        };
+        s.out.draws.draws.iter().filter(is).map(|d| d.op.reach()).collect::<Vec<_>>()
+    };
+    let look = PartLook::USUAL.made_of(own).round(0.0);
+    for (part, name) in [
+        (Part::Card, "A card"),
+        (Part::Field, "Text"),
+        (Part::Window, "Inside"),
+        (Part::Button, "Menu"),
+    ] {
+        let mut s = wearing(&Style::FLAT, false);
+        assert!(shapes(&s).is_empty());
+        s.ctx.theme.parts = Parts::USUAL.with(part, look);
+        s.rests();
+        let at = s.rect(name).center();
+        assert!(shapes(&s).iter().any(|r| r.contains(at)), "{part:?}");
+    }
+    let mut s = wearing(&Style::FLAT, false);
+    s.ctx.theme.parts = Parts::USUAL.with(Part::Menu, look);
+    s.rests();
+    assert!(shapes(&s).is_empty());
+    s.click(s.rect("Menu").center());
+    let at = s.rect("Entry").center();
+    assert!(shapes(&s).iter().any(|r| r.contains(at)));
 }
