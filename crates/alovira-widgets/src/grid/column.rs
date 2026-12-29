@@ -1,5 +1,7 @@
 //! The columns of a grid, and where they begin and end.
 
+use alovira_core::{Rect, rect, vec2};
+
 use crate::util::Text;
 
 /// A column of a [`DataGrid`](crate::DataGrid).
@@ -13,6 +15,7 @@ pub struct Column<'a> {
     pub(super) sortable: bool,
     pub(super) largest_first: bool,
     pub(super) editable: bool,
+    pub(super) filterable: bool,
 }
 
 impl<'a> Column<'a> {
@@ -29,6 +32,7 @@ impl<'a> Column<'a> {
             sortable: false,
             largest_first: false,
             editable: false,
+            filterable: false,
         }
     }
 
@@ -69,6 +73,37 @@ impl<'a> Column<'a> {
     pub fn editable(mut self) -> Self {
         self.editable = true;
         self
+    }
+
+    /// Shows a field below the title that hides rows, in a grid with
+    /// [`DataGrid::filters`](crate::DataGrid::filters).
+    pub fn filterable(mut self) -> Self {
+        self.filterable = true;
+        self
+    }
+}
+
+/// The columns that stay at the left when a table is scrolled sideways.
+#[derive(Clone, Copy, Debug, Default)]
+pub(super) struct Slide {
+    pub(super) count: usize,
+    /// Where they end.
+    pub(super) end: f32,
+}
+
+impl Slide {
+    /// Where the title of a column is in a strip whose content is scrolled by `shown`.
+    pub(super) fn title(self, strip: Rect, places: &Places, column: usize, shown: f32) -> Rect {
+        let (from, to) = places.span(column);
+        // Pulled beyond the start, they come along.
+        let shown = if column < self.count { shown.min(0.0) } else { shown };
+        rect(strip.min.x + from - shown, strip.min.y, to - from, strip.height())
+    }
+
+    /// The part of an area in which a column can be seen.
+    pub(super) fn room(self, area: Rect, column: usize) -> Rect {
+        let from = if column < self.count { area.min.x } else { area.min.x + self.end };
+        Rect::from_min_max(vec2(from.min(area.max.x), area.min.y), area.max)
     }
 }
 
