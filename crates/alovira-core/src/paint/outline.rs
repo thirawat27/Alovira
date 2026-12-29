@@ -48,11 +48,7 @@ impl Outline {
         let k = to.scale;
         Self {
             rect: Rect::from_center_size(to.apply(self.rect.center()), self.rect.size() * k),
-            corners: match self.corners {
-                Corners::Round(r) => Corners::Round(r * k),
-                Corners::Smooth(r) => Corners::Smooth(r * k),
-                other => other,
-            },
+            corners: self.corners.scaled(k),
             stretched: self.stretched.map(|(base, exponent)| (base * k, exponent)),
             angle: self.angle + to.angle,
         }

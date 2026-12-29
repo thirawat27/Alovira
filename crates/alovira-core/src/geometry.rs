@@ -5,7 +5,7 @@ mod rect;
 
 use std::ops::{Add, AddAssign, Div, Mul, Neg, Sub, SubAssign};
 
-pub use self::corners::{Corners, rounded_distance};
+pub use self::corners::{CornerShape, Corners, rounded_distance};
 pub use self::rect::{Insets, Rect, rect};
 
 /// A point or a size.
@@ -148,6 +148,30 @@ mod tests {
             assert!(rounded_distance(r, c, vec2(-5.0, 20.0)) > 4.9, "{c:?}");
         }
         assert!(rounded_distance(r, Corners::Capsule, vec2(0.5, 0.5)) > 0.0);
+    }
+
+    #[test]
+    fn cut_scooped_and_different_corners_have_their_distance() {
+        let r = rect(0.0, 0.0, 100.0, 40.0);
+        let at = |c, x, y| rounded_distance(r, c, vec2(x, y));
+        // On the middle of the cut, and on the middle of the curve.
+        assert!(at(Corners::Cut(10.0), 5.0, 5.0).abs() < 1e-4);
+        assert!((at(Corners::Cut(10.0), 0.0, 0.0) - 50.0_f32.sqrt()).abs() < 1e-3);
+        let middle = 10.0 * std::f32::consts::FRAC_1_SQRT_2;
+        assert!(at(Corners::Scoop(10.0), 100.0 - middle, 40.0 - middle).abs() < 1e-3);
+        assert!(at(Corners::Scoop(10.0), 5.0, 5.0) > 2.9);
+        assert!((at(Corners::Scoop(10.0), 50.0, 5.0) + 5.0).abs() < 1e-3);
+        for (i, p) in [(1.0, 1.0), (99.0, 1.0), (99.0, 39.0), (1.0, 39.0)].into_iter().enumerate() {
+            let mut all = [0.0; 4];
+            all[i] = 12.0;
+            assert!(at(Corners::Each(all), p.0, p.1) > 0.0, "{i}");
+            assert!(at(Corners::Each([0.0; 4]), p.0, p.1) < 0.0, "{i}");
+        }
+        assert_eq!(
+            Corners::Each([1.0, 2.0, 3.0, 4.0]).concentric(2.0),
+            Corners::Each([0.0, 0.0, 1.0, 2.0])
+        );
+        assert_eq!(Corners::Each([9.0; 4]).each(vec2(8.0, 40.0)).expect("all").0, [4.0; 4]);
     }
 
     #[test]

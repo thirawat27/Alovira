@@ -28,7 +28,7 @@ pub use context::{Context, Cursor, NewWindow, Order, Response, Sense};
 #[cfg(feature = "dialogs")]
 pub use context::{FileChoice, FileDialog};
 pub use finish::{Finish, Shadow};
-pub use geometry::{Corners, Insets, Rect, Vec2, rect, vec2};
+pub use geometry::{CornerShape, Corners, Insets, Rect, Vec2, rect, vec2};
 pub use icon::{Icon, Layer, OwnIcon};
 pub use id::Id;
 pub use material::Material;
