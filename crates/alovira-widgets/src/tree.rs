@@ -122,7 +122,8 @@ impl<'a> Tree<'a> {
         content: impl FnOnce(&mut TreeRows<'t, '_, K>),
     ) -> Option<K> {
         let id = ui.name(("tree", &*self.name));
-        let height = self.height.unwrap_or(ui.available_height()).max(Self::ROW);
+        let tall = ui.ctx.theme.dense(Self::ROW);
+        let height = self.height.unwrap_or(ui.available_height()).max(tall);
         let area = ui.allocate(vec2(ui.available_width(), height));
         let mut collected = TreeRows {
             ctx: &mut *ui.ctx,
@@ -148,9 +149,9 @@ impl<'a> Tree<'a> {
             if now != before
                 && let Some(row) = now
             {
-                scroll_to_row(ui, &scroll, (row, Self::ROW, 0.0), height);
+                scroll_to_row(ui, &scroll, (row, tall, 0.0), height);
             }
-            scroll.show_rows(ui, Self::ROW, rows.len(), |ui, visible| {
+            scroll.show_rows(ui, tall, rows.len(), |ui, visible| {
                 for row in &rows[visible] {
                     let chosen = selected.as_ref() == Some(&row.key);
                     let clicked = show_row(ui, row, chosen);
@@ -213,7 +214,7 @@ fn use_keys<K: Clone + PartialEq>(
         return None;
     }
     let last = rows.len() - 1;
-    let page = ((height / Tree::ROW) as usize).max(1);
+    let page = ((height / ui.ctx.theme.dense(Tree::ROW)) as usize).max(1);
     let input = &mut ui.ctx.input;
     let mut at = step(input, before, last, page);
     let (left, right) = (input.take_key(Key::Left), input.take_key(Key::Right));
@@ -240,7 +241,8 @@ fn use_keys<K: Clone + PartialEq>(
 /// Shows a row. Returns whether it was clicked, and then whether that opens or closes it.
 fn show_row<K>(ui: &mut Ui, row: &Row<K>, chosen: bool) -> Option<bool> {
     let id = row.id.with("row");
-    let r = ui.allocate_response(id, vec2(ui.available_width(), Tree::ROW), Sense::Click);
+    let size = vec2(ui.available_width(), ui.ctx.theme.dense(Tree::ROW));
+    let r = ui.allocate_response(id, size, Sense::Click);
     let (s, accent) = (ui.surface, ui.ctx.theme.accent);
     let hover = fade(ui.ctx, id.with("hover"), r.hovered);
     let turned = fade(ui.ctx, id.with("open"), row.open == Some(true));
@@ -249,7 +251,7 @@ fn show_row<K>(ui: &mut Ui, row: &Row<K>, chosen: bool) -> Option<bool> {
     let corners = ui.ctx.theme.corners(Corners::Round(8.0), light.size());
     let y = r.rect.center().y;
     let mut x = r.rect.min.x + 4.0 + row.depth as f32 * Tree::STEP;
-    let arrow = rect(x, r.rect.min.y, Tree::ARROW, Tree::ROW);
+    let arrow = rect(x, r.rect.min.y, Tree::ARROW, size.y);
     let mut painter = ui.painter();
     painter.fill(light, corners, fill);
     if row.open.is_some() {
