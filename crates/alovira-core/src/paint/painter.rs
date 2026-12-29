@@ -223,9 +223,45 @@ impl<'a> Painter<'a> {
 
     /// Draws glass over everything drawn before.
     pub fn glass(&mut self, glass: Glass) {
+        if glass.material.finish.flat {
+            return self.flat(&glass);
+        }
         if glass.presence > 0.0 && !glass.body().is_empty() {
             self.add(Op::Glass(Box::new(glass)));
         }
+    }
+
+    /// Draws what is made of a flat finish, which takes a few shapes and no glass.
+    fn flat(&mut self, g: &Glass) {
+        let (f, dark) = (&g.material.finish, g.darkness.clamp(0.0, 1.0));
+        let before = self.opacity;
+        self.opacity *= g.presence.clamp(0.0, 1.0);
+        for shadow in &f.shadows {
+            let color = shadow.color(dark);
+            for (shape, _) in &g.shapes {
+                if color.a <= 0.0 {
+                    break;
+                }
+                let outline = shape.translate(shadow.offset);
+                match shadow.radius > 0.0 {
+                    true => self.add(Op::Shadow { outline, radius: shadow.radius, color }),
+                    false => self.fill_outline(outline, color),
+                }
+            }
+        }
+        // A press lights glass up. Here it goes a little towards the color of the text.
+        let light = (2.0 * g.brightness + g.glow.map_or(0.0, |(_, s)| 0.12 * s)).clamp(0.0, 0.2);
+        let ink = Color::BLACK.lerp(Color::WHITE, dark);
+        for (shape, tint) in &g.shapes {
+            let tint = if tint.a > 0.0 { *tint } else { g.material.tint };
+            let body = f.color(dark).lerp(tint.alpha(1.0), tint.a).lerp(ink, light);
+            self.fill_outline(*shape, body);
+            let paint = Paint::from(f.border_color(dark));
+            if f.border > 0.0 && !paint.is_invisible() && !shape.rect.is_empty() {
+                self.add(Op::Stroke { outline: *shape, width: f.border, paint });
+            }
+        }
+        self.opacity = before;
     }
 
     /// Blurs everything drawn before, inside a shape.
@@ -293,6 +329,31 @@ mod tests {
         assert!(list.draws.is_empty());
         Painter::new(&mut list, Limits::default()).fill(r, 2.0, Color::RED);
         assert_eq!(list.draws.len(), 1);
+    }
+
+    #[test]
+    fn flat_things_are_plain_shapes() {
+        use crate::finish::{Finish, Shadow};
+        use crate::material::Material;
+        let ink = [Color::BLACK, Color::WHITE];
+        let hard = Shadow::new(vec2(4.0, 4.0), 0.0, ink);
+        let soft = Shadow::new(vec2(0.0, 2.0), 8.0, ink);
+        let finish = Finish::flat(Color::WHITE, Color::BLACK)
+            .bordered(2.0, Color::BLACK, Color::WHITE)
+            .shadowed([soft, hard]);
+        let shape = Outline::new(rect(10.0, 10.0, 50.0, 20.0), 4.0);
+        let mut glass = Glass::new(shape, Material::REGULAR.made_of(finish));
+        let mut list = DrawList::default();
+        Painter::new(&mut list, Limits::default()).glass(glass.clone());
+        let ops: Vec<&Op> = list.draws.iter().map(|d| &d.op).collect();
+        assert!(matches!(ops[0], Op::Shadow { .. }) && matches!(ops[1], Op::Fill { .. }));
+        assert!(matches!(ops[2], Op::Fill { paint: Paint::Solid(c), .. } if *c == Color::WHITE));
+        assert!(matches!(ops[3], Op::Stroke { width: 2.0, .. }));
+        assert_eq!(ops.len(), 4);
+        glass.presence = 0.0;
+        let mut list = DrawList::default();
+        Painter::new(&mut list, Limits::default()).glass(glass);
+        assert!(list.draws.is_empty());
     }
 
     #[test]
