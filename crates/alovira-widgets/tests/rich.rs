@@ -367,6 +367,24 @@ fn control_o_opens_a_line_of_marked_text_on_macos() {
     assert_eq!(sim.state.text.text(), "oX\nne", "the caret stayed before the new line");
 }
 
+/// Control+V still goes a page down in marked text.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_v_moves_a_page_of_marked_text_on_macos() {
+    let text = (0..12).map(|i| format!("line {i}")).collect::<Vec<_>>().join("\n");
+    let mut sim = note(StyledText::new(&text));
+    sim.key(Key::Home);
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    sim.frame([Event::Modifiers(control), Event::Key(Key::Char('v'))]);
+    sim.frame([Event::Modifiers(Modifiers::default())]);
+    sim.write("X");
+    let got = sim.state.text.text();
+    assert!(
+        got.contains("Xline 4") || got.contains("line 4X"),
+        "Control+V should land four rows down in marked text, got {got:?}"
+    );
+}
+
 #[test]
 fn marks_are_copied_within_the_field() {
     let mut sim = note(StyledText::with_spans("ab", &[Span::new(1..2, Mark::BOLD)]));

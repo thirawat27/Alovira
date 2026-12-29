@@ -420,6 +420,22 @@ fn control_p_and_n_move_to_the_ends_of_a_cell_on_macos() {
     assert_eq!(s.state.rows[1][0], "XRow 1Y", "Control+P and Control+N go to the ends of the cell");
 }
 
+/// Control+T still swaps letters of a cell being written into.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_t_swaps_letters_of_a_cell_on_macos() {
+    let mut s = sheet(5, true);
+    s.click(first(1));
+    s.key(Key::Enter);
+    s.idle(3);
+    s.key(Key::End);
+    s.frame([Event::Modifiers(Modifiers { ctrl: true, ..Modifiers::default() })]);
+    s.key(Key::Char('t'));
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.key(Key::Enter);
+    assert_eq!(s.state.rows[1][0], "Row1 ", "Control+T swaps the last two letters of the cell");
+}
+
 #[test]
 fn a_title_sorts_also_while_a_cell_is_written_into() {
     let mut s = sheet(5, true);
@@ -1058,6 +1074,67 @@ fn control_p_and_n_move_to_the_ends_of_a_suggestion_on_macos() {
     s.frame([Event::Modifiers(Modifiers::default())]);
     s.write("y");
     assert_eq!(s.state.text, "xbangy", "Control+N goes to the end of the suggestion");
+}
+
+/// Control+T still swaps letters of a combo box query and a suggestion.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_t_swaps_letters_of_a_combo_and_a_suggestion_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = cities();
+    s.click_on("City");
+    s.write("Bangkok");
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('t'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    let query = s.find("Search").and_then(|n| n.value.clone());
+    assert_eq!(
+        query.as_deref(),
+        Some("Bangkko"),
+        "Control+T swaps the last two letters of the combo query"
+    );
+    s.key(Key::Escape);
+
+    s.click_on("Town");
+    s.write("bang");
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('t'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    assert_eq!(s.state.text, "bagn", "Control+T swaps the last two letters of the suggestion");
+}
+
+/// Control+O and Control+V leave a combo box query and a suggestion of one line.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_o_and_v_leave_a_combo_and_a_suggestion_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = cities();
+    s.click_on("City");
+    s.write("Bangkok");
+    s.key(Key::Home);
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('o'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.write("x");
+    let query = s.find("Search").and_then(|n| n.value.clone());
+    assert_eq!(query.as_deref(), Some("xBangkok"), "Control+O left the combo query as it was");
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('v'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    let query = s.find("Search").and_then(|n| n.value.clone());
+    assert_eq!(query.as_deref(), Some("xBangkok"), "Control+V left the combo query as it was");
+    s.key(Key::Escape);
+
+    s.click_on("Town");
+    s.write("bang");
+    s.key(Key::Home);
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('o'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.write("x");
+    assert_eq!(s.state.text, "xbang", "Control+O left the suggestion as it was");
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('v'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    assert_eq!(s.state.text, "xbang", "Control+V left the suggestion as it was");
 }
 
 // ---- Ranges ----

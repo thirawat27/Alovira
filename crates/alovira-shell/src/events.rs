@@ -342,6 +342,10 @@ mod tests {
         assert_eq!(thai_y, Some(Key::Char('y')));
         let thai_t = meant(&key("ะ"), &key("ะ"), place(KeyCode::KeyT), true);
         assert_eq!(thai_t, Some(Key::Char('t')));
+        let thai_o = meant(&key("น"), &key("น"), place(KeyCode::KeyO), true);
+        assert_eq!(thai_o, Some(Key::Char('o')));
+        let thai_v = meant(&key("อ"), &key("อ"), place(KeyCode::KeyV), true);
+        assert_eq!(thai_v, Some(Key::Char('v')));
         let enter = WinitKey::Named(NamedKey::Enter);
         assert_eq!(meant(&enter, &enter, place(KeyCode::Enter), true), Some(Key::Enter));
     }

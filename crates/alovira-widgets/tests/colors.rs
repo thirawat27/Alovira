@@ -370,6 +370,29 @@ fn control_p_and_n_move_to_the_ends_of_a_hex_color_on_macos() {
     );
 }
 
+/// Control+O and Control+V leave a hex color of one line.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_o_and_v_leave_a_hex_color_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new(Color::hex(0x1E90FF), |ui, c| {
+        ui.add(ColorPicker::new("Ink", c).inline().hex_field());
+    });
+    s.click(s.rect("#RRGGBB").center());
+    s.key(Key::Home);
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('o'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.frame([Event::Text("A".into())]);
+    s.idle(3);
+    let value = s.find("#RRGGBB").and_then(|n| n.value.clone());
+    assert_eq!(value.as_deref(), Some("A#1E90FF"), "Control+O left the hex color as it was");
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('v'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(3);
+    let value = s.find("#RRGGBB").and_then(|n| n.value.clone());
+    assert_eq!(value.as_deref(), Some("A#1E90FF"), "Control+V left the hex color as it was");
+}
+
 #[test]
 fn what_is_no_color_can_still_be_picked() {
     let odd = Color::rgba(f32::NAN, f32::INFINITY, -3.0, f32::NAN);

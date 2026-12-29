@@ -425,6 +425,28 @@ fn control_p_and_n_move_to_the_ends_of_a_tag_on_macos() {
     );
 }
 
+/// Control+O and Control+V leave the tag being typed.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_o_and_v_leave_a_tag_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = sim(tags);
+    s.state.tags = vec!["red".into()];
+    click_on(&mut s, "Add");
+    s.frame([Event::Text("blue".into())]);
+    s.idle(2);
+    s.key(Key::Home);
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('o'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.frame([Event::Text("x".into())]);
+    s.idle(2);
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('v'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    s.key(Key::Enter);
+    assert_eq!(s.state.tags, ["red", "xblue"], "Control+O and Control+V left the tag as it was");
+}
+
 #[test]
 fn tags_wrap_and_stay_inside() {
     let mut s = sim(tags);

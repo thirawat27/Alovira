@@ -1001,6 +1001,66 @@ fn control_p_and_n_move_to_the_ends_of_a_multi_select_query_on_macos() {
     );
 }
 
+/// Control+T still swaps letters of a multi-select query.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_t_swaps_letters_of_a_multi_select_query_on_macos() {
+    let mut s = Sim::new((vec![3, 0], 0), |ui, s| {
+        let select = MultiSelect::new("Days", &mut s.0, &DAYS).hint("No day yet");
+        s.1 += u32::from(select.show(ui).changed);
+    });
+    s.click_on("Days");
+    s.write("fri");
+    s.frame([Event::Modifiers(Modifiers { ctrl: true, ..Modifiers::default() })]);
+    s.key(Key::Char('t'));
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    let query = s.find("Search").and_then(|n| n.value.clone());
+    assert_eq!(
+        query.as_deref(),
+        Some("fir"),
+        "Control+T swaps the last two letters of the multi-select query"
+    );
+}
+
+/// Control+O and Control+V leave a number and a multi-select query of one line.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_o_and_v_leave_a_number_and_a_multi_select_query_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new(123_u32, |ui, n| {
+        ui.add(NumberField::new("Seats", n).range(1..=999_999));
+    });
+    s.click_on("Seats");
+    s.key(Key::Home);
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('o'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.write("9");
+    assert_eq!(s.state, 9123, "Control+O left the number as it was");
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('v'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    assert_eq!(s.state, 9123, "Control+V left the number as it was");
+
+    let mut s = Sim::new((vec![3, 0], 0), |ui, s| {
+        let select = MultiSelect::new("Days", &mut s.0, &DAYS).hint("No day yet");
+        s.1 += u32::from(select.show(ui).changed);
+    });
+    s.click_on("Days");
+    s.write("fri");
+    s.key(Key::Home);
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('o'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.write("x");
+    let query = s.find("Search").and_then(|n| n.value.clone());
+    assert_eq!(query.as_deref(), Some("xfri"), "Control+O left the multi-select query as it was");
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('v'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    let query = s.find("Search").and_then(|n| n.value.clone());
+    assert_eq!(query.as_deref(), Some("xfri"), "Control+V left the multi-select query as it was");
+}
+
 #[test]
 fn odd_values_do_no_harm() {
     let state = (f64::NAN, "\u{e01}\u{1f600}\u{301}toolong".to_owned(), vec![usize::MAX], 0_u8);
