@@ -351,7 +351,7 @@ struct Host<P> {
     loading: Option<Loading>,
     spare: Spare,
     #[cfg(feature = "tray")]
-    tray: Option<tray_icon::TrayIcon>,
+    tray: Option<crate::tray::Installed>,
     /// Its items work as long as it is here.
     #[cfg(target_os = "macos")]
     _menu: Option<muda::Menu>,

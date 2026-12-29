@@ -1,9 +1,12 @@
 //! An icon in the tray next to the clock, with a menu.
 
-use std::sync::Arc;
+#[path = "tray/native.rs"]
+mod system;
 
-use tray_icon::menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem};
-use tray_icon::{Icon, MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
+pub(crate) use self::system::Installed;
+
+/// 8 bit RGBA, row by row, after the width and the height.
+type Pixels = (u32, u32, Vec<u8>);
 
 /// An icon in the tray, which is the menu bar on macOS. Give it to [`App::tray`](crate::App::tray).
 ///
@@ -21,7 +24,7 @@ use tray_icon::{Icon, MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, 
 #[must_use = "it only appears with `App::tray`"]
 pub struct Tray {
     tooltip: String,
-    icon: Option<(u32, u32, Vec<u8>)>,
+    icon: Option<Pixels>,
     entries: Vec<Entry>,
     keeps_running: bool,
 }
@@ -119,51 +122,12 @@ impl Tray {
     /// does not take it. `tell` gets what the user wants.
     pub(crate) fn install(
         &self,
-        window_icon: Option<&(u32, u32, Vec<u8>)>,
+        window_icon: Option<&Pixels>,
         tell: impl Fn(Wish) + Clone + Send + Sync + 'static,
-    ) -> Option<TrayIcon> {
-        let menu = Menu::new();
-        for (i, e) in self.entries.iter().enumerate() {
-            let added = match e {
-                Entry::Separator => menu.append(&PredefinedMenuItem::separator()),
-                Entry::Item { label, .. } | Entry::Show(label) | Entry::Quit(label) => {
-                    // A single & would be left out, and underline the next letter.
-                    let label = label.replace('&', "&&");
-                    menu.append(&MenuItem::with_id(i.to_string(), label, true, None))
-                }
-            };
-            added.ok()?;
-        }
-        let icon = match self.icon.as_ref().or(window_icon) {
-            Some((w, h, rgba)) => Icon::from_rgba(rgba.clone(), *w, *h),
-            None => Icon::from_rgba(include_bytes!("../icon/32.rgba").to_vec(), 32, 32),
-        };
-        let (own, tell_menu) = (self.clone(), tell.clone());
-        MenuEvent::set_event_handler(Some(Arc::new(move |e: MenuEvent| {
-            if let Some(wish) = own.wish(e.id.as_ref()) {
-                tell_menu(wish);
-            }
-        })));
-        TrayIconEvent::set_event_handler(Some(move |e: TrayIconEvent| {
-            let shows = matches!(
-                e,
-                TrayIconEvent::Click {
-                    button: MouseButton::Left,
-                    button_state: MouseButtonState::Up,
-                    ..
-                }
-            );
-            if shows && !cfg!(target_os = "macos") {
-                tell(Wish::Show);
-            }
-        }));
-        TrayIconBuilder::new()
-            .with_tooltip(&self.tooltip)
-            .with_menu(Box::new(menu))
-            .with_menu_on_left_click(cfg!(target_os = "macos"))
-            .with_icon(icon.ok()?)
-            .build()
-            .ok()
+    ) -> Option<Installed> {
+        let icon = self.icon.as_ref().or(window_icon).cloned();
+        let icon = icon.unwrap_or_else(|| (32, 32, include_bytes!("../icon/32.rgba").to_vec()));
+        Installed::new(self, icon, tell)
     }
 }
 
