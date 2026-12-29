@@ -1,5 +1,6 @@
 //! Runs a program in a window.
 
+mod error;
 mod kept;
 mod pace;
 mod picture;
@@ -7,19 +8,20 @@ mod shown;
 mod spare;
 mod window;
 
-use std::fmt;
 use std::path::PathBuf;
 use std::thread::JoinHandle;
 use std::time::Instant;
 
 use alovira_core::context::{Command, Waker};
 use alovira_core::{Color, Context, TextEngine, Theme, Ui};
-use alovira_wgpu::{Gpu, GpuError, Power, Quality, wgpu};
+use alovira_wgpu::{Gpu, Power, Quality, wgpu};
 use winit::application::ApplicationHandler;
 use winit::event::{StartCause, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::window::WindowId;
 
+use self::error::no_window;
+pub use self::error::{Error, ErrorKind};
 use self::kept::Kept;
 use self::picture::Picture;
 use self::shown::{Common, Shown};
@@ -27,57 +29,6 @@ use self::spare::Spare;
 use self::window::is_dark;
 use crate::clipboard::Clipboard;
 use crate::{Options, Place, Program, TitleBarColors, display};
-
-/// What went wrong.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-#[non_exhaustive]
-pub enum ErrorKind {
-    /// There is no connection to the window system, for example because there is no screen.
-    WindowSystem,
-    /// The system gave no window.
-    Window,
-    /// No graphics card can draw. Most often its driver is missing or too old.
-    GraphicsCard,
-    /// The window system stopped while the program ran.
-    Stopped,
-}
-
-/// Why a program could not start or go on. Its text is for people, and [`Error::kind`] for the
-/// program.
-#[derive(Clone, Debug)]
-pub struct Error {
-    kind: ErrorKind,
-    text: String,
-}
-
-impl Error {
-    pub(crate) fn new(kind: ErrorKind, text: impl fmt::Display) -> Self {
-        Self { kind, text: text.to_string() }
-    }
-
-    /// What went wrong.
-    pub const fn kind(&self) -> ErrorKind {
-        self.kind
-    }
-}
-
-impl fmt::Display for Error {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.text)
-    }
-}
-
-impl std::error::Error for Error {}
-
-impl From<GpuError> for Error {
-    fn from(e: GpuError) -> Self {
-        Self::new(ErrorKind::GraphicsCard, e)
-    }
-}
-
-fn no_window(e: impl fmt::Display) -> Error {
-    Error::new(ErrorKind::Window, format_args!("no window: {e}"))
-}
 
 /// A window for a program.
 ///
@@ -587,15 +538,5 @@ mod tests {
         assert_eq!(app.0.min_size, (480.0, 210.0));
         let app = App::new("Own").size(900.0, 700.0).min_size(600.0, 500.0);
         assert_eq!(app.0.min_size, (600.0, 500.0));
-    }
-
-    /// The kind is for the program. People read the same text as before there were kinds.
-    #[test]
-    fn errors_tell_what_went_wrong() {
-        let e = Error::from(GpuError::NoAdapter("nothing here".into()));
-        assert_eq!(e.kind(), ErrorKind::GraphicsCard);
-        assert_eq!(e.to_string(), "no usable graphics adapter: nothing here");
-        let e = no_window("too many");
-        assert_eq!((e.kind(), e.to_string().as_str()), (ErrorKind::Window, "no window: too many"));
     }
 }
