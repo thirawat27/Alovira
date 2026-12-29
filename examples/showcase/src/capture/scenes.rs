@@ -200,6 +200,18 @@ fn order(s: &mut Studio<'_>) -> Result {
     Ok(())
 }
 
+/// A panel of the desk on its way to another place.
+fn desk(s: &mut Studio<'_>) -> Result {
+    s.app.nursery.view = 3;
+    s.open("Nursery", 4)?;
+    let (from, to) = (s.find("Sales")?, s.place("Greenhouse")?.center());
+    s.pull(from, to + vec2(40.0, 210.0));
+    s.save_after(30, "still-dock")?;
+    s.send([Event::PointerUp]);
+    s.save_after(60, "still-docked")?;
+    Ok(())
+}
+
 /// Every view of the shop for plants, and what opens in it.
 pub(super) fn nursery(s: &mut Studio<'_>) -> Result {
     s.app.noting = false;
@@ -212,13 +224,7 @@ pub(super) fn nursery(s: &mut Studio<'_>) -> Result {
         }
     }
     order(s)?;
-    s.app.nursery.view = 3;
-    s.open("Nursery", 4)?;
-    let (from, to) = (s.find("Sales")?, s.place("Greenhouse")?.center());
-    s.pull(from, to + vec2(40.0, 210.0));
-    s.save_after(30, "still-dock")?;
-    s.send([Event::PointerUp]);
-    s.save_after(60, "still-docked")?;
+    desk(s)?;
     s.app.nursery = Nursery::default();
     s.app.appearance = 0;
     Ok(())
