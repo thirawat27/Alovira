@@ -27,7 +27,7 @@ pub use color::Color;
 pub use context::{Context, Cursor, NewWindow, Order, Response, Sense};
 #[cfg(feature = "dialogs")]
 pub use context::{FileChoice, FileDialog};
-pub use finish::Finish;
+pub use finish::{Finish, Shadow};
 pub use geometry::{Corners, Insets, Rect, Vec2, rect, vec2};
 pub use icon::{Icon, Layer, OwnIcon};
 pub use id::Id;
@@ -37,7 +37,7 @@ pub use spring::{Motion, Spring, SpringRect, SpringVec2};
 pub use text::{
     Font, FontFeature, Mark, Span, TextAlign, TextEngine, TextLayout, TextStyle, Weight,
 };
-pub use theme::{Surface, Theme};
+pub use theme::{FieldForm, Style, Surface, Theme};
 pub use track::{Blend, Easing, Track};
 pub use transform::Transform;
 pub use ui::{Align, Breakpoints, Length, Placed, Room, Ui, Widget};

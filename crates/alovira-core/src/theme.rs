@@ -1,7 +1,9 @@
 //! Colors, sizes and materials shared by all widgets.
 
+mod style;
 mod surface;
 
+pub use self::style::{FieldForm, Style};
 pub use self::surface::Surface;
 use crate::color::Color;
 use crate::finish::Finish;
@@ -31,7 +33,19 @@ pub struct Theme {
     /// How round buttons, fields, cards and menus are. 1 is the usual, 0 has square corners. What is
     /// a circle by its nature, such as a radio button or a thumb, stays one.
     pub roundness: f32,
-    /// Font family of all text. `None` is the one of the system. A font that is not installed comes
+    /// How round switches, sliders, chips and badges are, which stay round whatever
+    /// [`Theme::roundness`] says. 1 is a half circle at the end, 0 has square corners.
+    pub pill_roundness: f32,
+    /// Room inside of rows, cards and controls, as a multiple of the usual. Less shows more at once.
+    pub density: f32,
+    /// How text fields look.
+    pub fields: FieldForm,
+    /// Color of the window behind everything, light and dark. `None` is a gray one.
+    pub background: Option<[Color; 2]>,
+    /// Color of text on light and on dark. `None` is nearly black and nearly white.
+    pub ink: Option<[Color; 2]>,
+    /// Font family of all text. Several can be named with commas between them, and the first that is
+    /// installed counts. `None` is the one of the system. A font that is not installed comes
     /// from its file, see [`TextEngine::add_font`](crate::TextEngine::add_font), and does nothing
     /// before.
     pub font: Option<String>,
@@ -98,6 +112,11 @@ impl Default for Theme {
             warning: Color::ORANGE,
             danger: Color::RED,
             roundness: 1.0,
+            pill_roundness: 1.0,
+            density: 1.0,
+            fields: FieldForm::Box,
+            background: None,
+            ink: None,
             font: None,
             mono_font: None,
             title_font: None,
@@ -143,6 +162,42 @@ impl Theme {
             m.finish = finish;
         }
         self
+    }
+
+    /// Changes the whole look: shapes, colors, borders, shadows, room and motion. What belongs to the
+    /// user stays, such as light or dark, the language and what makes things easier to read.
+    ///
+    /// ```
+    /// use alovira_core::{Style, Theme};
+    /// let theme = Theme::dark().styled(&Style::TERMINAL);
+    /// assert!(theme.dark && theme.roundness == 0.0);
+    /// ```
+    pub fn styled(mut self, style: &Style) -> Self {
+        style.apply(&mut self);
+        self
+    }
+
+    /// Whether widgets are drawn without glass, light and edges, as with a [`Finish::flat`].
+    pub fn is_flat(&self) -> bool {
+        self.regular.finish.flat
+    }
+
+    /// The corners of something that is round at both ends, such as a switch, as far as
+    /// [`Theme::pill_roundness`] lets it.
+    pub fn pill(&self, size: Vec2) -> Corners {
+        let k = self.pill_roundness;
+        if !(0.0..1.0).contains(&k) {
+            return if k < 0.0 { Corners::Sharp } else { Corners::Capsule };
+        }
+        Corners::Round(0.5 * size.x.min(size.y).max(0.0) * k)
+    }
+
+    /// A length inside of a widget with the [`Theme::density`].
+    pub fn dense(&self, length: f32) -> f32 {
+        if self.density == 1.0 || !self.density.is_finite() {
+            return length;
+        }
+        (length * self.density.clamp(0.5, 2.0)).round()
     }
 
     /// Style of text.
@@ -208,7 +263,7 @@ impl Theme {
     /// Surface of content without glass.
     pub fn content(&self) -> Surface {
         let darkness = if self.dark { 1.0 } else { 0.0 };
-        Surface { glass: false, darkness, contrast: self.increase_contrast }
+        Surface { contrast: self.increase_contrast, ink: self.ink, ..Surface::solid(darkness) }
     }
 
     /// How far the tint setting lies above its default, 0 to 1.
