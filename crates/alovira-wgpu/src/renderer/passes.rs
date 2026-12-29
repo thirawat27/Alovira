@@ -1,5 +1,7 @@
 //! The passes in which a frame is drawn.
 
+use std::ops::Range;
+
 use super::brush::Brush;
 use super::measure::Jobs;
 use super::pace::Timer;
@@ -106,29 +108,43 @@ impl Renderer {
                 timestamp_writes: timer.filter(|_| pass == 0).map(|t| t.stamp(true, false)),
                 ..Default::default()
             });
-            // The areas do not overlap, so each can be finished before the next one.
-            for area in &plan.redraw {
-                scissor(&mut rp, *area);
-                let mut brush = Brush::new(self, &mut rp, (shapes, glass));
-                if pass == 0 {
-                    brush.wipe();
-                }
-                for pass in pass..next {
-                    brush.backdrop = scene.backdrop(pass);
-                    for &i in plan.passes.get(pass).map_or(&[][..], Vec::as_slice) {
-                        if self.encoded.items[i as usize].bounds.overlaps(*area) {
-                            brush.item(self.encoded.sources[i as usize]);
-                        }
-                    }
-                }
-                brush.flush();
-                stats.shapes += brush.drawn;
-            }
+            stats.shapes += self.draw_items(&mut rp, scene, plan, pass..next, (shapes, glass));
         }
         let measure = (&self.pipelines.measure, &self.layouts.measure);
         let found = (&jobs, scene.backdrops.as_slice());
         self.meter.measure(&self.device, encoder, measure, &self.sampler, found);
         jobs
+    }
+
+    /// Draws the items of these passes. Returns how many shapes that were.
+    fn draw_items(
+        &self,
+        rp: &mut wgpu::RenderPass<'_>,
+        scene: &Scene,
+        plan: &Plan,
+        passes: Range<usize>,
+        bindings: (&wgpu::BindGroup, &wgpu::BindGroup),
+    ) -> u32 {
+        let mut drawn = 0;
+        // The areas do not overlap, so each can be finished before the next one.
+        for area in &plan.redraw {
+            scissor(rp, *area);
+            let mut brush = Brush::new(self, rp, bindings);
+            if passes.start == 0 {
+                brush.wipe();
+            }
+            for pass in passes.clone() {
+                brush.backdrop = scene.backdrop(pass);
+                for &i in plan.passes.get(pass).map_or(&[][..], Vec::as_slice) {
+                    if self.encoded.items[i as usize].bounds.overlaps(*area) {
+                        brush.item(self.encoded.sources[i as usize]);
+                    }
+                }
+            }
+            brush.flush();
+            drawn += brush.drawn;
+        }
+        drawn
     }
 
     /// Copies the scene into the target.
