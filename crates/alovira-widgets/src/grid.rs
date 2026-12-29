@@ -2,18 +2,18 @@
 
 mod column;
 mod editor;
+mod input;
 mod titles;
 
 use std::hash::Hash;
 
 use alovira_core::access::{AccessNode, AccessRequest, Role};
-use alovira_core::input::{Event, Key};
+use alovira_core::input::Key;
 use alovira_core::{Corners, Id, Rect, Response, Sense, Ui, Vec2, rect, vec2};
 
 pub use self::column::Column;
 use self::column::Places;
 use self::editor::Edit;
-use crate::field::take_pasted;
 use crate::scroll::Scroll;
 use crate::util::{Text, asked, fade, turning_arrow};
 
@@ -432,34 +432,6 @@ impl<'a> DataGrid<'a> {
         event
     }
 
-    /// Lets the pointer and the keys select a cell and do something with it.
-    fn select(
-        &self,
-        ui: &mut Ui,
-        s: &mut State,
-        r: &Response,
-        shown: Vec2,
-        table: &Table,
-        at: &mut Option<GridCell>,
-    ) -> Option<GridEvent> {
-        let selects = self.selected.is_some();
-        let clicked = if selects || self.nested.is_some() {
-            self.use_pointer(ui, s, r, (r.rect.min, shown), table, at)
-        } else {
-            None
-        };
-        if selects {
-            ui.focusable(r);
-        }
-        let nowhere = table.rows == 0 || self.columns.is_empty();
-        if !selects || s.edit.is_some() || nowhere {
-            s.keys.clear();
-            return clicked;
-        }
-        let page = ((r.rect.height() / self.row_height) as usize).max(1);
-        clicked.or(self.use_keys(ui, s, r, page, table, at))
-    }
-
     fn say_empty(&self, ui: &mut Ui, body: Rect) {
         let empty = self.empty.as_deref().unwrap_or(ui.ctx.theme.words.nothing_here);
         let layout = ui.layout_text(empty, &ui.ctx.theme.body(), Some(body.width()));
@@ -474,195 +446,6 @@ impl<'a> DataGrid<'a> {
     /// How far in the content of the first column begins, behind the arrow.
     fn inset(&self, n: Nesting) -> f32 {
         if self.nested.is_some() { (n.depth + 1) as f32 * Self::ARROW } else { 0.0 }
-    }
-
-    /// Selects what is clicked in the area at `corner`, which is scrolled by `shown`.
-    fn use_pointer(
-        &self,
-        ui: &mut Ui,
-        s: &mut State,
-        r: &Response,
-        (corner, shown): (Vec2, Vec2),
-        table: &Table,
-        at: &mut Option<GridCell>,
-    ) -> Option<GridEvent> {
-        if r.pressed {
-            s.double = r.double_clicked;
-        }
-        let p = r.pointer.filter(|_| r.clicked && r.released)? - corner;
-        let down = f64::from(p.y) + f64::from(shown.y);
-        let row = (down.max(0.0) / f64::from(self.row_height)) as usize;
-        let p = p + vec2(shown.x, 0.0);
-        if row >= table.rows || p.x >= table.places.width() {
-            return None;
-        }
-        let cell = GridCell { row, column: table.places.at(p.x) };
-        let mut before = None;
-        if self.selected.is_some() {
-            ui.ctx.set_focus(Some(r.id));
-            before = at.replace(cell);
-        }
-        let n = self.nesting(row);
-        if n.open.is_some() && cell.column == 0 && p.x < Self::PAD + self.inset(n) {
-            s.double = false;
-            ui.ctx.request_repaint();
-            return Some(GridEvent::Turned(row));
-        }
-        let same = if self.by_cell { before == *at } else { before.is_some_and(|c| c.row == row) };
-        if std::mem::take(&mut s.double) && same { self.enter(ui, s, cell, table) } else { None }
-    }
-
-    /// Moves through the cells with the keys, and copies or writes what is selected.
-    fn use_keys(
-        &self,
-        ui: &mut Ui,
-        s: &mut State,
-        r: &Response,
-        page: usize,
-        table: &Table,
-        at: &mut Option<GridCell>,
-    ) -> Option<GridEvent> {
-        // Enter comes as a click once the grid got the focus from the keyboard.
-        let mut entered = r.clicked && !r.released;
-        let mut keys = std::mem::take(&mut s.keys);
-        if !r.focused && !entered {
-            return None;
-        }
-        keys.extend(ui.ctx.input.take_keys());
-        let mut keys = keys.into_iter();
-        let last = GridCell { row: table.rows - 1, column: self.columns.len().saturating_sub(1) };
-        let to_ends = ui.ctx.input.modifiers.command || !self.by_cell;
-        while let Some(key) = keys.next() {
-            // In the first column, left and right go through what lies in each other.
-            let nests =
-                self.nested.is_some() && (!self.by_cell || at.is_some_and(|c| c.column == 0));
-            if let Some(c) = at.filter(|_| nests && matches!(key, Key::Left | Key::Right)) {
-                let n = self.nesting(c.row);
-                if n.open == Some(key == Key::Left) {
-                    s.keys = keys.collect();
-                    return Some(GridEvent::Turned(c.row));
-                }
-                if key == Key::Left || !self.by_cell {
-                    let row = self.outer_or_inner(c.row, n.depth, key, last.row);
-                    *at = Some(GridCell { row: row.unwrap_or(c.row), ..c });
-                    continue;
-                }
-            }
-            if let Some(to) = self.step(at.unwrap_or_default(), key, last, page, to_ends) {
-                // The first key only selects the first cell.
-                *at = Some(if at.is_some() { to } else { GridCell::default() });
-                continue;
-            }
-            match (key, *at) {
-                (Key::Enter, _) => {
-                    entered = true;
-                    break;
-                }
-                (Key::Delete | Key::Backspace, Some(c)) if self.writes(*at) => {
-                    s.keys = keys.collect();
-                    return Some(GridEvent::Edited(c, String::new()));
-                }
-                (Key::Char('c'), Some(c)) if ui.ctx.input.modifiers.command => {
-                    ui.ctx.copy_text(self.copied(c, table));
-                }
-                (other, _) => {
-                    // Not for a grid, maybe a shortcut of the program.
-                    let time = ui.ctx.time();
-                    ui.ctx.input.apply(&Event::Key(other), time);
-                }
-            }
-        }
-        s.keys = keys.collect();
-        let cell = (*at)?;
-        if self.writes(*at)
-            && let Some(text) = take_pasted(ui, false)
-        {
-            return Some(GridEvent::Edited(cell, text));
-        }
-        let input = &mut ui.ctx.input;
-        if self.writes(*at) && (!input.text.is_empty() || !input.composition.is_empty()) {
-            let text = std::mem::take(&mut input.text);
-            self.start_edit(s, cell, text);
-            return None;
-        }
-        if entered { self.enter(ui, s, cell, table) } else { None }
-    }
-
-    /// The cell that a key goes to from another one. A page has some rows, and `to_ends` tells
-    /// that Home and End go through the rows and not through the columns.
-    fn step(
-        &self,
-        c: GridCell,
-        key: Key,
-        last: GridCell,
-        page: usize,
-        to_ends: bool,
-    ) -> Option<GridCell> {
-        let row = |row: usize| Some(GridCell { row: row.min(last.row), ..c });
-        let column = |column: usize| Some(GridCell { column: column.min(last.column), ..c });
-        match key {
-            Key::Up => row(c.row.saturating_sub(1)),
-            Key::Down => row(c.row + 1),
-            Key::PageUp => row(c.row.saturating_sub(page)),
-            Key::PageDown => row(c.row + page),
-            Key::Left if self.by_cell => column(c.column.saturating_sub(1)),
-            Key::Right if self.by_cell => column(c.column + 1),
-            Key::Home if to_ends => row(0),
-            Key::End if to_ends => row(last.row),
-            Key::Home => column(0),
-            Key::End => column(last.column),
-            _ => None,
-        }
-    }
-
-    /// The row that one lies in, or with the right arrow the first one that lies in it.
-    fn outer_or_inner(&self, row: usize, depth: usize, key: Key, last: usize) -> Option<usize> {
-        if key == Key::Left {
-            return (0..row).rev().find(|r| self.nesting(*r).depth < depth);
-        }
-        // What lies in it comes right after it, if there is anything.
-        Some(row + 1).filter(|r| *r <= last && self.nesting(*r).depth > depth)
-    }
-
-    /// What is copied of a cell, or of its whole row.
-    fn copied(&self, c: GridCell, table: &Table) -> String {
-        if self.by_cell {
-            return (table.text)(c).into_owned();
-        }
-        let texts = (0..self.columns.len()).map(|column| (table.text)(GridCell { column, ..c }));
-        texts.collect::<Vec<_>>().join("\t")
-    }
-
-    /// Opens a row, or starts to write into a cell.
-    fn enter(
-        &self,
-        ui: &mut Ui,
-        s: &mut State,
-        cell: GridCell,
-        table: &Table,
-    ) -> Option<GridEvent> {
-        if self.writes(Some(cell)) {
-            self.start_edit(s, cell, (table.text)(cell).into_owned());
-            ui.ctx.request_repaint();
-            return None;
-        }
-        Some(GridEvent::Opened(cell.row))
-    }
-
-    /// Scrolls just enough to show a cell.
-    fn reveal(&self, ui: &mut Ui, scroll: &Scroll, c: GridCell, places: &Places, view: Vec2) {
-        let at = scroll.offset(ui);
-        let top = c.row as f32 * self.row_height;
-        let y = at.y.min(top).max(top + self.row_height - view.y);
-        let x = if self.by_cell {
-            let (from, to) = places.span(c.column);
-            at.x.max(to - view.x).min(from)
-        } else {
-            at.x
-        };
-        if vec2(x, y) != at {
-            scroll.scroll_to(ui, vec2(x, y));
-        }
     }
 
     fn row_top(&self, origin: Origin, row: usize) -> f32 {
