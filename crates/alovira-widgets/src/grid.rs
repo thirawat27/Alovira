@@ -354,6 +354,29 @@ impl<'a> DataGrid<'a> {
         opens.then_some(GridEvent::Turned(row))
     }
 
+    /// Shows the rows that can be seen, and the field of a cell that is edited. What a screen reader
+    /// asks for goes to the selection and the event. Returns what was written into the cell.
+    fn show_rows(
+        &mut self,
+        ui: &mut Ui,
+        id: Id,
+        s: &mut State,
+        (scroll, body): (&Scroll, &Response),
+        table: &Table,
+        (at, event): (&mut Option<GridCell>, &mut Option<GridEvent>),
+    ) -> Option<GridEvent> {
+        scroll.clone().show_rows(ui, self.row_height, table.rows, |ui, visible| {
+            let origin = Origin { row: visible.start, at: vec2(ui.area().min.x, ui.cursor().y) };
+            ui.reserve(vec2(table.places.width(), 0.0));
+            for row in visible {
+                let row_id = id.with(("row", row));
+                *event = self.answer(ui, row_id, row, at).or(event.take());
+                self.show_row(ui, row_id, row, &Shown { body, origin, at: *at }, table);
+            }
+            self.show_editor(ui, id, s, origin, table)
+        })
+    }
+
     fn show_in<'t>(
         &mut self,
         ui: &mut Ui,
@@ -397,16 +420,7 @@ impl<'a> DataGrid<'a> {
         }
 
         ui.advance_to(body.min, body.min);
-        let edited = scroll.clone().show_rows(ui, self.row_height, rows, |ui, visible| {
-            let origin = Origin { row: visible.start, at: vec2(ui.area().min.x, ui.cursor().y) };
-            ui.reserve(vec2(table.places.width(), 0.0));
-            for row in visible {
-                let row_id = id.with(("row", row));
-                event = self.answer(ui, row_id, row, &mut at).or(event.take());
-                self.show_row(ui, row_id, row, &Shown { body: &r, origin, at }, &table);
-            }
-            self.show_editor(ui, id, &mut s, origin, &table)
-        });
+        let edited = self.show_rows(ui, id, &mut s, (&scroll, &r), &table, (&mut at, &mut event));
         if rows == 0 {
             self.say_empty(ui, body);
         }
