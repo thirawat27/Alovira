@@ -142,6 +142,14 @@ pub struct Words {
     pub zoom_out: &'static str,
     /// Shows all of a canvas.
     pub show_all: &'static str,
+    /// What something cost at first, in a chart of prices.
+    pub opened: &'static str,
+    /// The most it cost.
+    pub highest: &'static str,
+    /// The least it cost.
+    pub lowest: &'static str,
+    /// What it cost in the end.
+    pub closed: &'static str,
     /// Hint of a field that hides the rows of a table that do not fit.
     pub filter: &'static str,
     /// Goes to the next place that was found.
@@ -222,6 +230,10 @@ impl Words {
         zoom_in: "Zoom in",
         zoom_out: "Zoom out",
         show_all: "Show all",
+        opened: "Open",
+        highest: "High",
+        lowest: "Low",
+        closed: "Close",
         filter: "Filter",
         find_next: "Next match",
         find_previous: "Previous match",
@@ -294,6 +306,10 @@ impl Words {
         zoom_in: "ขยาย",
         zoom_out: "ย่อ",
         show_all: "แสดงทั้งหมด",
+        opened: "เปิด",
+        highest: "สูงสุด",
+        lowest: "ต่ำสุด",
+        closed: "ปิด",
         filter: "กรอง",
         find_next: "จุดถัดไป",
         find_previous: "จุดก่อนหน้า",
