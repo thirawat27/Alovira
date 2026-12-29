@@ -158,13 +158,7 @@ impl<'a> Split<'a> {
             }
         }
         if t > 0.0 {
-            let place = frame.strip(edge - REACH, edge + REACH);
-            draw_line(ui, line_id, &frame, edge, (strong, t));
-            let name = ui.ctx.theme.words.divider;
-            ui.describe(|| {
-                let node = AccessNode::new(line_id, Role::Slider, place, name);
-                node.number(shown.into(), low.into(), high.into(), KEY_STEP.into())
-            });
+            show_line(ui, line_id, &frame, edge, (strong, t), [shown, low, high]);
         }
         changed(Response::idle(id, area), shown != before || closed)
     }
@@ -237,6 +231,24 @@ impl Frame {
         }
         self.turn(self.turn(size) + line_steps(ui, self.stacked) * KEY_STEP)
     }
+}
+
+/// Draws the line, and describes it with the size of the first pane and its limits.
+fn show_line(
+    ui: &mut Ui,
+    id: Id,
+    frame: &Frame,
+    edge: f32,
+    look: (bool, f32),
+    [size, low, high]: [f32; 3],
+) {
+    let place = frame.strip(edge - REACH, edge + REACH);
+    draw_line(ui, id, frame, edge, look);
+    let name = ui.ctx.theme.words.divider;
+    ui.describe(|| {
+        let node = AccessNode::new(id, Role::Slider, place, name);
+        node.number(size.into(), low.into(), high.into(), KEY_STEP.into())
+    });
 }
 
 /// Draws the line between the panes, and keeps the pointer to itself there: once more above the
