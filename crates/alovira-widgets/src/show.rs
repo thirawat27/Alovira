@@ -71,6 +71,24 @@ fn slide_light(ui: &mut Ui, id: Id, area: Rect, (from, to): (usize, usize)) {
     ui.painter().fill(light.expand2(vec2(-0.2 * pull, 0.35 * pull)), Corners::Capsule, fill);
 }
 
+/// Draws an entry of a side bar, which is `on` while its page is shown.
+fn draw_entry(ui: &mut Ui, r: &Response, (icon, label): (Icon, &str), on: bool) {
+    let s = ui.surface;
+    let accent = ui.ctx.theme.accent.lerp(Color::WHITE, 0.35 * s.darkness);
+    let size = ui.ctx.theme.body_size;
+    let hover = fade(ui.ctx, r.id.with("hover"), r.hovered && !on);
+    let chosen = fade(ui.ctx, r.id.with("chosen"), on);
+    let style = if on { semibold(size) } else { medium(size) };
+    let (row, c) = (r.rect, r.rect.center().y);
+    let layout = one_line(ui, label, &style, row.width() - 42.0 - 12.0);
+    let mut painter = ui.painter();
+    painter.fill(row, Corners::Capsule, s.fill().fade(0.7 * hover));
+    painter.icon(vec2(row.min.x + 22.0, c), 18.0, icon, s.text().lerp(accent, chosen));
+    painter.text(vec2(row.min.x + 42.0, c - layout.size.y * 0.5), &layout, s.text());
+    ui.focus_ring(r.id, row.shrink(3.5), Corners::Capsule);
+    ui.describe(|| AccessNode::new(r.id, Role::Tab, row, label).selected(on));
+}
+
 /// Shows rows with a sliding highlight, for side bars. The response tells whether
 /// another row was chosen.
 pub(crate) fn nav_list<S: AsRef<str>>(
@@ -98,29 +116,15 @@ pub(crate) fn nav_list<S: AsRef<str>>(
         ui.ctx.request_relayout();
     }
 
-    let s = ui.surface;
     // A page that is not in the list has no highlight.
     if *selected < rows.len() {
         let start = if before < rows.len() { before } else { *selected };
         slide_light(ui, id, area, (start, *selected));
     }
 
-    let accent = ui.ctx.theme.accent.lerp(Color::WHITE, 0.35 * s.darkness);
-    let size = ui.ctx.theme.body_size;
     for (i, ((icon, label), r)) in rows.iter().zip(&responses).enumerate() {
         let on = i == *selected;
-        let label = label.as_ref();
-        let hover = fade(ui.ctx, r.id.with("hover"), r.hovered && !on);
-        let chosen = fade(ui.ctx, r.id.with("chosen"), on);
-        let style = if on { semibold(size) } else { medium(size) };
-        let (row, c) = (r.rect, r.rect.center().y);
-        let layout = one_line(ui, label, &style, row.width() - 42.0 - 12.0);
-        let mut painter = ui.painter();
-        painter.fill(row, Corners::Capsule, s.fill().fade(0.7 * hover));
-        painter.icon(vec2(row.min.x + 22.0, c), 18.0, *icon, s.text().lerp(accent, chosen));
-        painter.text(vec2(row.min.x + 42.0, c - layout.size.y * 0.5), &layout, s.text());
-        ui.focus_ring(r.id, row.shrink(3.5), Corners::Capsule);
-        ui.describe(|| AccessNode::new(r.id, Role::Tab, row, label).selected(on));
+        draw_entry(ui, r, (*icon, label.as_ref()), on);
     }
     crate::util::changed(Response::idle(id, area), changed)
 }
