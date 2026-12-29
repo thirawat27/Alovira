@@ -88,7 +88,8 @@ impl DataGrid<'_> {
             }
             self.show_cell(ui, id.with(column), cell, (place, inner), table);
             if self.by_cell && shown.at == Some(cell) {
-                ui.painter().stroke(place.shrink(1.0), 5.0, 2.0, accent);
+                let corners = ui.ctx.theme.corners(5.0, place.size());
+                ui.painter().stroke(place.shrink(1.0), corners, 2.0, accent);
             }
         }
         self.describe_row(ui, id, (row, place), chosen, table);
