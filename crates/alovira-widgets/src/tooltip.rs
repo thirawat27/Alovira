@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use alovira_core::{Corners, Order, Rect, Response, Surface, Ui, vec2};
+use alovira_core::{Corners, Id, Order, Rect, Response, Surface, Ui, vec2};
 
 use crate::util::{glass, keep_inside, medium, smoothstep, with};
 
@@ -19,32 +19,33 @@ struct Rest {
     frame: u64,
 }
 
+/// How far a tip can be seen, once the pointer rested long enough. A press starts that anew.
+fn appears(ui: &mut Ui, id: Id, held: bool) -> Option<f32> {
+    let (now, frame) = (ui.ctx.time(), ui.ctx.frame());
+    let kept = ui.ctx.try_get::<Rest>(id).filter(|t| t.frame + 1 >= frame && !held);
+    let since = kept.map_or(now, |t| t.since);
+    ui.ctx.set(id, Rest { since, frame });
+    if held {
+        return None;
+    }
+    let t = now - since - WAIT;
+    if t < 0.0 {
+        ui.ctx.request_repaint_after(Duration::from_secs_f64(-t));
+        return None;
+    }
+    if t < FADE {
+        ui.ctx.request_repaint();
+    }
+    Some(smoothstep(0.0, 1.0, (t / FADE) as f32))
+}
+
 /// Shows a bubble above a widget once the pointer rested on it.
 pub(crate) fn tooltip(ui: &mut Ui, r: &Response, text: &str) {
     if !r.hovered || text.is_empty() || ui.ctx.is_hidden() {
         return;
     }
     let id = r.id.with("tooltip");
-    let (now, frame) = (ui.ctx.time(), ui.ctx.frame());
-    let mut rest = ui
-        .ctx
-        .try_get::<Rest>(id)
-        .filter(|t| t.frame + 1 >= frame && !r.held)
-        .unwrap_or(Rest { since: now, frame });
-    rest.frame = frame;
-    ui.ctx.set(id, rest);
-    if r.held {
-        return;
-    }
-    let t = now - rest.since - WAIT;
-    if t < 0.0 {
-        ui.ctx.request_repaint_after(Duration::from_secs_f64(-t));
-        return;
-    }
-    if t < FADE {
-        ui.ctx.request_repaint();
-    }
-    let t = smoothstep(0.0, 1.0, (t / FADE) as f32);
+    let Some(t) = appears(ui, id, r.held) else { return };
 
     let screen = ui.ctx.screen().shrink(MARGIN);
     let padding = vec2(22.0, 13.0);
