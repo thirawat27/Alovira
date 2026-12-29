@@ -161,14 +161,21 @@ impl<'a> Button<'a> {
     }
 }
 
+impl Size {
+    /// Height, size of the letters and of the icon, and the space at the sides. `base` is the
+    /// height of a usual one.
+    fn measures(self, base: f32) -> (f32, f32, f32, f32) {
+        match self {
+            Self::Small => (0.8 * base, 12.0, 14.0, 11.0),
+            Self::Regular => (base, 14.0, 17.0, 15.0),
+            Self::Large => (1.36 * base, 16.0, 21.0, 22.0),
+        }
+    }
+}
+
 impl Widget for Button<'_> {
     fn show(self, ui: &mut Ui) -> Response {
-        let base = ui.ctx.theme.control_height;
-        let (height, font, icon_size, padding) = match self.size {
-            Size::Small => (0.8 * base, 12.0, 14.0, 11.0),
-            Size::Regular => (base, 14.0, 17.0, 15.0),
-            Size::Large => (1.36 * base, 16.0, 21.0, 22.0),
-        };
+        let (height, font, icon_size, padding) = self.size.measures(ui.ctx.theme.control_height);
         let id = match self.id {
             Some(id) => ui.name(id),
             None => ui.name(("button", &*self.label, self.icon)),
