@@ -373,6 +373,21 @@ impl State {
     }
 }
 
+impl TextField<'_> {
+    /// Hands the marks on, and tells whether they or the text are others than `before`.
+    fn note_change(&mut self, ui: &mut Ui, s: &State, r: &mut Response, before: &str) {
+        if let Some(marks) = &mut self.marks {
+            r.changed = **marks != s.editor.marks;
+            marks.clone_from(&s.editor.marks);
+        }
+        r.changed |= *self.text != before;
+        if r.changed {
+            // Whatever shows the text before the field in the layout is a frame behind.
+            ui.ctx.request_repaint();
+        }
+    }
+}
+
 impl Widget for TextField<'_> {
     fn show(mut self, ui: &mut Ui) -> Response {
         let id = ui.name(("field", self.name.as_ref().unwrap_or(&self.hint)));
@@ -424,15 +439,7 @@ impl Widget for TextField<'_> {
             draw_caret(ui, content.caret.translate(origin), inner, since, composing);
         }
 
-        if let Some(marks) = &mut self.marks {
-            r.changed = **marks != s.editor.marks;
-            marks.clone_from(&s.editor.marks);
-        }
-        r.changed |= *self.text != before;
-        if r.changed {
-            // Whatever shows the text before the field in the layout is a frame behind.
-            ui.ctx.request_repaint();
-        }
+        self.note_change(ui, &s, &mut r, &before);
         ui.ctx.set(id, s);
         if let Some(error) = error {
             self.draw_error(ui, id, area, &error);
