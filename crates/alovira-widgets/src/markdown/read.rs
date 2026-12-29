@@ -111,15 +111,25 @@ fn begins(line: &str) -> bool {
         || bullet(line).is_some()
 }
 
+/// Whether the head of a table is at the beginning of these lines. A line of text above it does not
+/// need a gap.
+fn begins_table(lines: &[&str]) -> bool {
+    let [head, below, ..] = lines else { return false };
+    head.contains('|') && parts_table(below) && cells(head).len() == cells(below).len()
+}
+
 /// Takes the lines that go on with a text. A line that ends in two spaces or a backslash stays a
 /// line, and all others flow.
 fn flow(first: &str, lines: &[&str], i: &mut usize) -> RichText {
     let mut text = first.to_owned();
     while let Some(line) = lines.get(*i).map(|l| l.trim_start()).filter(|l| !begins(l)) {
+        if begins_table(&lines[*i..]) {
+            break;
+        }
         if text.ends_with("  ") || text.ends_with('\\') {
             text.truncate(text.strip_suffix('\\').unwrap_or(&text).trim_end().len());
             text.push('\n');
-        } else {
+        } else if !text.is_empty() {
             text.push(' ');
         }
         text.push_str(line);
@@ -218,16 +228,31 @@ fn plain(out: &mut RichText, text: &str, mark: Mark, link: Option<&str>) {
     };
 }
 
-/// Finds the sign that ends what begins at `from`. It follows something that is no space.
-fn end_of(text: &str, sign: &str, from: usize) -> Option<usize> {
+/// Finds the sign that ends what begins at `from`. It follows something that is no space, and is
+/// not a part of code.
+fn end_of(text: &str, sign: &str, from: usize, dead: &mut Dead) -> Option<usize> {
     let first = sign.as_bytes()[0];
     let mut at = from;
     loop {
-        let i = at + text[at..].find(sign)?;
-        let run = text.as_bytes()[i..].iter().take_while(|b| **b == first).count();
+        let i = at + text[at..].find(['\\', '`', char::from(first)])?;
+        let rest = &text[i..];
+        if rest.starts_with('\\') {
+            // The signs right behind one that only stands for itself end nothing either.
+            let signs = rest.bytes().skip(1).take_while(|b| *b == first).count();
+            let escapes = rest[1..].starts_with(|c: char| c.is_ascii_punctuation());
+            at = i + 1 + signs.max(usize::from(escapes));
+            continue;
+        }
+        if rest.starts_with('`') {
+            let run = rest.len() - rest.trim_start_matches('`').len();
+            at = i + code_at(text, i, dead).map_or(run, |(_, len)| len);
+            continue;
+        }
+        let run = rest.bytes().take_while(|b| *b == first).count();
         let before = text[..i].chars().next_back();
-        let after = text[i + run..].chars().next();
+        let after = rest[run..].chars().next();
         let closes = i > from
+            && run >= sign.len()
             && before.is_some_and(|c| !c.is_whitespace() && c != '\\')
             // `snake_case` is one word.
             && (first != b'_' || after.is_none_or(|c| !c.is_alphanumeric()))
@@ -252,7 +277,8 @@ struct Found<'a> {
 #[derive(Default)]
 struct Dead {
     signs: [bool; SIGNS.len()],
-    code: Vec<usize>,
+    /// How many signs of code have no partner, from where on.
+    code: Vec<(usize, usize)>,
     link: bool,
     /// An address has a bracket that nothing closes, so that no other one is searched for pairs.
     unpaired: bool,
@@ -326,7 +352,7 @@ fn words_at<'a>(text: &'a str, at: usize, dead: &mut Dead) -> Option<Found<'a>> 
         {
             continue;
         }
-        if let Some(end) = end_of(text, sign, start) {
+        if let Some(end) = end_of(text, sign, start, dead) {
             let (inside, next) = (&text[start..end], end + sign.len());
             return Some(Found { inside, link: None, mark: *mark, next });
         }
@@ -336,9 +362,10 @@ fn words_at<'a>(text: &'a str, at: usize, dead: &mut Dead) -> Option<Found<'a>> 
 }
 
 /// Code, and where the text goes on after it.
-fn code_at<'a>(rest: &'a str, dead: &mut Dead) -> Option<(&'a str, usize)> {
+fn code_at<'a>(text: &'a str, at: usize, dead: &mut Dead) -> Option<(&'a str, usize)> {
+    let rest = &text[at..];
     let run = rest.len() - rest.trim_start_matches('`').len();
-    if dead.code.contains(&run) {
+    if dead.code.iter().any(|(n, from)| *n == run && *from <= at) {
         return None;
     }
     let inside = &rest[run..];
@@ -354,7 +381,7 @@ fn code_at<'a>(rest: &'a str, dead: &mut Dead) -> Option<(&'a str, usize)> {
         from = i + n;
     }
     // As many lengths as fit in a text are few: each needs a longer text than the last.
-    dead.code.push(run);
+    dead.code.push((run, at));
     None
 }
 
@@ -372,7 +399,7 @@ fn read(text: &str, mark: Mark, link: Option<&str>, depth: usize, out: &mut Rich
                 continue;
             }
             '`' => {
-                if let Some((code, len)) = code_at(rest, &mut dead) {
+                if let Some((code, len)) = code_at(text, at, &mut dead) {
                     plain(out, &text[done..at], mark, link);
                     *out = std::mem::take(out).code(code);
                     at += len;
@@ -463,6 +490,20 @@ mod tests {
     }
 
     #[test]
+    fn signs_in_code_end_nothing() {
+        let bold = |t: &str| rich("").bold(t);
+        assert_eq!(inline("**a `**` b**").text(), "a ** b");
+        assert_eq!(inline("**`**kwargs`** c"), rich("").code("**kwargs").push(" c"));
+        assert_eq!(inline("*use `a*b`* c").text(), "use a*b c");
+        assert_eq!(inline("~~a `~~` b~~").text(), "a ~~ b");
+        assert_eq!(inline("_a ``_`_`` b_").text(), "a _`_ b");
+        // Without a partner it is no code, and one with a backslash does not begin any.
+        assert_eq!(inline("**a ` b** c"), bold("a ` b").push(" c"));
+        assert_eq!(inline(r"**a \` b** c`").text(), "a ` b c`");
+        assert_eq!(inline("_a `*``c_`` b ``").text(), "_a `*c_ b ``");
+    }
+
+    #[test]
     fn links_have_an_address() {
         let docs = rich("see ")
             .link("the ", "https://a.b")
@@ -494,6 +535,7 @@ mod tests {
             p("end"),
         ];
         assert_eq!(read_all(text), expected);
+        assert_eq!(read_all("-\n  a\n  b"), [item(0, Bullet::Dot, "a b")], "nothing before it");
     }
 
     #[test]
@@ -506,13 +548,21 @@ mod tests {
         ];
         assert_eq!(got, [Block::Table(rows), Block::Paragraph(rich("end"))]);
         assert_eq!(read_all("a | b"), [Block::Paragraph(rich("a | b"))]);
+
+        let table = || Block::Table(vec![vec![rich("a"), rich("b")], vec![rich("1"), rich("2")]]);
+        let rows = "| a | b |\n|---|---|\n| 1 | 2 |";
+        assert_eq!(read_all(&format!("Text:\n{rows}")), [Block::Paragraph(rich("Text:")), table()]);
+        let item = Block::Item(0, Bullet::Dot, rich("item"));
+        assert_eq!(read_all(&format!("- item\n{rows}")), [item, table()]);
+        let text = "Text\na | b | c\n--|--";
+        assert_eq!(read_all(text), [Block::Paragraph(rich("Text a | b | c --|--"))]);
     }
 
     #[test]
     fn odd_text_is_read_quickly() {
         let parts = [
             "*a ", "**a ", "_a", "`", "`a``", "[", "[a](", "[a]", "![", "<", "<http://", ">", "> ",
-            "- ", "|-", "~~a", "\\", "# ", "กิ*", "*a*", "**a*",
+            "- ", "|-", "~~a", "\\", "# ", "กิ*", "*a*", "**a*", "**a `", "*a `*", "**`", "a|b\n",
         ];
         for part in parts {
             let start = std::time::Instant::now();
