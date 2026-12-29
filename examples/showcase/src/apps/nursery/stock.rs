@@ -29,8 +29,8 @@ impl Nursery {
         });
     }
 
-    pub(super) fn table(&mut self, ui: &mut Ui) {
-        // The way to what is chosen in the tree.
+    /// Shows the way to what is chosen in the tree.
+    fn way(&mut self, ui: &mut Ui) {
         let mut way = vec!["All plants"];
         if let Some((kind, plant)) = self.kind {
             way.push(KINDS[kind].0);
@@ -41,6 +41,23 @@ impl Nursery {
             Some(_) => self.kind = self.kind.map(|k| (k.0, None)),
             None => {}
         }
+    }
+
+    fn sort_by(&mut self, sort: Sort) {
+        self.sort = Some(sort);
+        self.plants.sort_by(|a, b| {
+            let order = match sort.column {
+                0 => a.name.cmp(&b.name),
+                1 => a.kind.cmp(&b.kind),
+                2 => a.pot.cmp(&b.pot),
+                _ => a.price.total_cmp(&b.price),
+            };
+            if sort.descending { order.reverse() } else { order }
+        });
+    }
+
+    pub(super) fn table(&mut self, ui: &mut Ui) {
+        self.way(ui);
         let kind = self.kind;
         let fits = |p: &Plant| {
             kind.is_none_or(|(k, plant)| {
@@ -78,16 +95,7 @@ impl Nursery {
         });
         match event {
             Some(GridEvent::Sorted(s)) => {
-                self.sort = Some(s);
-                self.plants.sort_by(|a, b| {
-                    let order = match s.column {
-                        0 => a.name.cmp(&b.name),
-                        1 => a.kind.cmp(&b.kind),
-                        2 => a.pot.cmp(&b.pot),
-                        _ => a.price.total_cmp(&b.price),
-                    };
-                    if s.descending { order.reverse() } else { order }
-                });
+                self.sort_by(s);
             }
             Some(GridEvent::Edited(c, text)) if !text.trim().is_empty() => {
                 self.plants[rows[c.row]].name = text.trim().into();
