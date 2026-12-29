@@ -76,6 +76,16 @@ impl<'a> MenuButton<'a> {
         self
     }
 
+    /// What a screen reader calls it. `menu` is the word for one without a name of its own.
+    fn spoken(&self, menu: &str) -> String {
+        match (&self.name, self.icon) {
+            (Some(n), _) => n.to_string(),
+            (None, Some(i)) if self.label.is_empty() => i.label().into(),
+            (None, None) if self.label.is_empty() => menu.into(),
+            _ => self.label.to_string(),
+        }
+    }
+
     /// Shows the button and, while it is open, the menu. Returns what the menu returned.
     pub fn show<R>(self, ui: &mut Ui, menu: impl FnOnce(&mut Ui) -> R) -> Option<R> {
         self.show_with_button(ui, menu).1
@@ -150,13 +160,7 @@ impl<'a> MenuButton<'a> {
         let (open, menu_word) = (ui.ctx.is_open(popup_id), ui.ctx.theme.words.menu);
         ui.describe(|| {
             let role = if self.chevron { Role::ComboBox } else { Role::Button };
-            let name = match (&self.name, self.icon) {
-                (Some(n), _) => n.to_string(),
-                (None, Some(i)) if self.label.is_empty() => i.label().into(),
-                (None, None) if self.label.is_empty() => menu_word.into(),
-                _ => self.label.to_string(),
-            };
-            let node = AccessNode::new(id, role, r.rect, name).expanded(open);
+            let node = AccessNode::new(id, role, r.rect, self.spoken(menu_word)).expanded(open);
             if self.chevron { node.value(self.label.to_string()) } else { node }
         });
         let menu_width = if self.narrow { self.menu_width } else { self.menu_width.max(width) };
