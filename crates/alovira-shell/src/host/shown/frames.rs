@@ -6,7 +6,7 @@ use alovira_core::context::{FrameOutput, Repaint, Viewport};
 use winit::window::Window;
 
 use super::super::picture::Missed;
-use super::super::window::{edge_cursor, viewport_of};
+use super::super::window::{can_show, edge_cursor, viewport_of};
 use super::{Common, Shown};
 use crate::events::cursor_icon;
 use crate::performance::{Cause, name_of, record, trace};
@@ -90,7 +90,7 @@ impl Shown {
         self.notice_loss();
         let Some(open) = &mut self.open else { return };
         let size = open.window.inner_size();
-        if size.width == 0 || size.height == 0 {
+        if !can_show(&open.window, open.occluded) {
             return;
         }
         let Some(picture) = &mut self.picture else { return };

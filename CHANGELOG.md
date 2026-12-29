@@ -40,6 +40,7 @@ Fixed:
 - On macOS, Option with Up or Down goes to the ends of a number, a suggestion, a combo box query
   and a command palette, and leaves the number or the list where it is.
 - On macOS, Option with Left or Right still moves by words when some of the text is selected.
+- A minimized window on Linux rests, and draws again when it comes back.
 
 ## 0.10.0
 

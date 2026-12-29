@@ -135,6 +135,16 @@ pub fn viewport_of(window: &Window) -> Option<Viewport> {
     (size.width > 0 && size.height > 0).then(|| viewport((size.width, size.height), scale))
 }
 
+/// Whether a window can show a frame. A minimized window keeps its size on some systems, and
+/// still has to rest until it is back.
+pub fn can_show(window: &Window, occluded: bool) -> bool {
+    can_show_state(occluded, window.is_minimized(), window.inner_size())
+}
+
+fn can_show_state(occluded: bool, minimized: Option<bool>, size: PhysicalSize<u32>) -> bool {
+    !occluded && minimized != Some(true) && size.width > 0 && size.height > 0
+}
+
 /// The card that the screen of a window is connected to.
 pub fn card_of(window: &Window) -> Option<Card> {
     let screen = window.current_monitor().or_else(|| window.primary_monitor());
@@ -228,5 +238,15 @@ mod tests {
         assert_eq!(at(200.0, 299.0), Some(ResizeDirection::South));
         assert_eq!(at(12.0, 1.0), Some(ResizeDirection::NorthWest));
         assert_eq!(at(398.0, 290.0), Some(ResizeDirection::SouthEast));
+    }
+
+    #[test]
+    fn a_minimized_window_shows_nothing_even_when_it_keeps_its_size() {
+        let size = PhysicalSize::new(594, 396);
+        assert!(can_show_state(false, Some(false), size));
+        assert!(!can_show_state(false, Some(true), size), "Linux keeps the size");
+        assert!(!can_show_state(true, Some(false), size));
+        assert!(!can_show_state(false, Some(false), PhysicalSize::new(0, 396)));
+        assert!(can_show_state(false, None, size), "unknown is not minimized");
     }
 }
