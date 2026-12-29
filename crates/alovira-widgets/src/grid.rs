@@ -394,6 +394,16 @@ impl<'a> DataGrid<'a> {
         (from == before).then_some(to)
     }
 
+    /// Stores the selected cell and the widths of the columns where the program wants them.
+    fn keep(&mut self, s: &State, at: Option<GridCell>) {
+        if let Some(selected) = self.selected.as_deref_mut() {
+            *selected = at;
+        }
+        if let Some(kept) = self.widths.as_deref_mut() {
+            kept.clone_from(&s.widths);
+        }
+    }
+
     fn show_in<'t>(
         &mut self,
         ui: &mut Ui,
@@ -436,12 +446,7 @@ impl<'a> DataGrid<'a> {
         let shown = scroll.shown(ui);
         self.draw_titles(ui, id, head, &table.places, shown.x);
         ui.focus_ring(id, area.shrink(3.5), 8.5);
-        if let Some(selected) = self.selected.as_deref_mut() {
-            *selected = at;
-        }
-        if let Some(kept) = self.widths.as_deref_mut() {
-            kept.clone_from(&s.widths);
-        }
+        self.keep(&s, at);
         let sorted = sorted.or(waiting);
         // Leaving a cell for a title keeps its text, and the rows are sorted one frame later.
         if edited.is_some() && sorted.is_some() {
