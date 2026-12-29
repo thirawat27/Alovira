@@ -36,6 +36,31 @@ struct Row {
 }
 
 impl Row {
+    /// Draws what is left of one that is gone.
+    fn draw_leaving(&self, ui: &mut Ui, min: Vec2) {
+        ui.faded(self.opacity(), |ui| {
+            for d in &self.picture {
+                d.draw(ui, min - self.drawn_at);
+            }
+        });
+    }
+
+    /// Shows its item, and remembers what that looks like.
+    fn show(&mut self, ui: &mut Ui, min: Vec2, show: impl FnOnce(&mut Ui)) {
+        let from = ui.ctx.draw_list().draws.len();
+        let area = Rect::from_min_max(min, ui.area.max.max(min));
+        let (direction, height) = (ui.direction, ui.row_height);
+        let limits = ui.faded(self.opacity(), |ui| {
+            self.size = ui.nested_alike(self.key, area, direction, height, show).1;
+            ui.limits.clone()
+        });
+        let list = ui.ctx.draw_list();
+        self.picture.clear();
+        let drawn = list.draws.get(from..).unwrap_or_default();
+        self.picture.extend(drawn.iter().map(|d| Drawn::new(d, &list.masks, &limits)));
+        self.drawn_at = min;
+    }
+
     fn opacity(&self) -> f32 {
         let t = ((self.grown.value - 0.3) / 0.7).clamp(0.0, 1.0);
         t * t * (3.0 - 2.0 * t)
@@ -154,7 +179,7 @@ impl Ui<'_> {
         let reordered = kept(&before, &keys) != kept(&keys, &before);
 
         let (grow, glide) = (self.ctx.motion(GROW), self.ctx.motion(MOVE));
-        let (origin, align, direction) = (self.cursor, self.align, self.direction);
+        let (origin, direction) = (self.cursor, self.direction);
         let along = |v: f32| direction.vec2(v, 0.0);
         let mut items = items.into_iter();
         let (mut at, mut end, mut moving) = (0.0, origin, false);
@@ -175,30 +200,11 @@ impl Ui<'_> {
             }
             row.place = at;
             moving |= row.offset.step(Vec2::ZERO, glide, dt);
-            let (min, opacity) = (origin + along(at) + row.offset.value(), row.opacity());
+            let min = origin + along(at) + row.offset.value();
             if row.leaves {
-                self.faded(opacity, |ui| {
-                    for d in &row.picture {
-                        d.draw(ui, min - row.drawn_at);
-                    }
-                });
+                row.draw_leaving(self, min);
             } else if let Some(item) = items.next() {
-                let from = self.ctx.draw_list().draws.len();
-                let area = Rect::from_min_max(min, self.area.max.max(min));
-                let height = self.row_height;
-                let limits = self.faded(opacity, |ui| {
-                    let ((), size) = ui.nested(row.key, area, direction, height, |ui| {
-                        ui.align = align;
-                        show(ui, item);
-                    });
-                    row.size = size;
-                    ui.limits.clone()
-                });
-                let list = self.ctx.draw_list();
-                row.picture.clear();
-                let drawn = list.draws.get(from..).unwrap_or_default();
-                row.picture.extend(drawn.iter().map(|d| Drawn::new(d, &list.masks, &limits)));
-                row.drawn_at = min;
+                row.show(self, min, |ui| show(ui, item));
                 end = end.max(origin + along(at) + row.size);
             }
             at += (direction.along(row.size) + self.spacing) * row.grown.value.clamp(0.0, 1.0);
