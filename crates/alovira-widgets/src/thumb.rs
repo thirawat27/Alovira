@@ -5,7 +5,9 @@
 //! acceleration, so a thumb at constant speed has its normal shape.
 
 use alovira_core::spring::Spring;
-use alovira_core::{Color, Context, Glass, Id, Motion, Rect, Response, Theme, Ui, Vec2, vec2};
+use alovira_core::{
+    Color, Context, Glass, Id, Motion, Rect, Response, Shadow, Theme, Ui, Vec2, vec2,
+};
 
 use crate::press::rubber;
 use crate::util::{by_hand, glass, mix, with};
@@ -165,7 +167,10 @@ impl Thumb {
 
     pub fn step(&mut self, g: &Goal, theme: &Theme, dt: f32) {
         self.target = g.target;
-        let calm = theme.reduce_motion;
+        // Without glass there is no lens that could grow, and nothing that flows.
+        let flat = theme.is_flat();
+        let calm = theme.reduce_motion || flat;
+        let lifted = if flat { g.rest * 1.08 } else { g.lifted };
         let follow = if g.raised { by_hand(theme, g.follow) } else { theme.motion(g.follow) };
         let mut moving = self.position.step_within(g.target, follow, dt, 0.01);
         let far = (self.position.value - g.target).abs() > 0.18 * g.rest.x;
@@ -174,7 +179,7 @@ impl Thumb {
             if up { (1.0, Motion::new(0.27, 0.72)) } else { (0.0, g.flex.settle) };
         moving |= self.lift.step(target, theme.motion(tuning), dt);
 
-        self.base = g.rest.lerp(g.lifted, self.lift.value.max(0.0));
+        self.base = g.rest.lerp(lifted, self.lift.value.max(0.0));
         // Motion left that would change the size by less than a hundredth of a point.
         let c = g.flex.chase;
         let smallest = 10.0 * g.flex.at / (g.flex.amount.max(1e-3) * g.lifted.x.max(1.0));
@@ -199,6 +204,22 @@ impl Thumb {
 /// of the widget compared to the usual one.
 pub(crate) fn thumb_glass(ui: &Ui, t: &Thumb, r: Rect, k: f32, knob: Color) -> Glass {
     let theme = &ui.ctx.theme;
+    if theme.is_flat() {
+        let m = with(theme.regular, |m| {
+            m.tint = knob;
+            // The light on one side would shine over the track.
+            if m.finish.shadows[1] != Shadow::NONE {
+                m.finish.shadows[0] = Shadow::NONE;
+            }
+            // A knob throws no shadow as large as that of a button.
+            for shadow in &mut m.finish.shadows {
+                (shadow.offset, shadow.radius) = (shadow.offset * 0.5, shadow.radius * 0.5);
+            }
+        });
+        let mut g = glass(r, theme.pill(r.size()), m);
+        g.darkness = ui.surface.darkness;
+        return g;
+    }
     let base = theme.lens.scaled(k);
     let veil = 0.75 * theme.extra_tint();
     let lens = with(base, |m| {
