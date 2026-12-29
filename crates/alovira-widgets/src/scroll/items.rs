@@ -13,6 +13,17 @@ use crate::heights::Heights;
 #[derive(Clone, Copy)]
 struct ToItem(usize);
 
+impl State {
+    /// Is at once at an item, in an area of this height.
+    fn jump_to(&mut self, h: &mut Heights, item: usize, height: f32) {
+        let most = (self.content.y - height).max(0.0);
+        self.target.y = (h.top(item) as f32).min(most);
+        self.shown.y = Spring::new(self.target.y);
+        // It is what has to stay in its place while the ones around it are measured.
+        (h.anchor, h.visible) = (item.min(h.len().saturating_sub(1)), 1);
+    }
+}
+
 impl Scroll {
     /// Shows rows of equal height. Only the visible ones are asked for, so the list can have
     /// any length.
@@ -88,13 +99,9 @@ impl Scroll {
         }
         let inset = f64::from(self.insets.top);
         s.content.y = h.total() as f32 + self.insets.top + self.insets.bottom;
-        if let Some(i) = ui.ctx.take::<ToItem>(id) {
+        if let Some(ToItem(i)) = ui.ctx.take(id) {
             let height = self.size.1.unwrap_or(ui.available_height());
-            let most = (s.content.y - height).max(0.0);
-            s.target.y = (h.top(i.0) as f32).min(most);
-            s.shown.y = Spring::new(s.target.y);
-            // It is what has to stay in its place while the ones around it are measured.
-            (h.anchor, h.visible) = (i.0.min(count.saturating_sub(1)), 1);
+            s.jump_to(&mut h, i, height);
         }
         ui.ctx.set(id, s);
         self.show_view(ui, |ui, view, offset| {
