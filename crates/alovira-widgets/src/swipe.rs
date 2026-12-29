@@ -56,6 +56,32 @@ struct State {
 }
 
 impl State {
+    /// Shows what is in the row, pulled to the left by `x`. Returns its height.
+    fn show_content(
+        &mut self,
+        ui: &mut Ui,
+        id: Id,
+        row: Rect,
+        x: f32,
+        content: impl FnOnce(&mut Ui),
+    ) -> f32 {
+        let pull = vec2(x, 0.0);
+        let place = Rect::from_min_max(row.min - pull, ui.available().max - pull);
+        // At rest nothing is cut off, so that widgets may swell and cast shadows.
+        let clip = if x == 0.0 {
+            Rect::EVERYTHING
+        } else {
+            Rect::from_min_max(vec2(row.min.x, f32::MIN), vec2(row.max.x - x, f32::MAX))
+        };
+        let placed = ui.clipped(clip, |ui| ui.at(id.with("content"), place, content));
+        let height = placed.rect.height();
+        if (height - self.height).abs() > 0.5 {
+            self.height = height;
+            ui.ctx.request_relayout();
+        }
+        height
+    }
+
     /// The arrow keys open and close the row. A click elsewhere or another open row closes it.
     fn use_keys(&mut self, ui: &mut Ui, r: &Response) {
         let first = r.focused && ui.ctx.shows_focus(r.id);
@@ -130,19 +156,7 @@ impl<'a> Swipe<'a> {
         if x > 0.5 {
             self.draw_actions(ui, id, row, x);
         }
-        let place = Rect::from_min_max(cursor - vec2(x, 0.0), ui.available().max - vec2(x, 0.0));
-        // At rest nothing is cut off, so that widgets may swell and cast shadows.
-        let clip = if x == 0.0 {
-            Rect::EVERYTHING
-        } else {
-            Rect::from_min_max(vec2(row.min.x, f32::MIN), vec2(row.max.x - x, f32::MAX))
-        };
-        let placed = ui.clipped(clip, |ui| ui.at(id.with("content"), place, content));
-        let height = placed.rect.height();
-        if (height - s.height).abs() > 0.5 {
-            s.height = height;
-            ui.ctx.request_relayout();
-        }
+        let height = s.show_content(ui, id, row, x, content);
         ui.allocate(vec2(row.width(), height));
         ui.focus_ring(id, row, 10.0);
         if x > 0.5 && enabled {
