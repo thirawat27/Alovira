@@ -220,6 +220,26 @@ fn find_gap(ui: &Ui, rects: &[Rect], from: usize, copy: Rect) -> (Option<usize>,
     (near.then(|| rects.iter().enumerate().filter(above).count()), reach)
 }
 
+/// Moves an item once it is let go in `reach`. Returns whether its place is another one.
+fn drop_item<T>(
+    ui: &mut Ui,
+    items: &mut Vec<T>,
+    places: (Option<usize>, Option<usize>),
+    reach: Rect,
+) -> bool {
+    // The list is drawn with its gaps until the item has moved, then at once without them.
+    if let (Some(from), Some(to)) = places
+        && ui.ctx.take_drop::<Moved>(reach).is_some()
+        && from != to
+    {
+        let item = items.remove(from);
+        items.insert(to.min(items.len()), item);
+        ui.ctx.request_relayout();
+        return true;
+    }
+    false
+}
+
 /// Shows a list whose items can be dragged into another order. The response tells whether that
 /// happened.
 pub(crate) fn reorder<T: Hash>(
@@ -276,16 +296,7 @@ pub(crate) fn reorder<T: Hash>(
     let end = vec2(start.x + ui.available_width(), (ui.cursor().y - spacing).max(start.y));
     let mut r = Response::idle(id, Rect::from_min_max(start, end));
 
-    // The list is drawn with its gaps until the item has moved, then at once without them.
-    if let (Some(from), Some(to)) = (dragged, target)
-        && ui.ctx.take_drop::<Moved>(reach).is_some()
-        && from != to
-    {
-        let item = items.remove(from);
-        items.insert(to.min(items.len()), item);
-        ui.ctx.request_relayout();
-        r.changed = true;
-    }
+    r.changed = drop_item(ui, items, (dragged, target), reach);
     r
 }
 
