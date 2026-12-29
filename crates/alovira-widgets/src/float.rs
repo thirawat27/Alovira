@@ -145,6 +145,18 @@ impl<'a> Bubble<'a> {
         self
     }
 
+    /// Rests where the program wants it at first.
+    fn first_state(&self, room: Rect) -> State {
+        let (right, height) = (self.start.x >= 0.5, self.start.y.clamp(0.0, 1.0));
+        State {
+            center: SpringVec2::new(resting(room, right, height)),
+            grab: Vec2::ZERO,
+            right,
+            height,
+            dragged: false,
+        }
+    }
+
     /// Shows the button. Returns what the content returned while the bubble is open.
     pub fn show<R>(self, ui: &mut Ui, content: impl FnOnce(&mut Ui) -> R) -> Option<R> {
         if ui.ctx.is_hidden() {
@@ -154,16 +166,7 @@ impl<'a> Bubble<'a> {
         let popup_id = id.with("popup");
         let screen = ui.ctx.screen();
         let room = screen.shrink(Self::MARGIN + 0.5 * self.size);
-        let mut s = ui.ctx.try_get(id).unwrap_or_else(|| {
-            let (right, height) = (self.start.x >= 0.5, self.start.y.clamp(0.0, 1.0));
-            State {
-                center: SpringVec2::new(resting(room, right, height)),
-                grab: Vec2::ZERO,
-                right,
-                height,
-                dragged: false,
-            }
-        });
+        let mut s = ui.ctx.try_get(id).unwrap_or_else(|| self.first_state(room));
         let inner = ui.layer(Order::Window, id, screen, ui.surface, |ui| {
             let size = Vec2::splat(self.size);
             let place = Rect::from_center_size(s.center.value(), size);
