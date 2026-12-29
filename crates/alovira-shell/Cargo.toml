@@ -24,6 +24,9 @@ notify-rust = { workspace = true, optional = true }
 rfd = { workspace = true, optional = true }
 tray-icon = { workspace = true, optional = true }
 
+[target.'cfg(all(unix, not(any(target_os = "macos", target_os = "ios", target_os = "android"))))'.dependencies]
+nexaccess-unix.workspace = true
+
 # Tells which graphics card a screen is connected to.
 [target.'cfg(windows)'.dependencies]
 winsafe.workspace = true

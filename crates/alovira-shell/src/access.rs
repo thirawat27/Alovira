@@ -1,5 +1,8 @@
 //! Translates descriptions of widgets for the screen reader of the system.
 
+#[cfg(all(unix, not(any(target_os = "macos", target_os = "ios", target_os = "android"))))]
+mod linux;
+
 use std::collections::HashSet;
 
 use accesskit::{
