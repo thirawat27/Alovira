@@ -159,6 +159,12 @@ impl Context {
         self.focus_from_keyboard(here[(from + i64::from(by)).rem_euclid(count) as usize]);
     }
 
+    /// Moves the focus to a widget and scrolls to it, as the Tab key would. For the first field with a
+    /// mistake, for example.
+    pub fn move_focus_to(&mut self, id: Id) {
+        self.focus_from_keyboard(id);
+    }
+
     /// The old name of [`Context::scroll_target`].
     #[deprecated(since = "0.10.0", note = "it has the name `scroll_target` now")]
     pub fn reveal(&self) -> Option<Rect> {
