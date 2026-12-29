@@ -205,6 +205,18 @@ impl<S: AsRef<str>> Segmented<'_, S> {
     }
 }
 
+impl<S: AsRef<str>> Segmented<'_, S> {
+    fn draw_thumb(&self, ui: &mut Ui, t: &Thumb, thumb: Rect, lift: f32) {
+        let mut g = thumb_glass(ui, t, thumb, self.scale, Color::TRANSPARENT);
+        if ui.ctx.theme.roundness < 1.0 {
+            g.shapes[0].0 =
+                Outline::new(thumb, ui.ctx.theme.corners(Corners::Capsule, thumb.size()));
+        }
+        g.material = calmed(g.material, lift);
+        ui.painter().glass(g);
+    }
+}
+
 impl<S: AsRef<str>> Widget for Segmented<'_, S> {
     fn show(self, ui: &mut Ui) -> Response {
         let k = self.scale;
@@ -243,13 +255,7 @@ impl<S: AsRef<str>> Widget for Segmented<'_, S> {
         let thumb = t.rect(left, r.rect.center().y, ui.ctx.pixels_per_point());
 
         self.draw_labels(ui, r.rect, &cells, [&plain, &bold], (thumb, lift));
-        let mut g = thumb_glass(ui, &t, thumb, k, Color::TRANSPARENT);
-        if ui.ctx.theme.roundness < 1.0 {
-            g.shapes[0].0 =
-                Outline::new(thumb, ui.ctx.theme.corners(Corners::Capsule, thumb.size()));
-        }
-        g.material = calmed(g.material, lift);
-        ui.painter().glass(g);
+        self.draw_thumb(ui, &t, thumb, lift);
         let corners = ui.ctx.theme.corners(Corners::Capsule, r.rect.size());
         ui.focus_ring(id, r.rect, corners);
         t.save(ui.ctx, id);
