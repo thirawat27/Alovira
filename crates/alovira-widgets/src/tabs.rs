@@ -138,7 +138,7 @@ impl<'a, S: AsRef<str>> TabBar<'a, S> {
 
         let body = draw_bar(ui, &r, bar);
         self.draw_tabs(ui, &t, (bar, tabs), &body);
-        ui.focus_ring(id, body.rect, Corners::Capsule);
+        ui.focus_ring(id, body.rect, ui.ctx.theme.pill(body.rect.size()));
         t.save(ui.ctx, id);
         for (i, (_, label)) in self.tabs.iter().enumerate() {
             let center = vec2(bar.min.x + tabs.home(i), bar.center().y);
@@ -157,15 +157,24 @@ impl<'a, S: AsRef<str>> TabBar<'a, S> {
         let x_of = |x: f32| center.x + (bar.min.x + x - center.x) * body.stretch;
         let at = Rect::from_center_size(vec2(x_of(t.position()), center.y), t.size);
         let at = if t.resting { at.snap(ui.ctx.pixels_per_point()) } else { at };
-        let blob = Outline::stretched_capsule(at, t.base, mix(2.18, 2.3, lift));
         let theme = &ui.ctx.theme;
+        let flat = theme.is_flat();
+        let blob = match theme.pill(at.size()) {
+            Corners::Capsule => Outline::stretched_capsule(at, t.base, mix(2.18, 2.3, lift)),
+            corners => Outline::new(at, corners),
+        };
         let veil =
             if theme.reduce_transparency { 1.0 } else { 0.75 * theme.glass_tint.clamp(0.0, 1.0) };
         let accent = theme.accent.lerp(Color::WHITE, if dark > 0.5 { 0.15 } else { 0.0 });
         let (lens, warp) = drop_glass(theme, veil);
 
-        let shade = Color::BLACK.alpha(mix(0.09, 0.50, dark) * (1.0 - 1.5 * lift).max(0.0));
-        let milk = Color::WHITE.lerp(Color::gray(0.30), dark).alpha(0.85 * veil * lift);
+        let shade = Color::BLACK
+            .alpha(mix(0.09, 0.50, dark) * if flat { 1.0 } else { (1.0 - 1.5 * lift).max(0.0) });
+        let milk = Color::WHITE.lerp(Color::gray(0.30), dark).alpha(if flat {
+            0.0
+        } else {
+            0.85 * veil * lift
+        });
         let mut painter = ui.painter();
         painter.fill_outline(blob, shade);
         painter.fill_outline(blob, milk);
@@ -189,8 +198,13 @@ impl<'a, S: AsRef<str>> TabBar<'a, S> {
         };
         let mut lens = piece(lens);
         lens.glow = body.glow(mix(0.45, 0.12, dark));
-        ui.painter().glass(lens);
-        items(ui.painter().inside(blob), accent, 1.0 + 0.18 * lift);
+        if !flat {
+            ui.painter().glass(lens);
+        }
+        items(ui.painter().inside(blob), accent, 1.0 + if flat { 0.0 } else { 0.18 * lift });
+        if flat {
+            return;
+        }
         // Labels bend over the bar only. Where the drop stands proud, the lens is alone.
         let over = Mask::inside(Outline::new(body.rect.shrink(3.5), Corners::Capsule))
             .feather(Insets::all(6.0));
@@ -254,7 +268,7 @@ fn draw_bar(ui: &mut Ui, r: &Response, bar: Rect) -> Body {
     // The darkness of the last frame is close enough for the light.
     let dark_id = id.with("darkness");
     let last: f32 = ui.ctx.try_get(dark_id).unwrap_or(ui.surface.darkness);
-    let mut g = glass(body.rect, Corners::Capsule, ui.ctx.theme.regular);
+    let mut g = glass(body.rect, ui.ctx.theme.pill(body.rect.size()), ui.ctx.theme.regular);
     g.brightness = 0.03 * give;
     g.glow = body.glow(mix(0.5, 0.2, last));
     ui.surface = ui.glass(id, g, true);
