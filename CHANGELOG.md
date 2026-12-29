@@ -49,6 +49,7 @@ Fixed:
   of `App::remember` work. Before, window managers ignored them. Without a place, the window opens in the middle.
 - `App::remember` keeps the size from before a window was maximized where it grows step by step, as with Fluxbox.
 - On Linux with X11, a window that was hidden is still maximized and above all others when it is shown again.
+- On Linux with X11, a hidden window in which something moves no longer draws as fast as the processor can.
 
 ## 0.10.0
 

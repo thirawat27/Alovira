@@ -20,6 +20,8 @@ const SECOND: &str = "second";
 const FRAMES: u64 = 10;
 /// How much else the window does under X11.
 const STEPS: usize = 5;
+/// More frames than this in a second are not held back by anything.
+const MOST_HIDDEN: f64 = 200.0;
 /// How the window was the last time, as `App::remember` keeps it. It has to end like that too.
 const KEPT: &str = "600 400 maximized 200 100";
 
@@ -31,6 +33,8 @@ struct Check {
     /// What else the window does, and whether it has to be maximized before that. A hidden one may
     /// have any size.
     steps: VecDeque<(Option<bool>, Command)>,
+    /// The frame with which it was hidden, and when that was.
+    hidden: Option<(u64, Instant)>,
     image: Option<ImageId>,
     /// When the window opened or came back.
     since: Instant,
@@ -120,6 +124,12 @@ impl Program for Check {
             let size = ui.ctx.screen().size();
             let right = maximized.is_none_or(|m| m == (size.x > 700.0));
             assert!(right, "{size:?} before {step:?}");
+            let frame = ui.ctx.frame();
+            if let Some((from, since)) = self.hidden.take() {
+                let rate = (frame - from) as f64 / (now - since).as_secs_f64();
+                assert!(rate < MOST_HIDDEN, "{rate:.0} frames in a second that nobody sees");
+            }
+            self.hidden = matches!(step, Command::HideWindow).then_some((frame, now));
             self.since = now;
             return ui.ctx.command(step);
         }
@@ -183,6 +193,7 @@ pub fn run(losses: u32, minimizes: bool) -> Result<(), Box<dyn std::error::Error
         losses,
         minimizes,
         steps: steps.into_iter().filter(|_| on_x11).collect(),
+        hidden: None,
         image: None,
         since: now,
         last: now,
