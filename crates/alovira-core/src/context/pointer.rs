@@ -55,6 +55,21 @@ impl Context {
         }
     }
 
+    /// Gives a press on a widget to it, and all that happens until it ends.
+    fn hold(&mut self, r: &mut Response, over: bool, sense: Sense) {
+        if over && self.input.pressed {
+            self.active = Some(r.id);
+            self.active_in = (self.current, sense);
+            r.pressed = true;
+            r.double_clicked = self.input.double_clicked;
+        }
+        if self.active == Some(r.id) {
+            r.held = self.input.down;
+            r.released = self.input.released;
+            r.delta = if r.held { self.input.pointer_delta } else { Vec2::ZERO };
+        }
+    }
+
     /// Registers a widget and tells what happened to it. `clip` is the part of the window
     /// that shows it.
     pub fn interact(
@@ -82,17 +97,7 @@ impl Context {
         if sense == Sense::Hover {
             return r;
         }
-        if over && self.input.pressed {
-            self.active = Some(id);
-            self.active_in = (self.current, sense);
-            r.pressed = true;
-            r.double_clicked = self.input.double_clicked;
-        }
-        if self.active == Some(id) {
-            r.held = self.input.down;
-            r.released = self.input.released;
-            r.delta = if r.held { self.input.pointer_delta } else { Vec2::ZERO };
-        }
+        self.hold(&mut r, over, sense);
         r.clicked = match sense {
             // A finger that lands may be about to scroll.
             Sense::Press if !self.input.touch => r.pressed,
