@@ -941,3 +941,22 @@ fn a_picture_can_be_drawn_again_without_a_new_frame() {
     assert_eq!(b.renderer.draw(&view).redrawn, 0);
     assert!(b.pixels() == before);
 }
+
+/// Glass that is gone needs no measurement any more, also when one was missed.
+#[test]
+fn a_missed_measurement_of_glass_that_is_gone_is_forgotten() {
+    let Some(mut b) = Bench::new(256, 256, 1.0) else { return };
+    // More frames than there are places for results, and nobody takes them.
+    for i in 0..6 {
+        b.show(|ctx| strip(ctx, Color::gray(0.1 * i as f32), Some(Id::new("strip"))));
+    }
+    let empty = |ctx: &mut Context| {
+        painter(ctx.draw_list()).fill(rect(0.0, 0.0, 256.0, 256.0), 0.0, Color::WHITE);
+    };
+    b.show(empty);
+    _ = b.gpu.device.poll(wgpu::PollType::wait_indefinitely());
+    b.renderer.take_measurements(|_, _| {});
+    b.show(empty);
+    assert_eq!(b.show(empty).redrawn, 0, "nothing changes any more");
+    assert!(!b.renderer.needs_another_frame());
+}

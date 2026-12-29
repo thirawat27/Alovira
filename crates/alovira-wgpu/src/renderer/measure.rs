@@ -69,8 +69,10 @@ impl Meter {
         let mut jobs = Jobs { passes: vec![(0, 0); plan.passes.len()], ..Jobs::default() };
         let mut again = encoded.measures.iter().map(|m| plan.rereads[m.item as usize]);
         if !again.any(|again| again) {
-            // What is on its way or was missed still counts.
-            jobs.missed = self.missed;
+            // What was missed still counts, as long as there is glass in the window that asks.
+            let seen =
+                |m: &Measure| plan.passes.iter().any(|items| items.binary_search(&m.item).is_ok());
+            jobs.missed = self.missed && encoded.measures.iter().any(seen);
             return jobs;
         }
         if self.arriving.free().is_none() {
