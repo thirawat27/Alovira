@@ -498,6 +498,23 @@ fn option_moves_to_the_start_of_a_tag_on_macos() {
     assert_eq!(s.state.tags, ["red", "Xhello world"], "Option+Up goes to the start of the tag");
 }
 
+/// Option+Delete removes the next word of the tag being typed.
+#[cfg(target_os = "macos")]
+#[test]
+fn option_delete_removes_the_next_word_of_a_tag_on_macos() {
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+    let mut s = sim(tags);
+    s.state.tags = vec!["red".into()];
+    click_on(&mut s, "Add");
+    s.frame([Event::Text("hello world".into())]);
+    s.idle(2);
+    s.key(Key::Home);
+    s.frame([Event::Modifiers(option), Event::Key(Key::Delete)]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.key(Key::Enter);
+    assert_eq!(s.state.tags, ["red", "world"], "Option+Delete removes the next word of the tag");
+}
+
 #[test]
 fn tags_wrap_and_stay_inside() {
     let mut s = sim(tags);

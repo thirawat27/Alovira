@@ -1166,6 +1166,42 @@ fn option_left_of_a_number_selection_goes_to_the_start_on_macos() {
     assert_eq!(s.state, 912345, "Option+Left of a selected number goes to the start");
 }
 
+/// Option+Backspace clears a number, because the digits are one word.
+#[cfg(target_os = "macos")]
+#[test]
+fn option_backspace_clears_a_number_on_macos() {
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+    let mut s = Sim::new(12345_u32, |ui, n| {
+        ui.add(NumberField::new("Seats", n).range(1..=999_999));
+    });
+    s.click_on("Seats");
+    s.key(Key::End);
+    s.frame([Event::Modifiers(option), Event::Key(Key::Backspace)]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    assert_eq!(s.value("Seats"), "", "Option+Backspace clears the number");
+    s.write("9");
+    assert_eq!(s.state, 9, "the next digit starts the number anew");
+}
+
+/// Option+Backspace still removes one digit of a code. Command with Option still clears it.
+#[cfg(target_os = "macos")]
+#[test]
+fn option_backspace_removes_one_digit_of_a_code_on_macos() {
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+    let command_option = Modifiers { command: true, alt: true, ..Modifiers::default() };
+    let mut s = Sim::new((String::from("1234"), 0), |ui, s| {
+        ui.add(CodeField::new("Code", &mut s.0, 6));
+    });
+    s.click_on("Code");
+    s.frame([Event::Modifiers(option), Event::Key(Key::Backspace)]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    assert_eq!(s.state.0, "123", "Option+Backspace removes one digit of a code");
+    s.frame([Event::Modifiers(command_option), Event::Key(Key::Backspace)]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    assert_eq!(s.state.0, "", "Command+Option+Backspace clears the code");
+}
+
 #[test]
 fn odd_values_do_no_harm() {
     let state = (f64::NAN, "\u{e01}\u{1f600}\u{301}toolong".to_owned(), vec![usize::MAX], 0_u8);

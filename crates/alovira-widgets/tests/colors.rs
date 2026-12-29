@@ -429,6 +429,41 @@ fn option_moves_to_the_start_of_a_hex_color_on_macos() {
     assert_eq!(value.as_deref(), Some("A#1E90FF"), "Option+Up goes to the start of the hex color");
 }
 
+/// Option+Right from the start of a hex color goes to the end, and Option+Delete after the hash
+/// leaves the hash.
+#[cfg(target_os = "macos")]
+#[test]
+fn option_moves_and_deletes_a_hex_color_on_macos() {
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+    let mut s = Sim::new(Color::hex(0x1E90FF), |ui, c| {
+        ui.add(ColorPicker::new("Ink", c).inline().hex_field());
+    });
+    s.click(s.rect("#RRGGBB").center());
+    s.key(Key::Home);
+    s.frame([Event::Modifiers(option), Event::Key(Key::Right)]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.frame([Event::Text("A".into())]);
+    s.idle(3);
+    let value = s.find("#RRGGBB").and_then(|n| n.value.clone());
+    assert_eq!(
+        value.as_deref(),
+        Some("#1E90FFA"),
+        "Option+Right from the start of a hex color goes to the end"
+    );
+
+    let mut s = Sim::new(Color::hex(0x1E90FF), |ui, c| {
+        ui.add(ColorPicker::new("Ink", c).inline().hex_field());
+    });
+    s.click(s.rect("#RRGGBB").center());
+    s.key(Key::Home);
+    s.key(Key::Right);
+    s.frame([Event::Modifiers(option), Event::Key(Key::Delete)]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(3);
+    let value = s.find("#RRGGBB").and_then(|n| n.value.clone());
+    assert_eq!(value.as_deref(), Some("#"), "Option+Delete after the hash leaves the hash");
+}
+
 #[test]
 fn what_is_no_color_can_still_be_picked() {
     let odd = Color::rgba(f32::NAN, f32::INFINITY, -3.0, f32::NAN);
