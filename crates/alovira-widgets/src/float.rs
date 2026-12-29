@@ -214,14 +214,14 @@ impl Bubble<'_> {
         if let Some(c) = self.color {
             m = crate::tinted_glass(m, c);
         }
-        let mut g = glass(p.rect, Corners::Capsule, m);
+        let mut g = glass(p.rect, ui.ctx.theme.pill(p.rect.size()), m);
         p.apply(&mut g);
         g.presence = presence;
         let surface = ui.glass(id, g, true);
         let ink = self.color.map_or(surface.text(), Color::contrasting);
         let mut painter = ui.painter().faded(presence);
         painter.icon(p.rect.center(), 0.46 * self.size * p.scale, self.icon, ink);
-        ui.focus_ring(id, p.rect, Corners::Capsule);
+        ui.focus_ring(id, p.rect, ui.ctx.theme.pill(p.rect.size()));
         if self.badge > 0 {
             self.draw_badge(ui, p.rect, presence);
         }
