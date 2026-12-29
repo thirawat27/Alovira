@@ -3,8 +3,7 @@
 use alovira_core::input::{Event, Key};
 use alovira_core::{Response, Ui, Vec2, vec2};
 
-use super::column::Places;
-use super::{DataGrid, GridCell, GridEvent, State, Table};
+use super::{DataGrid, GridCell, GridEvent, GridRange, State, Table};
 use crate::field::take_pasted;
 use crate::scroll::Scroll;
 use crate::util::in_view;
@@ -26,12 +25,15 @@ impl DataGrid<'_> {
         ui: &mut Ui,
         s: &mut State,
         r: &Response,
-        shown: Vec2,
+        (scroll, shown): (&Scroll, Vec2),
         table: &Table,
         at: &mut Option<GridCell>,
     ) -> Option<GridEvent> {
         let selects = self.selected.is_some();
-        let clicked = if selects || self.nested.is_some() {
+        let pulled = selects && self.pull_range(ui, s, r, (scroll, shown), table, at);
+        let clicked = if pulled {
+            None
+        } else if selects || self.nested.is_some() {
             self.use_pointer(ui, s, r, (r.rect.min, shown), table, at)
         } else {
             None
@@ -64,11 +66,14 @@ impl DataGrid<'_> {
         let p = r.pointer.filter(|_| r.clicked && r.released)? - corner;
         let down = f64::from(p.y) + f64::from(shown.y);
         let row = (down.max(0.0) / f64::from(self.row_height)) as usize;
-        let p = p + vec2(shown.x, 0.0);
+        let column = table.column_at(p.x, shown.x);
+        let stays = column < table.slide.count;
+        let p = if stays { p } else { p + vec2(shown.x, 0.0) };
         if row >= table.rows || p.x >= table.places.width() {
             return None;
         }
-        let cell = GridCell { row, column: table.places.at(p.x) };
+        let cell = GridCell { row, column };
+        s.to = None;
         let mut before = None;
         if self.selected.is_some() {
             ui.ctx.set_focus(Some(r.id));
@@ -131,9 +136,18 @@ impl DataGrid<'_> {
                 Nested::Moved => continue,
                 Nested::Not => {}
             }
-            if let Some(to) = self.step(at.unwrap_or_default(), key, last, page, to_ends) {
+            let held = ui.ctx.input.modifiers;
+            // Shift moves the other end of what is selected.
+            let pulls = held.shift && self.range.is_some() && at.is_some();
+            let from = s.to.filter(|_| pulls).or(*at).unwrap_or_default();
+            if let Some(to) = self.step(from, key, last, page, to_ends) {
+                if pulls {
+                    s.to = Some(to);
+                    continue;
+                }
                 // The first key only selects the first cell.
                 *at = Some(if at.is_some() { to } else { GridCell::default() });
+                s.to = None;
                 continue;
             }
             match (key, *at) {
@@ -141,12 +155,21 @@ impl DataGrid<'_> {
                     entered = true;
                     break;
                 }
+                (Key::Delete | Key::Backspace, Some(_)) if s.to.is_some() && self.by_cell => {
+                    s.keys = keys.collect();
+                    return self.chosen(s, *at).and_then(|r| self.emptied(r, table));
+                }
                 (Key::Delete | Key::Backspace, Some(c)) if self.writes(*at) => {
                     s.keys = keys.collect();
                     return Some(GridEvent::Edited(c, String::new()));
                 }
                 (Key::Char('c'), Some(c)) if ui.ctx.input.modifiers.command => {
-                    ui.ctx.copy_text(self.copied(c, table));
+                    let range = self.chosen(s, *at);
+                    let text = range.map(|r| self.copied_range(r, table));
+                    ui.ctx.copy_text(text.unwrap_or_else(|| self.copied(c, table)));
+                }
+                (Key::Char('a'), _) if ui.ctx.input.modifiers.command && self.range.is_some() => {
+                    (*at, s.to) = (Some(GridCell::default()), Some(last));
                 }
                 (other, _) => {
                     // Not for a grid, maybe a shortcut of the program.
@@ -156,7 +179,9 @@ impl DataGrid<'_> {
             }
         }
         s.keys = keys.collect();
-        self.write(ui, s, (*at)?, table, entered)
+        let event = self.write(ui, s, (*at)?, table, entered);
+        *at = s.moved.take().or(*at);
+        event
     }
 
     /// Writes what was pasted into a selected cell, or opens it for what is being typed or for
@@ -169,6 +194,12 @@ impl DataGrid<'_> {
         table: &Table,
         entered: bool,
     ) -> Option<GridEvent> {
+        if self.by_cell && self.range.is_some() {
+            let range = self.chosen(s, Some(cell)).unwrap_or(GridRange::new(cell, cell));
+            if let Some(text) = ui.ctx.input.paste.take() {
+                return self.pasted(&text, range, table, s);
+            }
+        }
         if self.writes(Some(cell)) {
             if let Some(text) = take_pasted(ui, false) {
                 return Some(GridEvent::Edited(cell, text));
@@ -250,15 +281,15 @@ impl DataGrid<'_> {
         ui: &mut Ui,
         scroll: &Scroll,
         c: GridCell,
-        places: &Places,
+        table: &Table,
         view: Vec2,
     ) {
         let at = scroll.offset(ui);
         let top = c.row as f32 * self.row_height;
         let y = in_view(at.y, top, self.row_height, view.y);
-        let x = if self.by_cell {
-            let (from, to) = places.span(c.column);
-            at.x.max(to - view.x).min(from)
+        let x = if self.by_cell && c.column >= table.slide.count {
+            let (from, to) = table.places.span(c.column);
+            at.x.max(to - view.x).min(from - table.slide.end)
         } else {
             at.x
         };
