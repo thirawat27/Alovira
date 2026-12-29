@@ -4368,3 +4368,174 @@ fn option_shift_right_from_the_start_selects_the_first_word_on_macos() {
         s.out.commands
     );
 }
+
+/// Option+Backspace after a trailing space removes the last word and that space, as on macOS.
+#[cfg(target_os = "macos")]
+#[test]
+fn option_backspace_after_a_trailing_space_takes_the_last_word_on_macos() {
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one two ".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::End);
+    hold(&mut s, option, Key::Backspace);
+    assert_eq!(
+        s.state.text, "one ",
+        "Option+Backspace after a trailing space takes the last word and that space"
+    );
+
+    let mut s = Sim::new(Form { text: "one two ".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::End);
+    s.key(Key::Left);
+    hold(&mut s, option, Key::Backspace);
+    assert_eq!(
+        s.state.text, "one  ",
+        "Option+Backspace before a trailing space takes the last word and leaves the space"
+    );
+}
+
+/// Option+Backspace and Option+Delete from the middle of a word take the letters on that side.
+#[cfg(target_os = "macos")]
+#[test]
+fn option_from_the_middle_of_a_word_takes_that_side_on_macos() {
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "hello".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::Home);
+    s.key(Key::Right);
+    s.key(Key::Right);
+    hold(&mut s, option, Key::Backspace);
+    assert_eq!(s.state.text, "llo", "Option+Backspace from the middle of a word takes the start");
+
+    let mut s = Sim::new(Form { text: "hello".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::Home);
+    s.key(Key::Right);
+    s.key(Key::Right);
+    hold(&mut s, option, Key::Delete);
+    assert_eq!(s.state.text, "he", "Option+Delete from the middle of a word takes the end");
+
+    let mut s = Sim::new(Form { text: "hello".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::Home);
+    s.key(Key::Right);
+    s.key(Key::Right);
+    hold(&mut s, option, Key::Left);
+    s.type_text("X");
+    assert_eq!(s.state.text, "Xhello", "Option+Left from the middle of a word goes to its start");
+
+    let mut s = Sim::new(Form { text: "hello".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::Home);
+    s.key(Key::Right);
+    s.key(Key::Right);
+    hold(&mut s, option, Key::Right);
+    s.type_text("X");
+    assert_eq!(s.state.text, "helloX", "Option+Right from the middle of a word goes to its end");
+}
+
+/// Option+Right from a comma with no space goes to the end of the next word.
+#[cfg(target_os = "macos")]
+#[test]
+fn option_right_from_a_comma_without_a_space_goes_to_the_next_word_on_macos() {
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "hello,world".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::Home);
+    for _ in 0..5 {
+        s.key(Key::Right);
+    }
+    hold(&mut s, option, Key::Right);
+    s.type_text("X");
+    assert_eq!(
+        s.state.text, "hello,worldX",
+        "Option+Right from a comma with no space goes to the end of the next word"
+    );
+}
+
+/// Option+Delete and Option+Backspace cross a blank line, as on macOS.
+#[cfg(target_os = "macos")]
+#[test]
+fn option_delete_and_backspace_cross_a_blank_line_on_macos() {
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one\n\ntwo".into(), ..Form::default() }, many_lines);
+    s.click(vec2(120.0, 70.0));
+    s.key(Key::Home);
+    for _ in 0..4 {
+        s.key(Key::Right);
+    }
+    hold(&mut s, option, Key::Delete);
+    assert_eq!(s.state.text, "one\n", "Option+Delete from a blank line takes the next word");
+
+    let mut s = Sim::new(Form { text: "one\n\ntwo".into(), ..Form::default() }, many_lines);
+    s.click(vec2(120.0, 70.0));
+    s.key(Key::Home);
+    for _ in 0..5 {
+        s.key(Key::Right);
+    }
+    hold(&mut s, option, Key::Backspace);
+    assert_eq!(
+        s.state.text, "two",
+        "Option+Backspace from the start of the last line takes the words before it"
+    );
+}
+
+/// Option+Delete from the start takes leading spaces and the first word.
+#[cfg(target_os = "macos")]
+#[test]
+fn option_delete_from_leading_spaces_takes_the_first_word_on_macos() {
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "  one".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, option, Key::Delete);
+    assert_eq!(
+        s.state.text, "",
+        "Option+Delete from the start takes the leading spaces and the first word"
+    );
+
+    let mut s = Sim::new(Form { text: "  one".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::Home);
+    s.key(Key::Right);
+    s.key(Key::Right);
+    hold(&mut s, option, Key::Backspace);
+    assert_eq!(s.state.text, "one", "Option+Backspace after leading spaces takes those spaces");
+}
+
+/// Option+Right from a period goes to the end of the next word.
+#[cfg(target_os = "macos")]
+#[test]
+fn option_right_from_a_period_goes_to_the_next_word_on_macos() {
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one. two".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::Home);
+    s.key(Key::Right);
+    s.key(Key::Right);
+    s.key(Key::Right);
+    hold(&mut s, option, Key::Right);
+    s.type_text("X");
+    assert_eq!(
+        s.state.text, "one. twoX",
+        "Option+Right from a period goes to the end of the next word"
+    );
+}
+
+/// Option+Shift+Right twice selects two words.
+#[cfg(target_os = "macos")]
+#[test]
+fn option_shift_right_twice_selects_two_words_on_macos() {
+    let option_shift = Modifiers { shift: true, alt: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one two three".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, option_shift, Key::Right);
+    hold(&mut s, option_shift, Key::Right);
+    s.frame([Event::Modifiers(COMMAND), Event::Key(Key::Char('c'))]);
+    assert!(
+        copied(&s, "one two"),
+        "Option+Shift+Right twice selects two words: {:?}",
+        s.out.commands
+    );
+}
