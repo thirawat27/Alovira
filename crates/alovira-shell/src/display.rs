@@ -74,7 +74,7 @@ pub fn give_memory_back() {
 pub fn give_memory_back() {}
 
 /// Reads an address such as `PCI\VEN_10DE&DEV_28A1&SUBSYS_3D7A103C&REV_A1`.
-#[cfg_attr(not(windows), allow(dead_code))]
+#[cfg(any(windows, test))]
 fn parse(address: &str) -> Option<Card> {
     let number = |name: &str| {
         let start = address.find(name)? + name.len();
