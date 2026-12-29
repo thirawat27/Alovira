@@ -10,8 +10,10 @@ authors.workspace = true
 repository.workspace = true
 
 [dependencies]
-alovira = { workspace = true, features = ["icons", "unstable"] }
+alovira = { workspace = true, features = ["icons", "print", "unstable"] }
 image.workspace = true
+# For the map of the waterworks.
+ureq = { version = "3.6", default-features = false, features = ["rustls"] }
 
 [lints]
 workspace = true
