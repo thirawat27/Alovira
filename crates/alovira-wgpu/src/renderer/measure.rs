@@ -8,7 +8,7 @@ use wgpu::util::{BufferInitDescriptor, DeviceExt};
 use super::scene::{Backdrop, Scene};
 use super::setup::bind;
 use crate::encode::{Encoded, Measure};
-use crate::plan::Plan;
+use crate::plan::{Area, Plan};
 use crate::readback::Readback;
 
 /// Most pieces of glass that are measured in one frame.
@@ -44,6 +44,21 @@ pub(super) struct Meter {
     arriving: Readback<Vec<Id>>,
     /// The last frame should have measured something and could not.
     missed: bool,
+}
+
+impl GpuJob {
+    /// Looks at an area of the window, and writes what it finds to a place among the results.
+    fn new(a: Area, scene: &Scene, slot: u32) -> Self {
+        let long = a.width().max(a.height()).max(1) as f32;
+        Self {
+            area: [a.x0 as f32, a.y0 as f32, a.x1 as f32, a.y1 as f32],
+            scene: [scene.size.0 as f32, scene.size.1 as f32],
+            window: [scene.window.0 as f32, scene.window.1 as f32],
+            level: (long / 8.0).log2().clamp(0.0, 4.0),
+            slot,
+            spare: [0; 2],
+        }
+    }
 }
 
 impl Meter {
@@ -89,16 +104,7 @@ impl Meter {
                 plan.rereads[m.item as usize] && items.binary_search(&m.item).is_ok()
             };
             for m in encoded.measures.iter().filter(here).take(MOST - jobs.ids.len()) {
-                let a = m.area;
-                let long = a.width().max(a.height()).max(1) as f32;
-                let job = GpuJob {
-                    area: [a.x0 as f32, a.y0 as f32, a.x1 as f32, a.y1 as f32],
-                    scene: [scene.size.0 as f32, scene.size.1 as f32],
-                    window: [scene.window.0 as f32, scene.window.1 as f32],
-                    level: (long / 8.0).log2().clamp(0.0, 4.0),
-                    slot: jobs.ids.len() as u32,
-                    spare: [0; 2],
-                };
+                let job = GpuJob::new(m.area, scene, jobs.ids.len() as u32);
                 data.extend_from_slice(bytemuck::bytes_of(&job));
                 jobs.ids.push(m.id);
                 range.1 += 1;
