@@ -153,11 +153,7 @@ impl<'a> Window<'a> {
         let result = ui.layer(Order::Window, id, screen, surface, |ui| {
             let before = Rect::from_min_size(s.min, vec2(s.width, s.visible_height(fold, screen)));
             ui.interact(id.with("body"), before, Sense::Hover);
-            let mut pulled = false;
-            if let Some(least) = self.least.filter(|_| open && !s.folded && fold < 0.01) {
-                let least = least.max(vec2(120.0, Self::TITLE + 2.0 * Self::PADDING));
-                pulled = resize(ui, id, &mut s, least, screen);
-            }
+            let pulled = open && fold < 0.01 && self.pull_edges(ui, id, &mut s);
             let (bar, strip) = self.use_bar(ui, id, &mut s, before.height());
 
             // Everything is placed after the move, so nothing lags behind the window.
@@ -189,6 +185,14 @@ impl<'a> Window<'a> {
         }
         ui.ctx.set(id, s);
         result.inner
+    }
+
+    /// Changes the size of a window that is not folded. Returns whether that happened.
+    fn pull_edges(&self, ui: &mut Ui, id: Id, s: &mut State) -> bool {
+        let Some(least) = self.least.filter(|_| !s.folded) else { return false };
+        let least = least.max(vec2(120.0, Self::TITLE + 2.0 * Self::PADDING));
+        let screen = ui.ctx.screen();
+        resize(ui, id, s, least, screen)
     }
 
     /// Moves and folds the window, which has this `height`, by its title bar. Returns what happened
