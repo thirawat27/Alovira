@@ -73,8 +73,9 @@ impl Widget for Badge<'_> {
         };
         let left = r.rect.center().x - 0.5 * (text.size.x + icon);
         let y = r.rect.center().y;
+        let corners = ui.ctx.theme.pill(r.rect.size());
         let mut painter = ui.painter();
-        painter.fill(r.rect, Corners::Capsule, fill);
+        painter.fill(r.rect, corners, fill);
         if let Some(i) = self.icon {
             painter.icon(vec2(left + 5.5, y), 12.0, i, ink);
         }
