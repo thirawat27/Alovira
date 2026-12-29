@@ -84,6 +84,20 @@ impl Event<'_> {
     const PLATE: f32 = 26.0;
     const DOT: f32 = 11.0;
 
+    /// Draws its icon, or a dot.
+    fn draw_sign(&self, ui: &mut Ui, sign: Rect) {
+        let (s, accent) = (ui.surface, ui.ctx.theme.accent);
+        let plain = (s.fill(), s.text());
+        let (fill, ink) = self.tint.map_or(plain, |t| (t.alpha(0.2), readable(ui, t)));
+        let mut painter = ui.painter();
+        if let Some(icon) = self.icon {
+            painter.fill(sign, Corners::Capsule, fill);
+            painter.icon(sign.center(), 14.0, icon, ink);
+        } else {
+            painter.fill(sign, Corners::Capsule, self.tint.unwrap_or(accent));
+        }
+    }
+
     /// Shows it. Returns the place of its icon or dot.
     fn show(&self, ui: &mut Ui) -> Rect {
         const INSET: f32 = 40.0;
@@ -110,16 +124,9 @@ impl Event<'_> {
         let side = if self.icon.is_some() { Self::PLATE } else { Self::DOT };
         let center = vec2(r.min.x + 0.5 * Self::PLATE, middle);
         let sign = Rect::from_center_size(center, Vec2::splat(side));
-        let (s, accent) = (ui.surface, ui.ctx.theme.accent);
-        let plain = (s.fill(), s.text());
-        let (fill, ink) = self.tint.map_or(plain, |t| (t.alpha(0.2), readable(ui, t)));
+        self.draw_sign(ui, sign);
+        let s = ui.surface;
         let mut painter = ui.painter();
-        if let Some(icon) = self.icon {
-            painter.fill(sign, Corners::Capsule, fill);
-            painter.icon(center, 14.0, icon, ink);
-        } else {
-            painter.fill(sign, Corners::Capsule, self.tint.unwrap_or(accent));
-        }
         let at = vec2(r.min.x + INSET, top);
         painter.text(at, &title, s.text());
         let end = vec2(r.max.x - time.size.x, middle - 0.5 * time.size.y);
