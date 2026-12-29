@@ -17,6 +17,8 @@ pub(super) struct Lines {
     starts: Vec<usize>,
     /// What is open at the start of each line.
     open: Vec<Open>,
+    /// How far in each line is, and how many letters it has.
+    forms: Vec<Form>,
     /// The last line of the block that a line begins, or the line itself.
     ends: Vec<usize>,
     /// Lines whose block is hidden.
@@ -27,6 +29,38 @@ pub(super) struct Lines {
     pub(super) longest: usize,
 }
 
+/// What the first line of a block is told by, and the longest line.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Form {
+    /// Nothing for an empty line.
+    depth: Option<usize>,
+    letters: usize,
+}
+
+impl Form {
+    fn of(line: &str) -> Self {
+        Self { depth: indent(line), letters: line.chars().count() }
+    }
+}
+
+/// How many bytes are the same from the start on.
+fn same_start(a: &[u8], b: &[u8]) -> usize {
+    // Whole parts are compared much faster than single bytes.
+    const PART: usize = 256;
+    let parts = a.as_chunks::<PART>().0.iter().zip(b.as_chunks::<PART>().0);
+    let from = PART * parts.take_while(|(a, b)| a == b).count();
+    from + a[from..].iter().zip(&b[from..]).take_while(|(a, b)| a == b).count()
+}
+
+/// How many bytes are the same at the end.
+fn same_end(a: &[u8], b: &[u8]) -> usize {
+    const PART: usize = 256;
+    let parts = a.as_rchunks::<PART>().1.iter().rev().zip(b.as_rchunks::<PART>().1.iter().rev());
+    let from = PART * parts.take_while(|(a, b)| a == b).count();
+    let (a, b) = (&a[..a.len() - from], &b[..b.len() - from]);
+    from + a.iter().rev().zip(b.iter().rev()).take_while(|(a, b)| a == b).count()
+}
+
 /// Columns before the first letter, or nothing for an empty line.
 fn indent(line: &str) -> Option<usize> {
     let text = line.trim_start();
@@ -35,12 +69,12 @@ fn indent(line: &str) -> Option<usize> {
 }
 
 /// The last line of the block that each line begins, which are all lines that are further in.
-fn blocks(lines: &[&str]) -> Vec<usize> {
+fn blocks(lines: &[Form]) -> Vec<usize> {
     let mut ends: Vec<usize> = (0..lines.len()).collect();
     let mut outer: Vec<(usize, usize)> = Vec::new();
     let mut last = 0;
     for (i, line) in lines.iter().enumerate() {
-        let Some(depth) = indent(line) else { continue };
+        let Some(depth) = line.depth else { continue };
         while let Some((begins, _)) = outer.pop_if(|o| o.1 >= depth) {
             ends[begins] = last.max(begins);
         }
@@ -59,26 +93,57 @@ impl Lines {
         if !self.starts.is_empty() && self.known == text && self.syntax == Some(*syntax) {
             return;
         }
-        let same = self.known.bytes().zip(text.bytes()).take_while(|(a, b)| a == b).count();
-        let first = if self.starts.is_empty() { 0 } else { self.line_at(same) };
+        let (old, new) = (self.known.as_bytes(), text.as_bytes());
         let before = self.starts.len();
-        self.starts = std::iter::once(0).chain(text.match_indices('\n').map(|m| m.0 + 1)).collect();
-        let lines: Vec<&str> = text.split('\n').collect();
-        self.ends = blocks(&lines);
-        let now = lines.len();
-        let moved = |i: usize| if i <= first { Some(i) } else { (i + now).checked_sub(before) };
-        let folded = self.folded.iter().filter_map(|i| moved(*i));
-        self.folded = folded.filter(|i| self.ends.get(*i).is_some_and(|e| e > i)).collect();
-        let mut open = Open::Nothing;
-        self.open.clear();
-        for line in &lines {
-            self.open.push(open);
+        let same = same_start(old, new);
+        let changed = if before > 0 { self.line_at(same) } else { 0 };
+        // Only the lines that changed are read again. In another language that is all of them.
+        let (mut first, mut kept) = (0, before);
+        if before > 0 && self.syntax == Some(*syntax) {
+            first = changed;
+            let after = old.len() - same_end(&old[same..], &new[same..]);
+            // The break before a line has to be the same as well.
+            kept = self.starts.partition_point(|s| *s <= after).max(first + 1);
+        }
+        let begin = self.starts.get(first).copied().unwrap_or(0);
+        let shift = |s: usize| s + new.len() - old.len();
+        let end = self.starts.get(kept).map_or(new.len(), |s| shift(*s) - 1);
+        let mut at = begin;
+        let mut starts = Vec::new();
+        let mut forms = Vec::new();
+        let mut open = self.open.get(first).copied().unwrap_or(Open::Nothing);
+        let mut opens = Vec::new();
+        for line in text[begin..end].split('\n') {
+            starts.push(at);
+            at += line.len() + 1;
+            forms.push(Form::of(line));
+            opens.push(open);
             open = syntax.after(line, open);
         }
-        let longest = (0..now).max_by_key(|i| (lines[*i].chars().count(), usize::MAX - i));
+        let tail = first + starts.len();
+        for s in &mut self.starts[kept..] {
+            *s = shift(*s);
+        }
+        self.starts.splice(first..kept, starts);
+        self.forms.splice(first..kept, forms);
+        self.open.splice(first..kept, opens);
+        text.clone_into(&mut self.known);
+        // A comment that was opened or closed goes on below.
+        for i in tail..self.starts.len() {
+            if self.open[i] == open {
+                break;
+            }
+            self.open[i] = open;
+            open = syntax.after(&text[self.range(i)], open);
+        }
+        let now = self.starts.len();
+        self.ends = blocks(&self.forms);
+        let moved = |i: usize| if i <= changed { Some(i) } else { (i + now).checked_sub(before) };
+        let folded = self.folded.iter().filter_map(|i| moved(*i));
+        self.folded = folded.filter(|i| self.ends.get(*i).is_some_and(|e| e > i)).collect();
+        let longest = (0..now).max_by_key(|i| (self.forms[*i].letters, usize::MAX - i));
         self.longest = longest.unwrap_or(0);
         self.syntax = Some(*syntax);
-        text.clone_into(&mut self.known);
         self.find_rows();
     }
 
@@ -217,5 +282,32 @@ mod tests {
         assert_eq!((l.rows(), l.len()), (1, 1));
         l.update("", &Syntax::PLAIN);
         assert_eq!((l.rows(), l.range(0)), (1, 0..0));
+    }
+
+    #[test]
+    fn what_is_read_again_is_the_same_as_all_of_it() {
+        let parts = ["\n", "/*", "*/", "  a {", "}", "\"", "ก", "// x", "\t", "", "\n\n", "b\r\n"];
+        // Always the same numbers.
+        let mut seed = 7_u32;
+        let mut next = |most: usize| {
+            seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            (seed >> 8) as usize % most.max(1)
+        };
+        let (mut text, mut l) = (String::new(), lines(""));
+        for round in 0..4000 {
+            let place = |i: usize, t: &str| t.floor_char_boundary(i);
+            let a = place(next(text.len() + 1), &text);
+            let long = if next(9) == 0 { 60 } else { 4 };
+            let b = place((a + next(long)).min(text.len()), &text).max(a);
+            let new: String = (0..next(4)).map(|_| parts[next(parts.len())]).collect();
+            text.replace_range(a..b, &new);
+            let syntax = if round % 500 == 499 { &Syntax::PLAIN } else { &Syntax::RUST };
+            l.update(&text, syntax);
+            let mut fresh = Lines::default();
+            fresh.update(&text, syntax);
+            assert_eq!(l.starts, fresh.starts, "{text:?}");
+            assert_eq!((&l.open, &l.forms), (&fresh.open, &fresh.forms), "{text:?}");
+            assert_eq!((&l.ends, l.longest), (&fresh.ends, fresh.longest), "{text:?}");
+        }
     }
 }
