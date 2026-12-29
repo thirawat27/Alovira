@@ -168,6 +168,43 @@ fn calmed(mut m: Material, lift: f32) -> Material {
     m
 }
 
+/// Height of the whole control.
+const HEIGHT: f32 = 34.0;
+
+impl<S: AsRef<str>> Segmented<'_, S> {
+    /// Moves the thumb to the option that is chosen `now`, or along with the pointer.
+    fn step_thumb(
+        &self,
+        ui: &mut Ui,
+        t: &mut Thumb,
+        r: &Response,
+        dragged: Option<f32>,
+        (cells, now): (&Cells, usize),
+    ) {
+        let (k, height) = (self.scale, HEIGHT * self.scale);
+        let target = dragged.unwrap_or(cells.centers[now]);
+        let wide = cells.widths[cells.nearest(target)];
+        let wide = ui.ctx.animate(r.id.with("width"), wide, Motion::SMOOTH);
+        let ppp = ui.ctx.pixels_per_point();
+        let inset = (0.5 * k * ppp).round().max(1.0) / ppp;
+        let rest = vec2(wide, height - 2.0 * inset);
+        let follow = if dragged.is_some() && !r.pressed {
+            Motion::new(0.13, 0.9)
+        } else {
+            Motion::new(0.36, 0.80)
+        };
+        let goal = Goal {
+            target,
+            follow,
+            raised: r.held,
+            rest,
+            lifted: vec2(wide * 1.07 + 4.0 * k, height * 1.34),
+            flex: Flex::thumb(rest.y).liquid(ui.ctx.theme.lens.liquidity),
+        };
+        t.step(&goal, &ui.ctx.theme, ui.ctx.dt());
+    }
+}
+
 impl<S: AsRef<str>> Widget for Segmented<'_, S> {
     fn show(self, ui: &mut Ui) -> Response {
         let k = self.scale;
@@ -184,7 +221,7 @@ impl<S: AsRef<str>> Widget for Segmented<'_, S> {
             names.iter().zip(&widths).map(|(l, w)| one_line(ui, l, &style, room(w))).collect()
         };
         let (plain, bold) = (fit(medium(font)), fit(semibold(font)));
-        let size = vec2(width, 34.0 * k);
+        let size = vec2(width, HEIGHT * k);
         let cells = Cells::new(widths);
 
         let mut r = ui.allocate_response(id, size, Sense::Drag);
@@ -201,28 +238,9 @@ impl<S: AsRef<str>> Widget for Segmented<'_, S> {
             *self.selected = now;
         }
 
-        let target = dragged.unwrap_or(cells.centers[now]);
-        let wide = cells.widths[cells.nearest(target)];
-        let wide = ui.ctx.animate(id.with("width"), wide, Motion::SMOOTH);
-        let ppp = ui.ctx.pixels_per_point();
-        let inset = (0.5 * k * ppp).round().max(1.0) / ppp;
-        let rest = vec2(wide, size.y - 2.0 * inset);
-        let follow = if dragged.is_some() && !r.pressed {
-            Motion::new(0.13, 0.9)
-        } else {
-            Motion::new(0.36, 0.80)
-        };
-        let goal = Goal {
-            target,
-            follow,
-            raised: r.held,
-            rest,
-            lifted: vec2(wide * 1.07 + 4.0 * k, size.y * 1.34),
-            flex: Flex::thumb(rest.y).liquid(ui.ctx.theme.lens.liquidity),
-        };
-        t.step(&goal, &ui.ctx.theme, ui.ctx.dt());
+        self.step_thumb(ui, &mut t, &r, dragged, (&cells, now));
         let lift = t.lift().clamp(0.0, 1.0);
-        let thumb = t.rect(left, r.rect.center().y, ppp);
+        let thumb = t.rect(left, r.rect.center().y, ui.ctx.pixels_per_point());
 
         self.draw_labels(ui, r.rect, &cells, [&plain, &bold], (thumb, lift));
         let mut g = thumb_glass(ui, &t, thumb, k, Color::TRANSPARENT);
