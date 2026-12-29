@@ -82,6 +82,13 @@ impl Pace {
         self.waits
     }
 
+    /// The system gives a chance to draw. Without being asked it does so because the window has
+    /// lost its picture, or a part of it. Then this is `true`, and a frame is needed.
+    pub fn has_lost_picture(&mut self) -> bool {
+        self.needed |= !self.waits;
+        !self.waits
+    }
+
     /// The system gave a chance to draw.
     pub fn take_turn(&mut self) {
         self.waits = false;
@@ -191,6 +198,20 @@ mod tests {
         assert!(!p.ask(now, false) && !p.waits());
         assert_eq!(p.next_look(now), None, "the loop would never rest");
         assert!(p.is_needed() && p.ask(now, true), "it draws as soon as it can");
+    }
+
+    #[test]
+    fn a_turn_that_nobody_asked_for_means_a_lost_picture() {
+        let now = Instant::now();
+        let mut p = idle(now);
+        p.need();
+        assert!(p.ask(now, true) && !p.has_lost_picture(), "it asked for this one");
+        p.take_turn();
+        p.describe();
+        assert!(p.has_lost_picture());
+        p.take_turn();
+        assert!(!p.ask(now, false), "it is minimized");
+        assert!(p.ask(now, true), "the picture is still missing when it comes back");
     }
 
     #[test]
