@@ -4,13 +4,13 @@ use std::sync::Arc;
 
 use alovira_core::access::{AccessNode, Role};
 use alovira_core::{
-    Color, Corners, Material, Motion, Outline, Rect, Response, Sense, TextLayout, Ui, Widget, rect,
-    vec2,
+    Color, Corners, Glass, Material, Motion, Outline, Rect, Response, Sense, TextLayout, Ui,
+    Widget, rect, vec2,
 };
 
 use super::choose;
 use crate::thumb::{Flex, Goal, Thumb, thumb_glass};
-use crate::util::{medium, mix, offer_hand, one_line, semibold};
+use crate::util::{medium, mix, offer_hand, one_line, semibold, with};
 
 /// Picks one of a few options.
 #[must_use = "it only appears with `ui.add`"]
@@ -132,6 +132,7 @@ impl<S: AsRef<str>> Segmented<'_, S> {
         let corners = ui.ctx.theme.corners(Corners::Capsule, bar.size());
         let s = ui.surface;
         let track = self.track.unwrap_or(s.fill());
+        let flat = ui.ctx.theme.is_flat();
         let face = if s.darkness > 0.5 { Color::gray(0.42) } else { Color::WHITE };
         let face = self.thumb.unwrap_or(face);
         ui.painter().fill(bar, corners, track);
@@ -141,9 +142,16 @@ impl<S: AsRef<str>> Segmented<'_, S> {
         }
         // What is left of the face under the lens keeps the label readable.
         let cover = mix(1.0, mix(0.68, 0.92, ui.ctx.theme.extra_tint()), lift);
-        ui.painter().fill_outline(shape, face.fade(cover));
+        if flat {
+            let own = self.thumb.unwrap_or(Color::TRANSPARENT);
+            let mut g = Glass::new(shape, with(ui.ctx.theme.regular, |m| m.tint = own));
+            g.darkness = s.darkness;
+            ui.painter().glass(g);
+        } else {
+            ui.painter().fill_outline(shape, face.fade(cover));
+        }
         let mut within = ui.painter().inside(shape);
-        let ink = Color::BLACK.lerp(Color::WHITE, s.darkness);
+        let ink = if flat { s.text() } else { Color::BLACK.lerp(Color::WHITE, s.darkness) };
         for (i, l) in bold.iter().enumerate() {
             within.text_centered(cells.rect(bar, i), l, ink, 1.0 + 0.15 * lift);
         }
@@ -181,7 +189,7 @@ impl<S: AsRef<str>> Segmented<'_, S> {
         dragged: Option<f32>,
         (cells, now): (&Cells, usize),
     ) {
-        let (k, height) = (self.scale, HEIGHT * self.scale);
+        let (k, height) = (self.scale, ui.ctx.theme.dense(HEIGHT) * self.scale);
         let target = dragged.unwrap_or(cells.centers[now]);
         let wide = cells.widths[cells.nearest(target)];
         let wide = ui.ctx.animate(r.id.with("width"), wide, Motion::SMOOTH);
@@ -207,6 +215,9 @@ impl<S: AsRef<str>> Segmented<'_, S> {
 
 impl<S: AsRef<str>> Segmented<'_, S> {
     fn draw_thumb(&self, ui: &mut Ui, t: &Thumb, thumb: Rect, lift: f32) {
+        if ui.ctx.theme.is_flat() {
+            return; // It lies below the labels.
+        }
         let mut g = thumb_glass(ui, t, thumb, self.scale, Color::TRANSPARENT);
         if ui.ctx.theme.roundness < 1.0 {
             g.shapes[0].0 =
@@ -233,7 +244,7 @@ impl<S: AsRef<str>> Widget for Segmented<'_, S> {
             names.iter().zip(&widths).map(|(l, w)| one_line(ui, l, &style, room(w))).collect()
         };
         let (plain, bold) = (fit(medium(font)), fit(semibold(font)));
-        let size = vec2(width, HEIGHT * k);
+        let size = vec2(width, ui.ctx.theme.dense(HEIGHT) * k);
         let cells = Cells::new(widths);
 
         let mut r = ui.allocate_response(id, size, Sense::Drag);
