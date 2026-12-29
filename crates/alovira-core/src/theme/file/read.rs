@@ -5,7 +5,7 @@ use toml::{Table, Value};
 use super::ThemeError;
 use crate::color::Color;
 use crate::finish::{Finish, Shadow};
-use crate::geometry::vec2;
+use crate::geometry::{CornerShape, vec2};
 use crate::theme::{FieldForm, Part, PartLook, Style, Theme};
 
 type Result<T> = std::result::Result<T, ThemeError>;
@@ -50,6 +50,7 @@ fn set(t: &mut Theme, key: &str, v: &Value) -> Result<()> {
         "ink" => t.ink = Some(colors(key, v)?),
         "roundness" => t.roundness = number(key, v, (0.0, 4.0))?,
         "pill_roundness" => t.pill_roundness = number(key, v, (0.0, 1.0))?,
+        "corners" => t.corner_shape = corners(key, v)?,
         "density" => t.density = number(key, v, (0.5, 2.0))?,
         "font" => t.font = Some(string(key, v)?.to_owned()),
         "mono_font" => t.mono_font = Some(string(key, v)?.to_owned()),
@@ -111,15 +112,38 @@ fn set(t: &mut Theme, key: &str, v: &Value) -> Result<()> {
 }
 
 fn look(place: &str, v: &Value, usual: Finish, mut look: PartLook) -> Result<PartLook> {
+    let (mut width, mut line) = (None, None);
     for (key, v) in table(place, v)? {
         let place = format!("{place}.{key}");
         match key.as_str() {
             "roundness" => look.roundness = Some(number(&place, v, (0.0, 4.0))?),
+            "corners" => look.corner_shape = Some(corners(&place, v)?),
             "finish" => look.finish = Some(finish(&place, v, usual)?),
-            _ => return Err(unknown(&place, key, "finish or roundness")),
+            "border" => width = Some(number(&place, v, (0.0, 12.0))?),
+            "border_color" => line = Some(colors(&place, v)?),
+            _ => {
+                let known = "finish, roundness, corners, border or border_color";
+                return Err(unknown(&place, key, known));
+            }
         }
     }
+    if width.is_some() || line.is_some() {
+        // What is not said comes from what it is made of.
+        let f = look.finish.unwrap_or(usual);
+        let grown = if f.border > 0.0 { f.border } else { 1.0 };
+        look.border = Some((width.unwrap_or(grown), line.unwrap_or(f.border_colors)));
+    }
     Ok(look)
+}
+
+fn corners(place: &str, v: &Value) -> Result<CornerShape> {
+    Ok(match string(place, v)?.to_ascii_lowercase().as_str() {
+        "smooth" => CornerShape::Smooth,
+        "round" => CornerShape::Round,
+        "cut" => CornerShape::Cut,
+        "scoop" => CornerShape::Scoop,
+        other => return Err(unknown(place, other, "smooth, round, cut or scoop")),
+    })
 }
 
 /// The name of a finish, or a table with the colors of something flat.
@@ -217,6 +241,7 @@ fn color(place: &str, v: &Value) -> Result<Color> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::geometry::Corners;
 
     fn wrong(text: &str) -> String {
         Theme::from_toml(text).expect_err(text).to_string()
@@ -237,6 +262,7 @@ mod tests {
             style = "bold"
             fields = "line"
             density = 0.8
+            corners = "cut"
             font = "Georgia"
             [controls]
             color = ["#FFFFFF", "#10203080"]
@@ -244,6 +270,8 @@ mod tests {
             shadow = { x = 4, y = 4, color = "#000" }
             [parts.menu]
             finish = "Paper"
+            corners = "scoop"
+            border_color = "#C59B3A"
             [parts.card]
             roundness = 0
             finish = { border = 0 }
@@ -260,7 +288,11 @@ mod tests {
         let f = t.regular.finish;
         assert!(f.flat && f.border == 3.0 && f.shadows[1].offset == vec2(4.0, 4.0));
         assert!((f.dark.a - 128.0 / 255.0).abs() < 1e-6);
-        assert_eq!(t.material_of(Part::Menu).finish, Finish::PAPER);
+        let gold = Color::hex(0xC59B3A);
+        assert_eq!(t.material_of(Part::Menu).finish, Finish::PAPER.bordered(1.0, gold, gold));
+        let size = vec2(99.0, 99.0);
+        assert_eq!(t.corners_of(Part::Menu, 8.0, size), Corners::Scoop(8.0));
+        assert_eq!(t.corners_of(Part::Button, 8.0, size), Corners::Cut(8.0));
         let card = t.material_of(Part::Card).finish;
         assert_eq!((card.border, card.light), (0.0, Color::WHITE), "the rest is as elsewhere");
         assert!(t.own.color_names().eq(["paid"]) && t.own.number_names().eq(["side"]));
@@ -274,6 +306,7 @@ mod tests {
         assert!(wrong("accent = \"#ก\"").contains("#7A3BFF"));
         assert!(wrong("ink = [\"#FFF\"]").contains("two colors"));
         assert!(wrong("style = \"Glas\"").contains("Glass, Flat"));
+        assert!(wrong("corners = \"oval\"").contains("smooth, round, cut or scoop"));
         assert!(wrong("density = 9").contains("0.5 to 2"));
         assert!(wrong("density = nan").contains("NaN"));
         assert!(wrong("density = \"x\"").contains("a number"));
