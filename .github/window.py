@@ -53,6 +53,35 @@ def repeat_keys(on):
     x11.XCloseDisplay(display)
 
 
+def wait_for_manager():
+    """Waits for the window manager of X11, which may take longer to start than the program. What a
+    window asks of it before that is lost."""
+    x11 = ctypes.CDLL("libX11.so.6")
+    x11.XOpenDisplay.restype = ctypes.c_void_p
+    x11.XDefaultRootWindow.restype = ctypes.c_ulong
+    x11.XListProperties.restype = ctypes.POINTER(ctypes.c_ulong)
+    display = ctypes.c_void_p(x11.XOpenDisplay(None))
+    if not display:
+        raise RuntimeError("there is no screen")
+    root = ctypes.c_ulong(x11.XDefaultRootWindow(display))
+    # It says on the root window what it can do.
+    x11.XInternAtom.restype = ctypes.c_ulong
+    says = x11.XInternAtom(display, b"_NET_SUPPORTED", False)
+    end = time.monotonic() + 30
+    while True:
+        count = ctypes.c_int()
+        properties = x11.XListProperties(display, root, ctypes.byref(count))
+        found = says in properties[: count.value]
+        if properties:
+            x11.XFree(properties)
+        if found:
+            break
+        if time.monotonic() > end:
+            raise RuntimeError("there is no window manager")
+        time.sleep(0.05)
+    x11.XCloseDisplay(display)
+
+
 def restore(process):
     if sys.platform == "win32":
         user = ctypes.windll.user32
@@ -96,6 +125,8 @@ def do_on_mac(process, how):
 
 
 def check(program, losses, stay):
+    if sys.platform == "linux" and not stay:
+        wait_for_manager()
     command = [program, "--window", str(losses), "stay" if stay else "minimize"]
     process = subprocess.Popen(command, stdout=subprocess.PIPE, text=True)
     lines = queue.Queue()

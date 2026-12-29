@@ -11,7 +11,7 @@ use alovira_core::{
 #[cfg(target_os = "macos")]
 use crate::field::kill_ring;
 use crate::field::{TextField, draw_caret, field_surface, submitted_key, take_pasted};
-use crate::numbers::{Asked, Number, PAGE, digits, limits, mend, steps, whole_range};
+use crate::numbers::{Asked, Number, PAGE, digits, limits, mend, steps, usable_step, whole_range};
 use crate::util::{Text, asked, fade, offer_hand, semibold};
 
 /// A digit of the keyboard, also of a Thai one, as one of `0` to `9`.
@@ -82,7 +82,7 @@ impl<'a, T: Number> NumberField<'a, T> {
 
     /// How far an arrow moves the number.
     pub fn step(mut self, step: T) -> Self {
-        self.step = Some(step.to_f64()).filter(|s| *s > 0.0).unwrap_or(1.0);
+        self.step = usable_step(step).unwrap_or(1.0);
         self
     }
 

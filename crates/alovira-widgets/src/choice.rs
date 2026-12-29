@@ -15,6 +15,12 @@ use crate::util::{
     Text, asked, glass, medium, mix, offer_hand, one_line, semibold, with, wrap_width,
 };
 
+/// How much larger a widget is drawn. Without a limit nothing in it would have a place any more.
+fn usable_scale(scale: f32) -> f32 {
+    // What is no number stays none in `clamp`.
+    if scale.is_nan() { 0.1 } else { scale.clamp(0.1, 100.0) }
+}
+
 /// Farthest movement of a press that still counts as a tap.
 const TAP: f32 = 4.0;
 
@@ -90,7 +96,7 @@ impl<'a> Toggle<'a> {
 
     /// Enlarges the switch.
     pub fn scale(mut self, scale: f32) -> Self {
-        self.scale = scale.max(0.1);
+        self.scale = usable_scale(scale);
         self
     }
 
@@ -289,7 +295,7 @@ impl<'a, S: AsRef<str>> Segmented<'a, S> {
 
     /// Enlarges it.
     pub fn scale(mut self, scale: f32) -> Self {
-        self.scale = scale.max(0.1);
+        self.scale = usable_scale(scale);
         self
     }
 

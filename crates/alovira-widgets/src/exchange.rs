@@ -122,10 +122,13 @@ fn dashes(painter: &mut Painter<'_>, r: Rect, radius: f32, color: Color) {
     const PITCH: f32 = 11.0;
     const DASH: f32 = 0.55;
     const CORNER: f32 = 0.6;
+    /// Dashes of one side. They get longer in a place that is larger than any window, where more of
+    /// them would take minutes to draw.
+    const MOST: f32 = 1000.0;
     let radius = radius.clamp(0.0, 0.5 * r.width().min(r.height()));
     let inner = r.shrink(radius);
     let mut side = |from: Vec2, to: Vec2| {
-        let count = (from.distance(to) / PITCH).round();
+        let count = (from.distance(to) / PITCH).round().min(MOST);
         for i in 0..count as usize {
             let at = |part: f32| from.lerp(to, (i as f32 + part) / count);
             painter.line(at(0.5 - 0.5 * DASH), at(0.5 + 0.5 * DASH), WIDTH, color);
