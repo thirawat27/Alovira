@@ -170,6 +170,26 @@ fn read(text: &str) -> Option<f64> {
     plain.parse().ok().filter(|v: &f64| v.is_finite())
 }
 
+impl<T: Number> NumberField<'_, T> {
+    /// Follows the keys and what a screen reader asks for. Another number replaces what is typed.
+    fn use_keys(&mut self, ui: &mut Ui, draft: &mut Draft) {
+        let Some(id) = draft.field else { return };
+        let writes = ui.ctx.focus() == Some(id) && ui.is_enabled();
+        let mut by_keys = 0.0;
+        if writes && ui.ctx.input.composition.is_empty() {
+            // Left and Right move the caret.
+            by_keys =
+                steps(ui, [Key::Up, Key::Down]) + PAGE * steps(ui, [Key::PageUp, Key::PageDown]);
+        }
+        let now = self.value.to_f64();
+        let to = Asked::take(ui, id).apply(now + by_keys * self.step, self.step);
+        if to != now {
+            self.set(to);
+            draft.writes = false;
+        }
+    }
+}
+
 impl<T: Number> Widget for NumberField<'_, T> {
     /// `changed` tells that the number is another one, also while it is typed.
     fn show(mut self, ui: &mut Ui) -> Response {
@@ -178,21 +198,7 @@ impl<T: Number> Widget for NumberField<'_, T> {
         let before = *self.value;
         mend(self.value, self.range);
         let held = *self.value;
-        let focused = draft.field.is_some() && ui.ctx.focus() == draft.field;
-        let mut by_keys = 0.0;
-        if focused && ui.is_enabled() && ui.ctx.input.composition.is_empty() {
-            // Left and Right move the caret.
-            by_keys =
-                steps(ui, [Key::Up, Key::Down]) + PAGE * steps(ui, [Key::PageUp, Key::PageDown]);
-        }
-        if let Some(id) = draft.field {
-            let now = self.value.to_f64();
-            let to = Asked::take(ui, id).apply(now + by_keys * self.step, self.step);
-            if to != now {
-                self.set(to);
-                draft.writes = false;
-            }
-        }
+        self.use_keys(ui, &mut draft);
         if !draft.writes {
             draft.text = self.write();
         }
