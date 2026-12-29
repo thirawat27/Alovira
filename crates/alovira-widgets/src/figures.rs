@@ -111,6 +111,17 @@ impl<'a> Stat<'a> {
     }
 
     /// Draws the change on a plate, and the note behind it.
+    /// What a screen reader says after the name.
+    fn spoken(&self, change: Option<&Change>) -> String {
+        let mut said = self.value.to_string();
+        let change = change.map_or("", |c| &c.text);
+        for more in [change, &*self.note].into_iter().filter(|t| !t.is_empty()) {
+            said.push(' ');
+            said.push_str(more);
+        }
+        said
+    }
+
     fn draw_news(&self, ui: &mut Ui, line: Rect, change: Option<&Change>) {
         const PADDING: f32 = 7.0;
         const ARROW: f32 = 14.0;
@@ -183,12 +194,7 @@ impl Widget for Stat<'_> {
             self.draw_news(ui, rect(corner.x, y, r.rect.width(), Self::NEWS), change.as_ref());
         }
         ui.describe(|| {
-            let mut said = self.value.to_string();
-            let change = change.as_ref().map_or("", |c| &c.text);
-            for more in [change, &*self.note].into_iter().filter(|t| !t.is_empty()) {
-                said.push(' ');
-                said.push_str(more);
-            }
+            let said = self.spoken(change.as_ref());
             AccessNode::new(id, Role::Label, r.rect, &*self.name).value(said)
         });
         if !self.values.is_empty() {
