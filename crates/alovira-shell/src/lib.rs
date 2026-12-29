@@ -12,6 +12,8 @@ mod headless;
 mod host;
 mod menu;
 mod performance;
+#[cfg(feature = "print")]
+mod print;
 #[cfg(feature = "tray")]
 mod tray;
 
@@ -27,6 +29,8 @@ pub use events::cursor_icon;
 pub use headless::{Headless, Picture};
 pub use host::{App, Error, ErrorKind};
 pub use menu::MenuBar;
+#[cfg(feature = "print")]
+pub use print::{Paper, Print, Printout};
 #[cfg(feature = "tray")]
 pub use tray::Tray;
 #[cfg(feature = "unstable")]

@@ -13,6 +13,7 @@ accesskit.workspace = true
 alovira-core.workspace = true
 alovira-wgpu.workspace = true
 alovira-widgets.workspace = true
+miniz_oxide = { workspace = true, optional = true }
 nexaccess-winit.workspace = true
 pollster.workspace = true
 winit.workspace = true
@@ -42,6 +43,7 @@ muda.workspace = true
 dialogs = ["dep:rfd", "alovira-core/dialogs"]
 tray = ["dep:ksni", "dep:tray-icon", "alovira-core/tray"]
 notifications = ["dep:notify-rust", "alovira-core/notifications"]
+print = ["dep:miniz_oxide"]
 unstable = []
 
 [package.metadata.docs.rs]
