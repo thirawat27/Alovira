@@ -1,6 +1,7 @@
 //! Tables for a lot of data, which can be sorted, selected and edited.
 
 mod column;
+mod editor;
 mod titles;
 
 use std::hash::Hash;
@@ -11,10 +12,10 @@ use alovira_core::{Corners, Id, Rect, Response, Sense, Ui, Vec2, rect, vec2};
 
 pub use self::column::Column;
 use self::column::Places;
-use crate::field::{TextField, take_pasted};
+use self::editor::Edit;
+use crate::field::take_pasted;
 use crate::scroll::Scroll;
 use crate::util::{Text, asked, fade, turning_arrow};
-use crate::widgets::ResponseExt;
 
 /// What a [`DataGrid`] is sorted by.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -151,19 +152,6 @@ struct State {
     sort: Option<Sort>,
     /// Keys that wait for the next frame, because the rows change through the one before them.
     keys: Vec<Key>,
-}
-
-/// A cell that is written into.
-#[derive(Clone)]
-struct Edit {
-    cell: GridCell,
-    /// Stays with the row when that moves.
-    key: Option<Id>,
-    text: String,
-    /// The field over the cell, once it was shown.
-    field: Option<Id>,
-    /// The caret of the field is at the end.
-    ready: bool,
 }
 
 /// Where the first row that is shown begins. Far down in a long table, the way from the first of
@@ -479,31 +467,6 @@ impl<'a> DataGrid<'a> {
         ui.painter().text_centered(body, &layout, ink, 1.0);
     }
 
-    /// Finds the row that is written into after it moved. Returns the cell before and after that.
-    fn follow_row(
-        &self,
-        s: &mut State,
-        rows: usize,
-    ) -> Option<(Option<GridCell>, Option<GridCell>)> {
-        let edit = s.edit.as_mut()?;
-        let (keys, key) = (self.keys.as_ref()?, edit.key?);
-        let before = edit.cell;
-        if before.row < rows && keys(before.row) == key {
-            return None;
-        }
-        let Some(row) = (0..rows).find(|row| keys(*row) == key) else {
-            s.edit = None;
-            return Some((Some(before), None));
-        };
-        edit.cell.row = row;
-        Some((Some(before), Some(edit.cell)))
-    }
-
-    fn start_edit(&self, s: &mut State, cell: GridCell, text: String) {
-        let key = self.keys.as_ref().map(|key| key(cell.row));
-        s.edit = Some(Edit { cell, key, text, field: None, ready: false });
-    }
-
     fn nesting(&self, row: usize) -> Nesting {
         self.nested.as_ref().map_or(Nesting::default(), |n| n(row))
     }
@@ -670,11 +633,6 @@ impl<'a> DataGrid<'a> {
         texts.collect::<Vec<_>>().join("\t")
     }
 
-    /// Whether the selected cell can be written into.
-    fn writes(&self, at: Option<GridCell>) -> bool {
-        self.by_cell && at.and_then(|c| self.columns.get(c.column)).is_some_and(|c| c.editable)
-    }
-
     /// Opens a row, or starts to write into a cell.
     fn enter(
         &self,
@@ -819,54 +777,5 @@ impl<'a> DataGrid<'a> {
                 None => node,
             }
         });
-    }
-
-    /// Shows the field over the cell that is written into.
-    fn show_editor(
-        &self,
-        ui: &mut Ui,
-        id: Id,
-        s: &mut State,
-        origin: Origin,
-        table: &Table,
-    ) -> Option<GridEvent> {
-        let edit = s.edit.as_mut()?;
-        let cell = edit.cell;
-        let composing = !ui.ctx.input.composition.is_empty();
-        let stays = cell.row < table.rows && cell.column < self.columns.len();
-        if !stays || (!composing && ui.ctx.input.take_key(Key::Escape)) {
-            s.edit = None;
-            ui.ctx.set_focus(Some(id));
-            return None;
-        }
-        if edit.field.is_some() && edit.field == ui.ctx.focus() && !edit.ready {
-            // The caret goes behind what is there, before anything else moves it.
-            edit.ready = true;
-            let (time, input) = (ui.ctx.time(), &mut ui.ctx.input);
-            for key in std::iter::once(Key::End).chain(input.take_keys()) {
-                input.apply(&Event::Key(key), time);
-            }
-        }
-        let place = self.cell_place(origin, &table.places, cell).shrink(1.0);
-        let usual = std::mem::replace(&mut ui.ctx.theme.control_height, place.height());
-        let field = TextField::new(&*self.columns[cell.column].title, &mut edit.text);
-        let field = field.width(place.width());
-        let r = ui.at(id.with("editor"), place, |ui| ui.add(field)).inner;
-        ui.ctx.theme.control_height = usual;
-        if edit.field.replace(r.id).is_none() {
-            ui.ctx.set_focus(Some(r.id));
-            ui.ctx.request_repaint();
-        }
-        let entered = r.submitted(ui);
-        if !entered && ui.ctx.focus() == Some(r.id) {
-            return None;
-        }
-        if entered {
-            ui.ctx.set_focus(Some(id));
-        }
-        let text = std::mem::take(&mut edit.text);
-        s.edit = None;
-        ui.ctx.request_repaint();
-        Some(GridEvent::Edited(cell, text))
     }
 }
