@@ -1,5 +1,49 @@
 # Changelog
 
+## 0.12.0
+
+Seven styles, one theme for a whole project, and larger pieces for work: a code editor, nodes, maps, dashboards,
+forms, documents and paper. No program has to change.
+[Upgrading](docs/upgrading.md) names what looks or behaves a little different.
+
+Added:
+
+- `Style` changes the whole look at once: `GLASS`, `FLAT`, `COMPACT`, `BOLD`, `SOFT`, `EDITORIAL` and `TERMINAL`.
+  `Theme::styled` puts one on. `Finish::flat` draws surfaces as plain shapes with a border and shadows, without
+  glass.
+- One theme for a whole project: `Theme::parts` gives buttons, cards, fields, menus and windows a look of their own,
+  `OwnColor` and `OwnNumber` hold values of the program, and `Theme::check` finds colors that are hard to read.
+- With the feature `theme-files`, `Theme::from_toml` reads a theme from a file, and `ThemeFile` follows the file while
+  the program runs.
+- `Corners::Cut`, `Corners::Scoop` and `Corners::Each`, which gives every corner its own radius.
+  `Theme::corner_shape` and `PartLook::corners` choose how corners are made.
+- `Theme::bordered` and `PartLook::bordered` put a line around widgets of every material, glass too.
+- `Theme::background`, `Theme::density`, `Theme::pill_roundness` and `Theme::fields`.
+- Text wraps between the words of Thai, Lao, Khmer and Burmese, and the caret goes from word to word in them.
+- `CodeEditor`: colors for the words of a language, blocks that fold, finding and replacing, and lines that are
+  indented, commented and moved with the keys. Only lines that are seen or that changed cost time, so that a key
+  in 20,000 lines takes less than a millisecond.
+- `Canvas`, which moves and zooms with widgets on it, and `NodeEditor`, whose nodes the user links.
+- `Map`, with pictures from any server of tiles, pins, lines and widgets on it.
+- `Dashboard`, whose tiles are moved and resized, and `Form` with `Rule`, which checks its fields.
+- `PropertyGrid`, `Scatter`, `Histogram`, and `Chart::candles` for prices. `zooms` looks at a part of a chart.
+- `DataGrid` selects several cells, copies and pastes tables between it and spreadsheets, and has `frozen` columns,
+  `filters` and a `summary`.
+- `PageView` shows documents. With the feature `pdf`, `PdfFile` reads them from PDF files.
+- With the feature `print`, `Print` draws pages for paper with the same widgets, saves them as a PDF file, or opens
+  them to be printed.
+- Two fingers zoom on a screen and on a touch pad, and Ctrl with the wheel does the same. Own widgets ask
+  `Context::pinch`.
+- With the feature `live` there is the program `alovira-live`, which builds yours again when its files change.
+- `Context::keep_tab` for widgets that use the Tab key, and `Context::move_focus_to`, which also scrolls
+  to the widget.
+- The showcase has waterworks, which show the new widgets, on the map of OpenStreetMap.
+
+Changed:
+
+- The README is short, and the [guide](docs/guide/README.md) has the rest.
+- `Finish::border` also shows on glass that has one. No glass had one before.
+
 ## 0.11.0
 
 33 more widgets, layouts that follow the width of the window, any font for any text, and 755 more icons. No
