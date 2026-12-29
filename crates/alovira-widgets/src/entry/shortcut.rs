@@ -4,7 +4,7 @@ use std::fmt;
 
 use alovira_core::access::{AccessNode, Role};
 use alovira_core::input::{Key, Modifiers};
-use alovira_core::{Response, Sense, Ui, Widget, vec2};
+use alovira_core::{Part, Response, Sense, Ui, Widget, vec2};
 
 use crate::field::field_surface;
 use crate::util::{Text, fade, medium, offer_hand, one_line, usual_width};
@@ -157,7 +157,7 @@ impl Widget for ShortcutField<'_> {
         ui.ctx.set(id, listens);
         r.changed = *self.value != before;
 
-        let corners = ui.ctx.theme.corners(10.0, r.rect.size());
+        let corners = ui.ctx.theme.corners_of(Part::Field, 10.0, r.rect.size());
         let hover = fade(ui.ctx, id.with("hover"), r.hovered || listens);
         let s = field_surface(ui, id, r.rect, corners, hover, true);
         if listens {
