@@ -1,6 +1,6 @@
 //! Whole looks for a window.
 
-use super::Theme;
+use super::{Parts, Theme};
 use crate::color::Color;
 use crate::finish::{Finish, Shadow};
 use crate::geometry::vec2;
@@ -58,6 +58,12 @@ pub struct Style {
     pub density: f32,
     /// [`Theme::fields`].
     pub fields: FieldForm,
+    /// [`Theme::parts`].
+    pub parts: Parts,
+    /// Colors of the program, light and dark, as with [`Theme::set_color`].
+    pub colors: &'static [(&'static str, [Color; 2])],
+    /// Numbers of the program, as with [`Theme::set_number`].
+    pub numbers: &'static [(&'static str, f32)],
     /// [`Theme::font`], such as `"Georgia, Charter"`. `None` is the one of the system.
     pub font: Option<&'static str>,
     /// [`Theme::title_font`].
@@ -107,6 +113,9 @@ impl Style {
         pill_roundness: 1.0,
         density: 1.0,
         fields: FieldForm::Box,
+        parts: Parts::USUAL,
+        colors: &[],
+        numbers: &[],
         font: None,
         title_font: None,
         control_height: 36.0,
@@ -172,7 +181,7 @@ impl Style {
             panels: flat(hex(0xFFFDF7, 0x262130), 2.5, line).shadowed(hard(6.0)),
             background: Some(hex(0xFFE9A8, 0x17131F)),
             ink: Some(line),
-            accent: Some(Color::hex(0xFF6B4A)),
+            accent: Some(Color::hex(0xE0401C)),
             roundness: 0.35,
             control_height: 40.0,
             spacing: 14.0,
@@ -200,7 +209,7 @@ impl Style {
             controls: Finish::flat(PAPER[0], PAPER[1]).shadowed(raised(4.0, 0.95)),
             panels: Finish::flat(PAPER[0], PAPER[1]).shadowed(raised(8.0, 0.45)),
             background: Some(PAPER),
-            ink: Some(hex(0x39424F, 0xE4E8EE)),
+            ink: Some(hex(0x141A22, 0xE4E8EE)),
             roundness: 1.3,
             density: 1.12,
             control_height: 42.0,
@@ -247,8 +256,8 @@ impl Style {
             controls: flat(hex(0xF3F8F2, 0x0B140E), 1.0, line),
             panels: flat(hex(0xF3F8F2, 0x0E1A12), 1.0, hex(0x2A6B41, 0x4BD37B)),
             background: Some(hex(0xE9F1E8, 0x070C09)),
-            ink: Some(hex(0x153B22, 0xA9F5BF)),
-            accent: Some(Color::hex(0x2FA85A)),
+            ink: Some(hex(0x06200F, 0xA9F5BF)),
+            accent: Some(Color::hex(0x279150)),
             roundness: 0.0,
             pill_roundness: 0.0,
             density: 0.86,
@@ -289,6 +298,13 @@ impl Style {
         t.ink = self.ink;
         if let Some(accent) = self.accent {
             t.accent = accent;
+        }
+        t.parts = self.parts;
+        for (name, [light, dark]) in self.colors {
+            t.set_color(*name, *light, *dark);
+        }
+        for (name, value) in self.numbers {
+            t.set_number(*name, *value);
         }
         t.font = self.font.map(str::to_owned);
         t.title_font = self.title_font.map(str::to_owned);
