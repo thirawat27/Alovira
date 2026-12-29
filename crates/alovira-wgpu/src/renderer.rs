@@ -299,6 +299,16 @@ impl Renderer {
             self.planner.invalidate();
             plan = self.planner.plan(size, &self.encoded.items);
         }
+        // The first blur reads one pixel past what is copied. Those pixels still show the last
+        // frame until they are drawn again. Redrawn areas are whole tiles and do not touch, so
+        // growing them by one pixel leaves them apart.
+        if plan.captures.iter().any(|c| !c.areas.is_empty()) {
+            let whole = scene.whole();
+            for area in &mut plan.redraw {
+                *area = area.grow(1).intersect(whole);
+            }
+        }
+
         let changed = !plan.redraw.is_empty();
         let frame = GpuFrame {
             scene: [size.0 as f32, size.1 as f32],

@@ -60,6 +60,8 @@ Fixed:
   content stayed small, or the window became twice as large.
 - Glass that stays the same keeps its backdrop when other glass of the same pass needs a new one. Before, it could
   show black where the window was drawn again in full.
+- Glass at the edge of a part that is drawn again matches a full redraw. Before, the blur could read a pixel that
+  still showed the last frame.
 
 ## 0.10.0
 
