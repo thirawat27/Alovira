@@ -4683,3 +4683,59 @@ fn option_shift_left_twice_selects_two_words_on_macos() {
         s.out.commands
     );
 }
+
+/// Command+Backspace and Command+Delete from the middle of a line delete to that end, with or without Shift.
+#[cfg(target_os = "macos")]
+#[test]
+fn command_deletes_from_the_middle_of_a_line_on_macos() {
+    let command = Modifiers { command: true, ..Modifiers::default() };
+    let command_shift = Modifiers { shift: true, command: true, ..Modifiers::default() };
+
+    let mut s = Sim::new(Form { text: "one two\nthree".into(), ..Form::default() }, many_lines);
+    s.click(vec2(120.0, 70.0));
+    s.key(Key::Home);
+    for _ in 0..4 {
+        s.key(Key::Right);
+    }
+    hold(&mut s, command, Key::Backspace);
+    assert_eq!(
+        s.state.text, "two\nthree",
+        "Command+Backspace from the middle deletes to the start of the line"
+    );
+
+    let mut s = Sim::new(Form { text: "one two\nthree".into(), ..Form::default() }, many_lines);
+    s.click(vec2(120.0, 70.0));
+    s.key(Key::Home);
+    for _ in 0..4 {
+        s.key(Key::Right);
+    }
+    hold(&mut s, command, Key::Delete);
+    assert_eq!(
+        s.state.text, "one \nthree",
+        "Command+Delete from the middle deletes to the end of the line"
+    );
+
+    let mut s = Sim::new(Form { text: "one two\nthree".into(), ..Form::default() }, many_lines);
+    s.click(vec2(120.0, 70.0));
+    s.key(Key::Home);
+    for _ in 0..4 {
+        s.key(Key::Right);
+    }
+    hold(&mut s, command_shift, Key::Backspace);
+    assert_eq!(
+        s.state.text, "two\nthree",
+        "Command+Shift+Backspace from the middle still deletes to the start of the line"
+    );
+
+    let mut s = Sim::new(Form { text: "one two\nthree".into(), ..Form::default() }, many_lines);
+    s.click(vec2(120.0, 70.0));
+    s.key(Key::Home);
+    for _ in 0..4 {
+        s.key(Key::Right);
+    }
+    hold(&mut s, command_shift, Key::Delete);
+    assert_eq!(
+        s.state.text, "one \nthree",
+        "Command+Shift+Delete from the middle still deletes to the end of the line"
+    );
+}
