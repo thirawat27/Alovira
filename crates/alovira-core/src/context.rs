@@ -353,16 +353,7 @@ impl Context {
         #[cfg(feature = "tray")]
         self.tray_clicks.clear();
         self.menu_clicks.clear();
-        // A widget that disappeared cannot keep the pointer or the focus.
-        if let Some(a) = self.active
-            && !self.layers.values().any(|l| l.hits.iter().any(|h| h.id == a))
-        {
-            self.active = None;
-        }
-        let frame = self.frame;
-        self.morphs.retain(|_, m| m.frame == frame);
-        // What nobody asks for any more is gone, and must not be open when it comes back.
-        self.popups.retain(|_, asked| frame - asked.get() < 2);
+        self.forget_missing();
         self.forget();
         self.follow_theme();
 
@@ -419,6 +410,21 @@ impl Context {
         all
     }
 
+    /// Forgets what belongs to widgets that were not shown in this frame.
+    fn forget_missing(&mut self) {
+        // A widget that disappeared cannot keep the pointer.
+        if let Some(a) = self.active
+            && !self.layers.values().any(|l| l.hits.iter().any(|h| h.id == a))
+        {
+            self.active = None;
+        }
+        let frame = self.frame;
+        self.morphs.retain(|_, m| m.frame == frame);
+        // What nobody asks for any more is gone, and must not be open when it comes back.
+        self.popups.retain(|_, asked| frame - asked.get() < 2);
+    }
+
+    /// Forgets from time to time what was not used for long.
     fn forget(&mut self) {
         if !self.frame.is_multiple_of(128) {
             return;
