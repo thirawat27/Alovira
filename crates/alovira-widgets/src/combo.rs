@@ -184,6 +184,24 @@ struct Menu<'a, S> {
     stays: bool,
 }
 
+impl Search {
+    /// Also returns whether it can be used, and whether it was just opened.
+    fn load(ui: &mut Ui, id: Id) -> (Self, bool, bool) {
+        let frame = ui.ctx.frame();
+        let mut s: Self = ui.ctx.take(id).unwrap_or_default();
+        // One that closes is on its way out, and starts anew when it opens again.
+        let usable = ui.is_enabled();
+        let fresh = usable && s.seen + 1 < frame;
+        if fresh {
+            s = Self::default();
+        }
+        if usable {
+            s.seen = frame;
+        }
+        (s, usable, fresh)
+    }
+}
+
 impl<S: AsRef<str>> Menu<'_, S> {
     /// Shows it, at first with the option `start` marked. Returns the one that was chosen.
     fn show(
@@ -193,17 +211,7 @@ impl<S: AsRef<str>> Menu<'_, S> {
         start: usize,
         checked: impl Fn(usize) -> bool,
     ) -> Option<usize> {
-        let frame = ui.ctx.frame();
-        let mut s: Search = ui.ctx.take(id).unwrap_or_default();
-        // One that closes is on its way out, and starts anew when it opens again.
-        let usable = ui.is_enabled();
-        let fresh = usable && s.seen + 1 < frame;
-        if fresh {
-            s = Search::default();
-        }
-        if usable {
-            s.seen = frame;
-        }
+        let (mut s, usable, fresh) = Search::load(ui, id);
         let keys = if usable { Keys::take(ui) } else { Keys::default() };
         let width = ui.available_width();
         let hint = self.hint.unwrap_or(ui.ctx.theme.words.search);
