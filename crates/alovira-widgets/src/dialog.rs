@@ -174,6 +174,23 @@ fn draw_grip(ui: &mut Ui, body: Rect) {
     ui.painter().fill(Rect::from_center_size(center, vec2(40.0, 5.0)), Corners::Capsule, ink);
 }
 
+/// How far a sheet is down that goes `travel` points, from 0 to 1, or nothing once it is gone.
+fn sheet_way(ui: &mut Ui, id: Id, open: bool, travel: f32) -> Option<f32> {
+    let pull_id = id.with("pull");
+    let (pull, dragging): (f32, bool) = (ui.ctx.get(pull_id), ui.ctx.get(pull_id));
+    let motion =
+        if dragging { Motion::new(0.08, 1.0) } else { ui.ctx.motion(Motion::new(0.42, 0.82)) };
+    let goal = if open { pull / travel } else { 1.0 };
+    let y = follow(ui.ctx, id, 1.0, goal, motion, 0.0005);
+    if !open && y > 0.998 {
+        // It may have been held until it was gone.
+        ui.ctx.take::<f32>(pull_id);
+        ui.ctx.take::<bool>(pull_id);
+        return None;
+    }
+    Some(y)
+}
+
 /// Shows a panel that rises from the bottom of the window. It can be pulled down to close it.
 pub(crate) fn sheet<R>(
     ui: &mut Ui,
@@ -192,19 +209,8 @@ pub(crate) fn sheet<R>(
     let screen = ui.ctx.screen();
     let size = size.min(screen.shrink(MARGIN).size()).max(Vec2::splat(80.0));
     let id = Id::new(("sheet", Id::new(key)));
-    let pull_id = id.with("pull");
-    let (pull, dragging): (f32, bool) = (ui.ctx.get(pull_id), ui.ctx.get(pull_id));
     let travel = size.y + 40.0;
-    let motion =
-        if dragging { Motion::new(0.08, 1.0) } else { ui.ctx.motion(Motion::new(0.42, 0.82)) };
-    let goal = if *open { pull / travel } else { 1.0 };
-    let y = follow(ui.ctx, id, 1.0, goal, motion, 0.0005);
-    if !*open && y > 0.998 {
-        // It may have been held until it was gone.
-        ui.ctx.take::<f32>(pull_id);
-        ui.ctx.take::<bool>(pull_id);
-        return None;
-    }
+    let y = sheet_way(ui, id, *open, travel)?;
     let k = (1.0 - y).clamp(0.0, 1.0);
     let (place, body) = sheet_place(screen, size, y * travel);
     let surface = on_glass(&ui.ctx.theme);
