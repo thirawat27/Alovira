@@ -59,6 +59,7 @@ pub fn name_of(e: &Event) -> &'static str {
         Event::PointerUp | Event::Touch(Touch::Up, _) => "release",
         Event::PointerMoved(_) | Event::Touch(Touch::Moved, _) => "move",
         Event::Scroll(_) => "scroll",
+        Event::Pinch(_) => "pinch",
         Event::Key(_) => "key",
         _ => "input",
     }
