@@ -132,6 +132,16 @@ fn appearance(ui: &mut Ui) {
         }
     });
     ui.separator();
+    comfort(ui);
+    rhythm(ui);
+    ui.separator();
+    let mut inspecting = ui.ctx.inspecting();
+    ui.setting("Tell what the pointer is on", |ui| ui.toggle("", &mut inspecting));
+    ui.ctx.set_inspecting(inspecting);
+}
+
+/// What makes everything easier to read.
+fn comfort(ui: &mut Ui) {
     let mut size = ui.ctx.theme.body_size;
     ui.setting("Text size", |ui| {
         ui.label(format!("{size:.0}"));
@@ -152,6 +162,11 @@ fn appearance(ui: &mut Ui) {
     }
     let t = &mut ui.ctx.theme;
     [t.reduce_transparency, t.reduce_motion, t.increase_contrast, t.adaptive] = on;
+}
+
+/// How fast and how lively things move, as far as they do.
+fn rhythm(ui: &mut Ui) {
+    let t = &ui.ctx.theme;
     let (mut speed, mut bounce, calm) = (t.motion_speed, t.motion_bounce, t.reduce_motion);
     ui.reveal("rhythm", !calm, |ui| {
         ui.separator();
@@ -164,8 +179,4 @@ fn appearance(ui: &mut Ui) {
         });
     });
     (ui.ctx.theme.motion_speed, ui.ctx.theme.motion_bounce) = (speed, bounce);
-    ui.separator();
-    let mut inspecting = ui.ctx.inspecting();
-    ui.setting("Tell what the pointer is on", |ui| ui.toggle("", &mut inspecting));
-    ui.ctx.set_inspecting(inspecting);
 }
