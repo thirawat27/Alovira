@@ -1,6 +1,7 @@
 //! What a surface is made of when it is not only glass.
 
 use crate::color::Color;
+use crate::geometry::{Vec2, vec2};
 
 /// The stuff of a surface: paper, rubber, ceramic and so on.
 ///
@@ -36,6 +37,43 @@ pub struct Finish {
     pub bevel_width: f32,
     /// Strength of rainbow colors that wander with the light.
     pub rainbow: f32,
+    /// Draws nothing but its color, its border and its shadows, without light, gloss and edges. That is
+    /// what a [`Style`](crate::Style) without glass is made of, and the cheapest of all.
+    pub flat: bool,
+    /// Width of the line around something flat.
+    pub border: f32,
+    /// Color of that line in light and in dark surroundings.
+    pub border_colors: [Color; 2],
+    /// The shadows of something flat, from back to front.
+    pub shadows: [Shadow; 2],
+}
+
+/// A shadow of something flat, see [`Finish::shadows`]. It is hard with a radius of 0, and one that is bright
+/// looks like light.
+#[derive(Clone, Copy, Debug, PartialEq)]
+#[non_exhaustive]
+pub struct Shadow {
+    /// How far it falls to the right and down.
+    pub offset: Vec2,
+    /// How soft it is.
+    pub radius: f32,
+    /// Its color in light and in dark surroundings.
+    pub colors: [Color; 2],
+}
+
+impl Shadow {
+    /// Nothing.
+    pub const NONE: Self = Self::new(vec2(0.0, 0.0), 0.0, [Color::TRANSPARENT; 2]);
+
+    /// A shadow that falls to the right and down, with its color in light and in dark surroundings.
+    pub const fn new(offset: Vec2, radius: f32, colors: [Color; 2]) -> Self {
+        Self { offset, radius, colors }
+    }
+
+    /// Its color between light (0) and dark (1) surroundings.
+    pub fn color(&self, darkness: f32) -> Color {
+        self.colors[0].lerp(self.colors[1], darkness.clamp(0.0, 1.0))
+    }
 }
 
 impl Default for Finish {
@@ -56,11 +94,31 @@ impl Finish {
         bevel: 0.0,
         bevel_width: 1.5,
         rainbow: 0.0,
+        flat: false,
+        border: 0.0,
+        border_colors: [Color::TRANSPARENT; 2],
+        shadows: [Shadow::NONE; 2],
     };
 
     /// Any color without a pattern.
     pub const fn plain(light: Color, dark: Color) -> Self {
         Self { cover: 1.0, light, dark, bevel: 0.3, ..Self::GLASS }
+    }
+
+    /// A color and nothing else, for light and for dark surroundings.
+    pub const fn flat(light: Color, dark: Color) -> Self {
+        Self { cover: 1.0, light, dark, flat: true, ..Self::GLASS }
+    }
+
+    /// The same with a line around it, with its color in light and in dark surroundings. Only what is
+    /// [`Finish::flat`] shows it.
+    pub const fn bordered(self, width: f32, light: Color, dark: Color) -> Self {
+        Self { border: width, border_colors: [light, dark], ..self }
+    }
+
+    /// The same with shadows, the lowest first. Only what is [`Finish::flat`] shows them.
+    pub const fn shadowed(self, shadows: [Shadow; 2]) -> Self {
+        Self { shadows, ..self }
     }
 
     /// Uncoated paper.
@@ -143,6 +201,11 @@ impl Finish {
         self.light.lerp(self.dark, darkness.clamp(0.0, 1.0))
     }
 
+    /// Color of its border between light (0) and dark (1) surroundings.
+    pub fn border_color(&self, darkness: f32) -> Color {
+        self.border_colors[0].lerp(self.border_colors[1], darkness.clamp(0.0, 1.0))
+    }
+
     /// Linear blend towards another finish.
     pub fn lerp(self, o: Self, t: f32) -> Self {
         let mix = |a: f32, b: f32| a + (b - a) * t;
@@ -156,6 +219,17 @@ impl Finish {
             bevel: mix(self.bevel, o.bevel),
             bevel_width: mix(self.bevel_width, o.bevel_width),
             rainbow: mix(self.rainbow, o.rainbow),
+            flat: if t < 0.5 { self.flat } else { o.flat },
+            border: mix(self.border, o.border),
+            border_colors: [0, 1].map(|i| self.border_colors[i].lerp(o.border_colors[i], t)),
+            shadows: [0, 1].map(|i| {
+                let (a, b) = (self.shadows[i], o.shadows[i]);
+                Shadow {
+                    offset: a.offset.lerp(b.offset, t),
+                    radius: mix(a.radius, b.radius),
+                    colors: [0, 1].map(|n| a.colors[n].lerp(b.colors[n], t)),
+                }
+            }),
         }
     }
 }
