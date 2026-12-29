@@ -135,9 +135,7 @@ impl Scroll {
 
     /// How far the content is drawn from its start, also while it still glides to its place.
     pub(crate) fn shown(&self, ui: &mut Ui) -> Vec2 {
-        let v = ui.ctx.get::<State>(ui.id().with(self.id)).shown.value();
-        let ppp = ui.ctx.pixels_per_point();
-        vec2((v.x * ppp).round() / ppp, (v.y * ppp).round() / ppp)
+        ui.ctx.get::<State>(ui.id().with(self.id)).offset(ui)
     }
 
     /// Scrolls at once. Call it before the area is shown.
@@ -192,9 +190,7 @@ impl Scroll {
         let at_end = self.stick && s.end.is_none_or(|end| s.target.y >= end - 1.0);
         s.glide(ui, id, scrolls, most);
 
-        let ppp = ui.ctx.pixels_per_point();
-        let snap = |v: f32| (v * ppp).round() / ppp;
-        let offset = vec2(snap(s.shown.x.value), snap(s.shown.y.value));
+        let offset = s.offset(ui);
         let area = self.content_area(view, offset, s.content.y);
         // Room for shadows and swelling where nothing is cut off by scrolling.
         let room = vec2(if scrolls[0] { 0.0 } else { 30.0 }, if scrolls[1] { 0.0 } else { 30.0 });

@@ -25,6 +25,13 @@ pub(super) struct State {
 }
 
 impl State {
+    /// How far the content is drawn from its start, in whole pixels.
+    pub(super) fn offset(&self, ui: &Ui) -> Vec2 {
+        let ppp = ui.ctx.pixels_per_point();
+        let snap = |v: f32| (v * ppp).round() / ppp;
+        vec2(snap(self.shown.x.value), snap(self.shown.y.value))
+    }
+
     /// Follows content that got longer above what is visible.
     pub(super) fn shift(&mut self, by: f32) {
         self.target.y += by;
