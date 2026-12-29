@@ -50,7 +50,7 @@ fn draw_stepper(ui: &mut Ui, id: Id, place: Rect, halves: [(Id, Press); 2], at_e
     }
     let light = (pressed_light(minus.amount.max(plus.amount)), brighter(minus.glow, plus.glow));
     let regular = ui.ctx.theme.regular;
-    let ink = control_surface(ui, id, body, Corners::Capsule, regular, light).text();
+    let ink = control_surface(ui, id, body, ui.ctx.theme.pill(body.size()), regular, light).text();
     let mut painter = ui.painter();
     let line = rect(place.center().x - 0.5, place.min.y + 8.0, 1.0, 16.0);
     painter.fill(line, Corners::Sharp, ink.alpha(0.16 * ink.a));
