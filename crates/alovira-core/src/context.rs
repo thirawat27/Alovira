@@ -96,6 +96,8 @@ pub struct Context {
 
     focus: Option<Id>,
     focus_visible: bool,
+    /// The widget that takes the Tab key for itself while it has the focus.
+    tab_for: Option<Id>,
     /// What the Tab key goes through, each with its layer.
     focus_order: Vec<(Id, (Order, Id))>,
     /// Layers of this frame that keep the keyboard for themselves and what is above them.
@@ -198,6 +200,7 @@ impl Context {
             holds_focus: Vec::new(),
             holder: None,
             closes: [Vec::new(), Vec::new()],
+            tab_for: None,
             lost_focus: Vec::new(),
             kept_focus: Id::new("none"),
             reveal: None,
@@ -322,6 +325,7 @@ impl Context {
         self.layer_order.clear();
         self.focus_order.clear();
         self.holds_focus.clear();
+        self.tab_for = None;
         self.closes[1].clear();
         self.access_nodes.clear();
         self.cursor = Cursor::Arrow;

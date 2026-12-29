@@ -55,7 +55,9 @@ impl Context {
             self.focus = None;
         }
         // Somebody may press it more than once before the next frame.
-        while self.input.composition.is_empty() && self.input.take_key(Key::Tab) {
+        let moves = self.input.composition.is_empty()
+            && !(self.focus.is_some() && self.focus == self.tab_for);
+        while moves && self.input.take_key(Key::Tab) {
             let (n, back) = (self.focus_order.len(), self.input.modifiers.shift);
             let at = self.focus.and_then(|f| self.focus_order.iter().position(|i| i.0 == f));
             let next = match at {
@@ -94,6 +96,16 @@ impl Context {
         if self.reveal == Some(id) {
             self.reveal = None;
             self.reveal_rect = Some(rect);
+        }
+    }
+
+    /// Leaves the Tab key to a widget while that has the focus, which gets it in
+    /// [`Input::keys`](crate::input::Input::keys) from the next frame on. Call it in every frame.
+    /// The user must still be able to leave the widget with the keyboard, for example by pressing
+    /// Escape first.
+    pub fn keep_tab(&mut self, id: Id) {
+        if self.hidden == 0 {
+            self.tab_for = Some(id);
         }
     }
 
@@ -182,5 +194,45 @@ impl Context {
     /// Whether keys belong to the interface, because a widget has the focus.
     pub fn wants_keyboard(&self) -> bool {
         self.focus.is_some()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::context::Viewport;
+    use crate::geometry::{rect, vec2};
+    use crate::input::Event;
+
+    #[test]
+    fn a_widget_may_keep_the_tab_key() {
+        let (a, b) = (Id::new("a"), Id::new("b"));
+        let mut ctx = Context::default();
+        let mut time = 0.0;
+        let mut frame = |ctx: &mut Context, keeps: bool, events: Vec<Event>| {
+            time += 1.0;
+            let mut got = false;
+            ctx.run(Viewport::new(vec2(100.0, 100.0), 1.0), time, events, |ctx| {
+                for (i, id) in [a, b].into_iter().enumerate() {
+                    let place = rect(0.0, 20.0 * i as f32, 10.0, 10.0);
+                    ctx.focusable(id, place);
+                }
+                if keeps {
+                    ctx.keep_tab(a);
+                }
+                got |= ctx.input.take_key(Key::Tab);
+            });
+            got
+        };
+        ctx.set_focus(Some(a));
+        frame(&mut ctx, true, vec![]);
+        ctx.set_focus(Some(a));
+        frame(&mut ctx, true, vec![]);
+        assert!(frame(&mut ctx, false, vec![Event::Key(Key::Tab)]), "it gets the key");
+        assert_eq!(ctx.focus(), Some(a));
+        assert!(!frame(&mut ctx, true, vec![Event::Key(Key::Tab)]), "not any more");
+        assert_eq!(ctx.focus(), Some(b));
+        assert!(!frame(&mut ctx, true, vec![Event::Key(Key::Tab)]), "it has no focus");
+        assert_eq!(ctx.focus(), Some(a));
     }
 }
