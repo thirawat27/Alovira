@@ -44,6 +44,20 @@ pub struct Atlas {
     slots: HashMap<Key, Option<Slot>, BuildHasherDefault<KeyHasher>>,
 }
 
+/// The pixels of an image with an empty edge around it.
+fn with_gap(pixels: &[u8], (width, height): (u32, u32), depth: usize) -> Vec<u8> {
+    let gap = Atlas::GAP as usize;
+    let stride = (width as usize + 2 * gap) * depth;
+    let mut padded = vec![0; stride * (height as usize + 2 * gap)];
+    for (row, line) in pixels.chunks_exact((width as usize * depth).max(1)).enumerate() {
+        let at = (row + gap) * stride + gap * depth;
+        if let Some(to) = padded.get_mut(at..at + line.len()) {
+            to.copy_from_slice(line);
+        }
+    }
+    padded
+}
+
 impl Atlas {
     /// Empty pixels around every image, so neighbors do not bleed in when it is scaled.
     const GAP: u32 = 1;
@@ -115,14 +129,7 @@ impl Atlas {
 
         // The gap is written too, because an older image may have been here.
         let stride = w as usize * depth;
-        let mut padded = vec![0; stride * h as usize];
-        let gap = Self::GAP as usize;
-        for (row, line) in pixels.chunks_exact((width as usize * depth).max(1)).enumerate() {
-            let at = (row + gap) * stride + gap * depth;
-            if let Some(to) = padded.get_mut(at..at + line.len()) {
-                to.copy_from_slice(line);
-            }
-        }
+        let padded = with_gap(pixels, (width, height), depth);
         queue.write_texture(
             wgpu::TexelCopyTextureInfo {
                 texture: &self.texture,
