@@ -227,7 +227,20 @@ impl<'a> Painter<'a> {
             return self.flat(&glass);
         }
         if glass.presence > 0.0 && !glass.body().is_empty() {
+            // Of shapes that flow into each other only the renderer knows the edge.
+            let line = match glass.shapes[..] {
+                [(shape, _)] if glass.material.finish.border > 0.0 => {
+                    Some((shape, glass.material.finish, glass.darkness, glass.presence))
+                }
+                _ => None,
+            };
             self.add(Op::Glass(Box::new(glass)));
+            if let Some((shape, finish, dark, presence)) = line {
+                let before = self.opacity;
+                self.opacity *= presence.clamp(0.0, 1.0);
+                self.border(&shape, &finish, dark.clamp(0.0, 1.0));
+                self.opacity = before;
+            }
         }
     }
 
@@ -256,12 +269,16 @@ impl<'a> Painter<'a> {
             let tint = if tint.a > 0.0 { *tint } else { g.material.tint };
             let body = f.color(dark).lerp(tint.alpha(1.0), tint.a).lerp(ink, light);
             self.fill_outline(*shape, body);
-            let paint = Paint::from(f.border_color(dark));
-            if f.border > 0.0 && !paint.is_invisible() && !shape.rect.is_empty() {
-                self.add(Op::Stroke { outline: *shape, width: f.border, paint });
-            }
+            self.border(shape, f, dark);
         }
         self.opacity = before;
+    }
+
+    fn border(&mut self, shape: &Outline, f: &crate::Finish, dark: f32) {
+        let paint = Paint::from(f.border_color(dark));
+        if f.border > 0.0 && !paint.is_invisible() && !shape.rect.is_empty() {
+            self.add(Op::Stroke { outline: *shape, width: f.border, paint });
+        }
     }
 
     /// Blurs everything drawn before, inside a shape.
@@ -354,6 +371,20 @@ mod tests {
         let mut list = DrawList::default();
         Painter::new(&mut list, Limits::default()).glass(glass);
         assert!(list.draws.is_empty());
+    }
+
+    #[test]
+    fn a_line_goes_around_glass_too() {
+        let shape = Outline::new(rect(10.0, 10.0, 50.0, 20.0), 4.0);
+        let finish = crate::Finish::GLASS.bordered(2.0, Color::BLACK, Color::WHITE);
+        let material = crate::Material::REGULAR.made_of(finish);
+        let ops = |glass: Glass| {
+            let mut list = DrawList::default();
+            Painter::new(&mut list, Limits::default()).glass(glass);
+            list.draws.len()
+        };
+        assert_eq!(ops(Glass::new(shape, material)), 2);
+        assert_eq!(ops(Glass::group(vec![(shape, Color::RED); 2], material)), 1);
     }
 
     #[test]

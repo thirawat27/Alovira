@@ -40,7 +40,7 @@ pub struct Finish {
     /// Draws nothing but its color, its border and its shadows, without light, gloss and edges. That is
     /// what a [`Style`](crate::Style) without glass is made of, and the cheapest of all.
     pub flat: bool,
-    /// Width of the line around something flat.
+    /// Width of the line around it. Shapes of glass that flow into each other have none.
     pub border: f32,
     /// Color of that line in light and in dark surroundings.
     pub border_colors: [Color; 2],
@@ -110,8 +110,7 @@ impl Finish {
         Self { cover: 1.0, light, dark, flat: true, ..Self::GLASS }
     }
 
-    /// The same with a line around it, with its color in light and in dark surroundings. Only what is
-    /// [`Finish::flat`] shows it.
+    /// The same with a line around it, with its color in light and in dark surroundings.
     pub const fn bordered(self, width: f32, light: Color, dark: Color) -> Self {
         Self { border: width, border_colors: [light, dark], ..self }
     }
