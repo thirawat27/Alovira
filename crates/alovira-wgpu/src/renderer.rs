@@ -244,18 +244,7 @@ impl Renderer {
         output: &FrameOutput,
         text: &mut TextEngine,
     ) -> bool {
-        if let Some((plan, _)) = self.ready.take() {
-            // Nobody drew the last frame. The queue keeps what it got until there are commands, so
-            // without them it would grow while something moves in a window that is covered.
-            if std::mem::take(&mut self.queued) || self.pictures.is_queued() {
-                self.queue.submit([]);
-                self.pictures.submitted();
-            }
-            if !plan.redraw.is_empty() {
-                // Its changes never arrived in the picture.
-                self.planner.invalidate();
-            }
-        }
+        self.skip_undrawn();
         if self.meter.can_catch_up() {
             // Glass only looks again at what is drawn again.
             self.planner.invalidate();
@@ -312,6 +301,21 @@ impl Renderer {
         self.upload(frame, changed);
         self.ready = Some((plan, thrift));
         changed
+    }
+
+    /// Makes up for a frame that was prepared and that nobody drew.
+    fn skip_undrawn(&mut self) {
+        let Some((plan, _)) = self.ready.take() else { return };
+        // The queue keeps what it got until there are commands, so without them it would grow while
+        // something moves in a window that is covered.
+        if std::mem::take(&mut self.queued) || self.pictures.is_queued() {
+            self.queue.submit([]);
+            self.pictures.submitted();
+        }
+        if !plan.redraw.is_empty() {
+            // Its changes never arrived in the picture.
+            self.planner.invalidate();
+        }
     }
 
     fn prepare_scene(&mut self, window: (u32, u32)) {
