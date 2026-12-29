@@ -1,7 +1,7 @@
 //! A panel that comes out of the side of the window.
 
 use alovira_core::access::{AccessNode, Role};
-use alovira_core::{Icon, Id, Insets, Motion, Order, Rect, Sense, Ui, Vec2, vec2};
+use alovira_core::{Icon, Id, Insets, Motion, Order, Part, Rect, Sense, Ui, Vec2, vec2};
 
 use crate::dialog::{MARGIN, cover};
 use crate::scroll::fitted;
@@ -80,8 +80,9 @@ impl<'a> Drawer<'a> {
             let beside = cover(ui, id.with("beside"), usable, 0.22 * t.clamp(0.0, 1.0));
             // Otherwise a click on the panel would be one beside it.
             ui.interact(id.with("body"), body, Sense::Hover);
-            let corners = ui.ctx.theme.corners(30.0, body.size());
-            ui.surface = ui.glass(id, glass(body, corners, ui.ctx.theme.thick), false);
+            let corners = ui.ctx.theme.corners_of(Part::Window, 30.0, body.size());
+            ui.surface =
+                ui.glass(id, glass(body, corners, ui.ctx.theme.material_of(Part::Window)), false);
             let (inner, crossed) =
                 ui.clipped(body, |ui| ui.reachable(usable, |ui| self.fill(ui, id, body, content)));
             if usable && (crossed || beside.clicked || ui.ctx.take_escape()) {
