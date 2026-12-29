@@ -1,16 +1,29 @@
 //! Which fonts there are, and which of them text gets.
 
-use std::collections::HashSet;
+use std::collections::{BTreeSet, HashSet};
 use std::sync::Arc;
 
 use cosmic_text::{FontSystem, fontdb, skrifa};
 
-use super::{TextEngine, Weight, system};
+use super::{Family, Font, TextEngine, TextStyle, Weight, system};
 
 /// The weight that is closest to the wanted one. Of two, text gets the lighter one, and what stands
 /// out gets the bolder one.
-pub(super) fn near_weight(there: &Option<Vec<(f32, f32)>>, wanted: Weight) -> fontdb::Weight {
-    nearest(there.as_deref().unwrap_or_default(), f32::from(wanted.number()))
+pub(super) fn near_weight(there: &[(f32, f32)], wanted: Weight) -> fontdb::Weight {
+    nearest(there, f32::from(wanted.number()))
+}
+
+/// How many letters to remember fonts for.
+const MOST_CHOSEN: usize = 10_000;
+
+fn is_named(face: &fontdb::FaceInfo, name: &str) -> bool {
+    face.families.iter().any(|(n, _)| n == name)
+}
+
+/// Whether a font needs a picture for it. What joins letters or chooses their look has none.
+fn is_visible(c: char) -> bool {
+    let joins = matches!(c, '\u{200b}'..='\u{200f}' | '\u{2060}' | '\u{fe00}'..='\u{fe0f}');
+    !c.is_control() && !c.is_whitespace() && !joins
 }
 
 pub(super) fn nearest(there: &[(f32, f32)], w: f32) -> fontdb::Weight {
@@ -141,6 +154,7 @@ impl TextEngine {
         new.hopeless.clone_from(&self.hopeless);
         (new.family, new.mono_family) = (self.family.clone(), self.mono_family.clone());
         (new.asked, new.usual) = (self.asked.clone(), self.usual.clone());
+        new.fallbacks.clone_from(&self.fallbacks);
         new.retention = self.retention;
         new
     }
@@ -222,6 +236,23 @@ impl TextEngine {
         names
     }
 
+    /// The names of all font families, those of the system and those that were added, in the order of
+    /// the alphabet. It looks through all of them, so ask once and keep the list.
+    pub fn families(&self) -> Vec<String> {
+        let all = self.fonts.db().faces().chain(self.others.faces());
+        // The first name is the English one. The system hides what begins with a dot.
+        let names = all.filter_map(|f| f.families.first()).map(|(name, _)| name);
+        let names: BTreeSet<_> = names.filter(|n| !n.starts_with(['.', '@'])).collect();
+        let mut names: Vec<_> = names.into_iter().cloned().collect();
+        names.sort_by_cached_key(|n| n.to_lowercase());
+        names
+    }
+
+    /// Whether there is a font family with this name.
+    pub fn has_family(&self, name: &str) -> bool {
+        self.fonts.db().faces().chain(self.others.faces()).any(|f| is_named(f, name))
+    }
+
     /// Family used for text, or `None` for the default of the font database.
     pub fn family(&self) -> Option<&str> {
         self.family.as_deref()
@@ -230,13 +261,17 @@ impl TextEngine {
     /// Switches to another font family.
     pub fn set_family(&mut self, name: impl Into<String>) {
         let name = name.into();
-        self.bring_in(|f| f.families.iter().any(|(n, _)| *n == name));
+        self.bring_in(|f| is_named(f, &name));
         self.family = Some(name);
         self.forget_layouts();
     }
 
     /// Uses the fonts of the theme, for text and for code, or the usual ones again.
-    pub(crate) fn follow(&mut self, wanted: [Option<&str>; 2]) {
+    pub(crate) fn follow(&mut self, wanted: [Option<&str>; 2], fallbacks: &[String]) {
+        if !self.fallbacks.iter().map(|f| f.name()).eq(fallbacks) {
+            self.fallbacks = fallbacks.iter().map(|name| Font::named(name)).collect();
+            self.forget_layouts();
+        }
         for (i, name) in wanted.into_iter().enumerate() {
             if self.asked[i].as_deref() == name {
                 continue;
@@ -267,9 +302,93 @@ impl TextEngine {
             if weights.is_some() {
                 continue;
             }
-            let is =
-                |f: &&fontdb::FaceInfo| f.families.iter().any(|(n, _)| Some(n) == family.as_ref());
+            let is = |f: &&fontdb::FaceInfo| family.as_ref().is_some_and(|n| is_named(f, n));
             *weights = Some(db.faces().filter(is).map(|f| weights_of(db, f)).collect());
         }
+    }
+
+    /// Makes a font ready that a text asks for. Returns whether it is there.
+    fn find_named(&mut self, font: Font) -> bool {
+        if let Some(known) = self.named.get(&font) {
+            return known.is_some();
+        }
+        self.bring_in(|f| is_named(f, font.name()));
+        let db = self.fonts.db();
+        let faces = db.faces().filter(|f| is_named(f, font.name()));
+        let weights: Vec<_> = faces.map(|f| weights_of(db, f)).collect();
+        let there = !weights.is_empty();
+        self.named.insert(font, there.then_some(weights));
+        there
+    }
+
+    /// The font of a text, or of a part with a font and a width of its own.
+    pub(super) fn family_of(
+        &mut self,
+        style: &TextStyle,
+        (font, monospace): (Option<Font>, bool),
+    ) -> Family {
+        let asked = if monospace { [font, None] } else { [font, style.font] };
+        let found = asked.into_iter().flatten().find(|f| self.find_named(*f));
+        let usual = Family::Usual { monospace: monospace || style.monospace };
+        found.map_or(usual, Family::Named)
+    }
+
+    /// The weights that a font has.
+    pub(super) fn weights_in(&self, family: Family) -> &[(f32, f32)] {
+        let weights = match family {
+            Family::Usual { monospace } => &self.weights[usize::from(monospace)],
+            Family::Named(font) => self.named.get(&font).unwrap_or(&None),
+        };
+        weights.as_deref().unwrap_or_default()
+    }
+
+    /// Whether the theme names fonts for letters that others lack.
+    pub(super) fn has_fallbacks(&self) -> bool {
+        !self.fallbacks.is_empty()
+    }
+
+    /// The font of the theme for a letter with its marks that `family` lacks. `None` is for one that it
+    /// has, and for one that none of them has.
+    pub(super) fn fallback_for(&mut self, family: Family, letter: &str) -> Option<Font> {
+        let key = (family, Box::from(letter));
+        if let Some(known) = self.chosen.get(&key) {
+            return *known;
+        }
+        let name = match family {
+            Family::Usual { monospace: false } => self.family.as_deref(),
+            Family::Usual { monospace: true } => self.mono_family.as_deref(),
+            Family::Named(font) => Some(font.name()),
+        };
+        let has = name.is_some_and(|name| self.covers(name, letter));
+        let found = if has {
+            None
+        } else {
+            let fonts = self.fallbacks.clone();
+            fonts.into_iter().find(|f| self.find_named(*f) && self.covers(f.name(), letter))
+        };
+        // Texts from elsewhere may have any number of odd letters.
+        if self.chosen.len() >= MOST_CHOSEN {
+            self.chosen.clear();
+        }
+        self.chosen.insert(key, found);
+        found
+    }
+
+    /// Whether a font has all that can be seen of a letter.
+    fn covers(&self, name: &str, letter: &str) -> bool {
+        use skrifa::MetadataProvider;
+        let db = self.fonts.db();
+        let mut visible = letter.chars().filter(|c| is_visible(*c)).peekable();
+        if visible.peek().is_none() {
+            return true;
+        }
+        let face = db.faces().find(|f| is_named(f, name));
+        let found = face.and_then(|f| {
+            db.with_face_data(f.id, |data, index| {
+                let map = skrifa::FontRef::from_index(data, index).ok()?.charmap();
+                Some(visible.all(|c| map.map(c).is_some()))
+            })
+        });
+        found.flatten().unwrap_or(false)
     }
 }

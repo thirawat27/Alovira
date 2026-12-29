@@ -94,6 +94,48 @@ pub struct Words {
     pub copy: &'static str,
     /// It is on the clipboard now.
     pub copied: &'static str,
+    /// Puts something into a list. Its name follows.
+    pub add: &'static str,
+    /// Puts everything into a list.
+    pub add_all: &'static str,
+    /// Takes everything out of a list.
+    pub remove_all: &'static str,
+    /// Empties a place to draw on.
+    pub clear: &'static str,
+    /// One step back in a tour.
+    pub back: &'static str,
+    /// One step on in a tour.
+    pub next: &'static str,
+    /// Ends a tour at its last step.
+    pub finish: &'static str,
+    /// Below the days that are left.
+    pub days: &'static str,
+    /// Below the hours that are left.
+    pub hours: &'static str,
+    /// Below the minutes that are left.
+    pub minutes: &'static str,
+    /// Below the seconds that are left.
+    pub seconds: &'static str,
+    /// How hard a password is to guess, from the easiest on.
+    pub weak: &'static str,
+    /// The next step after `weak`.
+    pub fair: &'static str,
+    /// The next step after `fair`.
+    pub good: &'static str,
+    /// The hardest one.
+    pub strong: &'static str,
+    /// Stands for the font that is used when none is chosen.
+    pub usual_font: &'static str,
+    /// Asks for the keys of a shortcut.
+    pub press_keys: &'static str,
+    /// Stands where no shortcut is set.
+    pub no_shortcut: &'static str,
+    /// Starts to play something.
+    pub play: &'static str,
+    /// Stops it for a while.
+    pub pause: &'static str,
+    /// The one before this one.
+    pub previous: &'static str,
 }
 
 impl Words {
@@ -136,6 +178,27 @@ impl Words {
         opacity: "Opacity",
         copy: "Copy",
         copied: "Copied",
+        add: "Add",
+        add_all: "Add all",
+        remove_all: "Remove all",
+        clear: "Clear",
+        back: "Back",
+        next: "Next",
+        finish: "Done",
+        days: "days",
+        hours: "hours",
+        minutes: "minutes",
+        seconds: "seconds",
+        weak: "Weak",
+        fair: "Fair",
+        good: "Good",
+        strong: "Strong",
+        usual_font: "Usual font",
+        press_keys: "Press the keys",
+        no_shortcut: "No shortcut",
+        play: "Play",
+        pause: "Pause",
+        previous: "Previous",
     };
 
     /// Thai, with years of the Buddhist Era.
@@ -177,6 +240,27 @@ impl Words {
         opacity: "ความทึบ",
         copy: "คัดลอก",
         copied: "คัดลอกแล้ว",
+        add: "เพิ่ม",
+        add_all: "เพิ่มทั้งหมด",
+        remove_all: "นำออกทั้งหมด",
+        clear: "ล้าง",
+        back: "ย้อนกลับ",
+        next: "ถัดไป",
+        finish: "เสร็จสิ้น",
+        days: "วัน",
+        hours: "ชั่วโมง",
+        minutes: "นาที",
+        seconds: "วินาที",
+        weak: "เดาง่าย",
+        fair: "พอใช้",
+        good: "ดี",
+        strong: "เดายาก",
+        usual_font: "ฟอนต์ปกติ",
+        press_keys: "กดปุ่มที่ต้องการ",
+        no_shortcut: "ยังไม่ได้ตั้งปุ่มลัด",
+        play: "เล่น",
+        pause: "หยุดชั่วคราว",
+        previous: "ก่อนหน้า",
     };
 }
 

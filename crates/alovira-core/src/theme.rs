@@ -8,7 +8,8 @@ use crate::finish::Finish;
 use crate::geometry::{Corners, Vec2};
 use crate::material::Material;
 use crate::spring::Motion;
-use crate::text::{TextStyle, Weight};
+use crate::text::{Font, TextStyle, Weight};
+use crate::ui::Breakpoints;
 use crate::words::Words;
 
 /// The look of the whole window.
@@ -36,6 +37,11 @@ pub struct Theme {
     pub font: Option<String>,
     /// Font family of code.
     pub mono_font: Option<String>,
+    /// Font family of headings, instead of [`Theme::font`].
+    pub title_font: Option<String>,
+    /// Font families for letters that the font of a text does not have, the best first, such as one for
+    /// Thai beside one that only has Latin letters. After them come those of the system.
+    pub fallback_fonts: Vec<String>,
     /// What widgets say by themselves.
     pub words: &'static Words,
     /// 0 is the clearest glass, 1 is fully tinted.
@@ -75,6 +81,11 @@ pub struct Theme {
     pub caption_size: f32,
     /// Font size of headings.
     pub title_size: f32,
+    /// Height of a line of text, captions and headings, as a multiple of the font size. Some fonts need
+    /// more than the usual 1.28.
+    pub line_height: f32,
+    /// The widths at which layouts that follow their room change.
+    pub breakpoints: Breakpoints,
 }
 
 impl Default for Theme {
@@ -89,6 +100,8 @@ impl Default for Theme {
             roundness: 1.0,
             font: None,
             mono_font: None,
+            title_font: None,
+            fallback_fonts: Vec::new(),
             words: &Words::ENGLISH,
             glass_tint: Self::DEFAULT_GLASS_TINT,
             adaptive: true,
@@ -108,6 +121,8 @@ impl Default for Theme {
             body_size: 14.0,
             caption_size: 12.0,
             title_size: 24.0,
+            line_height: TextStyle::LINE_HEIGHT,
+            breakpoints: Breakpoints::new(600.0, 960.0),
         }
     }
 }
@@ -132,17 +147,24 @@ impl Theme {
 
     /// Style of text.
     pub fn body(&self) -> TextStyle {
-        TextStyle::new(self.body_size)
+        TextStyle::new(self.body_size).line_height(self.line_height)
     }
 
     /// Style of small text.
     pub fn caption(&self) -> TextStyle {
-        TextStyle::new(self.caption_size)
+        TextStyle::new(self.caption_size).line_height(self.line_height)
     }
 
     /// Style of headings.
     pub fn title(&self) -> TextStyle {
-        TextStyle::new(self.title_size).weight(Weight::Bold)
+        self.heading(self.title_size)
+    }
+
+    /// Style of a heading of another size, in the font of headings.
+    pub fn heading(&self, size: f32) -> TextStyle {
+        let font = self.title_font.as_deref().map(Font::named);
+        let style = TextStyle::new(size).weight(Weight::Bold).line_height(self.line_height);
+        TextStyle { font, ..style }
     }
 
     /// The corners to use instead of these for a shape of `size`, as round as the theme wants.

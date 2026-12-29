@@ -2,6 +2,7 @@
 
 use super::{Direction, Ui};
 use crate::geometry::{Rect, vec2};
+use crate::id::Id;
 
 /// How much of the room a column of [`Ui::columns`] or a row of [`Ui::rows`] takes.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -89,7 +90,8 @@ impl Ui<'_> {
     /// }
     /// ```
     pub fn columns(&mut self, widths: &[Length], f: impl FnMut(&mut Ui, usize)) -> Rect {
-        self.divide(Direction::Right, widths, f)
+        let id = self.name("columns");
+        self.divide(id, Direction::Right, widths, f)
     }
 
     /// Places widgets in rows below each other, [`Ui::spacing`] apart, that divide the height which
@@ -98,17 +100,18 @@ impl Ui<'_> {
     ///
     /// Inside of what scrolls there is no end to the height, so nothing is left to fill there.
     pub fn rows(&mut self, heights: &[Length], f: impl FnMut(&mut Ui, usize)) -> Rect {
-        self.divide(Direction::Down, heights, f)
+        let id = self.name("rows");
+        self.divide(id, Direction::Down, heights, f)
     }
 
-    fn divide(
+    pub(super) fn divide(
         &mut self,
+        id: Id,
         way: Direction,
         lengths: &[Length],
         mut f: impl FnMut(&mut Ui, usize),
     ) -> Rect {
         let across = way == Direction::Right;
-        let id = self.name(if across { "columns" } else { "rows" });
         let (area, gap) = (self.part(id), self.spacing);
         let gaps = gap * lengths.len().saturating_sub(1) as f32;
         let mut shares = Shares::new(lengths, way.along(area.size()), gaps, |i| {

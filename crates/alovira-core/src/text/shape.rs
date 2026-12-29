@@ -4,14 +4,16 @@ use std::borrow::Cow;
 use std::ops::{Range, RangeInclusive};
 
 use cosmic_text::{
-    Attrs, Buffer, Ellipsize, EllipsizeHeightLimit, Family, LayoutGlyph, LineEnding, LineIter,
-    Metrics, Shaping, Style, Wrap, fontdb,
+    Attrs, Buffer, Ellipsize, EllipsizeHeightLimit, Family, FeatureTag, FontFeatures, LayoutGlyph,
+    LineEnding, LineIter, Metrics, Shaping, Style, Wrap, fontdb,
 };
+
+use unicode_segmentation::UnicodeSegmentation;
 
 use super::fonts::{near_weight, nearest, weights_of};
 use super::layout::{LINE_ENDS, TextLayout};
 use super::mark::Span;
-use super::{TextEngine, TextStyle, Weight, mark};
+use super::{Family as Chosen, Font, TextAlign, TextEngine, TextStyle, mark};
 
 /// Puts spaces in the place of what separates paragraphs without being the end of a line. The shaper
 /// keeps these in the line, and panics when letters of both directions stand around them. Each space
@@ -63,6 +65,9 @@ fn cut_at_lines<'t, 'a>(
     }
     out
 }
+
+/// Bytes of a text, which of its marks they have, and the font for letters that the usual one lacks.
+type Piece = (Range<usize>, Option<usize>, Option<Font>);
 
 /// Letters of Thai and of Lao, each with the vowel that consists of two parts.
 const SPLIT_VOWELS: [(RangeInclusive<char>, char); 2] =
@@ -136,6 +141,21 @@ impl TextEngine {
         style: &TextStyle,
         width: Option<f32>,
     ) -> TextLayout {
+        let mut out = self.shape_limited(text, parts, style, width);
+        if style.align != TextAlign::Start {
+            out.align(style.align, width);
+            out.decorate(parts, mark::letters(style.size));
+        }
+        out
+    }
+
+    fn shape_limited(
+        &mut self,
+        text: &str,
+        parts: &[Span],
+        style: &TextStyle,
+        width: Option<f32>,
+    ) -> TextLayout {
         if style.max_lines < 2 {
             return self.shape_lines(text, parts, style, width);
         }
@@ -186,7 +206,7 @@ impl TextEngine {
         let starts = LineIter::new(text).map(|(line, _)| line.start);
         let starts: Vec<usize> = starts.chain([text.len()]).collect();
         for run in buffer.layout_runs() {
-            out.add_run(&run, starts[run.line_i], parts);
+            out.add_run(&run, starts[run.line_i], parts, (size, style.spacing()));
         }
         // Long texts are rare, and would keep much memory.
         self.buffer = (text.len() < 1024).then_some(buffer);
@@ -216,29 +236,54 @@ impl TextEngine {
         metrics: Metrics,
     ) -> Buffer {
         self.find_weights();
-        let family = |monospace: bool| match (monospace, &self.family, &self.mono_family) {
-            (true, _, Some(name)) | (false, Some(name), _) => Family::Name(name),
-            (true, ..) => Family::Monospace,
-            (false, ..) => Family::SansSerif,
+        // The first is that of the whole text.
+        let whole = (style.weight, self.family_of(style, (None, false)), style.italic);
+        let looks: Vec<_> = parts
+            .iter()
+            .map(|Span { mark: m, .. }| {
+                let family = self.family_of(style, (m.font, m.monospace));
+                (m.weight.unwrap_or(style.weight), family, style.italic || m.italic)
+            })
+            .collect();
+        let split = self.split_by_fallbacks(text, parts, whole.1, &looks);
+
+        let usual = [&self.family, &self.mono_family];
+        let name = |family: Chosen| match family {
+            Chosen::Named(font) => Family::Name(font.name()),
+            Chosen::Usual { monospace } => match usual[usize::from(monospace)] {
+                Some(name) => Family::Name(name),
+                None if monospace => Family::Monospace,
+                None => Family::SansSerif,
+            },
         };
-        let weight =
-            |w: Weight, monospace: bool| near_weight(&self.weights[usize::from(monospace)], w);
-        let usual = weight(style.weight, style.monospace);
-        let attrs = Attrs::new().family(family(style.monospace)).weight(usual);
-        let marked = parts.iter().enumerate().map(|(i, p)| {
-            let m = &p.mark;
-            let monospace = style.monospace || m.monospace;
+        let mut features = FontFeatures::new();
+        for f in style.features {
+            features.set(FeatureTag::new(&f.tag), f.value);
+        }
+        let attrs_of = |(weight, family, italic), fallback: Option<Font>| {
+            let family = fallback.map_or(family, Chosen::Named);
             let mut a = Attrs::new()
-                .family(family(monospace))
-                .weight(weight(m.weight.unwrap_or(style.weight), monospace))
-                .metadata(i);
-            if m.italic {
+                .family(name(family))
+                .weight(near_weight(self.weights_in(family), weight))
+                .font_features(features.clone());
+            if italic {
                 a = a.style(Style::Italic);
             }
-            if m.scale.is_some() {
-                a = a.metrics(self.metrics(m.letters(metrics.font_size), style));
+            if style.spacing() != 0.0 {
+                a = a.letter_spacing(style.spacing());
             }
-            (p.range.clone(), a)
+            a
+        };
+        let attrs = attrs_of(whole, None);
+        let scaled = parts.iter().any(|p| p.mark.scale.is_some());
+        let marked = split.into_iter().map(|(range, part, fallback)| {
+            let Some((i, look)) = part.and_then(|i| Some((i, *looks.get(i)?))) else {
+                return (range, attrs_of(whole, fallback));
+            };
+            let a = attrs_of(look, fallback).metadata(i);
+            // Also for letters of the usual size, or a line would only be as high as the others.
+            let own = self.metrics(parts[i].mark.letters(metrics.font_size), style);
+            (range, if scaled { a.metrics(own) } else { a })
         });
         let marked: Vec<_> = marked.collect();
         let mut buffer = self.buffer.take().unwrap_or_else(|| Buffer::new_empty(metrics));
@@ -261,5 +306,41 @@ impl TextEngine {
             buffer.shape_until_scroll(&mut self.fonts, false);
         }
         buffer
+    }
+
+    /// Divides a text into the parts with marks, and these where a letter needs a font that the theme
+    /// names for it. Returns the bytes of each, which mark it has, and that font. It returns nothing
+    /// for a text that is the same all the way.
+    fn split_by_fallbacks(
+        &mut self,
+        text: &str,
+        parts: &[Span],
+        whole: Chosen,
+        looks: &[(super::Weight, Chosen, bool)],
+    ) -> Vec<Piece> {
+        let marked = parts.iter().enumerate().map(|(i, p)| (p.range.clone(), Some(i), None));
+        let marked: Vec<Piece> = marked.collect();
+        if !self.has_fallbacks() {
+            return marked;
+        }
+        let all = if marked.is_empty() { vec![(0..text.len(), None, None)] } else { marked };
+        let mut out: Vec<Piece> = Vec::with_capacity(all.len());
+        for (range, part, _) in all {
+            let family = part.and_then(|i| looks.get(i)).map_or(whole, |look| look.1);
+            let first = out.len();
+            for (at, letter) in text[range.clone()].grapheme_indices(true) {
+                let (start, end) = (range.start + at, range.start + at + letter.len());
+                let font = self.fallback_for(family, letter);
+                match out[first..].last_mut() {
+                    Some(last) if last.2 == font => last.0.end = end,
+                    _ => out.push((start..end, part, font)),
+                }
+            }
+        }
+        // Nothing needs another font.
+        if parts.is_empty() && out.iter().all(|piece| piece.2.is_none()) {
+            out.clear();
+        }
+        out
     }
 }

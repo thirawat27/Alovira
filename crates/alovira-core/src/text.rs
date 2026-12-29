@@ -7,9 +7,10 @@ mod glyph;
 mod layout;
 mod mark;
 mod shape;
+mod style;
 mod system;
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use cosmic_text::{Buffer, FontSystem, SwashCache, fontdb};
@@ -19,69 +20,16 @@ use self::edit::Long;
 pub use self::glyph::{Glyph, GlyphImage, GlyphKey};
 pub use self::layout::{TextLayout, TextLine};
 pub use self::mark::{Mark, Span};
+pub use self::style::{Font, FontFeature, TextAlign, TextStyle, Weight};
 use crate::id::IdMap;
 
-/// Thickness of letters.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-#[allow(missing_docs)]
-#[non_exhaustive]
-pub enum Weight {
-    Light,
-    #[default]
-    Regular,
-    Medium,
-    Semibold,
-    Bold,
-}
-
-impl Weight {
-    fn number(self) -> u16 {
-        match self {
-            Self::Light => 300,
-            Self::Regular => 400,
-            Self::Medium => 500,
-            Self::Semibold => 600,
-            Self::Bold => 700,
-        }
-    }
-}
-
-/// How text looks and what happens when it does not fit.
-#[derive(Clone, Copy, Debug, PartialEq)]
-#[non_exhaustive]
-pub struct TextStyle {
-    /// Font size in points.
-    pub size: f32,
-    /// Thickness of the letters.
-    pub weight: Weight,
-    /// Use a font whose letters all have the same width.
-    pub monospace: bool,
-    /// Height of a line as a multiple of the font size.
-    pub line_height: f32,
-    /// Most lines to show. Text that needs more ends in an ellipsis. Zero means no limit.
-    pub max_lines: usize,
-}
-
-impl TextStyle {
-    /// Regular text of a size in points.
-    pub const fn new(size: f32) -> Self {
-        Self { size, weight: Weight::Regular, monospace: false, line_height: 1.28, max_lines: 0 }
-    }
-
-    /// Changes the weight.
-    pub const fn weight(self, weight: Weight) -> Self {
-        Self { weight, ..self }
-    }
-
-    /// Switches to letters of equal width.
-    pub const fn monospace(self) -> Self {
-        Self { monospace: true, ..self }
-    }
-
-    /// Limits the text to some lines and ends it in an ellipsis.
-    pub const fn max_lines(self, max_lines: usize) -> Self {
-        Self { max_lines, ..self }
-    }
+/// Which font a part of a text gets.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+enum Family {
+    /// That of the theme, for text or for code.
+    Usual { monospace: bool },
+    /// One that is there.
+    Named(Font),
 }
 
 /// Finds fonts, shapes text and remembers the result.
@@ -113,6 +61,12 @@ pub struct TextEngine {
     usual: [Option<String>; 2],
     /// The weights that the two families have, once they are known.
     weights: [Option<Vec<(f32, f32)>>; 2],
+    /// The weights of the fonts that texts and parts of them asked for. `None` is not there.
+    named: HashMap<Font, Option<Vec<(f32, f32)>>>,
+    /// What the theme wants for letters that the font of a text lacks, the best first.
+    fallbacks: Vec<Font>,
+    /// Which of these a letter gets in the place of a font.
+    chosen: HashMap<(Family, Box<str>), Option<Font>>,
     frame: u64,
     now: f64,
     retention: (u64, f64),
@@ -141,6 +95,9 @@ impl TextEngine {
             asked: [None, None],
             usual: [None, None],
             weights: [None, None],
+            named: HashMap::new(),
+            fallbacks: Vec::new(),
+            chosen: HashMap::new(),
             pixels: 1.0,
             frame: 0,
             now: 0.0,
@@ -188,7 +145,7 @@ impl TextEngine {
             self.long.push(Long { layout: Arc::downgrade(&layout), style: *style, width });
         }
         self.kept += layout.bytes();
-        let marks = parts.iter().map(|p| (p.range.end, p.mark.bits())).collect();
+        let marks = parts.iter().map(|p| (p.range.end, p.mark.bits(), p.mark.font)).collect();
         let (used, time) = (self.frame, self.now);
         let cached = Cached { layout: layout.clone(), look, marks, used, time };
         if let Some(old) = self.cache.insert(key, cached) {
@@ -486,7 +443,7 @@ mod tests {
 
     #[test]
     fn a_weight_that_a_font_lacks_is_not_taken_from_another_font() {
-        let near = |there: &[(f32, f32)], w| near_weight(&Some(there.to_vec()), w).0;
+        let near = |there: &[(f32, f32)], w| near_weight(there, w).0;
         let two = [(700.0, 700.0), (400.0, 400.0)];
         let found = [Weight::Light, Weight::Medium, Weight::Semibold, Weight::Bold];
         assert_eq!(found.map(|w| near(&two, w)), [400, 400, 700, 700]);
@@ -498,7 +455,7 @@ mod tests {
         let mut e = TextEngine::new();
         let mut tried = 0;
         for name in ["Georgia", "Verdana", "DejaVu Serif", "Liberation Serif", "Courier New"] {
-            e.follow([Some(name), None]);
+            e.follow([Some(name), None], &[]);
             if e.family.as_deref() != Some(name) {
                 continue;
             }
@@ -516,7 +473,7 @@ mod tests {
     fn the_theme_can_change_the_font_and_change_it_back() {
         let mut e = TextEngine::new();
         let usual = (e.family.clone(), e.mono_family.clone());
-        e.follow([Some("There is no such font"), None]);
+        e.follow([Some("There is no such font"), None], &[]);
         assert_eq!((e.family.clone(), e.mono_family.clone()), usual, "nothing happens without it");
         // Any other font of this system.
         let names = e.others.faces().chain(e.fonts.db().faces());
@@ -524,13 +481,13 @@ mod tests {
         let other = names.find(|n| Some(n) != usual.0.as_ref());
         drop(names);
         let Some(name) = other else { return };
-        e.follow([Some(&name), Some(&name)]);
+        e.follow([Some(&name), Some(&name)], &[]);
         assert_eq!((e.family.as_ref(), e.mono_family.as_ref()), (Some(&name), Some(&name)));
         let mut beside = e.same_fonts();
         for e in [&mut e, &mut beside] {
-            e.follow([Some(&name), None]);
+            e.follow([Some(&name), None], &[]);
             assert_eq!((e.family.as_ref(), &e.mono_family), (Some(&name), &usual.1));
-            e.follow([None, None]);
+            e.follow([None, None], &[]);
             assert_eq!((e.family.clone(), e.mono_family.clone()), usual);
         }
     }

@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use super::layout::TextLayout;
 use super::mark::Span;
-use super::{TextEngine, TextStyle, Weight};
+use super::{Font, FontFeature, TextAlign, TextEngine, TextStyle, Weight};
 use crate::id::IdHasher;
 
 /// What a layout was made with, besides its text and marks.
@@ -13,8 +13,13 @@ use crate::id::IdHasher;
 pub(super) struct LayoutLook {
     size: u32,
     weight: Weight,
+    font: Option<Font>,
     monospace: bool,
+    italic: bool,
     line_height: u32,
+    spacing: u32,
+    align: TextAlign,
+    features: &'static [FontFeature],
     max_lines: usize,
     width: Option<u32>,
 }
@@ -24,8 +29,13 @@ impl LayoutLook {
         Self {
             size: style.size.to_bits(),
             weight: style.weight,
+            font: style.font,
             monospace: style.monospace,
+            italic: style.italic,
             line_height: style.line_height.to_bits(),
+            spacing: style.letter_spacing.to_bits(),
+            align: style.align,
+            features: style.features,
             max_lines: style.max_lines,
             width: width.map(f32::to_bits),
         }
@@ -36,7 +46,15 @@ impl LayoutLook {
         let pair = |a: u32, b: u32| u64::from(a) << 32 | u64::from(b);
         let mut h = IdHasher::default();
         h.write_u64(pair(self.size, self.line_height));
-        h.write_u64(pair(self.weight.number().into(), self.monospace.into()));
+        let flags = u32::from(self.monospace) | u32::from(self.italic) << 1;
+        h.write_u64(pair(self.weight.number().into(), flags | (self.align as u32) << 2));
+        h.write_u64(pair(self.spacing, self.features.len() as u32));
+        for f in self.features {
+            h.write_u64(pair(u32::from_be_bytes(f.tag), f.value));
+        }
+        if let Some(font) = self.font {
+            h.write(font.name().as_bytes());
+        }
         h.write_u64(self.max_lines as u64);
         h.write_u64(self.width.map_or(u64::MAX, u64::from));
         h.write_u64(text.len() as u64);
@@ -44,6 +62,9 @@ impl LayoutLook {
         for p in parts {
             h.write_u64(p.range.end as u64);
             p.mark.bits().iter().for_each(|b| h.write_u64((*b).into()));
+            if let Some(font) = p.mark.font {
+                h.write(font.name().as_bytes());
+            }
         }
         h.finish()
     }
@@ -52,7 +73,7 @@ impl LayoutLook {
 pub(super) struct Cached {
     pub(super) layout: Arc<TextLayout>,
     pub(super) look: LayoutLook,
-    pub(super) marks: Vec<(usize, [u32; 11])>,
+    pub(super) marks: Vec<(usize, [u32; 12], Option<Font>)>,
     pub(super) used: u64,
     pub(super) time: f64,
 }
@@ -63,7 +84,11 @@ impl Cached {
         self.look == look
             && self.layout.text == text
             && self.marks.len() == parts.len()
-            && self.marks.iter().zip(parts).all(|(m, p)| *m == (p.range.end, p.mark.bits()))
+            && self
+                .marks
+                .iter()
+                .zip(parts)
+                .all(|(m, p)| *m == (p.range.end, p.mark.bits(), p.mark.font))
     }
 }
 
@@ -124,6 +149,8 @@ impl TextEngine {
 
     pub(super) fn forget_layouts(&mut self) {
         self.weights = [None, None];
+        self.named.clear();
+        self.chosen.clear();
         self.cache.clear();
         self.long.clear();
         (self.kept, self.room) = (0, Self::ROOM);

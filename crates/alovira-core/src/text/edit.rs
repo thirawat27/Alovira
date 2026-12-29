@@ -4,7 +4,7 @@ use std::sync::{Arc, Weak};
 
 use super::cache::{Cached, LayoutLook};
 use super::layout::TextLayout;
-use super::{TextEngine, TextStyle};
+use super::{TextAlign, TextEngine, TextStyle};
 
 /// Bytes of the paragraphs that two texts have in common at their start and at their end. Both
 /// parts are whole paragraphs, with the line break before and the one after them left intact.
@@ -31,9 +31,13 @@ impl TextEngine {
     pub(super) const MOST_LONG: usize = 8;
 
     /// Whether a text is long enough to look for an earlier state of it, and only has line
-    /// breaks that are one byte long.
+    /// breaks that are one byte long. The lines of an aligned one may depend on each other.
     pub(super) fn can_be_edited(text: &str, style: &TextStyle) -> bool {
-        style.max_lines == 0 && text.len() >= 256 && text.contains('\n') && !text.contains('\r')
+        style.max_lines == 0
+            && style.align == TextAlign::Start
+            && text.len() >= 256
+            && text.contains('\n')
+            && !text.contains('\r')
     }
 
     /// Lays out a text that differs little from one that was laid out before. Only paragraphs

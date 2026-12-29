@@ -3,9 +3,9 @@
 use std::ops::Range;
 use std::sync::Arc;
 
-use cosmic_text::{LayoutRun, LineIter};
+use cosmic_text::{LayoutGlyph, LayoutRun, LineIter};
 
-use super::{Glyph, Span};
+use super::{Glyph, Span, TextAlign};
 use crate::color::Color;
 use crate::geometry::{Rect, Vec2, rect, vec2};
 
@@ -44,6 +44,10 @@ pub struct TextLine {
     #[doc(hidden)]
     pub glyphs: Range<usize>,
     pub(super) clusters: Arc<[Cluster]>,
+    /// From its top to the line that its letters stand on.
+    base: f32,
+    /// Its paragraph is read from the right.
+    rtl: bool,
 }
 
 impl TextLine {
@@ -55,7 +59,7 @@ impl TextLine {
         match self.clusters.iter().max_by_key(|c| c.end) {
             Some(c) if index >= c.end && !c.rtl => c.x + c.width,
             Some(c) if index >= c.end => c.x,
-            _ => 0.0,
+            _ => self.rect.min.x,
         }
     }
 }
@@ -74,7 +78,7 @@ pub(crate) struct Decoration {
 }
 
 /// What is drawn for a glyph of a line whose letters stand at `line`.
-fn glyph_of(g: &cosmic_text::LayoutGlyph, line: f32, color: Option<Color>) -> Glyph {
+fn glyph_of(g: &LayoutGlyph, line: f32, color: Option<Color>) -> Glyph {
     Glyph {
         position: vec2(g.x + g.font_size * g.x_offset, line + g.y - g.font_size * g.y_offset),
         size: g.font_size,
@@ -86,8 +90,31 @@ fn glyph_of(g: &cosmic_text::LayoutGlyph, line: f32, color: Option<Color>) -> Gl
     }
 }
 
+/// The shaper puts room behind every glyph, and so also between a letter and the marks above it. This
+/// moves them together again, and takes the room behind the last letter away. Returns also how much
+/// shorter the line is.
+fn join_letters(run: &LayoutRun<'_>, spacing: f32) -> (Vec<LayoutGlyph>, f32) {
+    let mut glyphs = run.glyphs.to_vec();
+    let mut order: Vec<usize> = (0..glyphs.len()).collect();
+    order.sort_by(|a, b| glyphs[*a].x.total_cmp(&glyphs[*b].x));
+    let mut less = 0.0;
+    for (n, i) in order.iter().enumerate() {
+        let next = order.get(n + 1).map(|i| (glyphs[*i].start, glyphs[*i].end));
+        let g = &mut glyphs[*i];
+        g.x -= less;
+        if next.is_none_or(|next| next == (g.start, g.end)) {
+            g.w -= spacing * g.font_size;
+            less += spacing * g.font_size;
+        }
+    }
+    if run.rtl {
+        glyphs.iter_mut().for_each(|g| g.x += less);
+    }
+    (glyphs, less)
+}
+
 /// Adds a glyph to the letter that it belongs to, or as a new one.
-fn add_cluster(clusters: &mut Vec<Cluster>, g: &cosmic_text::LayoutGlyph) {
+fn add_cluster(clusters: &mut Vec<Cluster>, g: &LayoutGlyph) {
     let (start, end) = (g.start as u32, g.end as u32);
     match clusters.last_mut() {
         // Marks above and below a letter belong to the same cluster.
@@ -147,7 +174,15 @@ impl TextLayout {
     pub(super) fn push_empty_line(&mut self, Range { start, end }: Range<usize>, height: f32) {
         let area = rect(0.0, self.size.y, 0.0, height);
         let glyphs = self.glyphs.len()..self.glyphs.len();
-        self.push_line(TextLine { start, end, rect: area, glyphs, clusters: Arc::default() });
+        self.push_line(TextLine {
+            start,
+            end,
+            rect: area,
+            glyphs,
+            clusters: Arc::default(),
+            base: 0.0,
+            rtl: false,
+        });
         self.size.y += height;
     }
 
@@ -176,12 +211,15 @@ impl TextLayout {
             if mark.background.is_none() && !mark.underline && !mark.strike {
                 continue;
             }
-            let size = mark.letters(size);
+            let (whole, size) = (size, mark.letters(size));
             let thick = (size * 0.075).max(1.0);
             let mut new = Vec::new();
             for l in self.lines_between(range.start + 1, range.end) {
                 let glyphs = &self.glyphs[l.glyphs.clone()];
-                let Some(base) = glyphs.first().map(|g| g.position.y) else { continue };
+                if glyphs.is_empty() {
+                    continue;
+                }
+                let base = l.rect.min.y + l.base - mark.above(whole);
                 let (from, to) = (range.start.max(l.start), range.end.min(l.end));
                 for r in self.selection(from, to) {
                     let across = |y: f32, h: f32| rect(r.min.x, y, r.width(), h);
@@ -203,14 +241,27 @@ impl TextLayout {
         }
     }
 
-    /// Adds a line as it comes from the shaper. Its paragraph starts at `base`.
-    pub(super) fn add_run(&mut self, run: &LayoutRun<'_>, base: usize, parts: &[Span]) {
+    /// Adds a line as it comes from the shaper. Its paragraph starts at `base`. The text has a size,
+    /// and a multiple of that between its letters.
+    pub(super) fn add_run(
+        &mut self,
+        run: &LayoutRun<'_>,
+        base: usize,
+        parts: &[Span],
+        (size, spacing): (f32, f32),
+    ) {
+        let joined = (spacing != 0.0).then(|| join_letters(run, spacing));
+        let (glyphs, line_w) = match &joined {
+            Some((glyphs, less)) => (&glyphs[..], run.line_w - less),
+            None => (run.glyphs, run.line_w),
+        };
         let mut clusters: Vec<Cluster> = Vec::with_capacity(run.glyphs.len());
         let first = self.glyphs.len();
         self.glyphs.reserve(run.glyphs.len());
-        for g in run.glyphs {
-            let color = parts.get(g.metadata).and_then(|p| p.mark.color);
-            self.glyphs.push(glyph_of(g, run.line_y, color));
+        for g in glyphs {
+            let mark = parts.get(g.metadata).map(|p| p.mark);
+            let line = run.line_y - mark.map_or(0.0, |m| m.above(size));
+            self.glyphs.push(glyph_of(g, line, mark.and_then(|m| m.color)));
             add_cluster(&mut clusters, g);
         }
         let start = clusters.iter().map(|c| c.start).min().unwrap_or(0);
@@ -220,7 +271,7 @@ impl TextLayout {
         }
         // Lines that are read from the right end at the right side of their room.
         let first_x = clusters.iter().map(|c| c.x).reduce(f32::min).filter(|_| run.rtl);
-        let area = rect(first_x.unwrap_or(0.0), run.line_top, run.line_w, run.line_height);
+        let area = rect(first_x.unwrap_or(0.0), run.line_top, line_w.max(0.0), run.line_height);
         self.size = self.size.max(area.max);
         if self.lines.is_empty() {
             // Most texts have one line, and a list makes room for four on its own.
@@ -232,6 +283,8 @@ impl TextLayout {
             rect: area,
             glyphs: first..self.glyphs.len(),
             clusters: clusters.into(),
+            base: run.line_y - run.line_top,
+            rtl: run.rtl,
         });
     }
 
@@ -259,8 +312,81 @@ impl TextLayout {
                 rect: area,
                 glyphs: first..self.glyphs.len(),
                 clusters: l.clusters.clone(),
+                ..*l
             });
         }
+    }
+
+    /// Moves the lines to where they stand in a `width`, or in that of the longest one. What was drawn
+    /// along with the letters is gone afterwards.
+    pub(super) fn align(&mut self, align: TextAlign, width: Option<f32>) {
+        let seen = |line: &TextLine| {
+            let text = &self.text[line.start..line.end];
+            // The space at which a line wraps stands beyond its end.
+            let end = text.trim_end().len() as u32;
+            let there = line.clusters.iter().filter(|c| c.start < end);
+            let sides = there.map(|c| (c.x, c.x + c.width));
+            sides.reduce(|a, b| (a.0.min(b.0), a.1.max(b.1))).unwrap_or((0.0, 0.0))
+        };
+        let seen: Vec<_> = self.lines.iter().map(seen).collect();
+        let longest = seen.iter().map(|(from, to)| to - from).fold(0.0, f32::max);
+        let room = width.unwrap_or(longest).max(longest);
+        for i in 0..self.lines.len() {
+            let ((from, to), line) = (seen[i], &self.lines[i]);
+            let left = room - (to - from);
+            let rtl = line.rtl;
+            let widened = align == TextAlign::Justify && !self.ends_paragraph(i);
+            let gaps = if widened { self.gaps(i) } else { Vec::new() };
+            let at = match align {
+                TextAlign::Center => 0.5 * left,
+                TextAlign::End if !rtl => left,
+                // Without a space to widen, it stays at the side where it is read from.
+                TextAlign::Justify if rtl && gaps.is_empty() => left,
+                _ => 0.0,
+            };
+            let wider = if gaps.is_empty() { 0.0 } else { left / gaps.len() as f32 };
+            let moved = |x: f32| {
+                let before = gaps.iter().filter(|gap| **gap <= x).count();
+                x - from + at + wider * before as f32
+            };
+            let clusters: Vec<Cluster> = line
+                .clusters
+                .iter()
+                .map(|c| {
+                    let x = moved(c.x);
+                    Cluster { x, width: moved(c.x + c.width) - x, ..*c }
+                })
+                .collect();
+            let area = rect(at, line.rect.min.y, to - from + wider * gaps.len() as f32, 0.0);
+            for g in &mut self.glyphs[line.glyphs.clone()] {
+                g.position.x = moved(g.position.x);
+            }
+            let line = &mut self.lines[i];
+            let height = line.rect.height();
+            line.rect = rect(area.min.x, area.min.y, area.width(), height);
+            line.clusters = clusters.into();
+        }
+        self.size.x = room;
+        self.decorations.clear();
+    }
+
+    /// Whether a line is the last one of its paragraph.
+    fn ends_paragraph(&self, line: usize) -> bool {
+        let Some(next) = self.lines.get(line + 1) else { return true };
+        let between = self.text.get(self.lines[line].end..next.start);
+        between.is_none_or(|t| t.contains(LINE_ENDS))
+    }
+
+    /// The middle of each space between the words of a line.
+    fn gaps(&self, line: usize) -> Vec<f32> {
+        let line = &self.lines[line];
+        let text = &self.text[line.start..line.end];
+        let end = text.trim_end().len() as u32;
+        let is_space = |c: &&Cluster| {
+            let text = text.get(c.start as usize..c.end as usize);
+            c.start < end && matches!(text, Some(" " | "\u{a0}"))
+        };
+        line.clusters.iter().filter(is_space).map(|c| c.x + 0.5 * c.width).collect()
     }
 
     /// About how many bytes it takes in memory.

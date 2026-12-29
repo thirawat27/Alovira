@@ -34,11 +34,13 @@ pub use id::Id;
 pub use material::Material;
 pub use paint::{Glass, ImageId, Mask, Outline, Paint, Painter};
 pub use spring::{Motion, Spring, SpringRect, SpringVec2};
-pub use text::{Mark, Span, TextEngine, TextLayout, TextStyle, Weight};
+pub use text::{
+    Font, FontFeature, Mark, Span, TextAlign, TextEngine, TextLayout, TextStyle, Weight,
+};
 pub use theme::{Surface, Theme};
 pub use track::{Blend, Easing, Track};
 pub use transform::Transform;
-pub use ui::{Align, Length, Placed, Ui, Widget};
+pub use ui::{Align, Breakpoints, Length, Placed, Room, Ui, Widget};
 pub use words::{CalendarNames, Words};
 
 /// The examples of the README, compiled by the tests.

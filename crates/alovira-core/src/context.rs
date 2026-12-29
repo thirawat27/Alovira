@@ -258,7 +258,8 @@ impl Context {
         self.dt = if dt > 0.1 { 1.0 / 60.0 } else { dt as f32 };
         self.time = time;
         self.viewport = viewport.usable();
-        self.text.follow([self.theme.font.as_deref(), self.theme.mono_font.as_deref()]);
+        let fonts = [self.theme.font.as_deref(), self.theme.mono_font.as_deref()];
+        self.text.follow(fonts, &self.theme.fallback_fonts);
         self.text.begin_frame(time, self.viewport.pixels_per_point);
 
         self.pending.extend(events);

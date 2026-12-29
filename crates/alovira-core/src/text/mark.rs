@@ -2,7 +2,7 @@
 
 use std::ops::Range;
 
-use super::Weight;
+use super::{Font, Weight};
 use crate::color::Color;
 
 /// A size of letters that the shaper accepts, which excludes zero.
@@ -27,8 +27,13 @@ pub struct Mark {
     pub italic: bool,
     /// Letters that all have the same width.
     pub monospace: bool,
+    /// Another font.
+    pub font: Option<Font>,
     /// Size as a multiple of the size of the text.
     pub scale: Option<f32>,
+    /// How far the letters stand above the line, as a multiple of the size of the text, or below it
+    /// when it is less than zero.
+    pub raise: Option<f32>,
     /// Another color of the letters.
     pub color: Option<Color>,
     /// A color behind the letters.
@@ -45,7 +50,9 @@ impl Mark {
         weight: None,
         italic: false,
         monospace: false,
+        font: None,
         scale: None,
+        raise: None,
         color: None,
         background: None,
         underline: false,
@@ -61,6 +68,21 @@ impl Mark {
     pub const STRIKE: Self = Self { strike: true, ..Self::PLAIN };
     /// Letters that all have the same width.
     pub const MONOSPACE: Self = Self { monospace: true, ..Self::PLAIN };
+
+    /// Small letters above the others, such as the 2 in m².
+    pub const SUPERSCRIPT: Self = Self { scale: Some(0.68), raise: Some(0.36), ..Self::PLAIN };
+    /// Small letters below the others, such as the 2 in H₂O.
+    pub const SUBSCRIPT: Self = Self { scale: Some(0.68), raise: Some(-0.14), ..Self::PLAIN };
+
+    /// Letters of another font.
+    pub const fn font(font: Font) -> Self {
+        Self { font: Some(font), ..Self::PLAIN }
+    }
+
+    /// Another thickness of the letters.
+    pub const fn weight(weight: Weight) -> Self {
+        Self { weight: Some(weight), ..Self::PLAIN }
+    }
 
     /// Letters of another color.
     pub const fn color(color: Color) -> Self {
@@ -83,7 +105,9 @@ impl Mark {
             weight: other.weight.or(self.weight),
             italic: self.italic || other.italic,
             monospace: self.monospace || other.monospace,
+            font: other.font.or(self.font),
             scale: other.scale.or(self.scale),
+            raise: other.raise.or(self.raise),
             color: other.color.or(self.color),
             background: other.background.or(self.background),
             underline: self.underline || other.underline,
@@ -96,8 +120,13 @@ impl Mark {
         self.scale.filter(|k| k.is_finite()).map_or(size, |k| letters(size * k))
     }
 
-    /// The same for equal marks, to find a layout again.
-    pub(super) fn bits(&self) -> [u32; 11] {
+    /// How far its letters stand above the line in a text of this size.
+    pub(super) fn above(&self, size: f32) -> f32 {
+        self.raise.filter(|k| k.is_finite()).map_or(0.0, |k| size * k.clamp(-10.0, 10.0))
+    }
+
+    /// The same for equal marks but for their fonts, to find a layout again.
+    pub(super) fn bits(&self) -> [u32; 12] {
         let color = |c: Option<Color>| c.map_or([0; 4], |c| [c.r, c.g, c.b, c.a].map(f32::to_bits));
         let ([a, b, c, d], [e, f, g, h]) = (color(self.color), color(self.background));
         let flags = [
@@ -108,10 +137,12 @@ impl Mark {
             self.color.is_some(),
             self.background.is_some(),
             self.scale.is_some(),
+            self.raise.is_some(),
         ];
         let flags = flags.iter().fold(0, |all, on| all << 1 | u32::from(*on));
         let weight = self.weight.map_or(0, |w| u32::from(w.number()));
-        [flags, weight, self.scale.map_or(0, f32::to_bits), a, b, c, d, e, f, g, h]
+        let [scale, raise] = [self.scale, self.raise].map(|k| k.map_or(0, f32::to_bits));
+        [flags, weight, scale, raise, a, b, c, d, e, f, g, h]
     }
 }
 
