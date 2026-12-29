@@ -13,10 +13,7 @@ impl Ui<'_> {
         let before = self.remembered(id).unwrap_or_default();
         let offset = align.offset(self.available_width() - before.x);
         // Inside of a row, a row is centered like any other widget.
-        let y = match self.direction {
-            Direction::Down => 0.0,
-            Direction::Right => ((self.row_height - before.y) * 0.5).max(0.0),
-        };
+        let y = self.down_in_row(before.y);
         // The contents may take all of the width, wherever the row starts. With only what is right
         // of its start, something that adapts to its space would stay as small as it was at first.
         let end = self.available().max + vec2(offset, 0.0);
@@ -59,12 +56,8 @@ impl Ui<'_> {
     pub fn column<R>(&mut self, width: f32, f: impl FnOnce(&mut Ui) -> R) -> Placed<R> {
         let id = self.name("column");
         let before = self.remembered(id).unwrap_or_default();
-        let y = match self.direction {
-            Direction::Down => 0.0,
-            Direction::Right => ((self.row_height - before.y) * 0.5).max(0.0),
-        };
         let mut area = self.available();
-        area.min.y += y;
+        area.min.y += self.down_in_row(before.y);
         area.max.x = area.min.x + width;
         let align = self.align;
         let (inner, size) = self.nested(id, area, Direction::Down, 0.0, |ui| {

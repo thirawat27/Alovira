@@ -251,7 +251,7 @@ impl<'a> Ui<'a> {
                 r
             }
             Direction::Right => {
-                let y = ((self.row_height - size.y) * 0.5).max(0.0);
+                let y = self.down_in_row(size.y);
                 let r = Rect::from_min_size(self.cursor + vec2(0.0, y), size);
                 self.cursor.x = r.max.x + self.spacing;
                 r
@@ -291,6 +291,15 @@ impl<'a> Ui<'a> {
 
     // ---- Layouts ----
 
+    /// How far down something of this height starts that is in the middle of the row. Outside of
+    /// rows, it starts at the top.
+    fn down_in_row(&self, height: f32) -> f32 {
+        match self.direction {
+            Direction::Down => 0.0,
+            Direction::Right => ((self.row_height - height) * 0.5).max(0.0),
+        }
+    }
+
     fn nested<R>(
         &mut self,
         id: Id,
@@ -315,7 +324,7 @@ impl<'a> Ui<'a> {
         let mut area = self.available();
         if self.is_horizontal() {
             let height = self.remembered(id).unwrap_or_default().y;
-            area.min.y += ((self.row_height - height) * 0.5).max(0.0);
+            area.min.y += self.down_in_row(height);
         }
         area
     }

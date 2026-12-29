@@ -28,7 +28,7 @@ impl Ui<'_> {
         let before = self.remembered(id).unwrap_or_default();
         let offset = match self.direction {
             Direction::Down => vec2(self.align.offset(self.available_width() - before.x), 0.0),
-            Direction::Right => vec2(0.0, ((self.row_height - before.y) * 0.5).max(0.0)),
+            Direction::Right => vec2(0.0, self.down_in_row(before.y)),
         };
         // As in a row, the contents may take all of the width.
         let end = self.available().max + vec2(offset.x, 0.0);
