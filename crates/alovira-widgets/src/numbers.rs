@@ -156,9 +156,10 @@ impl<T: Number> Slider<'_, T> {
         let filled = rect(left, track.min.y, at.clamp(line, r.width().max(line)), line);
         let tint = self.tint.unwrap_or(ui.ctx.theme.accent);
         let empty = self.track.unwrap_or(ui.surface.strong_fill());
+        let corners = ui.ctx.theme.pill(Vec2::splat(line));
         let mut painter = ui.painter();
-        painter.fill(track, Corners::Round(line * 0.5), empty);
-        painter.fill(filled, Corners::Round(line * 0.5), tint);
+        painter.fill(track, corners, empty);
+        painter.fill(filled, corners, tint);
         let Some(step) = scale.step else { return };
         let n = (scale.span() / step).round();
         if (1.0..=12.0).contains(&n) {
@@ -215,7 +216,7 @@ impl<T: Number> Widget for Slider<'_, T> {
         let thumb = t.rect(r.rect.min.x, r.rect.center().y, ui.ctx.pixels_per_point());
         let g = thumb_glass(ui, &t, thumb, k, self.thumb.unwrap_or(ui.surface.thumb()));
         ui.painter().glass(g);
-        ui.focus_ring(id, thumb, Corners::Capsule);
+        ui.focus_ring(id, thumb, ui.ctx.theme.pill(thumb.size()));
         t.save(ui.ctx, id);
         let (now, (lo, hi)) = (self.value.to_f64(), scale.ends);
         ui.describe(|| {
