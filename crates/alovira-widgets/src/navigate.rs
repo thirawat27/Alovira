@@ -1,17 +1,15 @@
 //! Ways through pages and steps, and lines of widgets that wrap.
 
 mod pagination;
+mod tags;
 
 use alovira_core::access::{AccessNode, Role};
-use alovira_core::input::Key;
-use alovira_core::{Corners, Icon, Id, Rect, Response, Sense, Ui, Vec2, Widget, rect, vec2};
+use alovira_core::{Corners, Icon, Rect, Response, Sense, Ui, Vec2, rect, vec2};
 
 pub(crate) use self::pagination::pagination;
-use crate::field::TextField;
+pub use self::tags::TagField;
 use crate::popup::{MenuButton, MenuItem};
-use crate::status::Chip;
-use crate::util::{Text, fade, medium, offer_hand, one_line, semibold};
-use crate::widgets::ResponseExt;
+use crate::util::{fade, medium, offer_hand, one_line, semibold};
 
 /// The largest width that makes all of these fit into `room`, when wider ones are cut off there.
 fn common_limit(widths: &[f32], room: f32) -> f32 {
@@ -200,133 +198,6 @@ pub(crate) fn flow(ui: &mut Ui, count: usize, mut f: impl FnMut(&mut Ui, usize))
         ui.ctx.request_relayout();
     }
     ui.allocate(vec2(used, at.y + height))
-}
-
-/// A field for several short texts. Enter or a comma ends one, and Backspace in the empty field
-/// removes the last one.
-///
-/// ```
-/// use alovira_core::Ui;
-/// use alovira_widgets::TagField;
-///
-/// fn tags(ui: &mut Ui, tags: &mut Vec<String>) {
-///     ui.add(TagField::new("Add a tag", tags));
-/// }
-/// ```
-#[derive(Debug)]
-#[must_use = "it only appears with `ui.add`"]
-pub struct TagField<'a> {
-    hint: Text<'a>,
-    tags: &'a mut Vec<String>,
-    most: usize,
-    width: Option<f32>,
-}
-
-#[derive(Clone, Default)]
-struct Draft {
-    text: String,
-    field: Option<Id>,
-}
-
-impl<'a> TagField<'a> {
-    /// A field with a hint that shows while nothing is typed.
-    pub fn new(hint: impl Into<Text<'a>>, tags: &'a mut Vec<String>) -> Self {
-        Self { hint: hint.into(), tags, most: usize::MAX, width: None }
-    }
-
-    /// Takes no more tags than this. The field goes away while there are as many.
-    pub fn most(mut self, most: usize) -> Self {
-        self.most = most;
-        self
-    }
-
-    /// Width in points. Otherwise it fills the space.
-    pub fn width(mut self, width: f32) -> Self {
-        self.width = Some(width);
-        self
-    }
-
-    /// Adds a text, unless it is empty or there already.
-    fn push(&mut self, text: &str) {
-        let text = text.trim();
-        let free = self.tags.len() < self.most;
-        if free && !text.is_empty() && !self.tags.iter().any(|t| t == text) {
-            self.tags.push(text.into());
-        }
-    }
-}
-
-impl Widget for TagField<'_> {
-    /// The response is the one of the field, and `changed` tells that the tags changed.
-    fn show(mut self, ui: &mut Ui) -> Response {
-        const LEAST: f32 = 150.0;
-        let id = ui.name(("tags", &*self.hint));
-        let mut draft: Draft = ui.ctx.take(id).unwrap_or_default();
-        let before = self.tags.len();
-        let writes = draft.field.is_some() && ui.ctx.focus() == draft.field;
-        let mut removed = None;
-        if writes
-            && draft.text.is_empty()
-            && ui.ctx.input.composition.is_empty()
-            && ui.ctx.input.take_key(Key::Backspace)
-        {
-            removed = before.checked_sub(1);
-        }
-
-        let room = self.width.unwrap_or(ui.available_width());
-        let (start, gap) = (ui.cursor(), 6.0);
-        let line = ui.ctx.theme.control_height;
-        let mut at = Vec2::ZERO;
-        for (i, tag) in self.tags.iter().enumerate() {
-            let chip = Chip::new(tag.as_str()).removable();
-            let size = chip.size(ui).min(vec2(room, line));
-            if at.x > 0.0 && at.x + size.x > room {
-                at = vec2(0.0, at.y + line + gap);
-            }
-            let y = 0.5 * (line - size.y);
-            let place = Rect::from_min_size(start + at + vec2(0.0, y), size);
-            if ui.at(id.with(tag), place, |ui| ui.add(chip)).inner.changed {
-                removed = Some(i);
-            }
-            at.x += size.x + gap;
-        }
-        if at.x > 0.0 && at.x + LEAST > room {
-            at = vec2(0.0, at.y + line + gap);
-        }
-        let place = Rect::from_min_size(start + at, vec2(room - at.x, line));
-        let mut r = if before < self.most {
-            let field = TextField::new(&*self.hint, &mut draft.text);
-            let field = field.width(place.width().min(260.0));
-            ui.at(id.with("field"), place, |ui| ui.add(field)).inner
-        } else {
-            draft.text.clear();
-            Response::idle(id, place)
-        };
-        ui.allocate(vec2(room, at.y + line));
-        draft.field = Some(r.id);
-
-        if let Some(i) = removed {
-            self.tags.remove(i);
-        }
-        let mut added = false;
-        if r.submitted(ui) {
-            added = true;
-            self.push(&std::mem::take(&mut draft.text));
-        } else if draft.text.contains(',') {
-            added = true;
-            // What follows the last comma is still being typed.
-            let text = std::mem::take(&mut draft.text);
-            let mut parts = text.rsplitn(2, ',');
-            draft.text = parts.next().unwrap_or_default().trim_start().into();
-            parts.next().unwrap_or_default().split(',').for_each(|t| self.push(t));
-        }
-        r.changed = self.tags.len() != before || removed.is_some();
-        if added || r.changed {
-            ui.ctx.request_repaint();
-        }
-        ui.ctx.set(id, draft);
-        r
-    }
 }
 
 #[cfg(test)]
