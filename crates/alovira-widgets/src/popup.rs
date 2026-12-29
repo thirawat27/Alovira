@@ -5,7 +5,7 @@ mod item;
 
 use alovira_core::input::Key;
 use alovira_core::spring::{Spring, SpringRect};
-use alovira_core::{Context, Id, Motion, Order, Rect, Response, Sense, Ui, Vec2, vec2};
+use alovira_core::{Context, Corners, Id, Motion, Order, Rect, Response, Sense, Ui, Vec2, vec2};
 
 pub use self::button::MenuButton;
 pub(crate) use self::button::combo;
@@ -115,7 +115,7 @@ fn popup_at<R>(
     // What it grows out of. Beside a control it starts behind it.
     let source = if beside { anchor.scale(0.8) } else { anchor };
     let mut s = State::load(ui.ctx, id, source, anchor)?;
-    let (open, frame) = (s.open, ui.ctx.frame());
+    let open = s.open;
 
     let full = full_place(ui.ctx.screen(), anchor, vec2(width, s.height), beside);
     let moving = s.step(ui.ctx, open, if open { full } else { source });
@@ -131,7 +131,6 @@ fn popup_at<R>(
 
     let shape = s.shape.value();
     let presence = smoothstep(0.0, 0.4, t);
-    let seen = smoothstep(0.30, 0.85, t);
     let corners = mix(anchor.height() * 0.5, 22.0, t).min(shape.height() * 0.5);
     let corners = ui.ctx.theme.corners(corners, shape.size());
     let (regular, thick) = (ui.ctx.theme.regular, ui.ctx.theme.thick);
@@ -143,28 +142,10 @@ fn popup_at<R>(
         let mut g = glass(shape, corners, regular.lerp(thick, t));
         g.presence = presence;
         ui.surface = ui.glass(id.with("glass"), g, false);
-        if !open && seen <= 0.01 {
+        if !open && seen(t) <= 0.01 {
             return None;
         }
-        let place = full.translate((shape.center() - full.center()) * 0.6);
-        let clip = shape.shrink(1.0);
-        let content = |ui: &mut Ui| {
-            ui.spacing = 2.0;
-            content(ui)
-        };
-        let area = (place.shrink(GAP), GAP);
-        let content = |ui: &mut Ui| fitted(ui, id.with("content"), place, area, content);
-        let content = |ui: &mut Ui| ui.clipped(clip, |ui| ui.reachable(open, content));
-        let (new, ready) = (frame == s.opened, seen > 0.6);
-        let shown = Shown { id, new, ready, slides: s.slides };
-        let ((inner, height), shown) = noted(ui, shown, |ui| ui.faded(seen, content));
-        s.slides = shown.slides;
-        let soft = 10.0 * (1.0 - smoothstep(0.30, 0.95, t));
-        ui.painter().blur(clip, corners, soft, presence);
-        if (height - s.height).abs() > 0.5 {
-            s.height = height;
-            ui.ctx.request_relayout();
-        }
+        let inner = s.show_content(ui, id, full, (corners, presence), content);
         if open {
             s.walk(ui);
             escaped = ui.ctx.take_escape();
@@ -177,6 +158,11 @@ fn popup_at<R>(
     }
     ui.ctx.set(id, s);
     result.inner
+}
+
+/// How far the content can be seen once a bubble formed by `t`.
+fn seen(t: f32) -> f32 {
+    smoothstep(0.30, 0.85, t)
 }
 
 /// Place of a bubble that is open: where there is room for it, and inside of the window.
@@ -221,6 +207,40 @@ impl State {
             ctx.set_focus(s.opener);
         }
         Some(s)
+    }
+
+    /// Shows the content in the glass, as far as both have formed. `full` is the place of the bubble
+    /// once it is open.
+    fn show_content<R>(
+        &mut self,
+        ui: &mut Ui,
+        id: Id,
+        full: Rect,
+        (corners, presence): (Corners, f32),
+        content: impl FnOnce(&mut Ui) -> R,
+    ) -> R {
+        let (shape, t) = (self.shape.value(), self.t.value.clamp(0.0, 1.0));
+        let (open, seen) = (self.open, seen(t));
+        let place = full.translate((shape.center() - full.center()) * 0.6);
+        let clip = shape.shrink(1.0);
+        let content = |ui: &mut Ui| {
+            ui.spacing = 2.0;
+            content(ui)
+        };
+        let area = (place.shrink(GAP), GAP);
+        let content = |ui: &mut Ui| fitted(ui, id.with("content"), place, area, content);
+        let content = |ui: &mut Ui| ui.clipped(clip, |ui| ui.reachable(open, content));
+        let (new, ready) = (ui.ctx.frame() == self.opened, seen > 0.6);
+        let shown = Shown { id, new, ready, slides: self.slides };
+        let ((inner, height), shown) = noted(ui, shown, |ui| ui.faded(seen, content));
+        self.slides = shown.slides;
+        let soft = 10.0 * (1.0 - smoothstep(0.30, 0.95, t));
+        ui.painter().blur(clip, corners, soft, presence);
+        if (height - self.height).abs() > 0.5 {
+            self.height = height;
+            ui.ctx.request_relayout();
+        }
+        inner
     }
 
     /// Whether the user clicked outside of `reach`, the bubble and its control.
