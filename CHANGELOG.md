@@ -37,6 +37,8 @@ Fixed:
 - Glass that is gone no longer keeps the window looking at the backdrop again.
 - The renderer shows the same picture again when it is asked twice for one frame, and not an empty one.
 - Nothing is drawn at places that are no numbers.
+- On Linux, a message of D-Bus with a field that is not known no longer cuts the program off from the screen
+  reader, the tray and the messages of the system.
 
 ## 0.10.0
 
