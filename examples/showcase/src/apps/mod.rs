@@ -11,4 +11,5 @@ pub mod nursery;
 pub mod photos;
 pub mod settings;
 pub mod tasks;
+pub mod waterworks;
 pub mod weather;

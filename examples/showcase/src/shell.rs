@@ -8,12 +8,13 @@ use alovira::prelude::*;
 use alovira::{Context, Spring};
 
 use crate::apps::{
-    bakery, club, files, glass, messages, music, nursery, photos, settings, tasks, weather,
+    bakery, club, files, glass, messages, music, nursery, photos, settings, tasks, waterworks,
+    weather,
 };
 use crate::art;
 
 /// The apps, in the order of the dock.
-pub const PAGES: [(Icon, &str); 11] = [
+pub const PAGES: [(Icon, &str); 12] = [
     (Icon::Music, "Music"),
     (Icon::Chat, "Messages"),
     (Icon::Cloud, "Weather"),
@@ -23,6 +24,7 @@ pub const PAGES: [(Icon, &str); 11] = [
     (Icon::Leaf, "Nursery"),
     (Icon::Team, "Club"),
     (alovira::icons::BREAD, "Bakery"),
+    (alovira::icons::FAUCET, "Waterworks"),
     (Icon::Gear, "Settings"),
     (Icon::Drop, "Glass"),
 ];
@@ -129,6 +131,8 @@ pub struct Showcase {
     pub club: club::Club,
     /// The bakery.
     pub bakery: bakery::Bakery,
+    /// The water of a city.
+    pub waterworks: waterworks::Waterworks,
     settings: settings::Settings,
     /// Whether the commands are shown.
     pub commands: bool,
@@ -149,6 +153,7 @@ impl Program for Showcase {
 
     /// Computes the pictures, at the start and when the graphics card has lost them.
     fn images_lost(&mut self, ctx: &mut Context) {
+        self.waterworks.images_lost(ctx);
         for (i, cover) in self.covers.iter().enumerate() {
             ctx.update_image(*cover, art::COVER, art::COVER, art::cover(i));
         }
@@ -302,7 +307,8 @@ impl Showcase {
                 6 => sheet(ui, |ui| self.nursery.ui(ui)),
                 7 => sheet(ui, |ui| self.club.ui(ui)),
                 8 => sheet(ui, |ui| self.bakery.ui(ui, covers)),
-                9 => self.settings.ui(ui),
+                9 => sheet(ui, |ui| self.waterworks.ui(ui)),
+                10 => self.settings.ui(ui),
                 _ => self.glass.ui(ui, self.mark),
             })
         });
@@ -404,7 +410,7 @@ fn sheet(ui: &mut Ui, content: impl FnOnce(&mut Ui)) {
     // A style has its own background, and the page lies right on it.
     let (color, corners) = match theme.background {
         Some(_) => (Color::TRANSPARENT, Corners::Sharp),
-        None => (color, Corners::Smooth(26.0)),
+        None => (color, theme.corners(26.0, area.size())),
     };
     ui.painter().fill(area, corners, color);
     let outline = Outline::new(area, corners);
