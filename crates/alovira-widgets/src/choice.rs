@@ -1,5 +1,7 @@
 //! Switches, check boxes, radio buttons and segments.
 
+mod toggle;
+
 use std::sync::Arc;
 
 use alovira_core::access::{AccessNode, AccessRequest, Role};
@@ -9,11 +11,10 @@ use alovira_core::{
     rect, vec2,
 };
 
+pub use self::toggle::Toggle;
 use crate::press::{press, pressed_light};
 use crate::thumb::{Flex, Goal, Thumb, thumb_glass};
-use crate::util::{
-    Text, asked, glass, medium, mix, offer_hand, one_line, semibold, with, wrap_width,
-};
+use crate::util::{asked, glass, medium, mix, offer_hand, one_line, semibold, with, wrap_width};
 
 /// Farthest movement of a press that still counts as a tap.
 const TAP: f32 = 4.0;
@@ -58,117 +59,6 @@ pub(crate) fn choose(
         thumb.hop();
     }
     now
-}
-
-/// A switch with a label.
-#[must_use = "a switch only appears with `ui.add`"]
-pub struct Toggle<'a> {
-    label: Text<'a>,
-    on: &'a mut bool,
-    tint: Option<Color>,
-    scale: f32,
-    shows_label: bool,
-}
-
-impl<'a> Toggle<'a> {
-    /// A switch with a label.
-    pub fn new(label: impl Into<Text<'a>>, on: &'a mut bool) -> Self {
-        Self { label: label.into(), on, tint: None, scale: 1.0, shows_label: true }
-    }
-
-    /// Color while it is on, instead of [`Theme::success`](alovira_core::Theme::success).
-    pub fn tint(mut self, color: Color) -> Self {
-        self.tint = Some(color);
-        self
-    }
-
-    /// Enlarges the switch.
-    pub fn scale(mut self, scale: f32) -> Self {
-        self.scale = scale.max(0.1);
-        self
-    }
-
-    /// Does not draw the label. Screen readers still say it.
-    pub fn hide_label(mut self) -> Self {
-        self.shows_label = false;
-        self
-    }
-}
-
-impl Widget for Toggle<'_> {
-    fn show(self, ui: &mut Ui) -> Response {
-        const GAP: f32 = 12.0;
-        let k = self.scale;
-        let id = ui.name(("switch", &*self.label));
-        let (width, height) = (60.0 * k, 27.0 * k);
-        let label = (self.shows_label && !self.label.is_empty()).then(|| {
-            let (style, wrap) = (ui.ctx.theme.body(), wrap_width(ui, width + GAP));
-            ui.layout_text(&self.label, &style, wrap)
-        });
-        let needed = width + label.as_ref().map_or(0.0, |l| l.size.x + GAP);
-        let tall = label.as_ref().map_or(0.0, |l| l.size.y).max(height + 4.0);
-        let wide = if label.is_some() && !ui.is_horizontal() {
-            ui.available_width().max(needed)
-        } else {
-            needed
-        };
-        let mut r = ui.allocate_response(id, vec2(wide, tall), Sense::Drag);
-        ui.focusable(&r);
-        offer_hand(ui, &r);
-        let y = r.rect.center().y;
-        let track = rect(r.rect.max.x - width, y - height * 0.5, width, height);
-        let track = track.snap(ui.ctx.pixels_per_point());
-
-        let ends = (20.0 * k, width - 20.0 * k);
-        let home = |v: bool| if v { ends.1 } else { ends.0 };
-        let before = *self.on;
-        let mut t = Thumb::load(ui.ctx, id, home(before));
-        let left = track.min.x;
-        let pull = pulled(ui, &r);
-        let dragged = t.drag(&r, left, ends, 5.0 * k).filter(|_| pull > 3.0);
-        // A press that was dragged off the switch sideways still ends the drag.
-        let now = if r.released && pull > TAP && !ui.ctx.input.canceled {
-            t.position() > (ends.0 + ends.1) * 0.5
-        } else {
-            before ^ r.clicked
-        };
-        let key =
-            r.focused && (ui.ctx.input.take_key(Key::Space) || ui.ctx.input.take_key(Key::Enter));
-        *self.on = now ^ key;
-        r.changed = *self.on != before;
-        if r.changed {
-            t.hop();
-        }
-        let follow =
-            if dragged.is_some() { Motion::new(0.14, 0.9) } else { Motion::new(0.32, 0.80) };
-        let rest = vec2(36.0, 23.0) * k;
-        let goal = Goal {
-            target: dragged.unwrap_or(home(*self.on)),
-            follow,
-            raised: r.held,
-            rest,
-            lifted: vec2(52.0, 35.0) * k,
-            flex: Flex::thumb(rest.y).liquid(ui.ctx.theme.lens.liquidity),
-        };
-        t.step(&goal, &ui.ctx.theme, ui.ctx.dt());
-
-        let part = ((t.position() - ends.0) / (ends.1 - ends.0)).clamp(0.0, 1.0);
-        let thumb = t.rect(left, y, ui.ctx.pixels_per_point());
-        let (s, tint) = (ui.surface, self.tint.unwrap_or(ui.ctx.theme.success));
-        let mut painter = ui.painter();
-        if let Some(l) = &label {
-            painter.text(vec2(r.rect.min.x, y - l.size.y * 0.5), l, s.text());
-        }
-        painter.fill(track, Corners::Capsule, s.strong_fill());
-        painter.fill(track, Corners::Capsule, tint.fade(part));
-        let g = thumb_glass(ui, &t, thumb, k, s.thumb());
-        ui.painter().glass(g);
-        ui.focus_ring(id, track, Corners::Capsule);
-        t.save(ui.ctx, id);
-        let on = *self.on;
-        ui.describe(|| AccessNode::new(id, Role::Switch, r.rect, self.label).toggled(on));
-        r
-    }
 }
 
 /// Row of a check box or radio button. Draws the well and the label, and returns the place of
