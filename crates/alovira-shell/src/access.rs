@@ -10,6 +10,15 @@ use alovira_core::access::{AccessNode, AccessRequest, Role};
 use alovira_core::context::{Order, Viewport};
 use alovira_core::{Id, Rect as Area};
 
+/// Connects a window with the screen reader of the system.
+#[cfg(not(all(
+    unix,
+    not(any(target_os = "macos", target_os = "ios", target_os = "android"))
+)))]
+pub use accesskit_winit::Adapter;
+#[cfg(all(unix, not(any(target_os = "macos", target_os = "ios", target_os = "android"))))]
+pub use linux::Adapter;
+
 /// No widget has the id zero.
 pub const ROOT: NodeId = NodeId(0);
 

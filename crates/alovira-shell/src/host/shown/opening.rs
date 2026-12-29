@@ -4,7 +4,6 @@ use std::panic::AssertUnwindSafe;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use accesskit_winit::Adapter;
 use alovira_core::{Context, NewWindow};
 use alovira_wgpu::{Gpu, wgpu};
 use winit::event_loop::ActiveEventLoop;
@@ -15,6 +14,7 @@ use super::super::picture::Picture;
 use super::super::window::{attributes, beside, bytes, card_of, fit, is_dark, set_title_bar};
 use super::super::{Error, ErrorKind, Loading, Message, no_window};
 use super::{Common, Open, Shown};
+use crate::access::Adapter;
 use crate::{Options, Program, display};
 
 impl Shown {

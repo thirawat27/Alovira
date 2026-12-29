@@ -8,7 +8,6 @@ mod requests;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use accesskit_winit::Adapter;
 use alovira_core::context::Command;
 #[cfg(feature = "tray")]
 use alovira_core::context::Viewport;
@@ -26,6 +25,7 @@ use super::kept::Kept;
 use super::pace::Pace;
 use super::picture::Picture;
 use super::window::{set_title_bar, viewport_of};
+use crate::access::Adapter;
 use crate::clipboard::Clipboard;
 use crate::events::Translator;
 use crate::performance::remark;
