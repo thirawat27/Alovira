@@ -27,6 +27,21 @@ impl Corners {
         }
     }
 
+    /// The same `k` times as round for a shape of `size`.
+    pub(crate) fn rounded(self, k: f32, size: Vec2) -> Self {
+        if k == 1.0 || !k.is_finite() {
+            return self;
+        }
+        let k = k.max(0.0);
+        match self {
+            Self::Sharp => Self::Sharp,
+            Self::Round(r) => Self::Round(r * k),
+            Self::Smooth(r) => Self::Smooth(r * k),
+            Self::Capsule if k > 1.0 => Self::Capsule,
+            Self::Capsule => Self::Smooth(self.radius(size) * k),
+        }
+    }
+
     /// The curve of the corners for a shape of `size`: `(x / r.x)^n + (y / r.y)^n = 1`.
     /// Returns `r` and `n`.
     pub fn curve(self, size: Vec2) -> (Vec2, f32) {
