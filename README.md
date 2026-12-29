@@ -89,11 +89,6 @@ changed. There are no messages and no widget objects to keep.
 [docs.rs](https://docs.rs/alovira) has every type, and the
 [changelog](https://github.com/thirawat27/Alovira/blob/main/CHANGELOG.md) what is new.
 
-| | |
-|---|---|
-| ![A table is sorted, and a name in it is written anew](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/motion/table.webp) | ![The whole window changes its material](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/motion/materials.webp) |
-| ![Panes are dragged to other places](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/motion/panes.webp) | ![Dragging cards on a board](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/motion/board.webp) |
-
 ## Features
 
 | Feature | |
@@ -107,13 +102,48 @@ changed. There are no messages and no widget objects to keep.
 
 ## Showcase
 
+[Twelve small apps](https://github.com/thirawat27/Alovira/blob/main/docs/guide/showcase.md) in one window. Their code is a good place to copy from:
+
 ```sh
 git clone https://github.com/thirawat27/Alovira
 cd Alovira
 cargo run --release -p showcase
 ```
 
-[Twelve small apps](https://github.com/thirawat27/Alovira/blob/main/docs/guide/showcase.md) in one window. Their code is a good place to copy from.
+![A tour through music, messages, photos, tasks, settings and glass](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/motion/tour.webp)
+
+**In motion**
+
+| | |
+|---|---|
+| ![Pulling the glass mark along the dock](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/motion/dock.webp) | ![A button splits into three drops and back](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/motion/share.webp) |
+| ![A slider and a switch change a picture](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/motion/controls.webp) | ![Glass drops bend what lies behind them](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/motion/drops.webp) |
+| ![A note is moved, resized, written and folded](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/motion/windows.webp) | ![The whole window changes its material](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/motion/materials.webp) |
+| ![Songs line up, one is taken out, and the next one plays](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/motion/queue.webp) | ![Icons are found by their name, and one is copied](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/motion/icons.webp) |
+| ![A table is sorted, and a name in it is written anew](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/motion/table.webp) | ![A form that finds places and suggests words](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/motion/form.webp) |
+| ![Words turn bold, and a line of code is added](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/motion/writing.webp) | ![Panes are dragged to other places](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/motion/panes.webp) |
+| ![A banner is closed and filters are chosen](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/motion/status.webp) | ![The inspector tells what the pointer is on](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/motion/inspector.webp) |
+| ![A finger throws a page made with Markdown](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/motion/guide.webp) | ![The first and the last day are chosen in a calendar](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/motion/dates.webp) |
+| ![A list with a row pulled aside, beside a picture of a plant and two charts](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/pictures/greenhouse.png) | ![All built in icons with their names](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/pictures/icons.png) |
+| ![A menu of glass that bends the hills behind it](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/pictures/embed.png) | ![A finger throws a shelf of records, taps one and pulls a slider](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/motion/touch.webp) |
+| ![Another city, one more on the list, and Fahrenheit](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/motion/weather.webp) | ![Glass that bends more, magnifies and turns thick](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/motion/glass.webp) |
+| ![Pictures get a tint and more light](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/motion/photos.webp) | ![Switches, a color, and everything turns dark](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/motion/settings.webp) |
+| ![A large table, an order, panes to arrange and a guide](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/motion/nursery.webp) | ![A message is sent and answered](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/motion/messages.webp) |
+| ![Dragging cards on a board](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/motion/board.webp) |  |
+
+**For work**
+
+| | |
+|---|---|
+| ![Pumps, tanks and filters as nodes that are linked](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/pictures/nodes.webp) | ![A dashboard with lines, prices, a histogram and dots](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/pictures/dashboard.webp) |
+| ![Bangkok on a map of OpenStreetMap, with pins and pipes](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/pictures/map.webp) | ![A table with filters and sums, and the properties of a row](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/pictures/pumps.webp) |
+| ![Code with colors, numbers and blocks that fold](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/pictures/code.webp) | ![A form, and the page that it prints](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/pictures/report.webp) |
+
+**Seven styles, and seven materials**
+
+![Six of the styles: flat, bold, soft, editorial, terminal and compact](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/pictures/styles.webp)
+
+![The same settings made of six materials](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/pictures/materials.png)
 
 ## Versions
 
