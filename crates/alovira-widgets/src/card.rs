@@ -1,6 +1,6 @@
 //! Surfaces that group content.
 
-use alovira_core::{Color, Insets, Material, Placed, Rect, Ui, Vec2, vec2};
+use alovira_core::{Color, Insets, Material, Part, Placed, Rect, Ui, Vec2, vec2};
 
 use crate::util::{glass, semibold};
 
@@ -41,7 +41,7 @@ fn backed<R>(
 
 /// Groups content on a nearly opaque surface, or on what the theme is made of.
 pub(crate) fn card<R>(ui: &mut Ui, content: impl FnOnce(&mut Ui) -> R) -> Placed<R> {
-    let material = ui.ctx.theme.regular;
+    let material = ui.ctx.theme.material_of(Part::Card);
     if !material.finish.is_glass() {
         return glass_card(ui, material, content);
     }
@@ -51,7 +51,7 @@ pub(crate) fn card<R>(ui: &mut Ui, content: impl FnOnce(&mut Ui) -> R) -> Placed
         Color::WHITE.alpha(0.86)
     };
     let back = |ui: &mut Ui, _, r: Rect| {
-        let corners = ui.ctx.theme.corners(20.0, r.size());
+        let corners = ui.ctx.theme.corners_of(Part::Card, 20.0, r.size());
         ui.painter().fill(r, corners, color);
     };
     backed(ui, "card", back, content)
@@ -80,7 +80,7 @@ pub(crate) fn glass_card<R>(
     let before = ui.surface;
     ui.surface = ui.ctx.theme.surface_of(&material.finish);
     let back = |ui: &mut Ui, id, r: Rect| {
-        let corners = ui.ctx.theme.corners(24.0, r.size());
+        let corners = ui.ctx.theme.corners_of(Part::Card, 24.0, r.size());
         ui.surface = ui.glass(id, glass(r, corners, material), false);
     };
     let placed = backed(ui, "glass card", back, |ui| {
