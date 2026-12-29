@@ -1,18 +1,19 @@
 //! Tables for a lot of data, which can be sorted, selected and edited.
 
 mod column;
+mod titles;
 
 use std::hash::Hash;
 
 use alovira_core::access::{AccessNode, AccessRequest, Role};
 use alovira_core::input::{Event, Key};
-use alovira_core::{Corners, Cursor, Icon, Id, Rect, Response, Sense, Ui, Vec2, rect, vec2};
+use alovira_core::{Corners, Id, Rect, Response, Sense, Ui, Vec2, rect, vec2};
 
 pub use self::column::Column;
 use self::column::Places;
 use crate::field::{TextField, take_pasted};
 use crate::scroll::Scroll;
-use crate::util::{Text, asked, fade, offer_hand, semibold, turning_arrow};
+use crate::util::{Text, asked, fade, turning_arrow};
 use crate::widgets::ResponseExt;
 
 /// What a [`DataGrid`] is sorted by.
@@ -471,16 +472,6 @@ impl<'a> DataGrid<'a> {
         clicked.or(self.use_keys(ui, s, r, page, table, at))
     }
 
-    /// Takes the widths that the program keeps.
-    fn load_widths(&self, s: &mut State) {
-        if let Some(kept) = self.widths.as_deref() {
-            // They may come from a file.
-            let usual = |w: f32| w.is_finite().then(|| w.clamp(Column::LEAST, 100_000.0));
-            s.widths = kept.iter().map(|w| w.and_then(usual)).collect();
-        }
-        s.widths.resize(self.columns.len(), None);
-    }
-
     fn say_empty(&self, ui: &mut Ui, body: Rect) {
         let empty = self.empty.as_deref().unwrap_or(ui.ctx.theme.words.nothing_here);
         let layout = ui.layout_text(empty, &ui.ctx.theme.body(), Some(body.width()));
@@ -520,101 +511,6 @@ impl<'a> DataGrid<'a> {
     /// How far in the content of the first column begins, behind the arrow.
     fn inset(&self, n: Nesting) -> f32 {
         if self.nested.is_some() { (n.depth + 1) as f32 * Self::ARROW } else { 0.0 }
-    }
-
-    fn title_place(head: Rect, (from, to): (f32, f32), shown: f32) -> Rect {
-        rect(head.min.x + from - shown, head.min.y, to - from, head.height())
-    }
-
-    /// Sorts by a title that is clicked, and changes widths. It runs before the rows, so that
-    /// screen readers and the Tab key reach the titles first.
-    fn use_titles(
-        &self,
-        ui: &mut Ui,
-        id: Id,
-        s: &mut State,
-        head: Rect,
-        places: &Places,
-        shown: f32,
-    ) -> Option<Sort> {
-        let mut asked = None;
-        let words = ui.ctx.theme.words;
-        ui.clipped(head, |ui| {
-            for (i, c) in self.columns.iter().enumerate() {
-                let place = Self::title_place(head, places.span(i), shown);
-                let title = id.with(("title", i));
-                let sorted = self.sort.filter(|s| s.column == i);
-                if c.sortable {
-                    let r = ui.interact(title, place, Sense::Click);
-                    ui.focusable(&r);
-                    offer_hand(ui, &r);
-                    if r.clicked {
-                        let descending = sorted.map_or(c.largest_first, |s| !s.descending);
-                        asked = Some(Sort::new(i, descending));
-                    }
-                }
-                ui.describe(|| {
-                    let role = if c.sortable { Role::Button } else { Role::Label };
-                    let node = AccessNode::new(title, role, place, &*c.title);
-                    match sorted {
-                        Some(s) if s.descending => node.value(words.descending),
-                        Some(_) => node.value(words.ascending),
-                        None => node,
-                    }
-                });
-            }
-            for i in 0..self.columns.len() {
-                let place = Self::title_place(head, places.span(i), shown);
-                let edge = rect(place.max.x - 5.0, head.min.y, 10.0, head.height());
-                let r = ui.interact(id.with(("edge", i)), edge, Sense::Drag);
-                if r.hovered || r.held {
-                    ui.ctx.set_cursor(Cursor::ResizeHorizontal);
-                }
-                if r.pressed {
-                    (s.grabbed, s.double) = (place.width(), r.double_clicked);
-                }
-                if r.double_clicked {
-                    s.widths[i] = None;
-                    ui.ctx.request_repaint();
-                } else if r.held && r.delta.x != 0.0 && !s.double {
-                    let pulled = r.pointer.map_or(0.0, |p| p.x - ui.ctx.input.press_origin.x);
-                    s.widths[i] = Some((s.grabbed + pulled).max(Column::LEAST));
-                    ui.ctx.request_repaint();
-                }
-            }
-        });
-        asked
-    }
-
-    fn draw_titles(&self, ui: &mut Ui, id: Id, head: Rect, places: &Places, shown: f32) {
-        let surface = ui.surface;
-        ui.clipped(head, |ui| {
-            for (i, c) in self.columns.iter().enumerate() {
-                let place = Self::title_place(head, places.span(i), shown);
-                let sorted = self.sort.filter(|s| s.column == i);
-                let ink = if sorted.is_some() { surface.text() } else { surface.secondary() };
-                let arrow = if sorted.is_some() { 16.0 } else { 0.0 };
-                let room = (place.width() - 2.0 * Self::PAD - arrow).max(8.0);
-                let layout = ui.layout_text(&c.title, &semibold(12.0).max_lines(1), Some(room));
-                let (wide, y) = (layout.size.x, place.center().y);
-                let x =
-                    if c.at_end { place.max.x - Self::PAD - wide } else { place.min.x + Self::PAD };
-                let mut painter = ui.painter();
-                painter.text(vec2(x, y - layout.size.y * 0.5), &layout, ink);
-                if let Some(s) = sorted {
-                    let icon = if s.descending { Icon::ArrowDown } else { Icon::ArrowUp };
-                    let x = if c.at_end { x - 9.0 } else { x + wide + 9.0 };
-                    painter.icon(vec2(x, y), 12.0, icon, ink);
-                }
-                if i + 1 < self.columns.len() {
-                    let line = rect(place.max.x - 1.0, head.min.y + 9.0, 1.0, head.height() - 18.0);
-                    painter.fill(line, Corners::Sharp, surface.separator());
-                }
-                ui.focus_ring(id.with(("title", i)), place.shrink(5.0), 5.0);
-            }
-        });
-        let rule = rect(head.min.x, head.max.y - 1.0, head.width(), 1.0);
-        ui.painter().fill(rule, Corners::Sharp, surface.separator());
     }
 
     /// Selects what is clicked in the area at `corner`, which is scrolled by `shown`.
