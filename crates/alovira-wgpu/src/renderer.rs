@@ -293,9 +293,20 @@ impl Renderer {
         // A pass that has glass for the first time needs its backdrop, and that is empty.
         let created =
             scene.keep_backdrops(&self.device, &self.layouts.picture, &plan, &self.encoded);
-        if created && plan.redraw.first() != Some(&scene.whole()) {
+        // Glass that did not change is still drawn again when the whole window is, and would
+        // look at that empty backdrop outside what was copied.
+        if created {
             self.planner.invalidate();
             plan = self.planner.plan(size, &self.encoded.items);
+        }
+        // The first blur reads one pixel past what is copied. Those pixels still show the last
+        // frame until they are drawn again. Redrawn areas are whole tiles and do not touch, so
+        // growing them by one pixel leaves them apart.
+        if plan.captures.iter().any(|c| !c.areas.is_empty()) {
+            let whole = scene.whole();
+            for area in &mut plan.redraw {
+                *area = area.grow(1).intersect(whole);
+            }
         }
 
         let changed = !plan.redraw.is_empty();

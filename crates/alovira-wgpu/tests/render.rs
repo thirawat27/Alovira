@@ -930,3 +930,73 @@ fn a_frame_looks_the_same_whatever_came_before_it() {
         assert!(most <= Some(2), "round {round} is off by {most:?}: {cells:?}");
     }
 }
+
+/// Glass that looks at its backdrop in full size needs another backdrop. The glass of its pass that
+/// stays the same is drawn again all the same when the whole window is, and has to find its own
+/// backdrop there, not an empty one.
+#[test]
+fn glass_keeps_its_backdrop_when_other_glass_needs_a_new_one() {
+    let Some(mut parts) = Bench::new(640, 640, 1.0) else { return };
+    let mut whole = parts.beside();
+    whole.renderer.full_redraw = true;
+    let scene = |sharp: bool, moved: bool| {
+        move |ctx: &mut Context| {
+            let mut p = painter(ctx.draw_list());
+            for i in 0..16 {
+                let c = Color::from_hsv(i as f32 / 16.0, 0.9, 0.9);
+                p.fill(rect(i as f32 * 40.0, 0.0, 20.0, 640.0), 0.0, c);
+            }
+            // A frame along the edge changes every side. The planner joins that into the whole
+            // window, and the lower blur still looks at the same stripes.
+            if moved {
+                p.fill(rect(0.0, 0.0, 640.0, 16.0), 0.0, Color::WHITE);
+                p.fill(rect(0.0, 624.0, 640.0, 16.0), 0.0, Color::WHITE);
+                p.fill(rect(0.0, 0.0, 16.0, 640.0), 0.0, Color::WHITE);
+                p.fill(rect(624.0, 0.0, 16.0, 640.0), 0.0, Color::WHITE);
+            }
+            p.blur(rect(40.0, 40.0, 120.0, 60.0), 12.0, if sharp { 1.0 } else { 8.0 }, 1.0);
+            p.blur(rect(420.0, 500.0, 120.0, 60.0), 12.0, 8.0, 1.0);
+        }
+    };
+    parts.show(scene(false, false));
+    whole.show(scene(false, false));
+    let stats = parts.show(scene(true, true));
+    whole.show(scene(true, true));
+    assert_eq!(stats.redrawn, 640 * 640, "the whole window is drawn again");
+    let (a, b) = (parts.pixels(), whole.pixels());
+    let worst = a.iter().zip(&b).map(|(a, b)| a.abs_diff(*b)).max();
+    assert_eq!(worst, Some(0));
+}
+
+/// The first blur reads one pixel past the area that was copied. That pixel has to be drawn
+/// again, or it still shows the glass of the last frame and the edge of the redraw comes out wrong.
+#[test]
+fn glass_at_the_edge_of_a_redraw_matches_a_full_redraw() {
+    let Some(mut parts) = Bench::new(640, 640, 1.0) else { return };
+    let mut whole = parts.beside();
+    whole.renderer.full_redraw = true;
+    let scene = |moved: bool| {
+        move |ctx: &mut Context| {
+            let mut p = painter(ctx.draw_list());
+            for i in 0..16 {
+                let c = Color::from_hsv(i as f32 / 16.0, 0.9, 0.9);
+                p.fill(rect(i as f32 * 40.0, 0.0, 20.0, 640.0), 0.0, c);
+            }
+            // The square lies below the right blur, so that blur looks again. Its copied area
+            // starts inside the left blur, which stays the same.
+            if moved {
+                p.fill(rect(500.0, 240.0, 16.0, 16.0), 0.0, Color::WHITE);
+            }
+            p.blur(rect(180.0, 220.0, 160.0, 80.0), 16.0, 10.0, 1.0);
+            p.blur(rect(360.0, 220.0, 160.0, 80.0), 16.0, 10.0, 1.0);
+        }
+    };
+    parts.show(scene(false));
+    whole.show(scene(false));
+    let stats = parts.show(scene(true));
+    whole.show(scene(true));
+    assert!(stats.redrawn > 0 && stats.redrawn < 640 * 640, "only a part is drawn again");
+    let (a, b) = (parts.pixels(), whole.pixels());
+    let worst = a.iter().zip(&b).map(|(a, b)| a.abs_diff(*b)).max();
+    assert_eq!(worst, Some(0));
+}
