@@ -269,13 +269,18 @@ impl Planner {
                     pass
                 }
                 Some(g) => {
+                    let shade = g.shadow.intersect(bounds);
                     let body = g.body.intersect(bounds);
+                    // Of glass beyond the edge, only the shadow is seen.
+                    let body = if body.is_empty() { shade } else { body };
                     if body.is_empty() {
                         continue;
                     }
                     let (drawn, shadow) = top(self, body);
-                    let pass = drawn.max(shadow).clamp(1, MAX_PASSES as u8 - 1);
-                    for row in self.cells_in(g.shadow.intersect(bounds)) {
+                    // The shadow falls onto what was drawn before, like any other shape.
+                    let below = top(self, shade).0.saturating_sub(1);
+                    let pass = drawn.max(shadow).max(below).clamp(1, MAX_PASSES as u8 - 1);
+                    for row in self.cells_in(shade) {
                         self.shadows[row].iter_mut().for_each(|s| *s = pass.max(*s));
                     }
                     for row in self.cells_in(body) {
@@ -529,6 +534,28 @@ mod tests {
     }
 
     #[test]
+    fn a_shadow_falls_onto_everything_drawn_before_it() {
+        let mut over = glass(160, 110, 50, 30, 3);
+        if let Some(r) = &mut over.glass {
+            r.shadow = r.body.grow(40);
+        }
+        over.bounds = over.bounds.grow(40);
+        // Glass, glass on it, and glass beside both whose shadow reaches them.
+        let p = passes(&[glass(100, 100, 50, 50, 1), glass(110, 110, 30, 30, 2), over]);
+        assert_eq!(p, [vec![], vec![0], vec![1, 2]]);
+    }
+
+    #[test]
+    fn a_shadow_is_planned_when_its_glass_is_outside() {
+        let mut g = glass(100, -60, 50, 50, 1);
+        if let Some(r) = &mut g.glass {
+            r.shadow = r.body.grow(32);
+        }
+        g.bounds = g.bounds.grow(32);
+        assert_eq!(passes(&[g]), [vec![], vec![0]]);
+    }
+
+    #[test]
     fn nothing_outside_the_window_is_planned() {
         assert!(passes(&[glass(-200, 0, 50, 50, 1), shape(700, 0, 5, 5, 1)]).is_empty());
     }
@@ -552,18 +579,19 @@ mod tests {
         for (index, item) in items.iter().enumerate() {
             let bounds = item.bounds.intersect(screen);
             let body = item.glass.map_or(bounds, |g| g.body.intersect(bounds));
+            let shade = item.glass.map_or(Area::default(), |g| g.shadow.intersect(bounds));
+            let body = if body.is_empty() { shade } else { body };
             if body.is_empty() {
                 continue;
             }
             let drawn = inside(body).map(|i| cells[i].0).max().unwrap_or(0);
             let shadow = inside(body).map(|i| cells[i].1).max().unwrap_or(0);
+            let below = inside(shade).map(|i| cells[i].0).max().unwrap_or(0).saturating_sub(1);
             let pass = match item.glass {
                 None => drawn.saturating_sub(1).max(shadow),
-                Some(_) => drawn.max(shadow).clamp(1, MAX_PASSES as u8 - 1),
+                Some(_) => drawn.max(shadow).max(below).clamp(1, MAX_PASSES as u8 - 1),
             };
-            if let Some(g) = item.glass {
-                inside(g.shadow.intersect(bounds)).for_each(|i| cells[i].1 = cells[i].1.max(pass));
-            }
+            inside(shade).for_each(|i| cells[i].1 = cells[i].1.max(pass));
             inside(body).for_each(|i| cells[i].0 = pass + 1);
             out.resize_with(out.len().max(pass as usize + 1), Vec::new);
             out[pass as usize].push(index as u32);

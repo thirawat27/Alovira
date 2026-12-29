@@ -960,3 +960,18 @@ fn a_missed_measurement_of_glass_that_is_gone_is_forgotten() {
     assert_eq!(b.show(empty).redrawn, 0, "nothing changes any more");
     assert!(!b.renderer.needs_another_frame());
 }
+
+/// Glass just beyond the edge still throws its shadow into the window.
+#[test]
+fn the_shadow_of_glass_beyond_the_edge_is_seen() {
+    let Some(mut b) = Bench::new(256, 128, 1.0) else { return };
+    b.show(|ctx| {
+        let mut p = painter(ctx.draw_list());
+        p.fill(rect(0.0, 0.0, 256.0, 128.0), 0.0, Color::WHITE);
+        let body = rect(28.0, -44.0, 200.0, 42.0);
+        p.glass(Glass::new(Outline::new(body, 12.0), Material::THICK));
+    });
+    let pixels = b.pixels();
+    assert!(b.at(&pixels, 128, 3)[1] < 245, "{:?}", b.at(&pixels, 128, 3));
+    assert!(b.at(&pixels, 128, 120)[1] > 250);
+}
