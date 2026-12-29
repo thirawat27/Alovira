@@ -3,12 +3,12 @@
 use std::ops::RangeInclusive;
 
 use alovira_core::access::{AccessNode, Role};
-use alovira_core::{Corners, Icon, Response, Sense, Ui, Vec2, Widget, rect, vec2};
+use alovira_core::{Corners, Icon, Id, Rect, Response, Sense, Ui, Vec2, Widget, rect, vec2};
 
 use super::keys::{Asked, arrows};
 use super::{Number, limits, mend};
 use crate::button::control_surface;
-use crate::press::{brighter, press, pressed_light};
+use crate::press::{Press, brighter, press, pressed_light};
 use crate::util::{Text, offer_hand};
 
 /// Minus and plus buttons that change a number by one, or by a [`Stepper::step`].
@@ -39,6 +39,31 @@ impl<T: Number> Widget for Stepper<'_, T> {
     }
 }
 
+/// Draws both halves, each with its icon. One that is `at_end` can go no further.
+fn draw_stepper(ui: &mut Ui, id: Id, place: Rect, halves: [(Id, Press); 2], at_end: [bool; 2]) {
+    let [minus, plus] = halves.map(|h| h.1);
+    let mut body = place;
+    for p in [minus, plus] {
+        if p.amount.abs() > 0.001 {
+            body = body.union(p.rect);
+        }
+    }
+    let light = (pressed_light(minus.amount.max(plus.amount)), brighter(minus.glow, plus.glow));
+    let regular = ui.ctx.theme.regular;
+    let ink = control_surface(ui, id, body, Corners::Capsule, regular, light).text();
+    let mut painter = ui.painter();
+    let line = rect(place.center().x - 0.5, place.min.y + 8.0, 1.0, 16.0);
+    painter.fill(line, Corners::Sharp, ink.alpha(0.16 * ink.a));
+    for ((p, icon), at_end) in [(minus, Icon::Minus), (plus, Icon::Plus)].into_iter().zip(at_end) {
+        let ink = if at_end { ink.fade(0.3) } else { ink };
+        painter.icon(p.rect.center(), 16.0 * p.scale, icon, ink);
+    }
+    for (part, p) in halves {
+        let corners = ui.ctx.theme.corners(Corners::Capsule, p.rect.size());
+        ui.focus_ring(part, p.rect.shrink(3.0), corners);
+    }
+}
+
 /// Size of the two halves of a stepper together.
 const STEPPER: Vec2 = vec2(92.0, 32.0);
 
@@ -60,8 +85,8 @@ pub(super) fn stepper<T: Number>(
 
     now = Asked::take(ui, id).apply(now, step);
     let words = ui.ctx.theme.words;
-    let halves = [(-1.0, words.decrease, Icon::Minus), (1.0, words.increase, Icon::Plus)];
-    let pressed = halves.map(|(d, label, _)| {
+    let halves = [(-1.0, words.decrease), (1.0, words.increase)];
+    let pressed = halves.map(|(d, label)| {
         let x = if d < 0.0 { r.rect.min.x } else { r.rect.center().x };
         let half = rect(x, r.rect.min.y, 0.5 * STEPPER.x, STEPPER.y);
         let part = ui.interact(id.with(d > 0.0), half, Sense::Click);
@@ -85,31 +110,7 @@ pub(super) fn stepper<T: Number>(
         ui.ctx.request_repaint();
     }
 
-    let [minus, plus] = [pressed[0].1, pressed[1].1];
-    let mut body = r.rect;
-    for p in [minus, plus] {
-        if p.amount.abs() > 0.001 {
-            body = body.union(p.rect);
-        }
-    }
-    let light = (pressed_light(minus.amount.max(plus.amount)), brighter(minus.glow, plus.glow));
-    let regular = ui.ctx.theme.regular;
-    let ink = control_surface(ui, id, body, Corners::Capsule, regular, light).text();
-    let mut painter = ui.painter();
-    let (c, v) = (r.rect.center(), value.to_f64());
-    painter.fill(
-        rect(c.x - 0.5, r.rect.min.y + 8.0, 1.0, 16.0),
-        Corners::Sharp,
-        ink.alpha(0.16 * ink.a),
-    );
-    for ((d, _, icon), p) in halves.into_iter().zip([minus, plus]) {
-        let at_end = if d < 0.0 { v <= lo } else { v >= hi };
-        let ink = if at_end { ink.fade(0.3) } else { ink };
-        painter.icon(p.rect.center(), 16.0 * p.scale, icon, ink);
-    }
-    for (part, p) in pressed {
-        let corners = ui.ctx.theme.corners(Corners::Capsule, p.rect.size());
-        ui.focus_ring(part, p.rect.shrink(3.0), corners);
-    }
+    let v = value.to_f64();
+    draw_stepper(ui, id, r.rect, pressed, [v <= lo, v >= hi]);
     r
 }
