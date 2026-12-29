@@ -127,7 +127,8 @@ impl Studio {
         }
     }
 
-    fn controls(&mut self, ui: &mut Ui) {
+    /// Buttons for the materials of the theme.
+    fn presets(&mut self, ui: &mut Ui) {
         let theme = ui.ctx.theme.clone();
         ui.row(|ui| {
             ui.spacing = 6.0;
@@ -143,6 +144,10 @@ impl Studio {
                 }
             }
         });
+    }
+
+    fn controls(&mut self, ui: &mut Ui) {
+        self.presets(ui);
         let names = Finish::ALL.map(|f| f.0);
         let now = self.material.finish;
         let mut made_of = Finish::ALL.iter().position(|f| f.1 == now).unwrap_or(0);
