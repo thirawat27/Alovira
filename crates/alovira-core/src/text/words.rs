@@ -1,6 +1,9 @@
 //! Where words end, also in scripts that put no spaces between them.
 
+use std::cell::RefCell;
+use std::collections::HashMap;
 use std::ops::Range;
+use std::rc::Rc;
 use std::sync::OnceLock;
 
 use cosmic_text::LayoutGlyph;
@@ -42,8 +45,49 @@ fn next_run(text: &str, at: usize) -> Option<Range<usize>> {
     Some(start..start + len)
 }
 
+/// The words that were found last. Looking for them is slow, and of a text that somebody writes only one part
+/// is new with each key.
+#[derive(Default)]
+struct Known {
+    new: HashMap<Box<str>, Rc<[usize]>>,
+    /// Those from before, which are forgotten unless somebody asks for them again.
+    old: HashMap<Box<str>, Rc<[usize]>>,
+    /// Bytes of the new ones.
+    size: usize,
+}
+
+impl Known {
+    /// Of texts, in bytes. There are up to twice as many.
+    const MOST: usize = 256 << 10;
+
+    fn get(&mut self, run: &str) -> Rc<[usize]> {
+        if let Some(places) = self.new.get(run) {
+            return places.clone();
+        }
+        let places = self.old.remove(run).unwrap_or_else(|| {
+            let mut places = Vec::new();
+            find(run, &mut places);
+            places.into()
+        });
+        if self.size + run.len() > Self::MOST {
+            self.old = std::mem::take(&mut self.new);
+            self.size = 0;
+        }
+        self.size += run.len();
+        self.new.insert(run.into(), places.clone());
+        places
+    }
+}
+
 /// Adds the places between the words of letters without spaces, moved by `base`.
 fn cut(run: &str, base: usize, out: &mut Vec<usize>) {
+    thread_local!(static KNOWN: RefCell<Known> = RefCell::default());
+    let places = KNOWN.with_borrow_mut(|k| k.get(run));
+    out.extend(places.iter().map(|i| base + i));
+}
+
+/// Finds the places between the words.
+fn find(run: &str, out: &mut Vec<usize>) {
     /// Finding words takes time that grows with the length, and nobody writes this much in one.
     const MOST: usize = 6000;
     let mut from = 0;
@@ -52,7 +96,7 @@ fn cut(run: &str, base: usize, out: &mut Vec<usize>) {
         let part = &run[from..end];
         let inside = |i: &usize| *i > 0 && *i < part.len();
         let places = segmenter().segment_str(part).filter(inside);
-        out.extend(places.filter(|i| !part[*i..].starts_with(clings)).map(|i| base + from + i));
+        out.extend(places.filter(|i| !part[*i..].starts_with(clings)).map(|i| from + i));
         from = end;
     }
 }
@@ -236,6 +280,19 @@ mod tests {
         {
             assert!(words(text).len() > 1, "{:?}", words(text));
         }
+    }
+
+    #[test]
+    fn known_words_are_the_same_and_do_not_grow_without_end() {
+        let mut known = Known::default();
+        let first = known.get("ขนมปังของเรา");
+        assert_eq!(first, known.get("ขนมปังของเรา"));
+        for i in 0..3000 {
+            let run = "ก".repeat(i % 600) + "ขนมปัง";
+            assert_eq!(known.get(&run), known.get(&run));
+            assert!(known.size <= Known::MOST);
+        }
+        assert_eq!(first, known.get("ขนมปังของเรา"));
     }
 
     #[test]
