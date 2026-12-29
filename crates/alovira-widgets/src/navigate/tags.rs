@@ -66,6 +66,24 @@ impl<'a> TagField<'a> {
 const GAP: f32 = 6.0;
 
 impl TagField<'_> {
+    /// Makes tags of what was typed up to the last comma, or of all of it once that is `sent`.
+    /// Returns whether it did.
+    fn take_typed(&mut self, typed: &mut String, sent: bool) -> bool {
+        if sent {
+            self.push(&std::mem::take(typed));
+            return true;
+        }
+        if !typed.contains(',') {
+            return false;
+        }
+        // What follows the last comma is still being typed.
+        let text = std::mem::take(typed);
+        let mut parts = text.rsplitn(2, ',');
+        *typed = parts.next().unwrap_or_default().trim_start().into();
+        parts.next().unwrap_or_default().split(',').for_each(|t| self.push(t));
+        true
+    }
+
     /// Shows the tags. Returns where the next thing goes, counted from the start, and the tag that
     /// is to go away.
     fn show_tags(&self, ui: &mut Ui, id: Id, room: f32) -> (Vec2, Option<usize>) {
@@ -127,18 +145,7 @@ impl Widget for TagField<'_> {
         if let Some(i) = removed {
             self.tags.remove(i);
         }
-        let mut added = false;
-        if r.submitted(ui) {
-            added = true;
-            self.push(&std::mem::take(&mut draft.text));
-        } else if draft.text.contains(',') {
-            added = true;
-            // What follows the last comma is still being typed.
-            let text = std::mem::take(&mut draft.text);
-            let mut parts = text.rsplitn(2, ',');
-            draft.text = parts.next().unwrap_or_default().trim_start().into();
-            parts.next().unwrap_or_default().split(',').for_each(|t| self.push(t));
-        }
+        let added = self.take_typed(&mut draft.text, r.submitted(ui));
         r.changed = self.tags.len() != before || removed.is_some();
         if added || r.changed {
             ui.ctx.request_repaint();
