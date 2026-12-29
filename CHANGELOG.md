@@ -25,6 +25,7 @@ Fixed:
 - A key that was held before the window got the focus is not taken as pressed, such as the Enter that started
   the program.
 - Arrow keys move a slider of whole numbers whose step is nothing.
+- A slider with steps such as 0.1 reaches the end of its range. It stopped at 9.9 of 10.
 - Combo boxes mark an option that there is after the options became fewer.
 - A press that begins inside of an open menu, but not on an item, no longer chooses the item it ends on.
 - A `Carousel` shows a page when its last pages are gone.

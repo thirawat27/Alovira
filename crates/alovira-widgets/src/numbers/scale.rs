@@ -44,13 +44,23 @@ impl Scale {
 
     /// The closest value that a step reaches, for the pointer, the keys and screen readers alike.
     fn allowed(&self, v: f64) -> f64 {
-        /// Of a step. Ten times 0.1 is a little less than one.
-        const SLACK: f64 = 1e-6;
         let (lo, hi) = self.ends;
         let v = v.clamp(lo, hi);
         let Some(step) = self.step else { return v };
-        let most = ((hi - lo) / step + SLACK).floor();
+        let most = ((hi - lo) / step + self.slack(step)).floor();
         (lo + ((v - lo) / step).round().min(most) * step).clamp(lo, hi)
+    }
+
+    /// The part of a step that may be missing at the upper end. Whole numbers are exact. Others, such
+    /// as 0.1, are only near what was meant, and the more of them fit in the range the farther off is
+    /// their number.
+    fn slack(&self, step: f64) -> f64 {
+        const LEAST: f64 = 1e-6;
+        let (lo, hi) = self.ends;
+        if [lo, hi, step].iter().all(|v| v.fract() == 0.0) {
+            return 0.0;
+        }
+        (lo.abs().max(hi.abs()) / step * f64::from(f32::EPSILON) + LEAST).min(0.5)
     }
 
     pub(super) fn clamp(&self, v: f64) -> f64 {

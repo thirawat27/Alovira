@@ -139,6 +139,31 @@ fn a_slider_stops_at_its_steps() {
     }
 }
 
+/// Tenths have no exact number, neither as `f32` nor as `f64`.
+#[test]
+fn a_slider_of_small_steps_reaches_its_end() {
+    let mut s = Sim::new((0.0_f32, 10.0, 0.1), |ui, (n, most, step)| {
+        _ = ui.add(Slider::new("N", n, 0.0..=*most).step(*step));
+    });
+    s.key(Key::Tab);
+    for (most, step) in [(10.0, 0.1), (100.0, 0.1), (10.0, 0.05), (100.0, 0.2), (1000.0, 0.001)] {
+        s.state = (0.0, most, step);
+        s.key(Key::End);
+        assert_eq!(s.state.0, most, "steps of {step}");
+    }
+    s.state = (0.0, 10.0, 3.0);
+    s.key(Key::End);
+    assert_eq!(s.state.0, 9.0, "these do not fit");
+}
+
+#[test]
+fn a_slider_of_many_whole_steps_stays_on_them() {
+    let mut s = Sim::new(0_u32, |ui, n| _ = ui.add(Slider::new("N", n, 0..=9_999_999).step(10)));
+    s.key(Key::Tab);
+    s.key(Key::End);
+    assert_eq!(s.state, 9_999_990);
+}
+
 #[test]
 fn a_wheel_turns_as_far_as_it_is_told() {
     let mut s = Sim::new((4, false), |ui, (at, wrap)| {
