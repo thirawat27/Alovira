@@ -43,6 +43,15 @@ def processor_time(process):
     return seconds
 
 
+def repeat_keys(on):
+    """Whether X11 repeats a key that is held down."""
+    x11 = ctypes.CDLL("libX11.so.6")
+    x11.XOpenDisplay.restype = ctypes.c_void_p
+    display = ctypes.c_void_p(x11.XOpenDisplay(None))
+    (x11.XAutoRepeatOn if on else x11.XAutoRepeatOff)(display)
+    x11.XCloseDisplay(display)
+
+
 def restore(process):
     if sys.platform == "win32":
         user = ctypes.windll.user32
@@ -53,7 +62,17 @@ def restore(process):
         user.ShowWindow(ctypes.c_void_p(window), 9)
         return
     if sys.platform == "linux":
-        command = ["xdotool", "search", "--name", TITLE, "windowmap", "windowactivate"]
+        # A key that is down before the window has the focus must do nothing in it. When it repeats
+        # it is pressed anew, which counts.
+        command = ["xdotool", "keydown", "BackSpace", "search", "--name", TITLE]
+        command += ["windowmap", "windowactivate", "--sync", "sleep", "0.3"]
+        repeat_keys(False)
+        try:
+            subprocess.run(command, check=True, timeout=30)
+        finally:
+            subprocess.run(["xdotool", "keyup", "BackSpace"], timeout=30)
+            repeat_keys(True)
+        return
     else:
         script = (
             'tell application "System Events" to tell (first process whose unix id is '

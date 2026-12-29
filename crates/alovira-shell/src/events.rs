@@ -73,6 +73,8 @@ impl Translator {
                 };
                 push(Event::Modifiers(self.modifiers));
             }
+            // A key that was already down when the window got the focus was meant for another one.
+            WindowEvent::KeyboardInput { is_synthetic: true, .. } => {}
             WindowEvent::KeyboardInput { event, .. } => return self.key(event, push),
             WindowEvent::Ime(Ime::Preedit(text, caret)) => {
                 push(Event::Compose(text.clone(), caret.map(|c| c.1)));

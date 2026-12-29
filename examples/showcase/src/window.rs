@@ -3,6 +3,7 @@
 use std::time::{Duration, Instant};
 
 use alovira::context::{Command, Performance};
+use alovira::input::Key;
 use alovira::prelude::*;
 use alovira::{App, Context, MenuBar};
 
@@ -78,6 +79,8 @@ impl Program for Check {
         if ui.ctx.menu_item_clicked("ping") {
             println!("an item of the menu");
         }
+        // `window.py` holds it down before the window comes back, so it was meant for another one.
+        assert!(!ui.ctx.input.key(Key::Backspace), "a key from before the window had the focus");
         let now = Instant::now();
         if self.minimized && !self.back && now - self.last > AWAY {
             println!("back");
