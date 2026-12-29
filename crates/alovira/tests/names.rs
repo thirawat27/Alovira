@@ -13,9 +13,9 @@ use alovira::paint::{Glass, ImageId, Limits, Mask, Outline, Paint, Painter};
 use alovira::prelude::*;
 use alovira::text::{Mark, Span, TextEngine, TextLayout, TextLine, TextStyle, Weight};
 use alovira::{
-    Blend, ErrorKind, Headless, Layer, MenuBar, OwnIcon, Picture, Placed, Power, Press, Quality,
-    Shadow, Spring, SpringRect, SpringVec2, Stats, Surface, Text, TitleBarColors, TreeRows, popup,
-    press, rubber, run, tinted_glass, toast,
+    Blend, ErrorKind, Headless, Layer, MenuBar, Own, OwnIcon, Picture, Placed, Power, Press,
+    Quality, Shadow, Spring, SpringRect, SpringVec2, Stats, Surface, Text, ThemeProblem,
+    TitleBarColors, TreeRows, popup, press, rubber, run, tinted_glass, toast,
 };
 
 /// Languages and looks of a program stay constants.

@@ -36,13 +36,15 @@ pub use alovira_core as internals;
 pub use alovira_core::{
     AccessNode, Align, Blend, Breakpoints, CalendarNames, Color, Context, Corners, Cursor, Easing,
     FieldForm, Finish, Font, FontFeature, Glass, Icon, Id, ImageId, Insets, Layer, Length, Mark,
-    Mask, Material, Motion, NewWindow, Order, Outline, OwnIcon, Paint, Painter, Placed, Rect,
-    Response, Role, Room, Sense, Shadow, Span, Spring, SpringRect, SpringVec2, Style, Surface,
-    TextAlign, TextEngine, TextLayout, TextStyle, Theme, Track, Transform, Ui, Vec2, Weight,
-    Widget, Words, rect, vec2,
+    Mask, Material, Motion, NewWindow, Order, Outline, Own, OwnColor, OwnIcon, OwnNumber, Paint,
+    Painter, Part, PartLook, Parts, Placed, Rect, Response, Role, Room, Sense, Shadow, Span,
+    Spring, SpringRect, SpringVec2, Style, Surface, TextAlign, TextEngine, TextLayout, TextStyle,
+    Theme, ThemeProblem, Track, Transform, Ui, Vec2, Weight, Widget, Words, rect, vec2,
 };
 #[cfg(feature = "dialogs")]
 pub use alovira_core::{FileChoice, FileDialog};
+#[cfg(feature = "theme-files")]
+pub use alovira_core::{ThemeError, ThemeFile};
 #[cfg(feature = "icons")]
 pub use alovira_icons as icons;
 pub use alovira_shell::*;
@@ -92,9 +94,9 @@ pub mod text {
 pub mod prelude {
     pub use alovira_core::{
         Align, Color, Context, Corners, Cursor, Easing, FieldForm, Finish, Font, Icon, Id, ImageId,
-        Insets, Length, Mark, Material, Motion, NewWindow, Paint, Rect, Response, Room, Sense,
-        Span, Style, TextAlign, TextStyle, Theme, Track, Transform, Ui, Vec2, Weight, Widget,
-        Words, rect, vec2,
+        Insets, Length, Mark, Material, Motion, NewWindow, OwnColor, OwnNumber, Paint, Part,
+        PartLook, Parts, Rect, Response, Room, Sense, Span, Style, TextAlign, TextStyle, Theme,
+        Track, Transform, Ui, Vec2, Weight, Widget, Words, rect, vec2,
     };
     pub use alovira_shell::{App, Error, Program};
     pub use alovira_widgets::{
