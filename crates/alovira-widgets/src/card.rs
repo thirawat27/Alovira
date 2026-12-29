@@ -27,7 +27,9 @@ fn backed<R>(
     if size.y > 0.0 {
         back(ui, id, place);
     }
-    let placed = ui.padded(PADDING, content);
+    let theme = &ui.ctx.theme;
+    let (side, top) = (theme.dense(PADDING.left), theme.dense(PADDING.top));
+    let placed = ui.padded(Insets::symmetric(side, top), content);
     ui.surface = surface;
     let new = placed.rect.size();
     if (new.y - kept.y).abs() > 0.5 || (in_row && (new.x - kept.x).abs() > 0.5) {
