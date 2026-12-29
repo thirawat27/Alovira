@@ -1025,3 +1025,15 @@ fn a_grid_without_columns_stands_the_keyboard() {
     }
     s.rests();
 }
+
+#[test]
+fn the_marked_option_is_one_that_there_is() {
+    let days = ["Mon", "Tue", "Wed", "Thu", "Fri"].map(String::from).to_vec();
+    let mut s = Sim::new((4_usize, days), |ui, (at, days)| {
+        ComboBox::new("Day", at, days).show(ui);
+    });
+    s.click_on("Day");
+    s.state.1.truncate(3);
+    s.key(Key::Enter);
+    assert_eq!(s.state.0, 2);
+}

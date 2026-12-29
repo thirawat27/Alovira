@@ -41,7 +41,9 @@ impl List {
         scroll_to_row(ui, &scroll, (self.active, ROW, GAP), height);
     }
 
+    /// Goes on by some rows, from one that there still is.
     fn step(&mut self, ui: &mut Ui, steps: i64, count: usize) {
+        self.active = self.active.min(count.saturating_sub(1));
         if steps != 0 && count > 0 {
             let row = (self.active as i64 + steps).rem_euclid(count as i64) as usize;
             self.go_to(ui, row, count);
@@ -393,6 +395,7 @@ impl<S: AsRef<str>> Widget for Autocomplete<'_, S> {
         if keys.escape || gone || count == 0 {
             ui.ctx.set_open(popup, false);
         }
+        list.active = list.active.min(count.saturating_sub(1));
         let entered = found.get(list.active).copied().filter(|_| keys.enter);
         let shown = popup_beside(ui, popup, r.rect, r.rect.width(), |ui| {
             list.step(ui, keys.steps, count);
