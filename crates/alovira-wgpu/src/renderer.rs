@@ -37,6 +37,18 @@ pub enum Quality {
     Low,
 }
 
+impl Quality {
+    /// How many steps are left out. `needed` are those that the GPU cannot keep up with.
+    fn thrift(self, needed: u32) -> u32 {
+        match self {
+            Self::Auto => needed,
+            Self::Full => 0,
+            Self::Reduced => 1,
+            Self::Low => 2,
+        }
+    }
+}
+
 /// What a frame took.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 #[non_exhaustive]
@@ -256,12 +268,7 @@ impl Renderer {
         let window = (px(viewport.size.x), px(viewport.size.y));
         self.prepare_scene(window);
         self.pictures.next_frame();
-        let thrift = match self.quality {
-            Quality::Auto => self.governor.thrift,
-            Quality::Full => 0,
-            Quality::Reduced => 1,
-            Quality::Low => 2,
-        };
+        let thrift = self.quality.thrift(self.governor.thrift);
         let mut clear = output.look.clear.to_array();
         if !self.see_through {
             clear[3] = 1.0;
