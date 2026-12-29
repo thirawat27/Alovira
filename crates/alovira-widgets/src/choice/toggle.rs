@@ -48,6 +48,17 @@ impl<'a> Toggle<'a> {
 }
 
 impl Toggle<'_> {
+    /// Moves the thumb along with the pointer, or to its `home`.
+    fn step_thumb(&self, ui: &Ui, t: &mut Thumb, held: bool, dragged: Option<f32>, home: f32) {
+        let (rest, lifted) = (vec2(36.0, 23.0) * self.scale, vec2(52.0, 35.0) * self.scale);
+        let follow =
+            if dragged.is_some() { Motion::new(0.14, 0.9) } else { Motion::new(0.32, 0.80) };
+        let flex = Flex::thumb(rest.y).liquid(ui.ctx.theme.lens.liquidity);
+        let target = dragged.unwrap_or(home);
+        let goal = Goal { target, follow, raised: held, rest, lifted, flex };
+        t.step(&goal, &ui.ctx.theme, ui.ctx.dt());
+    }
+
     /// Draws the label at the start of the row, and the switch, of which this `part` is on.
     fn draw(
         &self,
@@ -115,18 +126,7 @@ impl Widget for Toggle<'_> {
         if r.changed {
             t.hop();
         }
-        let follow =
-            if dragged.is_some() { Motion::new(0.14, 0.9) } else { Motion::new(0.32, 0.80) };
-        let rest = vec2(36.0, 23.0) * k;
-        let goal = Goal {
-            target: dragged.unwrap_or(home(*self.on)),
-            follow,
-            raised: r.held,
-            rest,
-            lifted: vec2(52.0, 35.0) * k,
-            flex: Flex::thumb(rest.y).liquid(ui.ctx.theme.lens.liquidity),
-        };
-        t.step(&goal, &ui.ctx.theme, ui.ctx.dt());
+        self.step_thumb(ui, &mut t, r.held, dragged, home(*self.on));
 
         let part = ((t.position() - ends.0) / (ends.1 - ends.0)).clamp(0.0, 1.0);
         self.draw(ui, (r.rect, track), label.as_ref(), &t, part);
