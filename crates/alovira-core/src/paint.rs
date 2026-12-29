@@ -360,11 +360,14 @@ impl Op {
                 Rect::from_center_size(*center, Vec2::splat(2.0 * radius + width + 2.0))
             }
             Self::Icon { rect, angle, .. } => turned(*rect, *angle).expand(1.0),
-            // Letters may lean out of their line.
             Self::Text { origin, layout, scale, angle, .. } => {
                 let whole = Rect::from_min_size(Vec2::ZERO, layout.size);
                 let to = Placement::new(*angle, *scale, *origin);
-                to.area(whole).expand(4.0 * scale.max(1.0))
+                // Letters may lean out of their line, and stand out of one that is tight.
+                let row = layout.lines.first().map_or(0.0, |l| l.rect.height());
+                let size = layout.glyphs.first().map_or(0.0, |g| g.size);
+                let room = (0.5 * (1.4 * size - row)).max(4.0);
+                to.area(whole).expand(room * scale.max(1.0))
             }
             Self::Glass(g) => g.reach(),
             Self::Blur { outline, .. } => outline.bounds().expand(1.0),
@@ -780,6 +783,25 @@ impl<'a> Painter<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn letters_that_stand_out_of_their_line_are_drawn() {
+        use crate::text::{TextEngine, TextStyle};
+        let mut t = TextEngine::new();
+        let style = TextStyle { line_height: 0.7, ..TextStyle::new(100.0) };
+        let layout = t.layout("g", &style, None);
+        let origin = vec2(20.0, -10.0 - layout.size.y);
+        let (key, [_, y]) = layout.glyphs[0].place(origin, 1.0);
+        let image = t.rasterize(key).expect("pixels");
+        assert!(y - image.top + image.height as i32 > 2, "this font has no long g");
+        let mut list = DrawList::default();
+        Painter::new(&mut list, Limits::default()).clipped(rect(0.0, 0.0, 200.0, 200.0)).text(
+            origin,
+            &layout,
+            Color::BLACK,
+        );
+        assert_eq!(list.draws.len(), 1);
+    }
 
     #[test]
     fn what_is_no_number_is_not_drawn() {
