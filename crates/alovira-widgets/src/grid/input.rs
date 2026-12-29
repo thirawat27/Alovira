@@ -155,17 +155,28 @@ impl DataGrid<'_> {
             }
         }
         s.keys = keys.collect();
-        let cell = (*at)?;
-        if self.writes(*at)
-            && let Some(text) = take_pasted(ui, false)
-        {
-            return Some(GridEvent::Edited(cell, text));
-        }
-        let input = &mut ui.ctx.input;
-        if self.writes(*at) && (!input.text.is_empty() || !input.composition.is_empty()) {
-            let text = std::mem::take(&mut input.text);
-            self.start_edit(s, cell, text);
-            return None;
+        self.write(ui, s, (*at)?, table, entered)
+    }
+
+    /// Writes what was pasted into a selected cell, or opens it for what is being typed or for Enter.
+    fn write(
+        &self,
+        ui: &mut Ui,
+        s: &mut State,
+        cell: GridCell,
+        table: &Table,
+        entered: bool,
+    ) -> Option<GridEvent> {
+        if self.writes(Some(cell)) {
+            if let Some(text) = take_pasted(ui, false) {
+                return Some(GridEvent::Edited(cell, text));
+            }
+            let input = &mut ui.ctx.input;
+            if !input.text.is_empty() || !input.composition.is_empty() {
+                let text = std::mem::take(&mut input.text);
+                self.start_edit(s, cell, text);
+                return None;
+            }
         }
         if entered { self.enter(ui, s, cell, table) } else { None }
     }
