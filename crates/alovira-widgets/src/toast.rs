@@ -1,11 +1,13 @@
 //! Short messages at the top of the window.
 
+use std::sync::Arc;
 use std::time::Duration;
 
 use alovira_core::access::{AccessNode, Role};
 use alovira_core::spring::Spring;
 use alovira_core::{
-    Color, Context, Corners, Glass, Icon, Id, Motion, Order, Outline, Rect, Surface, Ui, vec2,
+    Color, Context, Corners, Glass, Icon, Id, Motion, Order, Outline, Rect, Surface, TextLayout,
+    Ui, vec2,
 };
 
 use crate::util::{mix, semibold, smoothstep, with};
@@ -24,6 +26,28 @@ struct Toast {
 struct Queue {
     toasts: Vec<Toast>,
     count: u64,
+}
+
+/// Seconds that a message stays.
+const STAY: f64 = 2.6;
+/// Most messages that are shown at once.
+const MOST: usize = 3;
+/// Height of a message of one line, and what is above and below the text of a longer one.
+const HEIGHT: f32 = 46.0;
+const PADDING: f32 = 26.0;
+/// Longer texts take more lines.
+const WIDEST: f32 = 460.0;
+
+/// What a message looks like in this frame.
+struct Piece {
+    place: Rect,
+    layout: Arc<TextLayout>,
+    /// Room for the icon.
+    space: f32,
+    icon: Option<Icon>,
+    /// How far it has come in.
+    p: f32,
+    number: u64,
 }
 
 fn key() -> Id {
@@ -48,17 +72,19 @@ pub fn toast(ctx: &mut Context, icon: Option<Icon>, text: impl Into<String>) {
 
 /// Draws the messages. The window does this after the program.
 pub(crate) fn show(ui: &mut Ui) {
-    const STAY: f64 = 2.6;
-    const MOST: usize = 3;
-    /// Height of a message of one line, and what is above and below the text of a longer one.
-    const HEIGHT: f32 = 46.0;
-    const PADDING: f32 = 26.0;
-    /// Longer texts take more lines.
-    const WIDEST: f32 = 460.0;
     let Some(mut q) = ui.ctx.take::<Queue>(key()) else { return };
     if q.toasts.is_empty() {
         return;
     }
+    let pieces = step(&mut q, ui);
+    draw(ui, &pieces);
+    let now = ui.ctx.time();
+    q.toasts.retain(|t| t.born.is_some_and(|b| now - b < STAY) || t.p.value > 0.01);
+    ui.ctx.set(key(), q);
+}
+
+/// Moves the messages, and returns how they look in this frame.
+fn step(q: &mut Queue, ui: &mut Ui) -> Vec<Piece> {
     let (now, dt) = (ui.ctx.time(), ui.ctx.dt());
     let (screen, n) = (ui.ctx.screen(), q.toasts.len());
     let motions = [Motion::new(0.46, 0.70), Motion::new(0.30, 1.0), Motion::SMOOTH];
@@ -87,8 +113,19 @@ pub(crate) fn show(ui: &mut Ui) {
         let full = layout.size.x + 40.0 + icon;
         let size = vec2(mix(HEIGHT, full, p), mix(34.0, height, p.min(1.1))).max(vec2(8.0, 8.0));
         let center = vec2(screen.center().x, mix(-30.0, t.y.value + 0.5 * height, p));
-        pieces.push((Rect::from_center_size(center, size), layout, icon, t.icon, p, t.number));
+        let place = Rect::from_center_size(center, size);
+        pieces.push(Piece { place, layout, space: icon, icon: t.icon, p, number: t.number });
     }
+    if moving {
+        ui.ctx.request_repaint();
+    } else if next.is_finite() {
+        ui.ctx.request_repaint_after(Duration::from_secs_f64(next.max(0.0)));
+    }
+    pieces
+}
+
+fn draw(ui: &mut Ui, pieces: &[Piece]) {
+    let screen = ui.ctx.screen();
     let material = with(ui.ctx.theme.thick, |m| {
         m.shadow_radius = 22.0;
         m.blur = 6.0;
@@ -102,11 +139,11 @@ pub(crate) fn show(ui: &mut Ui) {
             let corners = if long { Corners::Smooth(round(r)) } else { Corners::Capsule };
             Outline::new(r, theme.corners(corners, r.size()))
         };
-        let shapes = pieces.iter().map(|(r, ..)| (outline(*r), Color::TRANSPARENT)).collect();
+        let shapes = pieces.iter().map(|p| (outline(p.place), Color::TRANSPARENT)).collect();
         let mut g = Glass::group(shapes, material);
         g.fuse = 5.0;
         let ink = ui.glass(key(), g, false).text();
-        for (r, layout, space, icon, p, number) in &pieces {
+        for Piece { place: r, layout, space, icon, p, number } in pieces {
             let ink = ink.fade(smoothstep(0.45, 0.95, *p));
             let left = r.center().x - (layout.size.x + space) * 0.5;
             let y = r.center().y;
@@ -119,11 +156,4 @@ pub(crate) fn show(ui: &mut Ui) {
             ui.describe(|| AccessNode::new(id, Role::Label, *r, layout.text()));
         }
     });
-    if moving {
-        ui.ctx.request_repaint();
-    } else if next.is_finite() {
-        ui.ctx.request_repaint_after(Duration::from_secs_f64(next.max(0.0)));
-    }
-    q.toasts.retain(|t| t.born.is_some_and(|b| now - b < STAY) || t.p.value > 0.01);
-    ui.ctx.set(key(), q);
 }
