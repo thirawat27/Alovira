@@ -2,7 +2,7 @@
 
 use alovira_core::access::{AccessNode, Role};
 use alovira_core::input::Key;
-use alovira_core::{Color, Corners, Icon, Rect, Response, Sense, Ui, Vec2, Widget, vec2};
+use alovira_core::{Color, Icon, Rect, Response, Sense, Ui, Vec2, Widget, vec2};
 
 use crate::press::press;
 use crate::util::{Text, fade, medium, offer_hand, one_line, room};
@@ -54,7 +54,10 @@ impl<'a> Chip<'a> {
     pub(crate) fn size(&self, ui: &mut Ui) -> Vec2 {
         let text = ui.layout_text(&self.label, &medium(13.0), None).size.x;
         let icon = if self.icon.is_some() { 20.0 } else { 0.0 };
-        vec2(text + icon + if self.removable { 38.0 } else { 24.0 }, Self::HEIGHT)
+        vec2(
+            text + icon + if self.removable { 38.0 } else { 24.0 },
+            ui.ctx.theme.dense(Self::HEIGHT),
+        )
     }
 }
 
@@ -77,13 +80,14 @@ impl Widget for Chip<'_> {
         let cross = if self.removable { 26.0 } else { 12.0 };
         let room = p.rect.width() - 12.0 - icon - cross;
         let label = one_line(ui, &self.label, &medium(13.0), room);
+        let corners = ui.ctx.theme.pill(p.rect.size());
         let mut painter = ui.painter();
-        painter.fill(p.rect, Corners::Capsule, fill);
+        painter.fill(p.rect, corners, fill);
         if let Some(i) = self.icon {
             painter.icon(vec2(left + 7.0, y), 15.0, i, ink);
         }
         painter.text(vec2(left + icon, y - label.size.y * 0.5), &label, ink);
-        ui.focus_ring(id, r.rect, Corners::Capsule);
+        ui.focus_ring(id, r.rect, corners);
         ui.describe(|| {
             let node = AccessNode::new(id, Role::Button, r.rect, self.label.to_string());
             match self.selected {
