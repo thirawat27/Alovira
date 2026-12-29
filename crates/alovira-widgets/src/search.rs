@@ -48,7 +48,10 @@ impl Found {
         let query = query.to_lowercase();
         let words: Vec<&str> = query.split_whitespace().collect();
         if words.is_empty() {
-            (self.places, self.of) = ((0..items.len()).collect(), None);
+            // It is still there from the last frame, unless something was searched for since then.
+            if self.of.take().is_some() || self.places.len() != items.len() {
+                self.places = (0..items.len()).collect();
+            }
             return;
         }
         let of = items.iter().fold(Id::new(&query), |id, item| id.with(texts(item)));
@@ -125,5 +128,21 @@ mod tests {
         assert_eq!(search(&items, "bern"), [0, 2, 3], "one more");
         assert_eq!(search(&items, ""), [0, 1, 2, 3]);
         assert_eq!(search(&items, "bern"), [0, 2, 3]);
+    }
+
+    #[test]
+    fn everything_is_found_again_after_a_search() {
+        let mut found = Found::default();
+        let mut search = |items: &[&'static str], query: &str| {
+            found.search(items, query, |i| (*i, ""), LOOSE);
+            found.places.clone()
+        };
+        // As many as there are, but in another order.
+        assert_eq!(search(&["Reopen", "Open"], "open"), [1, 0]);
+        assert_eq!(search(&["Reopen", "Open"], ""), [0, 1]);
+        assert_eq!(search(&["Reopen", "Open"], " "), [0, 1], "still there");
+        assert_eq!(search(&["Reopen", "Open", "Close"], ""), [0, 1, 2], "one more");
+        assert_eq!(search(&["Reopen"], ""), [0], "fewer");
+        assert!(search(&[], "").is_empty());
     }
 }
