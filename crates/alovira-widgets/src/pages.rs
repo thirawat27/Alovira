@@ -8,7 +8,7 @@ use alovira_core::{Rect, Ui, Vec2, vec2};
 
 pub use self::carousel::Carousel;
 pub use self::tabs::Tabs;
-use crate::util::Text;
+use crate::util::{Text, note_size};
 
 /// What stands above everything on a page: its title, a few words about it, and what one can do
 /// there.
@@ -87,11 +87,7 @@ impl<'a> PageHeader<'a> {
         // They may use the whole width, or those that fit into their room would never grow again.
         let room = Rect::from_min_size(start, vec2(width, area.max.y - start.y));
         let placed = ui.at(id.with("actions"), room, |ui| ui.row(actions)).inner;
-        let new = placed.rect.size();
-        if new.distance(size) > 0.25 {
-            ui.ctx.set(id, new);
-            ui.ctx.request_relayout();
-        }
+        note_size(ui, id, size, placed.rect.size());
         placed.inner
     }
 }

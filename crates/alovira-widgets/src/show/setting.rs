@@ -3,7 +3,7 @@
 use alovira_core::access::{AccessNode, Role};
 use alovira_core::{Color, Corners, Icon, Paint, Rect, Ui, Vec2, rect, vec2};
 
-use crate::util::{Text, one_line};
+use crate::util::{Text, note_size, one_line};
 
 /// A row of a list of settings: a title, and controls at the end.
 #[must_use = "it only appears with `show`"]
@@ -58,11 +58,7 @@ impl<'a> Setting<'a> {
         // All of the room, wherever they start, or what adapts to it stays as small as at first.
         let area = Rect::from_min_max(vec2(left, top), vec2(left + free, r.max.y));
         let placed = ui.at(id.with("controls"), area, |ui| ui.row(controls));
-        let size = placed.inner.rect.size();
-        if (size - used).length() > 0.25 {
-            ui.ctx.set(id, size);
-            ui.ctx.request_relayout();
-        }
+        note_size(ui, id, used, placed.inner.rect.size());
         ui.ctx.name_described(described, &self.title);
         placed.inner.inner
     }
