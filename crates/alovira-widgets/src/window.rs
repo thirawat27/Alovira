@@ -153,7 +153,7 @@ impl<'a> Window<'a> {
         let mut s = self.load(ui, id, kept.as_deref().filter(is_place));
         let goal = if s.folded { 1.0 } else { 0.0 };
         let fold = ui.ctx.animate(id.with("fold"), goal, Motion::new(0.40, 0.80));
-        let (screen, ppp) = (ui.ctx.screen(), ui.ctx.pixels_per_point());
+        let screen = ui.ctx.screen();
         let material = self.material.unwrap_or(ui.ctx.theme.thick);
         let surface = ui.ctx.theme.surface_of(&material.finish);
         let result = ui.layer(Order::Window, id, screen, surface, |ui| {
@@ -164,21 +164,7 @@ impl<'a> Window<'a> {
                 let least = least.max(vec2(120.0, Self::TITLE + 2.0 * Self::PADDING));
                 pulled = resize(ui, id, &mut s, least, screen);
             }
-            let bar_size = vec2(s.width, Self::TITLE);
-            let bar =
-                ui.interact(id.with("bar"), Rect::from_min_size(s.min, bar_size), Sense::Drag);
-            if let Some(p) = bar.pointer.filter(|_| bar.held) {
-                self.drag(ui, id, &mut s, (p, bar.pressed), before.height());
-            }
-            s.folded ^= bar.double_clicked;
-            s.min = keep_inside(Rect::from_min_size(s.min, bar_size), screen).snap(ppp).min;
-            let motion = ui.ctx.motion(Motion::new(0.16, 1.0));
-            if s.slide.step(Vec2::ZERO, motion, ui.ctx.dt()) {
-                ui.ctx.request_repaint();
-            }
-            let at = s.min + s.slide.value();
-            let strip = Rect::from_min_size(at, bar_size).snap(ppp);
-            let strip = Rect::from_min_size(strip.min, bar_size);
+            let (bar, strip) = self.use_bar(ui, id, &mut s, before.height());
 
             // Everything is placed after the move, so nothing lags behind the window.
             let full =
@@ -209,6 +195,25 @@ impl<'a> Window<'a> {
         }
         ui.ctx.set(id, s);
         result.inner
+    }
+
+    /// Moves and folds the window, which has this `height`, by its title bar. Returns what happened to
+    /// the bar, and where it is now.
+    fn use_bar(&self, ui: &mut Ui, id: Id, s: &mut State, height: f32) -> (Response, Rect) {
+        let (screen, ppp) = (ui.ctx.screen(), ui.ctx.pixels_per_point());
+        let size = vec2(s.width, Self::TITLE);
+        let bar = ui.interact(id.with("bar"), Rect::from_min_size(s.min, size), Sense::Drag);
+        if let Some(p) = bar.pointer.filter(|_| bar.held) {
+            self.drag(ui, id, s, (p, bar.pressed), height);
+        }
+        s.folded ^= bar.double_clicked;
+        s.min = keep_inside(Rect::from_min_size(s.min, size), screen).snap(ppp).min;
+        let motion = ui.ctx.motion(Motion::new(0.16, 1.0));
+        if s.slide.step(Vec2::ZERO, motion, ui.ctx.dt()) {
+            ui.ctx.request_repaint();
+        }
+        let strip = Rect::from_min_size(s.min + s.slide.value(), size).snap(ppp);
+        (bar, Rect::from_min_size(strip.min, size))
     }
 
     /// Draws the glass. A window that is held comes a little closer.
