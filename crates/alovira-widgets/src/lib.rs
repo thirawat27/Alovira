@@ -20,6 +20,7 @@
 mod blend;
 mod board;
 mod button;
+mod canvas;
 mod card;
 mod cards;
 mod chart;
@@ -85,6 +86,7 @@ pub use alovira_core::CalendarNames;
 pub use blend::{CurveEditor, GradientEditor};
 pub use board::Board;
 pub use button::{Button, tinted_glass};
+pub use canvas::{Canvas, CanvasView, Link, Node, NodeEditor, NodeEvent, Nodes, Sheet};
 pub use cards::{ChoiceCards, PriceCard, ToggleGroup};
 pub use chart::Chart;
 pub use choice::{Segmented, Toggle};
