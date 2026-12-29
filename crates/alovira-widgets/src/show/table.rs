@@ -18,7 +18,7 @@ pub(crate) fn table<H: AsRef<str>, C: AsRef<str>, W: AsRef<[C]>>(
     let line = |ui: &mut Ui, height: f32, cells: &[&str], bold: bool, row: usize| {
         let r = ui.allocate(vec2(ui.available_width(), height));
         let seen = !r.intersect(ui.clip()).is_empty();
-        if !bold {
+        if !bold && seen {
             let hovered = ui.interact(id.with(row), r, Sense::Hover).hovered;
             let hover = fade(ui.ctx, id.with(("hover", row)), hovered);
             let light = r.expand2(vec2(8.0, 0.0));
