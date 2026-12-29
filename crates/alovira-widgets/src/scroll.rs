@@ -242,26 +242,36 @@ impl Scroll {
         {
             self.reveal(ui, &mut s, r, view, offset + vec2(0.0, shift));
         }
-        if let Some(Sought(place)) = ui.ctx.take(sought_key()) {
-            self.reveal(ui, &mut s, place, view, offset);
-            if s.shown.value() != s.target {
-                s.shown = SpringVec2::new(s.target);
-                ui.ctx.request_relayout();
-            }
-        }
+        self.start_where_sought(ui, &mut s, view, offset);
 
         if (s.target, s.shown.value()) != before {
             s.moved = Some(ui.ctx.time());
         }
+        self.bars(ui, id, view, &mut s);
+        ui.ctx.set(id, s);
+        content
+    }
+
+    /// Shows a bar for each axis along which there is more.
+    fn bars(&self, ui: &mut Ui, id: Id, view: Rect, s: &mut State) {
+        let (scrolls, most) = (self.axes.each(), s.most(view));
         for (axis, on) in scrolls.into_iter().enumerate() {
             if on && part(most, axis) > 1.0 {
                 let crossed = axis == 0 && scrolls[1] && most.y > 1.0;
                 let track = self.track(view, axis, crossed);
-                self.bar(ui, id.with(("bar", axis)), view, &mut s, track);
+                self.bar(ui, id.with(("bar", axis)), view, s, track);
             }
         }
-        ui.ctx.set(id, s);
-        content
+    }
+
+    /// Is at once where something in the area asked it to start.
+    fn start_where_sought(&self, ui: &mut Ui, s: &mut State, view: Rect, offset: Vec2) {
+        let Some(Sought(place)) = ui.ctx.take(sought_key()) else { return };
+        self.reveal(ui, s, place, view, offset);
+        if s.shown.value() != s.target {
+            s.shown = SpringVec2::new(s.target);
+            ui.ctx.request_relayout();
+        }
     }
 
     /// Where the content is laid out while it is scrolled by `offset`.
