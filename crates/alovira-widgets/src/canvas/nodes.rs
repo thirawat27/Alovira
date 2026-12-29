@@ -205,9 +205,14 @@ impl<'a, K: Copy + Eq + Hash + 'static> NodeEditor<'a, K> {
                     draw_link(sheet, &before.ports, link, own);
                 }
             }
-            let (ports, pulled) = (HashMap::new(), before.pulled);
+            let (ports, pulled) = (HashMap::with_capacity(before.ports.len()), before.pulled);
+            let mut ends = HashMap::with_capacity(2 * links.len());
+            for link in links {
+                ends.entry((link.from.0, true, link.from.1)).or_insert(*link);
+                ends.entry((link.to.0, false, link.to.1)).or_insert(*link);
+            }
             let mut nodes =
-                Nodes { sheet, id, links, selected: chosen, ports, pulled, events: Vec::new() };
+                Nodes { sheet, id, ends, selected: chosen, ports, pulled, events: Vec::new() };
             content(&mut nodes);
             nodes.finish_pull();
             let Nodes { sheet, ports, pulled, events, selected: now, .. } = nodes;
@@ -239,7 +244,8 @@ pub struct Nodes<'n, 's, 'c, K> {
     /// The canvas, for what else belongs on it.
     pub sheet: &'n mut Sheet<'s, 'c>,
     id: Id,
-    links: &'n [Link<K>],
+    /// The link at each port, the first one if there are more.
+    ends: HashMap<Port<K>, Link<K>>,
     selected: Option<K>,
     ports: HashMap<Port<K>, Vec2>,
     pulled: Option<Pulled<K>>,
@@ -385,9 +391,8 @@ impl<K: Copy + Eq + Hash + 'static> Nodes<'_, '_, '_, K> {
     }
 
     /// The link that ends at an input, or the first one that starts at an output.
-    fn link_at(&self, (key, output, i): Port<K>) -> Option<Link<K>> {
-        let ends = |l: &&Link<K>| if output { l.from == (key, i) } else { l.to == (key, i) };
-        self.links.iter().find(ends).copied()
+    fn link_at(&self, port: Port<K>) -> Option<Link<K>> {
+        self.ends.get(&port).copied()
     }
 
     /// Starts and ends links at a port.
@@ -466,7 +471,7 @@ impl<K: Copy + Eq + Hash + 'static> Nodes<'_, '_, '_, K> {
         }
         let (output, input) = if from.1 { (from, to) } else { (to, from) };
         let link = Link::new((output.0, output.2), (input.0, input.2));
-        if pulled.was == Some(link) || self.links.contains(&link) {
+        if pulled.was == Some(link) || self.link_at(input) == Some(link) {
             return;
         }
         let there = self.link_at(input);
