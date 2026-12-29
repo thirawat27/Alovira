@@ -132,6 +132,54 @@ fn flow(first: &str, lines: &[&str], i: &mut usize) -> RichText {
     inline(text.trim_end())
 }
 
+/// Code up to the sign that ends it. As many spaces as the first line has at its start are not part
+/// of the others.
+fn code_block(sign: &str, indent: usize, lines: &[&str], i: &mut usize) -> Block {
+    let ends = |l: &&str| {
+        let l = l.trim();
+        l.len() >= sign.len() && l.trim_start_matches(&sign[..1]).is_empty()
+    };
+    let end = lines[*i..].iter().position(ends).map_or(lines.len(), |n| *i + n);
+    let inside = lines[*i..end].iter().map(|l| {
+        let spaces = l.len() - l.trim_start_matches(' ').len();
+        &l[spaces.min(indent)..]
+    });
+    let code = inside.collect::<Vec<_>>().join("\n");
+    *i = end + 1;
+    Block::Code(code)
+}
+
+/// A quote whose first line is the one before `i`.
+fn quote(lines: &[&str], i: &mut usize, depth: usize) -> Block {
+    let first = *i - 1;
+    let more = |l: &&&str| l.trim_start().starts_with('>');
+    let count = lines[first..].iter().take_while(more).count();
+    // One sign belongs to this quote, the others to quotes in it.
+    let inside = lines[first..first + count].iter().map(|l| {
+        let l = l.trim_start();
+        let l = l.strip_prefix('>').unwrap_or(l);
+        l.strip_prefix(' ').unwrap_or(l)
+    });
+    *i = first + count;
+    Block::Quote(blocks(&inside.collect::<Vec<_>>(), depth + 1))
+}
+
+/// A table with these titles. The line below them is the next one, and has nothing to show.
+fn table(titles: &str, lines: &[&str], i: &mut usize) -> Block {
+    let titles = cells(titles);
+    let columns = titles.len();
+    let row = |cells: Vec<String>| {
+        cells.iter().take(columns).map(|c| inline(c.trim())).collect::<Vec<_>>()
+    };
+    let mut rows = vec![row(titles)];
+    *i += 1;
+    while let Some(l) = lines.get(*i).filter(|l| l.contains('|')) {
+        rows.push(row(cells(l)));
+        *i += 1;
+    }
+    Block::Table(rows)
+}
+
 pub(super) fn blocks(lines: &[&str], depth: usize) -> Vec<Block> {
     let mut out = Vec::new();
     let mut i = 0;
@@ -143,50 +191,18 @@ pub(super) fn blocks(lines: &[&str], depth: usize) -> Vec<Block> {
             continue;
         }
         out.push(if let Some(sign) = fence(line) {
-            let ends = |l: &&str| {
-                let l = l.trim();
-                l.len() >= sign.len() && l.trim_start_matches(&sign[..1]).is_empty()
-            };
-            let end = lines[i..].iter().position(ends).map_or(lines.len(), |n| i + n);
-            let inside = lines[i..end].iter().map(|l| {
-                let spaces = l.len() - l.trim_start_matches(' ').len();
-                &l[spaces.min(indent.len())..]
-            });
-            let code = inside.collect::<Vec<_>>().join("\n");
-            i = end + 1;
-            Block::Code(code)
+            code_block(sign, indent.len(), lines, &mut i)
         } else if let Some((level, text)) = heading(line) {
             Block::Heading(level, inline(text))
         } else if is_rule(line) {
             Block::Rule
         } else if line.starts_with('>') && depth < DEEPEST {
-            let more = |l: &&&str| l.trim_start().starts_with('>');
-            let count = lines[i - 1..].iter().take_while(more).count();
-            // One sign belongs to this quote, the others to quotes in it.
-            let inside = lines[i - 1..i - 1 + count].iter().map(|l| {
-                let l = l.trim_start();
-                let l = l.strip_prefix('>').unwrap_or(l);
-                l.strip_prefix(' ').unwrap_or(l)
-            });
-            let inside = blocks(&inside.collect::<Vec<_>>(), depth + 1);
-            i += count - 1;
-            Block::Quote(inside)
+            quote(lines, &mut i, depth)
         } else if let Some((sign, text)) = bullet(line) {
             let wide: usize = indent.bytes().map(|b| if b == b'\t' { 4 } else { 1 }).sum();
             Block::Item((wide / 2).min(DEEPEST), sign, flow(text, lines, &mut i))
         } else if line.contains('|') && lines.get(i).is_some_and(|l| parts_table(l)) {
-            let head = cells(line);
-            let columns = head.len();
-            let row = |cells: Vec<String>| {
-                cells.iter().take(columns).map(|c| inline(c.trim())).collect::<Vec<_>>()
-            };
-            let mut rows = vec![row(head)];
-            i += 1;
-            while let Some(l) = lines.get(i).filter(|l| l.contains('|')) {
-                rows.push(row(cells(l)));
-                i += 1;
-            }
-            Block::Table(rows)
+            table(line, lines, &mut i)
         } else {
             Block::Paragraph(flow(line, lines, &mut i))
         });
