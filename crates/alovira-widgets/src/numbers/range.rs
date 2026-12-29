@@ -95,17 +95,10 @@ impl<T: Number> Widget for RangeSlider<'_, T> {
         now[1] = now[1].max(now[0]);
         let start = now;
 
-        // Each thumb owns the track up to the middle between them.
-        let middle = area.min.x + 0.5 * (scale.position(now[0]) + scale.position(now[1]));
-        let first = area.min.x + 1.0;
-        let middle = middle.clamp(first, (area.max.x - 1.0).max(first));
+        let halves = halves(area, now.map(|v| scale.position(v)));
         let mut thumbs = [0, 1].map(|i| {
             let part = id.with(i);
-            let half = match i {
-                0 => Rect::from_min_max(area.min, vec2(middle, area.max.y)),
-                _ => Rect::from_min_max(vec2(middle, area.min.y), area.max),
-            };
-            let r = with(ui.interact(part, half, Sense::Drag), |r| r.rect = area);
+            let r = with(ui.interact(part, halves[i], Sense::Drag), |r| r.rect = area);
             ui.focusable(&r);
             if r.hovered || r.held {
                 ui.ctx.set_cursor(Cursor::Grab);
@@ -133,9 +126,18 @@ impl<T: Number> Widget for RangeSlider<'_, T> {
     }
 }
 
+/// Parts of a track for two thumbs, which are `at` these places from its left end. Each owns the
+/// track up to the middle between them.
+fn halves(area: Rect, at: [f32; 2]) -> [Rect; 2] {
+    let first = area.min.x + 1.0;
+    let middle = area.min.x + 0.5 * (at[0] + at[1]);
+    let middle = middle.clamp(first, (area.max.x - 1.0).max(first));
+    let left = Rect::from_min_max(area.min, vec2(middle, area.max.y));
+    [left, Rect::from_min_max(vec2(middle, area.min.y), area.max)]
+}
+
 /// Moves the thumbs on toward the numbers `now`, one of which may have `changed`. They have a size
-/// at
-/// `rest` and one while they are `lifted`.
+/// at `rest` and one while they are `lifted`.
 fn step_thumbs(
     ui: &mut Ui,
     thumbs: &mut [(Response, Thumb, f32); 2],
