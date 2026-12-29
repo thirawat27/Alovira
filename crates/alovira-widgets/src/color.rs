@@ -167,6 +167,17 @@ fn lift(ui: &mut Ui, r: &Response) -> f32 {
 }
 
 impl ColorPicker<'_> {
+    fn take_hue(&self, ui: &mut Ui, id: Id, hsv: &mut [f32; 3]) {
+        let words = ui.ctx.theme.words;
+        let hue = Bar::take(ui, id.with("bar"), self.width, hsv[0], words.hue, (360.0, 5.0));
+        // A whole turn would be the same as none, and the knob would jump.
+        if hue.at != hsv[0] {
+            hsv[0] = hue.at.min(0.999);
+        }
+        draw_hues(ui, hue.track());
+        hue.draw_knob(ui);
+    }
+
     /// Shows everything to pick with. Returns the color.
     fn parts(&mut self, ui: &mut Ui, id: Id) -> Color {
         let kept_id = id.with("kept");
@@ -184,13 +195,7 @@ impl ColorPicker<'_> {
 
         self.pad(ui, id, &mut hsv);
         let words = ui.ctx.theme.words;
-        let hue = Bar::take(ui, id.with("bar"), self.width, hsv[0], words.hue, (360.0, 5.0));
-        // A whole turn would be the same as none, and the knob would jump.
-        if hue.at != hsv[0] {
-            hsv[0] = hue.at.min(0.999);
-        }
-        draw_hues(ui, hue.track());
-        hue.draw_knob(ui);
+        self.take_hue(ui, id, &mut hsv);
         let mut alpha = color.a;
         if self.alpha {
             let name = words.opacity;
