@@ -1,7 +1,11 @@
 //! Messages that stay in the page.
 
+use std::sync::Arc;
+
 use alovira_core::access::{AccessNode, Role};
-use alovira_core::{Color, Icon, Rect, Response, Theme, Ui, Vec2, Widget, rect, vec2};
+use alovira_core::{
+    Color, Icon, Id, Rect, Response, TextLayout, Theme, Ui, Vec2, Widget, rect, vec2,
+};
 
 use crate::button::Button;
 use crate::util::{Text, readable, semibold};
@@ -114,11 +118,7 @@ impl<'a> Banner<'a> {
         let id = ui.name(("banner", &*self.title));
         let width = ui.available_width();
         let cross = if self.shown.is_some() { 30.0 } else { 0.0 };
-        let button = self.action.as_ref().map_or(0.0, |a| {
-            // As wide as a small button gets.
-            let natural = ui.layout_text(a, &semibold(ui.ctx.theme.body_size), None).size.x + 40.0;
-            natural.min(width - 50.0)
-        });
+        let button = self.action_width(ui, width);
         // The button goes below the text where there is little room.
         let below = button > 0.0 && width < 260.0 + button;
         let beside = if below { 0.0 } else { button };
@@ -132,22 +132,8 @@ impl<'a> Banner<'a> {
         let height = (words + 24.0).max(48.0) + if below { line } else { 0.0 };
 
         let r = ui.allocate(vec2(width, height));
-        let tint = self.tint.color(&ui.ctx.theme);
-        let (s, ink) = (ui.surface, readable(ui, tint));
-        let corners = ui.ctx.theme.corners(14.0, r.size());
         let top = r.min.y + if below { 12.0 } else { (height - words) * 0.5 };
-        let mut painter = ui.painter();
-        painter.fill(r, corners, tint.alpha(0.14));
-        painter.stroke(r, corners, 1.0, tint.alpha(0.35));
-        painter.icon(vec2(r.min.x + 23.0, top + title.size.y * 0.5), 19.0, self.icon, ink);
-        painter.text(vec2(r.min.x + 44.0, top), &title, s.text());
-        if let Some(t) = &text {
-            painter.text(vec2(r.min.x + 44.0, top + title.size.y + 2.0), t, s.secondary());
-        }
-        ui.describe(|| {
-            let node = AccessNode::new(id, Role::Label, r, &*self.title);
-            if self.text.is_empty() { node } else { node.value(self.text.to_string()) }
-        });
+        self.draw(ui, id, r, top, (&title, text.as_ref()));
 
         let mut response = Response::idle(id, r);
         if let Some(label) = self.action {
@@ -170,6 +156,41 @@ impl<'a> Banner<'a> {
             }
         }
         response
+    }
+}
+
+impl Banner<'_> {
+    /// Width of its button, which gets as wide as a small one does.
+    fn action_width(&self, ui: &mut Ui, width: f32) -> f32 {
+        let Some(label) = &self.action else { return 0.0 };
+        let label = ui.layout_text(label, &semibold(ui.ctx.theme.body_size), None);
+        (label.size.x + 40.0).min(width - 50.0)
+    }
+
+    /// Draws all but the buttons. The words begin at `top`.
+    fn draw(
+        &self,
+        ui: &mut Ui,
+        id: Id,
+        r: Rect,
+        top: f32,
+        (title, text): (&Arc<TextLayout>, Option<&Arc<TextLayout>>),
+    ) {
+        let tint = self.tint.color(&ui.ctx.theme);
+        let (s, ink) = (ui.surface, readable(ui, tint));
+        let corners = ui.ctx.theme.corners(14.0, r.size());
+        let mut painter = ui.painter();
+        painter.fill(r, corners, tint.alpha(0.14));
+        painter.stroke(r, corners, 1.0, tint.alpha(0.35));
+        painter.icon(vec2(r.min.x + 23.0, top + title.size.y * 0.5), 19.0, self.icon, ink);
+        painter.text(vec2(r.min.x + 44.0, top), title, s.text());
+        if let Some(t) = text {
+            painter.text(vec2(r.min.x + 44.0, top + title.size.y + 2.0), t, s.secondary());
+        }
+        ui.describe(|| {
+            let node = AccessNode::new(id, Role::Label, r, &*self.title);
+            if self.text.is_empty() { node } else { node.value(self.text.to_string()) }
+        });
     }
 }
 
