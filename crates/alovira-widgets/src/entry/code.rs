@@ -2,7 +2,7 @@
 
 use alovira_core::access::{AccessNode, AccessRequest, Role};
 use alovira_core::input::Key;
-use alovira_core::{Corners, Cursor, Motion, Response, Sense, Ui, Vec2, Widget, rect, vec2};
+use alovira_core::{Corners, Cursor, Motion, Part, Response, Sense, Ui, Vec2, Widget, rect, vec2};
 
 use super::digit;
 use crate::field::{draw_caret, field_surface, submitted_key, take_pasted};
@@ -85,7 +85,7 @@ impl<'a> CodeField<'a> {
         let count = self.code.chars().count();
         let at = count.min(self.length - 1);
         let hover = fade(ui.ctx, r.id.with("hover"), r.hovered);
-        let corners = ui.ctx.theme.corners(Corners::Smooth(0.28 * size.y), size);
+        let corners = ui.ctx.theme.corners_of(Part::Field, Corners::Smooth(0.28 * size.y), size);
         let style = semibold(0.46 * size.y);
         let accent = ui.ctx.theme.accent;
         let mut chars = self.code.chars();
