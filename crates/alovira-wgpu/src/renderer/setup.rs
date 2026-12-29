@@ -145,6 +145,22 @@ impl Shaders {
     }
 }
 
+/// The pipeline that finds how bright the backdrop of glass is.
+fn measure_pipeline(
+    device: &wgpu::Device,
+    module: &wgpu::ShaderModule,
+    layout: &wgpu::PipelineLayout,
+) -> wgpu::ComputePipeline {
+    device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+        label: Some("alovira measure"),
+        layout: Some(layout),
+        module,
+        entry_point: Some("measure"),
+        compilation_options: Default::default(),
+        cache: None,
+    })
+}
+
 impl Pipelines {
     pub fn new(
         device: &wgpu::Device,
@@ -190,14 +206,8 @@ impl Pipelines {
             screen("alovira present", "present_fragment", target),
         ];
         let [shape, glass, coated, solid, halve, wipe, present] = make_all(device, recipes);
-        let measure = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
-            label: Some("alovira measure"),
-            layout: Some(&pipeline_layout(&[Some(&layouts.measure)])),
-            module: &code.measure,
-            entry_point: Some("measure"),
-            compilation_options: Default::default(),
-            cache: None,
-        });
+        let layout = pipeline_layout(&[Some(&layouts.measure)]);
+        let measure = measure_pipeline(device, &code.measure, &layout);
         Self { shape, glass, coated, solid, halve, wipe, present, measure }
     }
 }
