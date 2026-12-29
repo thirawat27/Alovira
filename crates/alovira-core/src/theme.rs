@@ -1,8 +1,18 @@
 //! Colors, sizes and materials shared by all widgets.
 
+mod check;
+#[cfg(feature = "theme-files")]
+mod file;
+mod own;
+mod parts;
 mod style;
 mod surface;
 
+pub use self::check::ThemeProblem;
+#[cfg(feature = "theme-files")]
+pub use self::file::{ThemeError, ThemeFile};
+pub use self::own::{Own, OwnColor, OwnNumber};
+pub use self::parts::{Part, PartLook, Parts};
 pub use self::style::{FieldForm, Style};
 pub use self::surface::Surface;
 use crate::color::Color;
@@ -40,6 +50,11 @@ pub struct Theme {
     pub density: f32,
     /// How text fields look.
     pub fields: FieldForm,
+    /// Looks of single kinds of widgets, such as cards with other corners than buttons.
+    pub parts: Parts,
+    /// What the theme says about the values of the program, see [`OwnColor`]. [`Theme::set_color`] adds
+    /// to it.
+    pub own: Own,
     /// Color of the window behind everything, light and dark. `None` is a gray one.
     pub background: Option<[Color; 2]>,
     /// Color of text on light and on dark. `None` is nearly black and nearly white.
@@ -115,6 +130,8 @@ impl Default for Theme {
             pill_roundness: 1.0,
             density: 1.0,
             fields: FieldForm::Box,
+            parts: Parts::USUAL,
+            own: Own::default(),
             background: None,
             ink: None,
             font: None,
@@ -150,6 +167,10 @@ impl Theme {
     /// The tint that the materials are made for.
     pub const DEFAULT_GLASS_TINT: f32 = 0.35;
 
+    /// Color of the window behind everything, light and dark, without a background. Both leave glass
+    /// room to be brighter and darker than they are.
+    pub(crate) const PAGE: [Color; 2] = [Color::gray(0.85), Color::gray(0.11)];
+
     /// The default look on dark content.
     pub fn dark() -> Self {
         Self { dark: true, ..Self::default() }
@@ -175,6 +196,12 @@ impl Theme {
     pub fn styled(mut self, style: &Style) -> Self {
         style.apply(&mut self);
         self
+    }
+
+    /// Color of the window behind everything, light or dark like the theme.
+    pub fn page_color(&self) -> Color {
+        let [light, dark] = self.background.unwrap_or(Self::PAGE);
+        if self.dark { dark } else { light }
     }
 
     /// Whether widgets are drawn without glass, light and edges, as with a [`Finish::flat`].
@@ -224,18 +251,7 @@ impl Theme {
 
     /// The corners to use instead of these for a shape of `size`, as round as the theme wants.
     pub fn corners(&self, corners: impl Into<Corners>, size: Vec2) -> Corners {
-        let (corners, k) = (corners.into(), self.roundness);
-        if k == 1.0 || !k.is_finite() {
-            return corners;
-        }
-        let k = k.max(0.0);
-        match corners {
-            Corners::Sharp => Corners::Sharp,
-            Corners::Round(r) => Corners::Round(r * k),
-            Corners::Smooth(r) => Corners::Smooth(r * k),
-            Corners::Capsule if k > 1.0 => Corners::Capsule,
-            Corners::Capsule => Corners::Smooth(corners.radius(size) * k),
-        }
+        corners.into().rounded(self.roundness, size)
     }
 
     /// The motion to use instead of this one, with the speed and the bounce of the theme, and calm

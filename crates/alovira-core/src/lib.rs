@@ -37,7 +37,11 @@ pub use spring::{Motion, Spring, SpringRect, SpringVec2};
 pub use text::{
     Font, FontFeature, Mark, Span, TextAlign, TextEngine, TextLayout, TextStyle, Weight,
 };
-pub use theme::{FieldForm, Style, Surface, Theme};
+pub use theme::{
+    FieldForm, Own, OwnColor, OwnNumber, Part, PartLook, Parts, Style, Surface, Theme, ThemeProblem,
+};
+#[cfg(feature = "theme-files")]
+pub use theme::{ThemeError, ThemeFile};
 pub use track::{Blend, Easing, Track};
 pub use transform::Transform;
 pub use ui::{Align, Breakpoints, Length, Placed, Room, Ui, Widget};
