@@ -27,6 +27,15 @@ pub const PAGES: [(Icon, &str); 11] = [
     (Icon::Drop, "Glass"),
 ];
 
+/// Color of what counts, unless a style brings its own.
+const ACCENT: Color = Color::hex(0x0F9A6C);
+
+/// Changes the whole look.
+pub fn wear(ctx: &mut Context, style: &Style) {
+    ctx.theme.accent = ACCENT;
+    ctx.theme = ctx.theme.clone().styled(style);
+}
+
 /// Height at the bottom of a page that the dock covers.
 pub const DOCK: f32 = 92.0;
 
@@ -47,6 +56,7 @@ enum Does {
     FindIcon,
     Appear(usize),
     MakeOf(Finish),
+    Wear(usize),
     Hang(usize),
 }
 
@@ -74,6 +84,10 @@ static COMMANDS: LazyLock<(Vec<Does>, Vec<PaletteItem>)> = LazyLock::new(|| {
         let made = PaletteItem::new(format!("Made of {}", name.to_lowercase()));
         let made = made.icon(Icon::Palette).keywords("surface material");
         commands.push((Does::MakeOf(finish), made));
+    }
+    for (i, style) in Style::ALL.iter().enumerate() {
+        let worn = PaletteItem::new(format!("Style: {}", style.name)).icon(Icon::Palette);
+        commands.push((Does::Wear(i), worn.keywords("look design theme")));
     }
     for (i, wallpaper) in art::WALLPAPERS.iter().enumerate() {
         let paper = PaletteItem::new(format!("Wallpaper: {}", wallpaper.0)).icon(Icon::Photo);
@@ -127,7 +141,7 @@ pub struct Showcase {
 
 impl Program for Showcase {
     fn setup(&mut self, ctx: &mut Context) {
-        ctx.theme.accent = Color::hex(0x0F9A6C);
+        ctx.theme.accent = ACCENT;
         self.covers = (0..art::COVERS).map(|_| ctx.new_image()).collect();
         self.mark = Some(ctx.new_image());
         self.images_lost(ctx);
@@ -162,7 +176,8 @@ impl Program for Showcase {
             n => n == 2,
         };
         ui.surface = ui.ctx.theme.content();
-        if let Some(w) = wallpaper {
+        // Without glass there is nothing to see it through.
+        if let Some(w) = wallpaper.filter(|_| !ui.ctx.theme.is_flat()) {
             ui.wallpaper(w.image, w.size);
         }
 
@@ -299,8 +314,9 @@ impl Showcase {
     /// The name on the left, and what the window looks like on the right.
     fn top_bar(&mut self, ui: &mut Ui, screen: Rect) {
         let material = ui.ctx.theme.regular;
+        let round = ui.ctx.theme.pill(vec2(126.0, 40.0));
         let bar = |name, r| {
-            let panel = Panel::new(name, r).corners(Corners::Capsule).material(material);
+            let panel = Panel::new(name, r).corners(round).material(material);
             panel.padding((14.0, 6.0)).adaptive()
         };
         bar("name", rect(MARGIN, 12.0, 126.0, 40.0)).show(ui, |ui| {
@@ -352,6 +368,7 @@ impl Showcase {
             }
             Does::Appear(look) => self.appearance = look,
             Does::MakeOf(finish) => ui.ctx.theme = ui.ctx.theme.clone().made_of(finish),
+            Does::Wear(style) => wear(ui.ctx, &Style::ALL[style]),
             Does::Hang(wallpaper) => self.wallpaper = wallpaper,
         }
     }
@@ -382,9 +399,15 @@ impl Showcase {
 /// An opaque window background, for apps that do not show the wallpaper.
 fn sheet(ui: &mut Ui, content: impl FnOnce(&mut Ui)) {
     let area = ui.area().inset(Insets { bottom: MARGIN, ..Insets::default() });
-    let color = if ui.ctx.theme.dark { Color::hex(0x161A19) } else { Color::hex(0xF8F9F5) };
-    ui.painter().fill(area, 26.0, color);
-    let outline = Outline::new(area, 26.0);
+    let theme = &ui.ctx.theme;
+    let color = if theme.dark { Color::hex(0x161A19) } else { Color::hex(0xF8F9F5) };
+    // A style has its own background, and the page lies right on it.
+    let (color, corners) = match theme.background {
+        Some(_) => (Color::TRANSPARENT, Corners::Sharp),
+        None => (color, Corners::Smooth(26.0)),
+    };
+    ui.painter().fill(area, corners, color);
+    let outline = Outline::new(area, corners);
     let mask = Mask::inside(outline);
     let id = Id::new("sheet");
     ui.clipped(area, |ui| ui.masked(mask, |ui| ui.at(id, area, content)));

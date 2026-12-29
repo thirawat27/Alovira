@@ -2,7 +2,7 @@
 
 use alovira::prelude::*;
 
-use crate::shell::over_wallpaper;
+use crate::shell::{over_wallpaper, wear};
 
 /// The app.
 pub struct Settings {
@@ -107,6 +107,18 @@ fn appearance(ui: &mut Ui) {
         ui.add(ColorPicker::new("Accent color", &mut accent).palette(&ACCENTS).hex_field())
     });
     ui.ctx.theme.accent = accent;
+    ui.separator();
+    let styles = Style::ALL.map(|s| s.name);
+    let worn = |t: &Theme| {
+        let is = |s: &Style| s.controls == t.regular.finish && s.density == t.density;
+        Style::ALL.iter().position(is).unwrap_or(0)
+    };
+    let mut style = worn(&ui.ctx.theme);
+    ui.setting("Style of everything", |ui| {
+        if ui.combo("Style of everything", &mut style, &styles).changed() {
+            wear(ui.ctx, &Style::ALL[style]);
+        }
+    });
     ui.separator();
     let names = Finish::ALL.map(|f| f.0);
     let now = ui.ctx.theme.regular.finish;
