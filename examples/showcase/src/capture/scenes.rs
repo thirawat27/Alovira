@@ -11,6 +11,7 @@ use crate::apps::club::Club;
 use crate::apps::files;
 use crate::apps::nursery::Nursery;
 use crate::apps::photos::Photos;
+use crate::apps::waterworks::Waterworks;
 use crate::shell::wear;
 
 /// Every page in light and dark. Returns what each one cost.
@@ -299,6 +300,63 @@ pub(super) fn bakery(s: &mut Studio<'_>) -> Result {
     Ok(())
 }
 
+/// The pages of the waterworks, each with its name.
+const WATERWORKS: [&str; 6] = ["flow", "numbers", "city", "pumps", "rules", "report"];
+
+/// Opens a page of the waterworks and waits for what other threads do.
+fn water(s: &mut Studio<'_>, page: usize) -> Result {
+    s.app.waterworks.page = page;
+    s.open("Waterworks", 4)?;
+    for _ in 0..200 {
+        s.frames(1);
+        std::thread::sleep(std::time::Duration::from_millis(if page == 2 { 10 } else { 0 }));
+    }
+    s.rests(WATERWORKS[page])
+}
+
+/// Every page of the waterworks, small and large, and what can be done there.
+pub(super) fn waterworks(s: &mut Studio<'_>) -> Result {
+    for (look, name) in [(1, "light"), (2, "dark")] {
+        s.app.appearance = look;
+        for (page, part) in WATERWORKS.into_iter().enumerate() {
+            water(s, page)?;
+            s.save(&format!("waterworks-{part}-{name}"))?;
+        }
+    }
+    s.app.appearance = 0;
+    water(s, 0)?;
+    let from = s.find("Tank")?;
+    s.pull(from, from + vec2(60.0, 40.0));
+    s.save_after(30, "still-node")?;
+    s.send([Event::PointerUp]);
+    water(s, 1)?;
+    let from = s.place("Hardness")?;
+    // Above the chart is the title of its tile.
+    s.pull(from.min + vec2(from.width() * 0.7, -28.0), from.min + vec2(-160.0, 30.0));
+    s.save_after(30, "still-tile")?;
+    s.send([Event::PointerUp]);
+    water(s, 2)?;
+    s.save("still-map-country")?;
+    s.click_on("Bangkok")?;
+    water(s, 2)?;
+    s.click_on("Water tower")?;
+    s.save_after(60, "still-map")?;
+    let middle = s.place("City")?.center();
+    s.send([Event::PointerMoved(middle)]);
+    s.send([Event::Scroll(vec2(0.0, 700.0))]);
+    water(s, 2)?;
+    s.save("still-map-near")?;
+    s.app.waterworks = Waterworks::default();
+    s.h.resize(620, 1200, 1.5);
+    for (page, part) in WATERWORKS.into_iter().enumerate() {
+        water(s, page)?;
+        s.save(&format!("narrow-waterworks-{part}"))?;
+    }
+    s.h.resize(1770, 1200, 1.5);
+    s.app.waterworks = Waterworks::default();
+    Ok(())
+}
+
 /// What only shows up when somebody does something in the club.
 fn around_the_club(s: &mut Studio<'_>) -> Result {
     s.open("Club", 1)?;
@@ -379,8 +437,8 @@ pub(super) fn every_style(s: &mut Studio<'_>) -> Result {
         }
         s.app.bakery = Bakery::default();
         s.app.appearance = 1;
-        s.open("Settings", 2)?;
-        s.click_on("Style of everything")?;
+        s.open("Files", 2)?;
+        s.click_on("Sort")?;
         s.save_after(60, &format!("style-{style}-menu"))?;
         s.key(Key::Escape);
         s.open("Photos", 2)?;
@@ -388,6 +446,39 @@ pub(super) fn every_style(s: &mut Studio<'_>) -> Result {
         s.frames(60);
         s.click_on("Delete")?;
         s.save_after(60, &format!("style-{style}-alert"))?;
+        s.key(Key::Escape);
+        s.frames(60);
+    }
+    s.app.appearance = 0;
+    s.h.ctx.theme = before;
+    Ok(())
+}
+
+/// Corners that are cut, scooped and round, with lines around what is made of glass.
+pub(super) fn every_corner(s: &mut Studio<'_>) -> Result {
+    // The first frame sets the usual look.
+    s.open("Settings", 2)?;
+    let before = s.h.ctx.theme.clone();
+    let gold = Color::hex(0xC59B3A);
+    for (name, shape, line) in [
+        ("cut", CornerShape::Cut, 1.5),
+        ("scoop", CornerShape::Scoop, 0.0),
+        ("round", CornerShape::Round, 3.0),
+    ] {
+        let mut theme = before.clone().bordered(line, gold, gold);
+        theme.corner_shape = shape;
+        s.h.ctx.theme = theme;
+        for (look, dark) in [(1, "light"), (2, "dark")] {
+            s.app.appearance = look;
+            for page in ["Settings", "Nursery", "Files"] {
+                s.open(page, 2)?;
+                s.save(&format!("corners-{name}-{}-{dark}", file_name(page)))?;
+            }
+        }
+        s.app.appearance = 1;
+        s.open("Files", 2)?;
+        s.click_on("Sort")?;
+        s.save_after(60, &format!("corners-{name}-menu"))?;
         s.key(Key::Escape);
         s.frames(60);
     }
