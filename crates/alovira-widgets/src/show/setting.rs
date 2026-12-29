@@ -28,7 +28,7 @@ impl<'a> Setting<'a> {
     pub fn show<R>(self, ui: &mut Ui, controls: impl FnOnce(&mut Ui) -> R) -> R {
         const GAP: f32 = 16.0;
         let id = ui.name(("setting", &*self.title));
-        let r = ui.allocate(vec2(ui.available_width(), 40.0));
+        let r = ui.allocate(vec2(ui.available_width(), ui.ctx.theme.dense(40.0)));
         let used: Vec2 = ui.ctx.get(id);
         let style = ui.ctx.theme.body();
         let badge = if self.icon.is_some() { 40.0 } else { 0.0 };
