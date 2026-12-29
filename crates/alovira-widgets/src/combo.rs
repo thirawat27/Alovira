@@ -19,6 +19,10 @@ const GAP: f32 = 2.0;
 /// Most rows that are seen at once.
 const ROWS: usize = 7;
 
+fn row_height(ui: &Ui) -> f32 {
+    ui.ctx.theme.dense(ROW)
+}
+
 /// Finds the options that fit. Letters with others between them would find too much in a long list.
 fn find<S: AsRef<str>>(found: &mut Found, options: &[S], query: &str) {
     found.search(options, query, |o| (o.as_ref(), ""), LOOSE - 1);
@@ -31,8 +35,8 @@ struct List {
 }
 
 impl List {
-    fn height(count: usize) -> f32 {
-        count.clamp(1, ROWS) as f32 * (ROW + GAP) - GAP
+    fn height(ui: &Ui, count: usize) -> f32 {
+        count.clamp(1, ROWS) as f32 * (row_height(ui) + GAP) - GAP
     }
 
     fn scroll() -> Scroll {
@@ -42,8 +46,8 @@ impl List {
     /// Marks a row and scrolls to it.
     fn go_to(&mut self, ui: &mut Ui, row: usize, count: usize) {
         self.active = row.min(count.saturating_sub(1));
-        let (scroll, height) = (Self::scroll(), Self::height(count));
-        scroll_to_row(ui, &scroll, (self.active, ROW, GAP), height);
+        let (scroll, height) = (Self::scroll(), Self::height(ui, count));
+        scroll_to_row(ui, &scroll, (self.active, row_height(ui), GAP), height);
     }
 
     /// Goes on by some rows, from one that there still is.
@@ -67,12 +71,13 @@ impl List {
         let mut chosen = None;
         let moved = ui.ctx.input.pointer_delta != Vec2::ZERO;
         let spacing = std::mem::replace(&mut ui.spacing, GAP);
-        let area = Self::scroll().height(Self::height(found.len()));
-        area.show_rows(ui, ROW, found.len(), |ui, rows| {
+        let row = row_height(ui);
+        let area = Self::scroll().height(Self::height(ui, found.len()));
+        area.show_rows(ui, row, found.len(), |ui, rows| {
             for i in rows {
                 let option = found[i];
                 if i == self.active {
-                    let size = vec2(ui.available_width(), ROW);
+                    let size = vec2(ui.available_width(), row_height(ui));
                     let (place, mark) = (Rect::from_min_size(ui.cursor(), size), ui.surface.fill());
                     let corners = ui.ctx.theme.corners(14.0, place.size());
                     ui.painter().fill(place, corners, mark);
@@ -232,7 +237,7 @@ impl<S: AsRef<str>> Menu<'_, S> {
         let entered = found.get(s.list.active).copied().filter(|_| keys.enter);
         let chosen = if found.is_empty() {
             let empty = self.empty.unwrap_or(ui.ctx.theme.words.nothing_found);
-            say_empty(ui, vec2(ui.available_width(), ROW), empty);
+            say_empty(ui, vec2(ui.available_width(), row_height(ui)), empty);
             None
         } else {
             s.list.show(ui, self.options, found, checked, self.stays)
