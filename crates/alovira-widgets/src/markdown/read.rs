@@ -378,6 +378,16 @@ fn code_at<'a>(rest: &'a str, dead: &mut Dead) -> Option<(&'a str, usize)> {
     None
 }
 
+/// An address in pointed brackets, and where the text goes on after it.
+fn address_at(rest: &str) -> Option<(&str, usize)> {
+    let inside = rest.strip_prefix('<')?;
+    if !(inside.starts_with("https://") || inside.starts_with("http://")) {
+        return None;
+    }
+    let end = inside.find(|c: char| c == '>' || c.is_whitespace())?;
+    inside[end..].starts_with('>').then(|| (&inside[..end], end + 2))
+}
+
 fn read(text: &str, mark: Mark, link: Option<&str>, depth: usize, out: &mut RichText) {
     let mut dead = Dead::default();
     // Everything before `done` is in `out`.
@@ -403,14 +413,11 @@ fn read(text: &str, mark: Mark, link: Option<&str>, depth: usize, out: &mut Rich
                 continue;
             }
             '[' | '!' if link.is_none() && depth < DEEPEST => link_at(text, at, &mut dead),
-            '<' if link.is_none()
-                && (rest[1..].starts_with("https://") || rest[1..].starts_with("http://")) =>
-            {
-                let end = rest.find(|c: char| c == '>' || c.is_whitespace());
-                if let Some(end) = end.filter(|e| rest[*e..].starts_with('>')) {
+            '<' if link.is_none() => {
+                if let Some((address, len)) = address_at(rest) {
                     plain(out, &text[done..at], mark, link);
-                    plain(out, &rest[1..end], mark, Some(&rest[1..end]));
-                    at += end + 1;
+                    plain(out, address, mark, Some(address));
+                    at += len;
                     done = at;
                     continue;
                 }
