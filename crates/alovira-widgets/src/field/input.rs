@@ -39,6 +39,26 @@ impl TextField<'_> {
         new.chars().filter(wanted).take(self.most.map_or(usize::MAX, left)).collect()
     }
 
+    /// Goes to about the same place in the line above or below, or to the end of the text.
+    fn go_to_line(
+        &self,
+        ui: &mut Ui,
+        e: &mut Editor,
+        (up, selects): (bool, bool),
+        wrap: Option<f32>,
+    ) {
+        let style = ui.ctx.theme.body();
+        let layout = lay_out_marked(ui, self.text, &e.marks, &style, wrap);
+        let (row, x) = (layout.line_of(e.caret), layout.caret(e.caret).min.x);
+        let to = match up {
+            true if row == 0 => 0,
+            true => layout.index_in_line(row - 1, x),
+            false if row + 1 == layout.lines.len() => self.text.len(),
+            false => layout.index_in_line(row + 1, x),
+        };
+        e.go(to, selects);
+    }
+
     /// Keys that edit or leave the field. Returns whether one was pressed.
     pub(super) fn keys(&mut self, ui: &mut Ui, s: &mut State, wrap: Option<f32>) -> bool {
         let (m, time) = (ui.ctx.input.modifiers, ui.ctx.time());
@@ -60,18 +80,7 @@ impl TextField<'_> {
                 Key::End => e.go(Editor::line(self.text, e.caret).end, m.shift),
                 Key::Up if !many => e.go(0, m.shift),
                 Key::Down if !many => e.go(self.text.len(), m.shift),
-                Key::Up | Key::Down => {
-                    let style = ui.ctx.theme.body();
-                    let layout = lay_out_marked(ui, self.text, &e.marks, &style, wrap);
-                    let (row, x) = (layout.line_of(e.caret), layout.caret(e.caret).min.x);
-                    let to = match key {
-                        Key::Up if row == 0 => 0,
-                        Key::Up => layout.index_in_line(row - 1, x),
-                        _ if row + 1 == layout.lines.len() => self.text.len(),
-                        _ => layout.index_in_line(row + 1, x),
-                    };
-                    e.go(to, m.shift);
-                }
+                Key::Up | Key::Down => self.go_to_line(ui, e, (key == Key::Up, m.shift), wrap),
                 Key::Backspace if edits => e.delete(self.text, false, step, time),
                 Key::Delete if edits => e.delete(self.text, true, step, time),
                 Key::Enter if many && edits => {
