@@ -94,18 +94,22 @@ impl<'a> Split<'a> {
         self
     }
 
+    /// The smallest and the largest size of the pane that has one, in a space of this length.
+    fn limits(&self, total: f32) -> (f32, f32) {
+        let (low, high) = (*self.range.start(), *self.range.end());
+        // A small window wins over the range.
+        let high = high.min(total - Self::REST).max(low).max(0.0).min(total.max(0.0));
+        // Not `clamp`, which leaves what is no number.
+        (low.max(0.0).min(high), high)
+    }
+
     /// Shows both panes in all the space that is left. `content` runs for each pane that can be
     /// seen. The response tells whether the size changed, or the pane closed.
     pub fn show(mut self, ui: &mut Ui, mut content: impl FnMut(&mut Ui, Pane)) -> Response {
         let id = ui.name(("split", self.name));
         let area = ui.allocate(ui.available().size());
         let frame = Frame { area, stacked: self.stacked, sized: self.sized };
-        let total = frame.along(area.size());
-        let (low, high) = (*self.range.start(), *self.range.end());
-        // A small window wins over the range.
-        let high = high.min(total - Self::REST).max(low).max(0.0).min(total.max(0.0));
-        // Not `clamp`, which leaves what is no number.
-        let low = low.max(0.0).min(high);
+        let (low, high) = self.limits(frame.along(area.size()));
         let own = if self.size.is_finite() { *self.size } else { low };
         let before = own.clamp(low, high);
         let was_open = self.open.as_ref().is_none_or(|o| **o);
