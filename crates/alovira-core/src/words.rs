@@ -136,6 +136,12 @@ pub struct Words {
     pub pause: &'static str,
     /// The one before this one.
     pub previous: &'static str,
+    /// Makes everything on a canvas larger.
+    pub zoom_in: &'static str,
+    /// Makes everything on a canvas smaller.
+    pub zoom_out: &'static str,
+    /// Shows all of a canvas.
+    pub show_all: &'static str,
 }
 
 impl Words {
@@ -199,6 +205,9 @@ impl Words {
         play: "Play",
         pause: "Pause",
         previous: "Previous",
+        zoom_in: "Zoom in",
+        zoom_out: "Zoom out",
+        show_all: "Show all",
     };
 
     /// Thai, with years of the Buddhist Era.
@@ -261,6 +270,9 @@ impl Words {
         play: "เล่น",
         pause: "หยุดชั่วคราว",
         previous: "ก่อนหน้า",
+        zoom_in: "ขยาย",
+        zoom_out: "ย่อ",
+        show_all: "แสดงทั้งหมด",
     };
 }
 
