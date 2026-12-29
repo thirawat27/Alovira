@@ -6,7 +6,7 @@ mod table;
 
 use alovira_core::access::{AccessNode, Role};
 use alovira_core::{
-    Color, Corners, Icon, ImageId, Motion, Response, Sense, Spring, Ui, Vec2, rect, vec2,
+    Color, Corners, Icon, Id, ImageId, Motion, Rect, Response, Sense, Spring, Ui, Vec2, rect, vec2,
 };
 
 pub use self::progress::{Gauge, Progress, Spinner};
@@ -53,6 +53,24 @@ pub(crate) fn image(ui: &mut Ui, image: ImageId, size: Vec2, corners: Corners) -
     r
 }
 
+/// Height of a row of a side bar, and how far the next one is below it.
+const ROW: f32 = 38.0;
+const PITCH: f32 = 40.0;
+
+/// Draws the light behind a row, which slides there from another one. Fast, it is pulled long.
+fn slide_light(ui: &mut Ui, id: Id, area: Rect, (from, to): (usize, usize)) {
+    let mut y = ui.ctx.try_get::<Spring>(id).unwrap_or(Spring::new(PITCH * from as f32));
+    let motion = ui.ctx.motion(Motion::new(0.34, 0.78));
+    if y.step_within(PITCH * to as f32, motion, ui.ctx.dt(), 0.01) {
+        ui.ctx.request_repaint();
+    }
+    ui.ctx.set(id, y);
+    let pull = (0.9 * (y.velocity / PITCH).abs()).min(9.0);
+    let light = rect(area.min.x, area.min.y + y.value, area.width(), ROW);
+    let fill = ui.surface.strong_fill();
+    ui.painter().fill(light.expand2(vec2(-0.2 * pull, 0.35 * pull)), Corners::Capsule, fill);
+}
+
 /// Shows rows with a sliding highlight, for side bars. The response tells whether
 /// another row was chosen.
 pub(crate) fn nav_list<S: AsRef<str>>(
@@ -60,8 +78,6 @@ pub(crate) fn nav_list<S: AsRef<str>>(
     selected: &mut usize,
     rows: &[(Icon, S)],
 ) -> Response {
-    const ROW: f32 = 38.0;
-    const PITCH: f32 = 40.0;
     let id = ui.name(("navigation", rows.len()));
     let height = (PITCH * rows.len() as f32 - 2.0).max(0.0);
     let area = ui.allocate(vec2(ui.available_width(), height));
@@ -86,16 +102,7 @@ pub(crate) fn nav_list<S: AsRef<str>>(
     // A page that is not in the list has no highlight.
     if *selected < rows.len() {
         let start = if before < rows.len() { before } else { *selected };
-        let mut y = ui.ctx.try_get::<Spring>(id).unwrap_or(Spring::new(PITCH * start as f32));
-        let motion = ui.ctx.motion(Motion::new(0.34, 0.78));
-        if y.step_within(PITCH * *selected as f32, motion, ui.ctx.dt(), 0.01) {
-            ui.ctx.request_repaint();
-        }
-        ui.ctx.set(id, y);
-        let pull = (0.9 * (y.velocity / PITCH).abs()).min(9.0);
-        let light = rect(area.min.x, area.min.y + y.value, area.width(), ROW);
-        let light = light.expand2(vec2(-0.2 * pull, 0.35 * pull));
-        ui.painter().fill(light, Corners::Capsule, s.strong_fill());
+        slide_light(ui, id, area, (start, *selected));
     }
 
     let accent = ui.ctx.theme.accent.lerp(Color::WHITE, 0.35 * s.darkness);
