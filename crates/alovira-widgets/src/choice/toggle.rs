@@ -82,6 +82,19 @@ impl Toggle<'_> {
     }
 }
 
+/// Whether a switch that was `before` is on now. The hand pulled it by `pull` points, and the thumb
+/// may be `beyond` the middle.
+fn switched(ui: &mut Ui, r: &Response, before: bool, beyond: bool, pull: f32) -> bool {
+    // A press that was dragged off the switch sideways still ends the drag.
+    let now = if r.released && pull > TAP && !ui.ctx.input.canceled {
+        beyond
+    } else {
+        before ^ r.clicked
+    };
+    let key = r.focused && (ui.ctx.input.take_key(Key::Space) || ui.ctx.input.take_key(Key::Enter));
+    now ^ key
+}
+
 impl Widget for Toggle<'_> {
     fn show(self, ui: &mut Ui) -> Response {
         const GAP: f32 = 12.0;
@@ -113,15 +126,8 @@ impl Widget for Toggle<'_> {
         let left = track.min.x;
         let pull = pulled(ui, &r);
         let dragged = t.drag(&r, left, ends, 5.0 * k).filter(|_| pull > 3.0);
-        // A press that was dragged off the switch sideways still ends the drag.
-        let now = if r.released && pull > TAP && !ui.ctx.input.canceled {
-            t.position() > (ends.0 + ends.1) * 0.5
-        } else {
-            before ^ r.clicked
-        };
-        let key =
-            r.focused && (ui.ctx.input.take_key(Key::Space) || ui.ctx.input.take_key(Key::Enter));
-        *self.on = now ^ key;
+        let beyond = t.position() > (ends.0 + ends.1) * 0.5;
+        *self.on = switched(ui, &r, before, beyond, pull);
         r.changed = *self.on != before;
         if r.changed {
             t.hop();
