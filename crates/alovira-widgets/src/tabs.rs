@@ -17,6 +17,7 @@ pub struct TabBar<'a, S> {
     selected: &'a mut usize,
     tabs: &'a [(Icon, S)],
     center: Option<Vec2>,
+    room: Option<f32>,
     id: Id,
 }
 
@@ -71,12 +72,18 @@ impl<S: AsRef<str>> Widget for TabBar<'_, S> {
 impl<'a, S: AsRef<str>> TabBar<'a, S> {
     /// A bar with these tabs, of which the one at `selected` is open.
     pub fn new(selected: &'a mut usize, tabs: &'a [(Icon, S)]) -> Self {
-        Self { selected, tabs, center: None, id: Id::new("tab bar") }
+        Self { selected, tabs, center: None, room: None, id: Id::new("tab bar") }
     }
 
     /// Where the middle of the bar is. Otherwise it floats at the bottom of the region.
     pub fn center(mut self, center: Vec2) -> Self {
         self.center = Some(center);
+        self
+    }
+
+    /// The width that it has to fit into, when that is less than the window.
+    pub(crate) fn within(mut self, room: f32) -> Self {
+        self.room = Some(room);
         self
     }
 
@@ -90,7 +97,8 @@ impl<'a, S: AsRef<str>> TabBar<'a, S> {
     pub fn show(self, ui: &mut Ui) -> Response {
         const MARGIN: f32 = 8.0;
         let area = ui.area();
-        let room = if self.center.is_some() { ui.ctx.screen().width() } else { area.width() };
+        let usual = if self.center.is_some() { ui.ctx.screen().width() } else { area.width() };
+        let room = self.room.unwrap_or(usual);
         let tabs = Tabs::new(self.tabs.len(), room - 2.0 * MARGIN);
         let size = tabs.size();
         let below = vec2(area.center().x, area.max.y - 30.0 - size.y * 0.5);

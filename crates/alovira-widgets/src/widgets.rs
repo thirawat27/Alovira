@@ -6,15 +6,15 @@ use std::ops::RangeInclusive;
 use alovira_core::access::Role;
 use alovira_core::{
     Color, Context, Corners, Icon, Id, ImageId, Material, Placed, Rect, Response, TextStyle, Ui,
-    Vec2,
+    Vec2, Weight,
 };
 
 use crate::util::{sealed, semibold};
 use crate::{
     Badge, Button, Chip, ColorPicker, Gauge, MenuButton, MenuItem, Number, Progress, Scroll,
     Segmented, Setting, Slider, Spinner, Stepper, TabBar, Text, TextField, Toggle, button, card,
-    choice, dialog, drag, exchange, field, float, fold, inspect, navigate, popup, rows, show,
-    status, toast, tooltip,
+    choice, dialog, drag, exchange, field, float, fold, hover, inspect, navigate, popup, rows,
+    show, status, toast, tooltip,
 };
 
 /// Runs a program for one frame and draws the messages it wants to show.
@@ -326,7 +326,8 @@ impl Widgets for Ui<'_> {
     }
 
     fn subheading<'t>(&mut self, text: impl Into<Text<'t>>) -> Response {
-        say(self, &text.into(), semibold(17.0), self.surface.text(), Role::Heading)
+        let style = self.ctx.theme.heading(17.0).weight(Weight::Semibold);
+        say(self, &text.into(), style, self.surface.text(), Role::Heading)
     }
 
     fn link<'t>(&mut self, text: impl Into<Text<'t>>) -> Response {
@@ -689,6 +690,15 @@ pub trait ResponseExt: sealed::Sealed {
     /// Opens a bubble next to the widget when that is clicked, with anything in it. A click
     /// elsewhere or on the widget, Escape and `ui.close_popover()` close it.
     fn popover<R>(&self, ui: &mut Ui, width: f32, content: impl FnOnce(&mut Ui) -> R) -> Option<R>;
+
+    /// Shows a card next to the widget while the pointer rests on it, with anything in it. The
+    /// pointer can go over to the card, and the focus of the keyboard shows it as well.
+    fn hover_card<R>(
+        &self,
+        ui: &mut Ui,
+        width: f32,
+        content: impl FnOnce(&mut Ui) -> R,
+    ) -> Option<R>;
 }
 
 impl sealed::Sealed for Response {}
@@ -714,5 +724,14 @@ impl ResponseExt for Response {
 
     fn popover<R>(&self, ui: &mut Ui, width: f32, content: impl FnOnce(&mut Ui) -> R) -> Option<R> {
         popup::popover(ui, self, width, content)
+    }
+
+    fn hover_card<R>(
+        &self,
+        ui: &mut Ui,
+        width: f32,
+        content: impl FnOnce(&mut Ui) -> R,
+    ) -> Option<R> {
+        hover::hover_card(ui, self, width, content)
     }
 }

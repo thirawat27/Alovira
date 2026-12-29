@@ -77,7 +77,7 @@ fn show_block(ui: &mut Ui, block: &Block) -> Option<String> {
     match block {
         Block::Heading(level, text) => {
             let scale = [1.7, 1.4, 1.2, 1.05][(*level - 1).min(3)];
-            let style = TextStyle::new((size * scale).round()).weight(Weight::Bold);
+            let style = ui.ctx.theme.heading((size * scale).round());
             text.show_in(ui, Role::Heading, Some(style)).1
         }
         Block::Paragraph(text) => text.show_in(ui, Role::Label, None).1,

@@ -74,7 +74,9 @@ fn without(all: Mark, one: Mark) -> Mark {
         m.weight = all.weight.filter(|_| one.weight.is_none());
         m.italic = all.italic && !one.italic;
         m.monospace = all.monospace && !one.monospace;
+        m.font = all.font.filter(|_| one.font.is_none());
         m.scale = all.scale.filter(|_| one.scale.is_none());
+        m.raise = all.raise.filter(|_| one.raise.is_none());
         m.color = all.color.filter(|_| one.color.is_none());
         m.background = all.background.filter(|_| one.background.is_none());
         m.underline = all.underline && !one.underline;

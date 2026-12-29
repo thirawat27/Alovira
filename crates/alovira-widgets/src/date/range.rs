@@ -54,6 +54,12 @@ impl<'a> DateRangePicker<'a> {
 
     calendar_options!();
 
+    /// Makes the button at least this wide, with the date at its start.
+    pub fn width(mut self, width: f32) -> Self {
+        self.calendar.width = width;
+        self
+    }
+
     /// Shows the button. The response tells whether another range was picked.
     pub fn show(self, ui: &mut Ui) -> Response {
         let before = *self.dates;
@@ -101,6 +107,7 @@ impl<'a> DateRangePicker<'a> {
             Look {
                 chosen: d == from || d == to || (keys && d == p.at),
                 joined: [within && d != from, within && d != to],
+                ..Look::default()
             }
         };
         let (clicked, hovered) = self.calendar.show(ui, id.with("page"), p.at, by_keys, look);

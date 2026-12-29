@@ -1,5 +1,6 @@
 //! Ways through pages and steps, and lines of widgets that wrap.
 
+mod frame;
 mod pagination;
 mod tags;
 
@@ -8,6 +9,7 @@ use std::sync::Arc;
 use alovira_core::access::{AccessNode, Role};
 use alovira_core::{Corners, Icon, Id, Rect, Response, Sense, TextLayout, Ui, Vec2, rect, vec2};
 
+pub use self::frame::{NavFrame, NavStyle};
 pub(crate) use self::pagination::pagination;
 pub use self::tags::TagField;
 use crate::popup::{MenuButton, MenuItem};

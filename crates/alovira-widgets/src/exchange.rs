@@ -148,10 +148,25 @@ fn dashes(painter: &mut Painter<'_>, r: Rect, radius: f32, color: Color) {
     }
 }
 
-/// Shows text that a click copies.
-pub(crate) fn copyable(ui: &mut Ui, text: &str) -> Response {
+/// Copies a text when a widget is clicked. Returns whether that was a moment ago.
+pub(crate) fn copies(ui: &mut Ui, r: &Response, text: &str) -> bool {
     /// Seconds for which it says that it did.
     const SAYS: f64 = 1.6;
+    let until = r.id.with("until");
+    let now = ui.ctx.time();
+    if r.clicked {
+        ui.ctx.copy_text(text);
+        ui.ctx.set(until, now + SAYS);
+    }
+    let left = ui.ctx.get::<f64>(until) - now;
+    if left > 0.0 {
+        ui.ctx.request_repaint_after(Duration::from_secs_f64(left));
+    }
+    left > 0.0
+}
+
+/// Shows text that a click copies.
+pub(crate) fn copyable(ui: &mut Ui, text: &str) -> Response {
     const PADDING: f32 = 12.0;
     /// Room for the icon.
     const ICON: f32 = 24.0;
@@ -162,17 +177,7 @@ pub(crate) fn copyable(ui: &mut Ui, text: &str) -> Response {
     let r = ui.allocate_response(id, size, Sense::Click);
     ui.focusable(&r);
     offer_hand(ui, &r);
-    let until = id.with("until");
-    let now = ui.ctx.time();
-    if r.clicked {
-        ui.ctx.copy_text(text);
-        ui.ctx.set(until, now + SAYS);
-    }
-    let left = ui.ctx.get::<f64>(until) - now;
-    let copied = left > 0.0;
-    if copied {
-        ui.ctx.request_repaint_after(Duration::from_secs_f64(left));
-    }
+    let copied = copies(ui, &r, text);
 
     let p = press(ui, &r, 0.4);
     let done = fade(ui.ctx, id.with("done"), copied);

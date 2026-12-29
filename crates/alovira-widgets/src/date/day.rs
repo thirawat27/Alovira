@@ -118,7 +118,7 @@ pub(super) fn days_in(year: i32, month: u8) -> u8 {
     }
 }
 
-pub(super) fn say(names: &CalendarNames, d: Date, months: &[&str; 12]) -> String {
+pub(crate) fn say(names: &CalendarNames, d: Date, months: &[&str; 12]) -> String {
     format!("{} {} {}", d.day, months[usize::from(d.month) - 1], d.year + names.year_offset)
 }
 

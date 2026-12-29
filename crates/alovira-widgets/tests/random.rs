@@ -3,15 +3,19 @@
 mod common;
 
 use std::path::PathBuf;
+use std::time::Duration;
 
 use alovira_core::context::{Repaint, Viewport};
 use alovira_core::input::{Event, Key, Modifiers, Touch};
 use alovira_core::{Color, Context, Icon, Id, Ui, Vec2, rect, vec2};
 use alovira_widgets::{
-    Accordion, Autocomplete, Carousel, ChoiceCards, CodeField, ColorPicker, Column, ComboBox,
-    DataGrid, Dock, DockArea, Drawer, FileDrop, GridCell, GridEvent, Heatmap, ListRow, MultiSelect,
-    Nesting, NumberField, PageHeader, RangeSlider, Rating, ResponseExt, Sort, Tabs, TagField,
-    TextField, ToggleGroup, Tree, Widgets,
+    Accordion, Autocomplete, Board, Breakdown, Carousel, Checklist, ChoiceCards, CodeBlock,
+    CodeField, ColorPicker, Column, ComboBox, Compare, Countdown, CurveEditor, DataGrid, Date,
+    DiffView, Dock, DockArea, Drawer, FileDrop, FontPicker, Gantt, GradientEditor, GridCell,
+    GridEvent, Heatmap, IconPicker, Knob, ListRow, LogLevel, LogView, MonthView, MultiSelect,
+    NavFrame, Nesting, NumberField, NumberPad, PageHeader, PlayerBar, Poll, RangeSlider, Rating,
+    ResponseExt, Shortcut, ShortcutField, SignaturePad, Sort, SpeedDial, Tabs, TagField, TextField,
+    Time, ToggleGroup, Tour, TransferList, Tree, Treemap, Waveform, WeekClick, WeekView, Widgets,
 };
 use common::{Sim, VIEWPORT};
 
@@ -247,6 +251,184 @@ fn random_input_breaks_no_page() {
                 *tab < 2 && *page < 4 && *card < 3 && open.is_none_or(|i| i < 2),
                 "seed {seed}"
             );
+        }
+        s.frame([Event::Touch(Touch::Canceled, Vec2::ZERO)]);
+        s.frame([Event::PointerUp, Event::PointerLeft, Event::Focus(false)]);
+        s.idle(300);
+        assert_ne!(s.out.repaint, Repaint::Now, "seed {seed}");
+    }
+}
+
+/// What a page for plans and tools keeps.
+#[derive(Default)]
+struct Shed {
+    /// How many days after the first one of 1970.
+    day: i64,
+    heat: f32,
+    heard: f32,
+    line: f32,
+    taken: Vec<usize>,
+    signature: Vec<Vec<Vec2>>,
+    tour: Option<usize>,
+    events: Vec<(Date, Time)>,
+}
+
+const GEAR: [&str; 4] = ["Rope", "Vest", "Paddle", "Lamp"];
+
+fn shed(ui: &mut Ui, s: &mut Shed) {
+    let mut first = alovira_core::Rect::ZERO;
+    ui.scroll(|ui| {
+        let start = ui.button("Show me around");
+        first = start.rect;
+        if start.clicked() {
+            s.tour = Some(0);
+        }
+        start.hover_card(ui, 200.0, |ui| ui.button("Inside"));
+        let mut day = Date::from_days(s.day);
+        let month = MonthView::new("Month", &mut day);
+        ui.add(s.events.iter().fold(month, |m, (day, _)| m.mark(*day, "Trip")));
+        s.day = day.days();
+        let week = WeekView::new("Week", day).height(200.0);
+        let end = Time::new(23, 59).unwrap_or_default();
+        let week = s.events.iter().fold(week, |w, (day, at)| w.event("Trip", *day, *at, end));
+        match week.show(ui) {
+            Some(WeekClick::Free(day, at)) => s.events.push((day, at)),
+            Some(WeekClick::Event(i)) => _ = s.events.remove(i),
+            _ => {}
+        }
+        ui.add(Knob::new("Heat", &mut s.heat, -1.0..=2.0).step(0.25));
+        ui.add(Waveform::new("Voice", &[0.1, 0.9, 0.4], &mut s.heard));
+        Compare::new("Boat", &mut s.line).height(80.0).show(ui, |ui, _| _ = ui.label("Boat"));
+        TransferList::new(&GEAR, &mut s.taken).height(90.0).show(ui);
+        ui.add(CodeBlock::new("one\ntwo\nthree").title("a.rs").numbers().mark(2..=9).height(40.0));
+        ui.add(SignaturePad::new("Name", &mut s.signature));
+        ui.add(Countdown::new("Race", Duration::from_secs(90)).paused(true));
+        ui.add(Breakdown::new("Boats").part("Out", s.heat).part("In", 1.0).ring(60.0));
+    });
+    let tour = Tour::new(&mut s.tour).stop(first, "One", "Text");
+    tour.stop(alovira_core::Rect::ZERO, "Two", "Text").show(ui);
+}
+
+#[test]
+fn random_input_breaks_no_plans_and_tools() {
+    for seed in 1..=6_u64 {
+        let mut dice = Dice(seed.wrapping_mul(0x8EBC_6AF0_9C88_C6E3));
+        // Also at both ends of what a calendar knows.
+        let day = [0, Date::MIN.days(), Date::MAX.days()][seed as usize % 3];
+        let start = Shed { day, ..Shed::default() };
+        let mut s = Sim::start(Context::default(), 0, start, shed);
+        for _ in 0..1500 {
+            let events = (0..dice.below(4)).map(|_| match dice.below(30) {
+                0..=9 => dice.touch(),
+                _ => dice.event(),
+            });
+            let events: Vec<_> = events.collect();
+            s.frame(events);
+            let Shed { heat, heard, line, taken, signature, .. } = &s.state;
+            assert!((-1.0..=2.0).contains(heat), "seed {seed}: {heat}");
+            let parts = [heard, line].map(|part| (0.0..=1.0).contains(part));
+            assert_eq!(parts, [true; 2], "seed {seed}: {heard} {line}");
+            let mut once = taken.clone();
+            once.sort_unstable();
+            once.dedup();
+            assert!(once.len() == taken.len() && once.iter().all(|i| *i < GEAR.len()));
+            assert!(signature.iter().flatten().all(|p| p.x.is_finite() && p.y.is_finite()));
+        }
+        s.frame([Event::Touch(Touch::Canceled, Vec2::ZERO)]);
+        s.frame([Event::PointerUp, Event::PointerLeft, Event::Focus(false)]);
+        s.idle(300);
+        assert_ne!(s.out.repaint, Repaint::Now, "seed {seed}");
+    }
+}
+
+/// What a page for work and design keeps.
+#[derive(Default)]
+struct Yard {
+    lists: [Vec<u8>; 3],
+    packing: Vec<(String, bool)>,
+    vote: Option<usize>,
+    amount: String,
+    keys: Option<Shortcut>,
+    font: Option<String>,
+    icon: Option<Icon>,
+    playing: bool,
+    at: f32,
+    curve: [f32; 4],
+    colors: Vec<(f32, Color)>,
+    log: Vec<(LogLevel, String)>,
+    open: usize,
+    clicks: usize,
+}
+
+fn yard(ui: &mut Ui, s: &mut Yard) {
+    const PAGES: [(Icon, &str); 3] =
+        [(Icon::Home, "Home"), (Icon::Star, "Star"), (Icon::Mail, "Mail")];
+    let Yard { lists, open, clicks, .. } = s;
+    let r = NavFrame::new(open, &PAGES).show(ui, |ui, page| {
+        ui.scroll(|ui| match page {
+            0 => {
+                let board = Board::new("Work", &["A", "B", "C"]).height(200.0);
+                board.show(ui, lists, |ui, n| _ = ui.label(n.to_string()));
+                Checklist::new("Packing", &mut s.packing).show(ui);
+                ui.add(Poll::new("Where?", &mut s.vote).answer("Pier", 1).answer("Café", 0));
+                ui.add(NumberPad::new("Amount", &mut s.amount).decimals(2).max_length(6));
+                ui.add(ShortcutField::new("Keys", &mut s.keys));
+            }
+            1 => {
+                ui.add(FontPicker::new("Font", &mut s.font));
+                let mut icon = s.icon.unwrap_or(Icon::Star);
+                ui.add(IconPicker::new("Icon", &mut icon, &PAGES.map(|(icon, name)| (name, icon))));
+                s.icon = Some(icon);
+                ui.add(CurveEditor::new("Curve", &mut s.curve));
+                ui.add(GradientEditor::new("Sky", &mut s.colors));
+                let map = Treemap::new("Map").part("One", 3.0).part("Two", 1.0).height(80.0);
+                *clicks += map.show(ui).map_or(0, |i| i + 1);
+            }
+            _ => {
+                let bar = PlayerBar::new("Song", &mut s.playing, &mut s.at, 90.0);
+                if let Some(event) = bar.skips(true, true).show(ui) {
+                    s.log.push((LogLevel::Info, format!("{event:?}")));
+                }
+                LogView::new("Log", &s.log).height(90.0).show(ui);
+                let first = Date::from_days(20_000);
+                let plan = Gantt::new("Plan").task("One", first, first.add_days(60));
+                *clicks += plan.show(ui).map_or(0, |i| i + 1);
+                ui.add(DiffView::new("a\nb\nc", s.amount.as_str()));
+            }
+        });
+    });
+    *clicks += usize::from(r.changed);
+    let dial = SpeedDial::new("New", Icon::Plus).action(Icon::Mail, "Letter");
+    *clicks += dial.action(Icon::Folder, "Folder").show(ui).map_or(0, |i| i + 1);
+}
+
+#[test]
+fn random_input_breaks_no_work_and_design() {
+    for seed in 1..=6_u64 {
+        let mut dice = Dice(seed.wrapping_mul(0x9FB2_1C65_1E98_DF25));
+        let start = Yard {
+            lists: [vec![1, 2, 3], vec![4], vec![]],
+            packing: vec![("Rope".into(), false), ("Vest".into(), true)],
+            colors: vec![(0.0, Color::BLACK), (1.0, Color::WHITE)],
+            open: seed as usize % 3,
+            ..Yard::default()
+        };
+        let mut s = Sim::start(Context::default(), 0, start, yard);
+        for _ in 0..1500 {
+            let events = (0..dice.below(4)).map(|_| match dice.below(30) {
+                0..=9 => dice.touch(),
+                _ => dice.event(),
+            });
+            let events: Vec<_> = events.collect();
+            s.frame(events);
+            let y = &s.state;
+            let mut cards = y.lists.concat();
+            cards.sort_unstable();
+            assert_eq!(cards, [1, 2, 3, 4], "seed {seed}: no card is lost");
+            assert!(y.vote.is_none_or(|v| v < 2) && y.open < 3, "seed {seed}");
+            assert!(y.amount.is_empty() || y.amount.parse::<f64>().is_ok(), "{:?}", y.amount);
+            assert!((0.0..=90.0).contains(&y.at) && y.curve.iter().all(|v| v.is_finite()));
+            assert!(y.colors.len() >= 2 && y.colors.iter().all(|c| (0.0..=1.0).contains(&c.0)));
         }
         s.frame([Event::Touch(Touch::Canceled, Vec2::ZERO)]);
         s.frame([Event::PointerUp, Event::PointerLeft, Event::Focus(false)]);

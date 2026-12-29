@@ -1,6 +1,9 @@
 //! Widgets that show something: text, progress, lists and tables.
 
+mod countdown;
+mod marquee;
 mod progress;
+mod rolling;
 mod setting;
 mod table;
 
@@ -9,9 +12,13 @@ use alovira_core::{
     Color, Corners, Icon, Id, ImageId, Motion, Rect, Response, Sense, Spring, Ui, Vec2, rect, vec2,
 };
 
+pub use self::countdown::Countdown;
+pub use self::marquee::Marquee;
 pub use self::progress::{Gauge, Progress, Spinner};
+pub use self::rolling::RollingNumber;
 pub use self::setting::Setting;
 pub(crate) use self::table::table;
+use crate::tooltip::tooltip;
 use crate::util::{fade, medium, offer_hand, one_line, semibold};
 
 /// Shows a thin line across the direction of the layout.
@@ -71,8 +78,9 @@ fn slide_light(ui: &mut Ui, id: Id, area: Rect, (from, to): (usize, usize)) {
     ui.painter().fill(light.expand2(vec2(-0.2 * pull, 0.35 * pull)), Corners::Capsule, fill);
 }
 
-/// Draws an entry of a side bar, which is `on` while its page is shown.
-fn draw_entry(ui: &mut Ui, r: &Response, (icon, label): (Icon, &str), on: bool) {
+/// Draws an entry of a side bar, which is `on` while its page is shown, with its name or only with
+/// its icon.
+fn draw_entry(ui: &mut Ui, r: &Response, (icon, label): (Icon, &str), on: bool, named: bool) {
     let s = ui.surface;
     let accent = ui.ctx.theme.accent.lerp(Color::WHITE, 0.35 * s.darkness);
     let size = ui.ctx.theme.body_size;
@@ -80,11 +88,16 @@ fn draw_entry(ui: &mut Ui, r: &Response, (icon, label): (Icon, &str), on: bool) 
     let chosen = fade(ui.ctx, r.id.with("chosen"), on);
     let style = if on { semibold(size) } else { medium(size) };
     let (row, c) = (r.rect, r.rect.center().y);
-    let layout = one_line(ui, label, &style, row.width() - 42.0 - 12.0);
+    let layout = named.then(|| one_line(ui, label, &style, row.width() - 42.0 - 12.0));
+    let middle = if named { row.min.x + 22.0 } else { row.center().x };
     let mut painter = ui.painter();
     painter.fill(row, Corners::Capsule, s.fill().fade(0.7 * hover));
-    painter.icon(vec2(row.min.x + 22.0, c), 18.0, icon, s.text().lerp(accent, chosen));
-    painter.text(vec2(row.min.x + 42.0, c - layout.size.y * 0.5), &layout, s.text());
+    painter.icon(vec2(middle, c), 18.0, icon, s.text().lerp(accent, chosen));
+    if let Some(layout) = layout {
+        painter.text(vec2(row.min.x + 42.0, c - layout.size.y * 0.5), &layout, s.text());
+    } else {
+        tooltip(ui, r, label);
+    }
     ui.focus_ring(r.id, row.shrink(3.5), Corners::Capsule);
     ui.describe(|| AccessNode::new(r.id, Role::Tab, row, label).selected(on));
 }
@@ -95,6 +108,16 @@ pub(crate) fn nav_list<S: AsRef<str>>(
     ui: &mut Ui,
     selected: &mut usize,
     rows: &[(Icon, S)],
+) -> Response {
+    nav_entries(ui, selected, rows, true)
+}
+
+/// The same, with or without the names of the pages.
+pub(crate) fn nav_entries<S: AsRef<str>>(
+    ui: &mut Ui,
+    selected: &mut usize,
+    rows: &[(Icon, S)],
+    named: bool,
 ) -> Response {
     let id = ui.name(("navigation", rows.len()));
     let height = (PITCH * rows.len() as f32 - 2.0).max(0.0);
@@ -124,7 +147,7 @@ pub(crate) fn nav_list<S: AsRef<str>>(
 
     for (i, ((icon, label), r)) in rows.iter().zip(&responses).enumerate() {
         let on = i == *selected;
-        draw_entry(ui, r, (*icon, label.as_ref()), on);
+        draw_entry(ui, r, (*icon, label.as_ref()), on, named);
     }
     crate::util::changed(Response::idle(id, area), changed)
 }

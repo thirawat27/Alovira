@@ -34,11 +34,11 @@
 #[cfg(feature = "unstable")]
 pub use alovira_core as internals;
 pub use alovira_core::{
-    AccessNode, Align, Blend, CalendarNames, Color, Context, Corners, Cursor, Easing, Finish,
-    Glass, Icon, Id, ImageId, Insets, Layer, Length, Mark, Mask, Material, Motion, NewWindow,
-    Order, Outline, OwnIcon, Paint, Painter, Placed, Rect, Response, Role, Sense, Span, Spring,
-    SpringRect, SpringVec2, Surface, TextEngine, TextLayout, TextStyle, Theme, Track, Transform,
-    Ui, Vec2, Weight, Widget, Words, rect, vec2,
+    AccessNode, Align, Blend, Breakpoints, CalendarNames, Color, Context, Corners, Cursor, Easing,
+    Finish, Font, FontFeature, Glass, Icon, Id, ImageId, Insets, Layer, Length, Mark, Mask,
+    Material, Motion, NewWindow, Order, Outline, OwnIcon, Paint, Painter, Placed, Rect, Response,
+    Role, Room, Sense, Span, Spring, SpringRect, SpringVec2, Surface, TextAlign, TextEngine,
+    TextLayout, TextStyle, Theme, Track, Transform, Ui, Vec2, Weight, Widget, Words, rect, vec2,
 };
 #[cfg(feature = "dialogs")]
 pub use alovira_core::{FileChoice, FileDialog};
@@ -81,27 +81,35 @@ pub mod paint {
 
 /// Text that is shaped, wrapped and measured.
 pub mod text {
-    pub use alovira_core::text::{Mark, Span, TextEngine, TextLayout, TextLine, TextStyle, Weight};
+    pub use alovira_core::text::{
+        Font, FontFeature, Mark, Span, TextAlign, TextEngine, TextLayout, TextLine, TextStyle,
+        Weight,
+    };
 }
 
 /// Everything most programs need.
 pub mod prelude {
     pub use alovira_core::{
-        Align, Color, Context, Corners, Cursor, Easing, Finish, Icon, Id, ImageId, Insets, Length,
-        Mark, Material, Motion, NewWindow, Paint, Rect, Response, Sense, Span, TextStyle, Theme,
-        Track, Transform, Ui, Vec2, Weight, Widget, Words, rect, vec2,
+        Align, Color, Context, Corners, Cursor, Easing, Finish, Font, Icon, Id, ImageId, Insets,
+        Length, Mark, Material, Motion, NewWindow, Paint, Rect, Response, Room, Sense, Span,
+        TextAlign, TextStyle, Theme, Track, Transform, Ui, Vec2, Weight, Widget, Words, rect, vec2,
     };
     pub use alovira_shell::{App, Error, Program};
     pub use alovira_widgets::{
-        Accordion, Autocomplete, Avatar, AvatarGroup, Badge, Banner, Breakdown, Bubble, Button,
-        CalendarNames, Carousel, Chart, ChatBubble, Chip, ChoiceCards, CodeField, ColorPicker,
-        Column, ComboBox, CommandPalette, DataGrid, Date, DatePicker, DateRangePicker, Dock,
-        DockArea, DragValue, Drawer, EmptyState, FileDrop, Gauge, GridCell, GridEvent, Heatmap,
-        Island, ListRow, Markdown, MenuButton, MenuItem, MultiSelect, Nesting, NumberField,
-        PageHeader, PaletteItem, Pane, Panel, PriceCard, Progress, RangeSlider, Rating,
-        ResponseExt, RichText, Scroll, Segmented, Setting, Slider, Sort, Spinner, Split, Stage,
-        Stat, Stepper, StyledText, Swipe, TabBar, Tabs, TagField, TextField, Time, TimePicker,
-        Timeline, TitleBar, Toggle, ToggleGroup, Tree, Wheel, Widgets, Window,
+        Accordion, Autocomplete, Avatar, AvatarGroup, Badge, Banner, Board, Breakdown, Bubble,
+        Button, CalendarNames, Carousel, Chart, ChatBubble, Checklist, Chip, ChoiceCards,
+        CodeBlock, CodeField, ColorPicker, Column, ComboBox, CommandPalette, Compare, Countdown,
+        CurveEditor, DataGrid, Date, DatePicker, DateRangePicker, DiffView, Dock, DockArea,
+        DragValue, Drawer, EmptyState, FileDrop, FontPicker, Funnel, Gallery, Gantt, Gauge,
+        GradientEditor, GridCell, GridEvent, Heatmap, IconPicker, Island, Knob, ListRow, LogLevel,
+        LogView, Markdown, Marquee, MenuButton, MenuItem, MonthView, MultiSelect, NavFrame,
+        NavStyle, Nesting, NumberField, NumberPad, PageHeader, PaletteItem, Pane, Panel, PlayerBar,
+        PlayerEvent, Poll, PriceCard, Progress, Radar, RangeSlider, Rating, ResponseExt, RichText,
+        Rings, RollingNumber, Scroll, Segmented, Setting, Shortcut, ShortcutField, SignaturePad,
+        Slider, Sort, SpeedDial, Spinner, Split, Stage, Stat, Stepper, StrengthMeter, StyledText,
+        Swipe, TabBar, Tabs, TagField, TextField, Time, TimePicker, Timeline, TitleBar, Toggle,
+        ToggleGroup, Tour, TransferList, Tree, Treemap, Waveform, WeekClick, WeekView, Wheel,
+        Widgets, Window,
     };
 }
 

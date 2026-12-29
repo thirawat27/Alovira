@@ -166,7 +166,7 @@ fn seen(t: f32) -> f32 {
 }
 
 /// Place of a bubble that is open: where there is room for it, and inside of the window.
-fn full_place(screen: Rect, anchor: Rect, size: Vec2, beside: bool) -> Rect {
+pub(crate) fn full_place(screen: Rect, anchor: Rect, size: Vec2, beside: bool) -> Rect {
     let size = size.min(screen.shrink(GAP).size()).max(Vec2::splat(4.0 * GAP));
     let place = if beside {
         let below = screen.max.y - GAP - (anchor.max.y + GAP);

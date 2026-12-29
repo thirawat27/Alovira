@@ -2,6 +2,7 @@
 
 mod calendar;
 mod day;
+mod month;
 mod range;
 
 use std::ops::RangeInclusive;
@@ -11,7 +12,8 @@ use alovira_core::{CalendarNames, Id, Response, Ui, Widget};
 
 use self::calendar::{Calendar, Look};
 pub use self::day::Date;
-use self::day::say;
+pub(crate) use self::day::say;
+pub use self::month::MonthView;
 pub use self::range::DateRangePicker;
 use crate::popup::close_shown;
 use crate::util::{Text, changed};
@@ -80,7 +82,7 @@ struct Page {
     seen: u64,
 }
 
-/// What both pickers let the program choose about their calendar.
+/// What everything with a calendar lets the program choose about it.
 macro_rules! calendar_options {
     () => {
         /// Days that can be picked.
@@ -106,12 +108,6 @@ macro_rules! calendar_options {
             self.calendar.from_sunday = true;
             self
         }
-
-        /// Makes the button at least this wide, with the date at its start.
-        pub fn width(mut self, width: f32) -> Self {
-            self.calendar.width = width;
-            self
-        }
     };
 }
 use calendar_options;
@@ -123,6 +119,12 @@ impl<'a> DatePicker<'a> {
     }
 
     calendar_options!();
+
+    /// Makes the button at least this wide, with the date at its start.
+    pub fn width(mut self, width: f32) -> Self {
+        self.calendar.width = width;
+        self
+    }
 
     /// Shows the button. The response tells whether another day was picked.
     pub fn show(self, ui: &mut Ui) -> Response {

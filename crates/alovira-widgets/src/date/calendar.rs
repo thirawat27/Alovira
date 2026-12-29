@@ -4,12 +4,13 @@ use std::ops::RangeInclusive;
 
 use alovira_core::access::{AccessNode, Role};
 use alovira_core::{
-    CalendarNames, Corners, Cursor, Icon, Id, Rect, Response, Sense, Ui, Vec2, vec2,
+    CalendarNames, Color, Corners, Cursor, Icon, Id, Rect, Response, Sense, Ui, Vec2, vec2,
 };
 
 use super::day::{Date, days_in, say};
 use super::{Page, turn_id};
 use crate::popup::MenuButton;
+use crate::tooltip::tooltip;
 use crate::util::{fade, medium, semibold};
 use crate::window::corner_button;
 
@@ -25,11 +26,22 @@ pub(super) struct Calendar {
 }
 
 /// How a day looks.
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Default)]
 pub(super) struct Look {
     pub(super) chosen: bool,
     /// Whether the days before and after it lie in the same range.
     pub(super) joined: [bool; 2],
+    /// Colors of the dots below the number.
+    pub(super) dots: Vec<Color>,
+    /// What is on that day.
+    pub(super) about: String,
+    /// The Tab key stops there.
+    pub(super) stop: bool,
+}
+
+/// The place of a day in the calendar with this id.
+pub(super) fn day_id(id: Id, d: Date) -> Id {
+    id.with(("day", d))
 }
 
 /// Size of a day in the calendar.
@@ -67,13 +79,7 @@ impl Calendar {
         moved: bool,
         look: impl Fn(Date) -> Look,
     ) -> (Option<Date>, Option<Date>) {
-        let frame = ui.ctx.frame();
-        // One that closes is on its way out, and starts anew when it opens again.
-        let usable = ui.is_enabled();
-        let kept = ui.ctx.try_get::<Page>(id);
-        let page = kept.filter(|p| (!usable || p.seen + 1 >= frame) && !moved);
-        let mut month = page.map_or(date.first_of_month(), |p| p.month);
-
+        let mut month = Self::page(ui, id, date, moved);
         self.draw_head(ui, id, &mut month);
         let left = ui.cursor().x + (ui.available_width() - 7.0 * CELL.x) * 0.5;
         self.draw_weekdays(ui, left);
@@ -89,9 +95,20 @@ impl Calendar {
             clicked = clicked.or((r.clicked && allowed).then_some(d));
             hovered = hovered.or((r.hovered && allowed).then_some(d));
         }
-        let seen = if usable { frame } else { kept.map_or(0, |p| p.seen) };
+        let seen = ui.ctx.try_get::<Page>(id).map_or(0, |p| p.seen);
+        let seen = if ui.is_enabled() { ui.ctx.frame() } else { seen };
         ui.ctx.set(id, Page { month, seen });
         (clicked, hovered)
+    }
+
+    /// The first day of the month that is shown: that of `date` at first and when the keys moved it,
+    /// and then the one the user turned to.
+    pub(super) fn page(ui: &mut Ui, id: Id, date: Date, moved: bool) -> Date {
+        // One that closes is on its way out, and starts anew when it opens again.
+        let (frame, usable) = (ui.ctx.frame(), ui.is_enabled());
+        let kept = ui.ctx.try_get::<Page>(id);
+        let page = kept.filter(|p| (!usable || p.seen + 1 >= frame) && !moved);
+        page.map_or(date.first_of_month(), |p| p.month)
     }
 
     /// The name of the month between two buttons that turn the page.
@@ -130,8 +147,9 @@ impl Calendar {
     }
 
     fn day(&self, ui: &mut Ui, id: Id, d: Date, cell: Rect, look: Look) -> Response {
-        let Look { chosen, joined } = look;
-        let id = id.with(("day", d));
+        const DOT: f32 = 4.0;
+        let Look { chosen, joined, dots, about, stop } = look;
+        let id = day_id(id, d);
         let allowed = self.range.contains(&d);
         let r = ui.interact(id, cell, if allowed { Sense::Click } else { Sense::Hover });
         let disc = Rect::from_center_size(cell.center(), Vec2::splat(33.0));
@@ -164,11 +182,24 @@ impl Calendar {
             painter.stroke(disc.shrink(1.0), Corners::Capsule, 1.5, accent);
         }
         painter.text_centered(disc, &number, color, 1.0);
+        let step = DOT + 2.0;
+        let first = disc.center().x - 0.5 * step * (dots.len() as f32 - 1.0);
+        for (i, dot) in dots.iter().enumerate() {
+            let center = vec2(first + step * i as f32, disc.max.y - 5.0);
+            let place = Rect::from_center_size(center, Vec2::splat(DOT));
+            painter.fill(place, Corners::Capsule, if chosen { color } else { *dot });
+        }
+        if stop {
+            ui.focusable(&r);
+            ui.focus_ring(id, disc, Corners::Capsule);
+        }
+        tooltip(ui, &r, &about);
         let names = self.names(ui);
         ui.describe(|| {
             let name = say(&names, d, &names.months);
             let within = joined != [false; 2];
             let node = AccessNode::new(id, Role::Button, cell, name).selected(chosen || within);
+            let node = if about.is_empty() { node } else { node.value(about) };
             node.disabled(!allowed)
         });
         r

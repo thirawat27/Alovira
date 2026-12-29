@@ -2,6 +2,7 @@
 
 mod drag;
 mod keys;
+mod knob;
 mod range;
 mod scale;
 mod stepper;
@@ -15,7 +16,8 @@ use alovira_core::{
 
 pub use self::drag::DragValue;
 pub(crate) use self::drag::whole_range;
-pub(crate) use self::keys::{Asked, PAGE, arrows, steps};
+pub(crate) use self::keys::{Asked, PAGE, arrows, part_by_keys, steps};
+pub use self::knob::Knob;
 pub use self::range::RangeSlider;
 use self::scale::Scale;
 pub use self::stepper::Stepper;

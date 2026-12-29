@@ -2,7 +2,7 @@
 
 use alovira_core::access::AccessRequest;
 use alovira_core::input::Key;
-use alovira_core::{Id, Ui};
+use alovira_core::{Id, Response, Ui};
 
 use crate::util::asked;
 
@@ -58,3 +58,20 @@ pub(crate) fn steps(ui: &mut Ui, [up, down]: [Key; 2]) -> f64 {
 
 /// Steps of a page.
 pub(crate) const PAGE: f64 = 10.0;
+
+/// Moves a place between 0 and 1 with the keys, and for a screen reader, which knows it in percent.
+/// A `step` is a part of the way as well.
+pub(crate) fn part_by_keys(ui: &mut Ui, r: &Response, part: f32, step: f32) -> f32 {
+    let mut to = f64::from(part);
+    if r.focused {
+        let pages = steps(ui, [Key::PageUp, Key::PageDown]);
+        to += (arrows(ui) + 5.0 * pages) * f64::from(step);
+        for (key, end) in [(Key::Home, 0.0), (Key::End, 1.0)] {
+            if ui.ctx.input.take_key(key) {
+                to = end;
+            }
+        }
+    }
+    let asked = Asked::take(ui, r.id).apply(100.0 * to, 100.0 * f64::from(step));
+    (asked / 100.0).clamp(0.0, 1.0) as f32
+}

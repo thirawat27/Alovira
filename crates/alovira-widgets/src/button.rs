@@ -58,6 +58,7 @@ pub struct Button<'a> {
     min_width: f32,
     width: Option<f32>,
     selected: bool,
+    name: Option<Text<'a>>,
     id: Option<Id>,
 }
 
@@ -73,8 +74,15 @@ impl<'a> Button<'a> {
             min_width: 0.0,
             width: None,
             selected: false,
+            name: None,
             id: None,
         }
+    }
+
+    /// What a screen reader says instead of the label, such as for a button with only an icon.
+    pub fn name(mut self, name: impl Into<Text<'a>>) -> Self {
+        self.name = Some(name.into());
+        self
     }
 
     /// A round button with only an icon.
@@ -249,9 +257,10 @@ impl Widget for Button<'_> {
         }
         ui.focus_ring(id, p.rect, corners);
         ui.describe(|| {
-            let name = match self.icon {
-                Some(i) if self.label.is_empty() => i.label().into(),
-                _ => self.label.into_owned(),
+            let name = match (self.name, self.icon) {
+                (Some(name), _) => name,
+                (None, Some(i)) if self.label.is_empty() => i.label().into(),
+                _ => self.label,
             };
             let node = AccessNode::new(id, Role::Button, r.rect, name);
             if self.selected { node.selected(true) } else { node }

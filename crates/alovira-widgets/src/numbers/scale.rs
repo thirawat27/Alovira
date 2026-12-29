@@ -43,7 +43,7 @@ impl Scale {
     }
 
     /// The closest value that a step reaches, for the pointer, the keys and screen readers alike.
-    fn allowed(&self, v: f64) -> f64 {
+    pub(super) fn allowed(&self, v: f64) -> f64 {
         let (lo, hi) = self.ends;
         let v = v.clamp(lo, hi);
         let Some(step) = self.step else { return v };

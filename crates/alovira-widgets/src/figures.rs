@@ -1,16 +1,42 @@
 //! Numbers to see at a glance.
 
 mod breakdown;
+mod funnel;
 mod heatmap;
+mod radar;
+mod rings;
+mod treemap;
+mod waveform;
 
 use alovira_core::access::{AccessNode, Role};
 use alovira_core::{Color, Corners, Icon, Rect, Response, Sense, Ui, Widget, rect, vec2};
 
 pub use self::breakdown::Breakdown;
+use self::breakdown::percent;
+pub use self::funnel::Funnel;
 pub use self::heatmap::Heatmap;
+pub use self::radar::Radar;
+pub use self::rings::Rings;
+pub use self::treemap::Treemap;
+pub use self::waveform::Waveform;
 use crate::chart::Chart;
 use crate::numbers::digits;
 use crate::util::{Text, medium, one_line, readable, semibold};
+
+/// Shows the names and colors of things, as many in a line as fit.
+fn legend(ui: &mut Ui, names: &[(&str, Color)]) {
+    const DOT: f32 = 9.0;
+    crate::navigate::flow(ui, names.len(), |ui, i| {
+        let (name, color) = names[i];
+        let room = ui.area().width().max(80.0) - DOT - 6.0;
+        let name = one_line(ui, name, &medium(12.5), room);
+        let r = ui.allocate(vec2(DOT + 6.0 + name.size.x, 20.0));
+        let (y, ink) = (r.center().y, ui.surface.text());
+        let mut painter = ui.painter();
+        painter.fill(rect(r.min.x, y - 0.5 * DOT, DOT, DOT), Corners::Capsule, color);
+        painter.text(vec2(r.min.x + DOT + 6.0, y - 0.5 * name.size.y), &name, ink);
+    });
+}
 
 /// One important number: what it is called, how it changed, and how it got there.
 ///
