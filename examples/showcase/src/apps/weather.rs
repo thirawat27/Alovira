@@ -122,12 +122,7 @@ impl Weather {
                 }
                 if side == 1 || !wide {
                     ui.glass_card(material, |ui| right_now(ui, city));
-                    ui.glass_card(material, |ui| {
-                        ui.caption("AIR QUALITY");
-                        ui.strong("Good");
-                        ui.add(Progress::new("Air quality", 0.28).tint(Color::GREEN));
-                        ui.secondary("A good day to open the windows.");
-                    });
+                    ui.glass_card(material, air_quality);
                 }
             });
         });
@@ -252,6 +247,13 @@ fn dial(ui: &mut Ui, name: &str, value: &str, part: f32, color: Color) {
         ui.add(Gauge::new(value, part).diameter(84.0).tint(color));
         ui.caption(name);
     });
+}
+
+fn air_quality(ui: &mut Ui) {
+    ui.caption("AIR QUALITY");
+    ui.strong("Good");
+    ui.add(Progress::new("Air quality", 0.28).tint(Color::GREEN));
+    ui.secondary("A good day to open the windows.");
 }
 
 fn right_now(ui: &mut Ui, city: &City) {
