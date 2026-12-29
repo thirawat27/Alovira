@@ -5,7 +5,9 @@ mod item;
 
 use alovira_core::input::Key;
 use alovira_core::spring::{Spring, SpringRect};
-use alovira_core::{Context, Corners, Id, Motion, Order, Rect, Response, Sense, Ui, Vec2, vec2};
+use alovira_core::{
+    Context, Corners, Id, Motion, Order, Part, Rect, Response, Sense, Ui, Vec2, vec2,
+};
 
 pub use self::button::MenuButton;
 pub(crate) use self::button::combo;
@@ -132,8 +134,9 @@ fn popup_at<R>(
     let shape = s.shape.value();
     let presence = smoothstep(0.0, 0.4, t);
     let corners = mix(anchor.height() * 0.5, 22.0, t).min(shape.height() * 0.5);
-    let corners = ui.ctx.theme.corners(corners, shape.size());
-    let (regular, thick) = (ui.ctx.theme.regular, ui.ctx.theme.thick);
+    let corners = ui.ctx.theme.corners_of(Part::Menu, corners, shape.size());
+    let thick = ui.ctx.theme.material_of(Part::Menu);
+    let regular = ui.ctx.theme.material_of(Part::Button);
     let surface = on_glass(&ui.ctx.theme);
     let (mut covered, mut escaped) = (false, false);
     let result = ui.layer(Order::Popup, id, full, surface, |ui| {
