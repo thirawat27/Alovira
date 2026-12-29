@@ -24,6 +24,8 @@ unicode-segmentation = "1"
 # Finds words in Thai, Lao, Khmer and Burmese, which put no spaces between them.
 icu_segmenter = { version = "2.4", default-features = false, features = ["compiled_data", "lstm"] }
 zeno = "0.3.3"
+# Only with the feature `theme-files`.
+toml = { version = "1.2", default-features = false, features = ["std", "parse", "serde"] }
 # Without OpenGL and the web, which nothing here uses.
 wgpu = { version = "31", default-features = false, features = ["std", "wgsl", "vulkan", "dx12", "metal"] }
 pollster = "1"
