@@ -142,6 +142,8 @@ pub struct Words {
     pub zoom_out: &'static str,
     /// Shows all of a canvas.
     pub show_all: &'static str,
+    /// Hint of a field that hides the rows of a table that do not fit.
+    pub filter: &'static str,
 }
 
 impl Words {
@@ -208,6 +210,7 @@ impl Words {
         zoom_in: "Zoom in",
         zoom_out: "Zoom out",
         show_all: "Show all",
+        filter: "Filter",
     };
 
     /// Thai, with years of the Buddhist Era.
@@ -273,6 +276,7 @@ impl Words {
         zoom_in: "ขยาย",
         zoom_out: "ย่อ",
         show_all: "แสดงทั้งหมด",
+        filter: "กรอง",
     };
 }
 
