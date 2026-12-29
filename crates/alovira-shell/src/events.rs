@@ -1,17 +1,17 @@
 //! What winit reports, in the words of Alovira, and what else two kinds of hosts share.
 
+mod fingers;
 mod keys;
 mod web;
 
-use alovira_core::input::{Event, Key, Modifiers, Touch};
+use alovira_core::input::{Event, Key, Modifiers, Pinch};
 use alovira_core::{Cursor, Vec2, vec2};
 use winit::dpi::PhysicalPosition;
-use winit::event::{
-    ElementState, Ime, KeyEvent, MouseButton, MouseScrollDelta, TouchPhase, WindowEvent,
-};
+use winit::event::{ElementState, Ime, KeyEvent, MouseButton, MouseScrollDelta, WindowEvent};
 use winit::keyboard::ModifiersState;
 use winit::window::CursorIcon;
 
+use self::fingers::Fingers;
 use self::keys::{makes_shortcut, meant, plain, takes_letters};
 pub use self::web::open_url;
 
@@ -33,8 +33,9 @@ fn modifiers(s: ModifiersState) -> Modifiers {
 #[derive(Debug, Default)]
 pub struct Translator {
     modifiers: Modifiers,
-    /// The finger that counts, while it touches the screen. Others are ignored until then.
-    finger: Option<u64>,
+    fingers: Fingers,
+    /// Where the pointer is, for what touch pads tell without a place.
+    pointer: Vec2,
 }
 
 impl Translator {
@@ -43,7 +44,8 @@ impl Translator {
     pub fn translate(&mut self, e: &WindowEvent, scale: f64, mut push: impl FnMut(Event)) -> bool {
         match e {
             WindowEvent::CursorMoved { position, .. } => {
-                push(Event::PointerMoved(at(*position, scale)));
+                self.pointer = at(*position, scale);
+                push(Event::PointerMoved(self.pointer));
             }
             WindowEvent::CursorLeft { .. } => push(Event::PointerLeft),
             WindowEvent::MouseInput { state, button, .. } => match (button, state) {
@@ -53,9 +55,12 @@ impl Translator {
                 _ => {}
             },
             WindowEvent::Touch(t) => {
-                if let Some(touch) = self.follow_finger(t) {
-                    push(Event::Touch(touch, at(t.location, scale)));
-                }
+                self.fingers.follow(t.id, t.phase, at(t.location, scale), push);
+            }
+            // It is no number at times.
+            WindowEvent::PinchGesture { delta, .. } if delta.is_finite() => {
+                let scale = (1.0 + *delta as f32).max(0.1);
+                push(Event::Pinch(Pinch { center: self.pointer, scale, moved: Vec2::ZERO }));
             }
             WindowEvent::MouseWheel { delta, .. } => push(Event::Scroll(match delta {
                 MouseScrollDelta::LineDelta(x, y) => vec2(*x, *y) * 56.0,
@@ -83,26 +88,6 @@ impl Translator {
             _ => {}
         }
         false
-    }
-
-    /// What the finger that counts did. `None` for the others.
-    fn follow_finger(&mut self, t: &winit::event::Touch) -> Option<Touch> {
-        let touch = match t.phase {
-            TouchPhase::Started => Touch::Down,
-            TouchPhase::Moved => Touch::Moved,
-            TouchPhase::Ended => Touch::Up,
-            TouchPhase::Cancelled => Touch::Canceled,
-        };
-        if touch == Touch::Down {
-            self.finger.get_or_insert(t.id);
-        }
-        if self.finger != Some(t.id) {
-            return None;
-        }
-        if matches!(touch, Touch::Up | Touch::Canceled) {
-            self.finger = None;
-        }
-        Some(touch)
     }
 
     fn key(&self, e: &KeyEvent, mut push: impl FnMut(Event)) -> bool {
@@ -148,31 +133,6 @@ pub fn cursor_icon(cursor: Cursor) -> CursorIcon {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use winit::event::{DeviceId, Touch as Finger};
-
-    #[test]
-    fn only_the_first_finger_counts() {
-        let mut translator = Translator::default();
-        let mut touch = |id, phase, x| {
-            let mut new = Vec::new();
-            let location = PhysicalPosition::new(x, 40.0);
-            let e = Finger { device_id: DeviceId::dummy(), phase, location, force: None, id };
-            translator.translate(&WindowEvent::Touch(e), 2.0, |e| new.push(e));
-            new
-        };
-        let one = |what, x| vec![Event::Touch(what, vec2(x, 20.0))];
-        assert_eq!(touch(7, TouchPhase::Started, 10.0), one(Touch::Down, 5.0));
-        assert_eq!(touch(8, TouchPhase::Started, 90.0), []);
-        assert_eq!(touch(8, TouchPhase::Moved, 80.0), []);
-        assert_eq!(touch(7, TouchPhase::Moved, 12.0), one(Touch::Moved, 6.0));
-        assert_eq!(touch(8, TouchPhase::Ended, 80.0), []);
-        assert_eq!(touch(7, TouchPhase::Ended, 14.0), one(Touch::Up, 7.0));
-        // The second one does not take over, and the next one starts anew.
-        assert_eq!(touch(8, TouchPhase::Moved, 80.0), []);
-        assert_eq!(touch(9, TouchPhase::Started, 20.0), one(Touch::Down, 10.0));
-        assert_eq!(touch(9, TouchPhase::Cancelled, 20.0), one(Touch::Canceled, 10.0));
-        assert_eq!(touch(9, TouchPhase::Moved, 20.0), []);
-    }
 
     #[test]
     fn an_input_method_that_is_turned_off_leaves_nothing_behind() {
