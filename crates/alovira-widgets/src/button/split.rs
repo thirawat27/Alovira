@@ -65,6 +65,29 @@ fn draw_split_icon(ui: &mut Ui, icon: Icon, p: &crate::Press, turn: f32, ink: Co
     }
 }
 
+/// Draws the button and its drops, which melt into each other. Returns the color for what is on it.
+fn draw_glass(
+    ui: &mut Ui,
+    id: Id,
+    p: &crate::Press,
+    drops: &[Drop],
+    items: &[(Icon, Color)],
+) -> Color {
+    let lead = drops.iter().fold(0.0f32, |a, d| a.max(d.c));
+    let tail = drops.iter().fold(1.0f32, |a, d| a.min(d.c));
+    let mut shapes = vec![(Outline::new(p.rect, Corners::Capsule), Color::TRANSPARENT)];
+    let mut glow = p.glow;
+    for (d, (_, color)) in drops.iter().zip(items) {
+        shapes.push((Outline::new(d.press.rect, Corners::Capsule), color.alpha(0.62 * d.c)));
+        glow = brighter(glow, d.press.glow);
+    }
+    let mut g = Glass::group(shapes, ui.ctx.theme.regular);
+    g.fuse = fuse(lead, tail);
+    g.brightness = pressed_light(p.amount);
+    g.glow = glow;
+    ui.glass(id, g, true).text()
+}
+
 /// Shows a round button that splits into colored drops. Returns the drop that was clicked.
 pub(crate) fn split_button(ui: &mut Ui, icon: Icon, items: &[(Icon, Color)]) -> Option<usize> {
     const SIZE: f32 = 52.0;
@@ -100,19 +123,7 @@ pub(crate) fn split_button(ui: &mut Ui, icon: Icon, items: &[(Icon, Color)]) -> 
     ui.ctx.set(id, open);
     let p = press(ui, &main, 1.0);
 
-    let lead = drops.iter().fold(0.0f32, |a, d| a.max(d.c));
-    let tail = drops.iter().fold(1.0f32, |a, d| a.min(d.c));
-    let mut shapes = vec![(Outline::new(p.rect, Corners::Capsule), Color::TRANSPARENT)];
-    let mut glow = p.glow;
-    for (d, (_, color)) in drops.iter().zip(items) {
-        shapes.push((Outline::new(d.press.rect, Corners::Capsule), color.alpha(0.62 * d.c)));
-        glow = brighter(glow, d.press.glow);
-    }
-    let mut g = Glass::group(shapes, ui.ctx.theme.regular);
-    g.fuse = fuse(lead, tail);
-    g.brightness = pressed_light(p.amount);
-    g.glow = glow;
-    let ink = ui.glass(id, g, true).text();
+    let ink = draw_glass(ui, id, &p, &drops, items);
 
     let turn = ui.ctx.animate(id.with("turn"), if open { 1.0 } else { 0.0 }, Motion::BOUNCY);
     draw_split_icon(ui, icon, &p, turn, ink);
