@@ -57,6 +57,35 @@ impl Scroll {
         })
     }
 
+    /// Heights of all items as far as they are known. What is visible stays where it is when others
+    /// changed above it.
+    fn load_heights(
+        &self,
+        ui: &mut Ui,
+        id: Id,
+        guess: f32,
+        count: usize,
+        key: impl Fn(usize) -> Id,
+    ) -> Heights {
+        let mut h: Heights = ui.ctx.take(id).unwrap_or_default();
+        let mut s: State = ui.ctx.get(id);
+        s.steady = h.len() == count;
+        let moved = h.update(count, (guess, ui.spacing), key) as f32;
+        // At the very start new items come into view instead of pushing it away.
+        if s.shown.y.value > 1.0 {
+            s.shift(moved);
+        } else {
+            h.anchor = 0;
+        }
+        s.content.y = h.total() as f32 + self.insets.top + self.insets.bottom;
+        if let Some(ToItem(i)) = ui.ctx.take(id) {
+            let height = self.size.1.unwrap_or(ui.available_height());
+            s.jump_to(&mut h, i, height);
+        }
+        ui.ctx.set(id, s);
+        h
+    }
+
     /// Shows items of any height, one below the other. Only the visible ones are asked for, so
     /// there can be hundreds of thousands.
     ///
@@ -87,23 +116,8 @@ impl Scroll {
     ) {
         let id = ui.id().with(self.id);
         let key = |i: usize| id.with(("item", Id::new(key(i))));
-        let mut h: Heights = ui.ctx.take(id).unwrap_or_default();
-        let mut s: State = ui.ctx.get(id);
-        s.steady = h.len() == count;
-        let moved = h.update(count, (guess, ui.spacing), key) as f32;
-        // At the very start new items come into view instead of pushing it away.
-        if s.shown.y.value > 1.0 {
-            s.shift(moved);
-        } else {
-            h.anchor = 0;
-        }
+        let mut h = self.load_heights(ui, id, guess, count, key);
         let inset = f64::from(self.insets.top);
-        s.content.y = h.total() as f32 + self.insets.top + self.insets.bottom;
-        if let Some(ToItem(i)) = ui.ctx.take(id) {
-            let height = self.size.1.unwrap_or(ui.available_height());
-            s.jump_to(&mut h, i, height);
-        }
-        ui.ctx.set(id, s);
         self.show_view(ui, |ui, view, offset| {
             // In numbers that are precise enough at the end of a long list.
             let from = f64::from(offset.y) - inset;
