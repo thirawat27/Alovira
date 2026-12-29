@@ -10,8 +10,8 @@ use alovira::prelude::*;
 use alovira::{AccessNode, Headless, Role};
 
 use self::scenes::{
-    bakery, club, every_finish, every_page, icons, more_contrast, moving_tasks, music_and_messages,
-    nursery, own_theme, popups, small_window, weather_and_photos,
+    bakery, club, every_finish, every_page, every_style, icons, more_contrast, moving_tasks,
+    music_and_messages, nursery, own_theme, popups, small_window, weather_and_photos,
 };
 use crate::shell::{PAGES, Showcase};
 
@@ -129,10 +129,13 @@ impl<'a> Studio<'a> {
     }
 }
 
-/// Saves all pictures and a report in a folder.
-pub fn run(folder: &Path) -> Result {
+/// Saves all pictures and a report in a folder, or only those of the styles.
+pub fn run(folder: &Path, only_styles: bool) -> Result {
     std::fs::create_dir_all(folder)?;
     let mut s = Studio::new((1770, 1200, 1.5), folder)?;
+    if only_styles {
+        return every_style(&mut s);
+    }
     let report = every_page(&mut s)?;
     music_and_messages(&mut s)?;
     icons(&mut s)?;
@@ -144,6 +147,7 @@ pub fn run(folder: &Path) -> Result {
     bakery(&mut s)?;
     more_contrast(&mut s)?;
     every_finish(&mut s)?;
+    every_style(&mut s)?;
     own_theme(&mut s)?;
     small_window(&mut s)?;
     std::fs::write(folder.join("report.txt"), &report)?;

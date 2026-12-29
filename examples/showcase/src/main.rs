@@ -3,6 +3,7 @@
 //! `cargo run --release -p showcase` opens the window.
 //! `cargo run --release -p showcase -- --float` shows a small piece that floats on the desktop.
 //! `cargo run --release -p showcase -- --capture DIR` saves pictures of every page instead.
+//! `cargo run --release -p showcase -- --capture DIR styles` saves only those of the styles.
 //! `cargo run --release -p showcase -- --film DIR [SCENE]` films them in use, with `ffmpeg`.
 //! `cargo run --release -p showcase -- --bench FILE [4k]` measures what they cost.
 //! `python .github/window.py PROGRAM` checks a real window of it with `--window`.
@@ -27,7 +28,8 @@ fn main() {
             .map_err(Into::into),
         Some("--float") => apps::focus::on_the_desktop().map_err(Into::into),
         Some("--capture") => {
-            capture::run(args.next().unwrap_or_else(|| "captures".into()).as_ref())
+            let folder = args.next().unwrap_or_else(|| "captures".into());
+            capture::run(folder.as_ref(), args.next().as_deref() == Some("styles"))
         }
         Some("--film") => {
             let folder = args.next().unwrap_or_else(|| "films".into());

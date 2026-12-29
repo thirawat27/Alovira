@@ -11,6 +11,7 @@ use crate::apps::club::Club;
 use crate::apps::files;
 use crate::apps::nursery::Nursery;
 use crate::apps::photos::Photos;
+use crate::shell::wear;
 
 /// Every page in light and dark. Returns what each one cost.
 pub(super) fn every_page(s: &mut Studio<'_>) -> Result<String> {
@@ -357,6 +358,41 @@ pub(super) fn every_finish(s: &mut Studio<'_>) -> Result {
     }
     s.app.appearance = 0;
     s.h.ctx.theme = s.h.ctx.theme.clone().made_of(Finish::GLASS);
+    Ok(())
+}
+
+/// Some pages in every style but glass, which is on the other pictures.
+pub(super) fn every_style(s: &mut Studio<'_>) -> Result {
+    let before = s.h.ctx.theme.clone();
+    for style in Style::ALL.iter().skip(1) {
+        wear(&mut s.h.ctx, style);
+        let style = file_name(style.name);
+        for (look, dark) in [(1, "light"), (2, "dark")] {
+            s.app.appearance = look;
+            for page in ["Settings", "Nursery", "Files", "Music", "Tasks"] {
+                s.open(page, 2)?;
+                s.save(&format!("style-{style}-{}-{dark}", file_name(page)))?;
+            }
+            s.app.bakery.page = 1;
+            s.open("Bakery", 2)?;
+            s.save(&format!("style-{style}-bakery-{dark}"))?;
+        }
+        s.app.bakery = Bakery::default();
+        s.app.appearance = 1;
+        s.open("Settings", 2)?;
+        s.click_on("Style of everything")?;
+        s.save_after(60, &format!("style-{style}-menu"))?;
+        s.key(Key::Escape);
+        s.open("Photos", 2)?;
+        s.click_on("More")?;
+        s.frames(60);
+        s.click_on("Delete")?;
+        s.save_after(60, &format!("style-{style}-alert"))?;
+        s.key(Key::Escape);
+        s.frames(60);
+    }
+    s.app.appearance = 0;
+    s.h.ctx.theme = before;
     Ok(())
 }
 
