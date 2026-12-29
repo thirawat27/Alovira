@@ -1,20 +1,13 @@
 //! One large texture for many small images.
 
+mod key;
+
 use std::collections::HashMap;
-use std::hash::{BuildHasherDefault, Hasher};
+use std::hash::BuildHasherDefault;
 
-use alovira_core::Icon;
-use alovira_core::text::GlyphKey;
-
-use crate::plan::mix;
+pub use self::key::Key;
+use self::key::KeyHasher;
 use crate::renderer::setup::make_texture;
-
-/// What an image in the atlas shows.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum Key {
-    Glyph(GlyphKey),
-    Icon(Icon, u32),
-}
 
 /// Place of an image, in pixels of the atlas.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -25,41 +18,6 @@ pub struct Slot {
     pub height: u32,
     /// Offset from the place of the glyph to the top left corner of the image.
     pub offset: [i32; 2],
-}
-
-/// Hashes the few numbers of a [`Key`]. Every letter is looked up in every frame, and the usual
-/// hasher would take most of that time.
-#[derive(Default)]
-struct KeyHasher(u64);
-
-impl Hasher for KeyHasher {
-    fn write(&mut self, bytes: &[u8]) {
-        bytes.iter().for_each(|b| self.write_u8(*b));
-    }
-
-    fn write_u8(&mut self, v: u8) {
-        self.write_u64(v.into());
-    }
-
-    fn write_u16(&mut self, v: u16) {
-        self.write_u64(v.into());
-    }
-
-    fn write_u32(&mut self, v: u32) {
-        self.write_u64(v.into());
-    }
-
-    fn write_u64(&mut self, v: u64) {
-        self.0 = mix(self.0, v);
-    }
-
-    fn write_usize(&mut self, v: usize) {
-        self.write_u64(v as u64);
-    }
-
-    fn finish(&self) -> u64 {
-        self.0
-    }
 }
 
 struct Shelf {
