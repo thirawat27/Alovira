@@ -118,6 +118,12 @@ impl Pen {
         }
     }
 
+    /// A `part` of a picture, in parts of its size.
+    pub(super) fn picture(&self, outline: &Outline, part: &Rect, tint: Color) -> GpuShape {
+        let extra = [part.min.x, part.min.y, part.max.x, part.max.y];
+        GpuShape { kind: PICTURE, extra, ..self.painted(outline, &tint.into()) }
+    }
+
     pub(super) fn arc(
         &self,
         (center, radius): (Vec2, f32),

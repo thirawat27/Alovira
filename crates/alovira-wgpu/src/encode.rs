@@ -17,7 +17,7 @@ pub use self::again::Again;
 use self::again::Start;
 use self::area::{cut, grown, outer, px};
 use self::glass::GpuGlass;
-use self::pen::{FILL, PICTURE, Pen, gpu_outline};
+use self::pen::{FILL, Pen, gpu_outline};
 use self::text::LETTER;
 use crate::atlas::{Atlas, Full};
 use crate::plan::{Area, Item, hash_bytes, mix};
@@ -168,9 +168,7 @@ impl Encoded {
             }
             Op::Image { outline, image: id, part, tint } => {
                 image = id.value();
-                let s = pen.painted(outline, &(*tint).into());
-                let extra = [part.min.x, part.min.y, part.max.x, part.max.y];
-                self.shapes.push(GpuShape { kind: PICTURE, extra, ..s });
+                self.shapes.push(pen.picture(outline, part, *tint));
             }
             Op::Icon { rect, icon, color, angle } => {
                 let color = pen.faded(*color);
