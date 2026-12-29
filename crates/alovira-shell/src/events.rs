@@ -73,6 +73,8 @@ impl Translator {
                 };
                 push(Event::Modifiers(self.modifiers));
             }
+            // A key that was already down when the window got the focus was meant for another one.
+            WindowEvent::KeyboardInput { is_synthetic: true, .. } => {}
             WindowEvent::KeyboardInput { event, .. } => return self.key(event, push),
             WindowEvent::Ime(Ime::Preedit(text, caret)) => {
                 push(Event::Compose(text.clone(), caret.map(|c| c.1)));
@@ -106,7 +108,7 @@ impl Translator {
         }
         let text =
             e.text.as_ref().filter(|t| !shortcut && !cocoa && t.chars().any(|c| !c.is_control()));
-        if let Some(t) = text {
+        if let Some(t) = text.filter(|_| writes(self.modifiers, cfg!(target_os = "macos"))) {
             push(Event::Text(t.to_string()));
         }
         false
@@ -118,6 +120,12 @@ impl Translator {
 /// as good for a shortcut as any others.
 fn makes_shortcut(held: Modifiers, windows: bool) -> bool {
     held.command && !(windows && held.alt)
+}
+
+/// Whether keys write something while these are held. On macOS, Option writes many letters. Elsewhere
+/// Alt alone only gives commands, and AltGr is either both keys or none of them.
+fn writes(held: Modifiers, mac: bool) -> bool {
+    mac || !held.alt || held.ctrl
 }
 
 /// The pointer of winit with this shape.
@@ -361,6 +369,14 @@ mod tests {
         let place = PhysicalKey::Code(KeyCode::KeyA);
         let shortcut = makes_shortcut(held(true, true), true);
         assert_eq!(meant(&typed, &plain, place, shortcut), Some(Key::Char('ą')));
+    }
+
+    #[test]
+    fn alt_alone_writes_nothing_except_on_macos() {
+        let held = |ctrl, alt| Modifiers { ctrl, alt, ..Modifiers::default() };
+        assert!(!writes(held(false, true), false) && writes(held(false, true), true));
+        // AltGr on Windows, and nothing at all.
+        assert!(writes(held(true, true), false) && writes(held(false, false), false));
     }
 
     #[test]

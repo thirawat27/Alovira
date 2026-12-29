@@ -42,6 +42,9 @@ Fixed:
 - On macOS, Option with Left or Right still moves by words when some of the text is selected.
 - A minimized window on Linux rests, and draws again when it comes back.
 - On Linux without a compositor, what passed over a window no longer stays in its picture.
+- On Linux and Windows, a key that is already down when a window gets the focus does nothing in it.
+  Before, Backspace could delete a letter and Enter could confirm.
+- On Linux and Windows, Alt with a letter no longer writes the letter into a field.
 
 ## 0.10.0
 
