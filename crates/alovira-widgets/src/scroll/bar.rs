@@ -2,7 +2,6 @@
 
 use std::time::Duration;
 
-use alovira_core::spring::Spring;
 use alovira_core::{Color, Corners, Id, Motion, Rect, Sense, Ui, rect};
 
 use super::{Scroll, State, part, part_mut};
@@ -14,6 +13,19 @@ pub(super) struct Track {
     axis: usize,
     from: f32,
     to: f32,
+}
+
+/// How far a bar can be seen, which goes away a moment after the content rests.
+fn appears(ui: &mut Ui, id: Id, s: &State, active: bool) -> f32 {
+    /// Seconds that it stays.
+    const STAY: f64 = 0.9;
+    let left = s.moved.map_or(0.0, |t| STAY - (ui.ctx.time() - t));
+    let on = active || left > 0.0;
+    if on && !active {
+        ui.ctx.request_repaint_after(Duration::from_secs_f64(left.max(0.001)));
+    }
+    let goal = if on { 1.0 } else { 0.0 };
+    ui.ctx.animate(id.with("seen"), goal, Motion::new(0.3, 1.0))
 }
 
 impl Scroll {
@@ -62,23 +74,13 @@ impl Scroll {
             }
             let t = (p - part(s.grab, axis) - from) / (track - length);
             let to = t.clamp(0.0, 1.0) * end;
-            *part_mut(&mut s.target, axis) = to;
-            let spring = if axis == 0 { &mut s.shown.x } else { &mut s.shown.y };
-            if spring.value != to {
-                *spring = Spring::new(to);
+            if s.jump(axis, to) {
                 ui.ctx.request_repaint();
             }
         }
 
-        const STAY: f64 = 0.9;
         let active = r.hovered || r.held;
-        let left = s.moved.map_or(0.0, |t| STAY - (ui.ctx.time() - t));
-        let on = active || left > 0.0;
-        if on && !active {
-            ui.ctx.request_repaint_after(Duration::from_secs_f64(left.max(0.001)));
-        }
-        let goal = if on { 1.0 } else { 0.0 };
-        let seen = ui.ctx.animate(id.with("seen"), goal, Motion::new(0.3, 1.0));
+        let seen = appears(ui, id, s, active);
         let thick = mix(4.0, 7.0, fade(ui.ctx, id.with("thick"), active));
         let thumb = strip(place(part(s.shown.value(), axis)), self.bar_inset, thick);
         let dark = ui.surface.darkness;

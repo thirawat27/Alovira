@@ -32,6 +32,17 @@ impl State {
         vec2(snap(self.shown.x.value), snap(self.shown.y.value))
     }
 
+    /// Is at once at another place along an axis. Returns whether that is another one.
+    pub(super) fn jump(&mut self, axis: usize, to: f32) -> bool {
+        *part_mut(&mut self.target, axis) = to;
+        let spring = if axis == 0 { &mut self.shown.x } else { &mut self.shown.y };
+        let moves = spring.value != to;
+        if moves {
+            *spring = Spring::new(to);
+        }
+        moves
+    }
+
     /// Notes the size of the content. Returns whether that is another one than before.
     pub(super) fn resize(&mut self, content: Vec2) -> bool {
         let d = (content - self.content).abs();
