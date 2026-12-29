@@ -32,6 +32,18 @@ impl State {
         vec2(snap(self.shown.x.value), snap(self.shown.y.value))
     }
 
+    /// Notes the size of the content. Returns whether that is another one than before.
+    pub(super) fn resize(&mut self, content: Vec2) -> bool {
+        let d = (content - self.content).abs();
+        // The last digits of a very large size differ from frame to frame, which is no change.
+        let least = (self.content * (4.0 * f32::EPSILON)).max(Vec2::splat(0.5));
+        let changes = d.x > least.x || d.y > least.y;
+        if changes {
+            self.content = content;
+        }
+        changes
+    }
+
     /// Follows content that got longer above what is visible.
     pub(super) fn shift(&mut self, by: f32) {
         self.target.y += by;

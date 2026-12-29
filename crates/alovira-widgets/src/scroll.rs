@@ -219,11 +219,7 @@ impl Scroll {
         if scrolls[1] {
             content_size.y += self.insets.top + self.insets.bottom;
         }
-        let d = (content_size - s.content).abs();
-        // The last digits of a very large size differ from frame to frame, which is no change.
-        let least = (s.content * (4.0 * f32::EPSILON)).max(Vec2::splat(0.5));
-        if d.x > least.x || d.y > least.y {
-            s.content = content_size;
+        if s.resize(content_size) {
             ui.ctx.request_repaint();
         }
         let most = s.most(view);
