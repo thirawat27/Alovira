@@ -216,8 +216,8 @@ impl Frame {
         Some(self.turn(p - s.grab))
     }
 
-    /// The size after a double click, the keys and a screen reader, or else the `usual` one. The line
-    /// is at `middle`.
+    /// The size after a double click, the keys and a screen reader, or else the `usual` one. The
+    /// line is at `middle`.
     fn wanted(
         &self,
         ui: &mut Ui,
