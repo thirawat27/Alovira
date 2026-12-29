@@ -59,6 +59,32 @@ impl TextField<'_> {
         e.go(to, selects);
     }
 
+    /// Does what a letter stands for together with the command key.
+    fn shortcut(&mut self, ui: &mut Ui, s: &mut State, letter: char) {
+        let (time, again) = (ui.ctx.time(), ui.ctx.input.modifiers.shift);
+        let (edits, e) = (!self.read_only, &mut s.editor);
+        let marks = edits && self.marks.is_some();
+        let chosen = e.selection();
+        match letter {
+            'a' => (e.anchor, e.caret) = (0, self.text.len()),
+            'z' if edits => _ = e.travel(self.text, again),
+            'y' if edits && !cfg!(target_os = "macos") => _ = e.travel(self.text, true),
+            'c' | 'x' if !self.password && !chosen.is_empty() => {
+                let copy = &self.text[chosen.clone()];
+                ui.ctx.copy_text(copy);
+                s.copied = (copy.into(), e.marks_in(&chosen));
+                if letter == 'x' && edits {
+                    e.insert(self.text, "", time);
+                }
+            }
+            'b' if marks => e.toggle_mark(self.text, Mark::BOLD),
+            'i' if marks => e.toggle_mark(self.text, Mark::ITALIC),
+            'u' if marks => e.toggle_mark(self.text, Mark::UNDERLINE),
+            // Not for a text field, maybe a shortcut of the program.
+            _ => ui.ctx.input.apply(&Event::Key(Key::Char(letter)), time),
+        }
+    }
+
     /// Keys that edit or leave the field. Returns whether one was pressed.
     pub(super) fn keys(&mut self, ui: &mut Ui, s: &mut State, wrap: Option<f32>) -> bool {
         let (m, time) = (ui.ctx.input.modifiers, ui.ctx.time());
@@ -97,26 +123,7 @@ impl TextField<'_> {
                     ui.ctx.set_focus(None);
                 }
                 Key::Escape => ui.ctx.set_focus(None),
-                Key::Char(c) if m.command => match c {
-                    'a' => (e.anchor, e.caret) = (0, self.text.len()),
-                    'z' if edits => _ = e.travel(self.text, m.shift),
-                    'y' if edits && !cfg!(target_os = "macos") => _ = e.travel(self.text, true),
-                    'c' | 'x' if !self.password && !chosen.is_empty() => {
-                        let copy = &self.text[chosen.clone()];
-                        ui.ctx.copy_text(copy);
-                        s.copied = (copy.into(), e.marks_in(&chosen));
-                        if c == 'x' && edits {
-                            e.insert(self.text, "", time);
-                        }
-                    }
-                    'b' if edits && self.marks.is_some() => e.toggle_mark(self.text, Mark::BOLD),
-                    'i' if edits && self.marks.is_some() => e.toggle_mark(self.text, Mark::ITALIC),
-                    'u' if edits && self.marks.is_some() => {
-                        e.toggle_mark(self.text, Mark::UNDERLINE)
-                    }
-                    // Not for a text field, maybe a shortcut of the program.
-                    _ => ui.ctx.input.apply(&Event::Key(key), time),
-                },
+                Key::Char(c) if m.command => self.shortcut(ui, s, c),
                 Key::Char(_) | Key::Space => {}
                 _ => ui.ctx.input.apply(&Event::Key(key), time),
             }
