@@ -374,6 +374,15 @@ impl State {
 }
 
 impl TextField<'_> {
+    /// Height without the line about what is wrong. The row of tools takes `tools` of it.
+    fn height(&self, ui: &mut Ui, tools: f32) -> f32 {
+        if self.rows > 1 {
+            Self::row(ui) * self.rows as f32 + 22.0 + tools
+        } else {
+            ui.ctx.theme.control_height
+        }
+    }
+
     /// Hands the marks on, and tells whether they or the text are others than `before`.
     fn note_change(&mut self, ui: &mut Ui, s: &State, r: &mut Response, before: &str) {
         if let Some(marks) = &mut self.marks {
@@ -393,11 +402,7 @@ impl Widget for TextField<'_> {
         let id = ui.name(("field", self.name.as_ref().unwrap_or(&self.hint)));
         let many = self.rows > 1;
         let tools = if self.tools && many && !self.read_only { TOOLS } else { 0.0 };
-        let height = if many {
-            Self::row(ui) * self.rows as f32 + 22.0 + tools
-        } else {
-            ui.ctx.theme.control_height
-        };
+        let height = self.height(ui, tools);
         let width = self.width.unwrap_or(usual_width(ui, 80.0));
         let sense = ui.ctx.drag_sense();
         let error = self.lay_out_error(ui, width);
