@@ -635,7 +635,10 @@ impl<'a> Painter<'a> {
     /// Adds a drawing. Invisible ones are left out.
     #[doc(hidden)]
     pub fn add(&mut self, op: Op) {
-        if self.hidden || self.opacity <= 0.0 || !op.reach().intersects(self.clip) {
+        let reach = op.reach();
+        // A place that is no number is empty, and would count as everywhere in `intersects`.
+        let nothing = self.hidden || self.opacity.is_nan() || self.opacity <= 0.0;
+        if nothing || reach.is_empty() || !reach.intersects(self.clip) {
             return;
         }
         let range = *self.range.get_or_insert_with(|| self.list.range_of(&self.masks));
@@ -678,7 +681,7 @@ impl<'a> Painter<'a> {
 
     /// Draws a line with round ends.
     pub fn line(&mut self, from: Vec2, to: Vec2, width: f32, color: Color) {
-        if color.a > 0.0 && width > 0.0 {
+        if color.a > 0.0 && width > 0.0 && from.is_finite() && to.is_finite() {
             self.add(Op::Line { from, to, width, color });
         }
     }
@@ -777,6 +780,25 @@ impl<'a> Painter<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn what_is_no_number_is_not_drawn() {
+        let mut list = DrawList::default();
+        let (nan, r) = (f32::NAN, rect(f32::NAN, 0.0, 10.0, 10.0));
+        let (at, red) = (vec2(nan, 5.0), Color::RED);
+        let mut p = Painter::new(&mut list, Limits::default());
+        p.stroke(r, 2.0, 1.0, red);
+        p.shadow(r, 2.0, 4.0, red);
+        p.line(at, vec2(5.0, 5.0), 1.0, red);
+        p.arc(at, 5.0, 1.0, 0.0, 1.0, [red; 2]);
+        p.icon(at, 10.0, Icon::Plus, red);
+        p.faded(nan).fill(rect(0.0, 0.0, 10.0, 10.0), 0.0, red);
+        assert!(list.draws.is_empty(), "{:?}", list.draws);
+        // One without an end is still drawn.
+        let endless = rect(0.0, 0.0, f32::INFINITY, 10.0);
+        Painter::new(&mut list, Limits::default()).stroke(endless, 2.0, 1.0, red);
+        assert_eq!(list.draws.len(), 1);
+    }
 
     #[test]
     fn nothing_invisible_is_drawn() {
