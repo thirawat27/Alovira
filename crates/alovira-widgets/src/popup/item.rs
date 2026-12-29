@@ -72,12 +72,9 @@ fn slid_to(ui: &Ui, place: Rect) -> bool {
     ui.is_enabled() && lets_go && ui.ctx.may_lift() && there && !place.contains(start)
 }
 
-impl Widget for MenuItem<'_> {
-    fn show(self, ui: &mut Ui) -> Response {
-        let id = ui.name(("item", &*self.label));
-        let mut r = ui.allocate_response(id, vec2(ui.available_width(), 36.0), Sense::Click);
-        ui.focusable(&r);
-        offer_hand(ui, &r);
+impl MenuItem<'_> {
+    /// Lets a press slide to it from another one, and closes the menu around it once it is chosen.
+    fn choose(&self, ui: &mut Ui, r: &mut Response) {
         let menu = ui.ctx.try_get::<Shown>(shown_key());
         if r.pressed
             && let Some(m) = menu
@@ -94,6 +91,16 @@ impl Widget for MenuItem<'_> {
         if self.checked && menu.is_some_and(|m| m.new) {
             start_at(ui, r.rect);
         }
+    }
+}
+
+impl Widget for MenuItem<'_> {
+    fn show(self, ui: &mut Ui) -> Response {
+        let id = ui.name(("item", &*self.label));
+        let mut r = ui.allocate_response(id, vec2(ui.available_width(), 36.0), Sense::Click);
+        ui.focusable(&r);
+        offer_hand(ui, &r);
+        self.choose(ui, &mut r);
 
         let hover = fade(ui.ctx, id.with("hover"), r.hovered);
         let s = ui.surface;
