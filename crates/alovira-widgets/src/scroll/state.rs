@@ -93,6 +93,21 @@ impl State {
         (self.content - view.size()).max(Vec2::ZERO)
     }
 
+    /// Goes with the wheel along the axes on which it `scrolls`, and of which it `moves` some.
+    pub(super) fn take_wheel(
+        &mut self,
+        ui: &mut Ui,
+        id: Id,
+        view: Rect,
+        (scrolls, moves): ([bool; 2], [bool; 2]),
+        around: super::Around,
+    ) {
+        // One whose content fits only gives way like rubber, and leaves the wheel to an area
+        // around it that can go somewhere. Content behind the area gets what is left.
+        let [x, y] = [0, 1].map(|axis| scrolls[axis] && (moves[axis] || !around.0[axis]));
+        self.target -= ui.ctx.wheel(id, view.intersect(ui.clip()), x, y);
+    }
+
     /// Moves toward the target. Past an end it pulls back like rubber.
     pub(super) fn glide(&mut self, ui: &mut Ui, id: Id, scrolls: [bool; 2], most: Vec2) {
         let (dt, calm) = (ui.ctx.dt(), ui.ctx.theme.reduce_motion);

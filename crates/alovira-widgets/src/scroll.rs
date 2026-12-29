@@ -199,10 +199,7 @@ impl Scroll {
         let around: Around = ui.ctx.get(around_key());
         let moves = [0, 1].map(|axis| scrolls[axis] && part(most, axis) > 0.0);
         if ui.is_enabled() {
-            // One whose content fits only gives way like rubber, and leaves the wheel to an area
-            // around it that can go somewhere. Content behind the area gets what is left.
-            let [x, y] = [0, 1].map(|axis| scrolls[axis] && (moves[axis] || !around.0[axis]));
-            s.target -= ui.ctx.wheel(id, view.intersect(ui.clip()), x, y);
+            s.take_wheel(ui, id, view, (scrolls, moves), around);
         }
         let at_end = self.stick && s.end.is_none_or(|end| s.target.y >= end - 1.0);
         s.glide(ui, id, scrolls, most);
