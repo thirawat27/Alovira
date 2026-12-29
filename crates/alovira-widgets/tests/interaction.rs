@@ -4978,3 +4978,82 @@ fn option_keeps_thai_japanese_and_lao_words_whole_on_macos() {
     s.type_text("X");
     assert_eq!(s.state.text, "ສະບາຍດີX", "Option+Right keeps a Lao word whole");
 }
+
+/// On a wrapped line, Command and Home stop at the line that is shown, not at the paragraph.
+#[cfg(target_os = "macos")]
+#[test]
+fn command_and_home_stop_at_the_wrapped_line_on_macos() {
+    let command = Modifiers { command: true, ..Modifiers::default() };
+    let select = Modifiers { shift: true, command: true, ..Modifiers::default() };
+    let text = "word ".repeat(40);
+
+    let mut s = Sim::new(Form { text: text.clone(), ..Form::default() }, many_lines);
+    s.click(vec2(120.0, 70.0));
+    hold(&mut s, command, Key::End);
+    hold(&mut s, command, Key::Left);
+    s.type_text("X");
+    let (before, after) = s.state.text.split_once('X').expect("X was typed");
+    assert!(
+        !before.is_empty() && !after.is_empty(),
+        "Command+Left on a wrapped line stays inside the paragraph: {:?}",
+        s.state.text
+    );
+
+    let mut s = Sim::new(Form { text: text.clone(), ..Form::default() }, many_lines);
+    s.click(vec2(120.0, 70.0));
+    hold(&mut s, command, Key::End);
+    s.key(Key::Home);
+    s.type_text("X");
+    let (before, after) = s.state.text.split_once('X').expect("X was typed");
+    assert!(
+        !before.is_empty() && !after.is_empty(),
+        "Home on a wrapped line stays inside the paragraph: {:?}",
+        s.state.text
+    );
+
+    let mut s = Sim::new(Form { text: text.clone(), ..Form::default() }, many_lines);
+    s.click(vec2(120.0, 70.0));
+    hold(&mut s, command, Key::Home);
+    hold(&mut s, command, Key::Right);
+    s.type_text("X");
+    let (before, after) = s.state.text.split_once('X').expect("X was typed");
+    assert!(
+        !before.is_empty() && !after.is_empty(),
+        "Command+Right on a wrapped line stays inside the paragraph: {:?}",
+        s.state.text
+    );
+
+    let mut s = Sim::new(Form { text: text.clone(), ..Form::default() }, many_lines);
+    s.click(vec2(120.0, 70.0));
+    hold(&mut s, command, Key::End);
+    hold(&mut s, command, Key::Backspace);
+    assert!(
+        !s.state.text.is_empty() && s.state.text.len() < text.len(),
+        "Command+Backspace deletes the wrapped line and leaves the rest: {:?}",
+        s.state.text
+    );
+    assert!(text.starts_with(&s.state.text), "the start of the paragraph stays");
+
+    let mut s = Sim::new(Form { text: text.clone(), ..Form::default() }, many_lines);
+    s.click(vec2(120.0, 70.0));
+    hold(&mut s, command, Key::Home);
+    hold(&mut s, command, Key::Delete);
+    assert!(
+        !s.state.text.is_empty() && s.state.text.len() < text.len(),
+        "Command+Delete deletes the wrapped line and leaves the rest: {:?}",
+        s.state.text
+    );
+    assert!(text.ends_with(&s.state.text), "the end of the paragraph stays");
+
+    let mut s = Sim::new(Form { text: text.clone(), ..Form::default() }, many_lines);
+    s.click(vec2(120.0, 70.0));
+    hold(&mut s, command, Key::End);
+    hold(&mut s, select, Key::Left);
+    s.type_text("X");
+    assert!(
+        s.state.text.starts_with("word ") && s.state.text.ends_with('X'),
+        "Command+Shift+Left selects the wrapped line, not the whole paragraph: {:?}",
+        s.state.text
+    );
+    assert!(s.state.text.len() < text.len(), "the selection was shorter than the paragraph");
+}
