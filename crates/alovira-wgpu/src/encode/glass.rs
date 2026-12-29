@@ -193,19 +193,13 @@ impl Pane<'_> {
         }
     }
 
-    /// How much of the backdrop it looks at.
-    fn reads(&self, gpu: &GpuGlass) -> Reads {
-        let Self { glass: g, k, clip, shadow, .. } = *self;
+    /// Radius of its softest look at the backdrop, which decides how many blur levels are needed, and
+    /// how far beyond the glass they have to be right. It moves the backdrop by `moved`, and `half`
+    /// is half of its smallest side. The numbers are those of `glass.wgsl`: they have to change
+    /// together.
+    fn softest(&self, gpu: &GpuGlass, moved: f32, half: f32) -> f32 {
         let (blur, spill, dark_edge) = (gpu.view[1], gpu.light[0], gpu.rim[3]);
-        let edges = px(g.body(), k);
-        let seen = outer(cut(grown(edges, 1.0), clip));
-        // As thick as the shader knows it, which is more than what can be seen of it.
-        let half = 0.5 * (edges[2] - edges[0]).min(edges[3] - edges[1]).max(0.0);
-        let longest = seen.width().max(seen.height()) as f32;
-        // The softest look at the backdrop decides how many blur levels are needed, and how far
-        // beyond the glass they have to be right. The numbers are those of `glass.wgsl`: they
-        // have to change together.
-        let moved = gpu.bend[2].abs() + gpu.bend[0].abs() + 1.6 * gpu.pinch[0].abs();
+        let k = self.k;
         // Where the edge squeezes many pixels into one, it takes them from a smaller level.
         let mut softest = blur.max((0.4 * moved).min(6.0));
         // A finish that hides more than half of the glass shows a soft backdrop in the rest.
@@ -215,12 +209,26 @@ impl Pane<'_> {
         if spill > 0.0 {
             softest = softest.max(14.0 * k);
         }
-        if shadow > 0.0 && g.material.shadow_tint > 0.0 {
+        if self.shadow > 0.0 && self.glass.material.shadow_tint > 0.0 {
             softest = softest.max((1.6 * half).max(10.0 * k));
         }
         if dark_edge > 0.0 {
             softest = softest.max((0.85 * half).max(6.0 * k));
         }
+        softest
+    }
+
+    /// How much of the backdrop it looks at.
+    fn reads(&self, gpu: &GpuGlass) -> Reads {
+        let Self { glass: g, k, clip, shadow, .. } = *self;
+        let blur = gpu.view[1];
+        let edges = px(g.body(), k);
+        let seen = outer(cut(grown(edges, 1.0), clip));
+        // As thick as the shader knows it, which is more than what can be seen of it.
+        let half = 0.5 * (edges[2] - edges[0]).min(edges[3] - edges[1]).max(0.0);
+        let longest = seen.width().max(seen.height()) as f32;
+        let moved = gpu.bend[2].abs() + gpu.bend[0].abs() + 1.6 * gpu.pinch[0].abs();
+        let softest = self.softest(gpu, moved, half);
         let mut level = (1.0 + 0.75 * softest).log2().ceil();
         if g.measure.is_some() {
             level = level.max((longest / 8.0).max(1.0).log2().ceil().min(4.0));
