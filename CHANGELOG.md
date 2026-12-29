@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.11.0
+
+33 more widgets, layouts that follow the width of the window, any font for any text, and 755 more icons. No
+program has to change.
+[Upgrading](docs/upgrading.md) names three keys and presses that do something else.
 
 Added:
 
@@ -8,6 +12,29 @@ Added:
   space, animals, food, sports, travel, energy, homes, clothes, faces and currencies.
 - Nine more small marks on the icons that have them: `EDIT`, `LOCK`, `GEAR`, `USER`, `LINK`, `REFRESH`, `HELP`,
   `BOLT` and `SPARKLE`, such as `DOCUMENT_EDIT` and `USER_GEAR`.
+- `MonthView`, a month with marked days, and `WeekView`, the hours of some days with what happens in them.
+- `CodeBlock`, code with numbers, marked lines and a button that copies it.
+- `Knob`, `TransferList`, `SignaturePad`, `Compare`, `Waveform`, `Countdown` and `Tour`.
+- `hover_card` for every response: a card that opens while the pointer rests on a widget.
+- `Breakdown::ring` shows the parts of a whole as a ring, and `Breakdown::middle` writes into it.
+- For numbers: `Rings`, `Radar`, `Funnel`, `Treemap`, `RollingNumber` and `Gantt`.
+- For work: `Board`, `Checklist`, `Poll`, `DiffView`, `LogView` and `SpeedDial`.
+- To choose and type: `FontPicker`, `IconPicker`, `GradientEditor`, `CurveEditor`, `NumberPad`, `ShortcutField` and
+  `StrengthMeter`.
+- To look and listen: `Gallery`, `PlayerBar` and `Marquee`.
+- Layouts that adapt: `NavFrame` shows the pages of a program as a list, as icons or as a bar at the bottom.
+  `ui.stacking` puts columns below each other in a narrow region, `ui.tiles` places as many side by side as fit,
+  and `ui.room` tells how wide the region is. `Theme::breakpoints` says where that changes.
+- `TextStyle` has a `font`, `italic`, `line_height`, `letter_spacing`, `align` and `features` of the font, such as
+  digits of one width. `Weight` goes from `Thin` to `Black`.
+- `Mark::font`, `Mark::weight`, `Mark::raise`, `Mark::SUPERSCRIPT` and `Mark::SUBSCRIPT` for parts of a text.
+- `Theme::title_font`, `Theme::fallback_fonts` and `Theme::line_height`. `TextEngine::families` lists the fonts
+  there are, and `TextEngine::has_family` tells about one.
+- `Button::name` says what a button with only an icon is for, to screen readers.
+- `Words` has `add`, `add_all`, `remove_all`, `clear`, `back`, `next`, `finish`, `days`, `hours`, `minutes`,
+  `seconds`, `weak`, `fair`, `good`, `strong`, `usual_font`, `press_keys`, `no_shortcut`, `play`, `pause` and
+  `previous`, in English and Thai.
+- The showcase has a bakery that shows the new widgets, and a page to try fonts on.
 
 Changed:
 
