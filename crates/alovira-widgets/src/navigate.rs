@@ -355,12 +355,16 @@ impl Widget for TagField<'_> {
         let before = self.tags.len();
         let writes = draft.field.is_some() && ui.ctx.focus() == draft.field;
         let mut removed = None;
-        if writes
-            && draft.text.is_empty()
-            && ui.ctx.input.composition.is_empty()
-            && ui.ctx.input.take_key(Key::Backspace)
-        {
-            removed = before.checked_sub(1);
+        // Control+H is the Cocoa backspace, and takes back the last tag when nothing is typed.
+        if writes && draft.text.is_empty() && ui.ctx.input.composition.is_empty() {
+            let cocoa = cfg!(target_os = "macos")
+                && ui.ctx.input.modifiers.ctrl
+                && !ui.ctx.input.modifiers.command;
+            let back = ui.ctx.input.take_key(Key::Backspace);
+            let cocoa_back = cocoa && ui.ctx.input.take_key(Key::Char('h'));
+            if back || cocoa_back {
+                removed = before.checked_sub(1);
+            }
         }
 
         let room = self.width.unwrap_or(ui.available_width());

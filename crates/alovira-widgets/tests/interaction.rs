@@ -189,6 +189,11 @@ fn segments_react_to_clicks_drags_and_keys() {
     s.key(Key::Left);
     s.idle(1);
     assert_eq!(s.state.index, 0);
+    s.frame([Event::Modifiers(Modifiers { command: true, ..Modifiers::default() })]);
+    s.key(Key::Right);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(1);
+    assert_eq!(s.state.index, 2, "Command+Right goes to the last segment");
 }
 
 #[test]
@@ -204,6 +209,17 @@ fn the_tab_bar_can_be_dragged() {
     });
     s.drag(vec2(285.0, 500.0), vec2(439.0, 500.0));
     assert_eq!(s.state, 2);
+    s.key(Key::Tab);
+    s.frame([Event::Modifiers(Modifiers { command: true, ..Modifiers::default() })]);
+    s.key(Key::Right);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(1);
+    assert_eq!(s.state, 3, "Command+Right goes to the last tab of the bar");
+    s.frame([Event::Modifiers(Modifiers { command: true, ..Modifiers::default() })]);
+    s.key(Key::Left);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(1);
+    assert_eq!(s.state, 0, "Command+Left goes to the first tab of the bar");
 }
 
 // ---- Text ----
@@ -217,6 +233,19 @@ fn field(ui: &mut Ui, s: &mut Form) {
 }
 
 const COMMAND: Modifiers = Modifiers { shift: false, ctrl: true, alt: false, command: true };
+
+#[cfg(target_os = "macos")]
+fn many_lines(ui: &mut Ui, s: &mut Form) {
+    many_lines_anywhere(ui, s);
+}
+
+fn many_lines_anywhere(ui: &mut Ui, s: &mut Form) {
+    region(ui, |ui| {
+        let r = ui.add(TextField::new("Name", &mut s.text).width(300.0).rows(4));
+        s.changes += u32::from(r.changed);
+        s.rect = r.rect;
+    });
+}
 
 #[test]
 fn text_is_typed_copied_and_replaced() {
@@ -254,6 +283,1163 @@ fn undo_goes_back_word_by_word() {
     assert_eq!(redone, ["one ", "one twoo"]);
 }
 
+/// Holds a modifier, presses a key, and lets the modifier go.
+fn hold<S>(s: &mut Sim<S>, modifiers: Modifiers, key: Key) {
+    s.frame([Event::Modifiers(modifiers), Event::Key(key)]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn command_moves_and_deletes_to_the_ends_of_the_line() {
+    let command = Modifiers { command: true, ..Modifiers::default() };
+    let select = Modifiers { shift: true, command: true, ..Modifiers::default() };
+    let mut s =
+        Sim::new(Form { text: "one two\nthree four".into(), ..Form::default() }, many_lines);
+    s.click(vec2(120.0, 70.0));
+    hold(&mut s, command, Key::Down);
+    hold(&mut s, command, Key::Left);
+    s.type_text("X");
+    assert_eq!(s.state.text, "one two\nXthree four", "Command+Left goes to the start of the line");
+    hold(&mut s, command, Key::Right);
+    s.type_text("Y");
+    assert_eq!(s.state.text, "one two\nXthree fourY", "Command+Right goes to the end of the line");
+    hold(&mut s, command, Key::Up);
+    s.type_text("A");
+    assert_eq!(s.state.text, "Aone two\nXthree fourY", "Command+Up goes to the start of the text");
+    hold(&mut s, command, Key::Down);
+    s.type_text("Z");
+    assert_eq!(s.state.text, "Aone two\nXthree fourYZ", "Command+Down goes to the end of the text");
+
+    s.key(Key::Home);
+    hold(&mut s, select, Key::Right);
+    s.type_text("B");
+    assert_eq!(s.state.text, "Aone two\nB", "Command+Shift+Right selects to the end of the line");
+
+    hold(&mut s, command, Key::Left);
+    hold(&mut s, command, Key::Backspace);
+    assert_eq!(s.state.text, "Aone two\nB", "nothing is deleted at the start of the line");
+    s.key(Key::End);
+    hold(&mut s, command, Key::Backspace);
+    assert_eq!(s.state.text, "Aone two\n", "Command+Backspace deletes to the start of the line");
+    s.key(Key::Up);
+    s.key(Key::Home);
+    hold(&mut s, command, Key::Delete);
+    assert_eq!(s.state.text, "\n", "Command+Delete deletes to the end of the line");
+    hold(&mut s, command, Key::Delete);
+    assert_eq!(s.state.text, "\n", "nothing is deleted at the end of the line");
+
+    let mut s =
+        Sim::new(Form { text: "one two\nthree four".into(), ..Form::default() }, many_lines);
+    s.click(vec2(120.0, 70.0));
+    hold(&mut s, command, Key::Down);
+    hold(&mut s, select, Key::Up);
+    s.type_text("X");
+    assert_eq!(s.state.text, "X", "Command+Shift+Up selects to the start of the text");
+    hold(&mut s, command, Key::Up);
+    hold(&mut s, select, Key::Down);
+    s.type_text("Y");
+    assert_eq!(s.state.text, "Y", "Command+Shift+Down selects to the end of the text");
+
+    let mut s =
+        Sim::new(Form { text: "one two\nthree four".into(), ..Form::default() }, many_lines);
+    s.click(vec2(120.0, 70.0));
+    s.key(Key::Down);
+    s.key(Key::End);
+    hold(&mut s, select, Key::Left);
+    s.type_text("C");
+    assert_eq!(s.state.text, "one two\nC", "Command+Shift+Left selects to the start of the line");
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn command_moves_to_the_ends_of_a_single_line() {
+    let command = Modifiers { command: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one two".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::End);
+    hold(&mut s, command, Key::Left);
+    s.type_text("X");
+    assert_eq!(s.state.text, "Xone two");
+    hold(&mut s, command, Key::Right);
+    s.type_text("Y");
+    assert_eq!(s.state.text, "Xone twoY");
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn a_password_keeps_command_arrows_to_one_letter() {
+    let command = Modifiers { command: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form::default(), |ui, s| {
+        region(ui, |ui| s.rect = ui.add(TextField::new("Password", &mut s.text).password()).rect);
+    });
+    s.click(s.state.rect.center());
+    s.type_text("secret");
+    s.key(Key::End);
+    hold(&mut s, command, Key::Left);
+    s.type_text("X");
+    assert_eq!(s.state.text, "secreXt", "Command+Left still moves one letter");
+    hold(&mut s, command, Key::Right);
+    s.type_text("Y");
+    assert_eq!(s.state.text, "secreXtY");
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    s.key(Key::End);
+    hold(&mut s, control, Key::Char('a'));
+    s.type_text("Z");
+    assert_eq!(s.state.text, "ZsecreXtY", "Control+A still goes to the start");
+    s.key(Key::End);
+    s.key(Key::Left);
+    hold(&mut s, control, Key::Char('k'));
+    assert_eq!(s.state.text, "ZsecreXt", "Control+K still removes one letter");
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn control_letters_edit_like_other_fields_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let select = Modifiers { shift: true, ctrl: true, ..Modifiers::default() };
+    let mut s =
+        Sim::new(Form { text: "one two\nthree four".into(), ..Form::default() }, many_lines);
+    s.click(vec2(120.0, 70.0));
+    s.key(Key::Down);
+    hold(&mut s, control, Key::Char('a'));
+    s.type_text("X");
+    assert_eq!(s.state.text, "one two\nXthree four", "Control+A goes to the start of the line");
+    hold(&mut s, control, Key::Char('e'));
+    s.type_text("Y");
+    assert_eq!(s.state.text, "one two\nXthree fourY", "Control+E goes to the end of the line");
+    hold(&mut s, control, Key::Char('b'));
+    s.type_text("Z");
+    assert_eq!(s.state.text, "one two\nXthree fourZY", "Control+B goes back one letter");
+    hold(&mut s, control, Key::Char('f'));
+    s.type_text("W");
+    assert_eq!(s.state.text, "one two\nXthree fourZYW", "Control+F goes forward one letter");
+    hold(&mut s, control, Key::Char('p'));
+    s.type_text("A");
+    assert_eq!(s.state.text, "one twoA\nXthree fourZYW", "Control+P goes to the line above");
+    hold(&mut s, control, Key::Char('n'));
+    s.type_text("B");
+    let (first, second) = s.state.text.split_once('\n').expect("two lines");
+    assert_eq!(first, "one twoA", "Control+N leaves the line above");
+    assert!(second.contains('B'), "Control+N goes to the line below");
+
+    s.key(Key::End);
+    hold(&mut s, select, Key::Char('a'));
+    s.type_text("C");
+    assert_eq!(s.state.text, "one twoA\nC", "Control+Shift+A selects to the start of the line");
+
+    hold(&mut s, control, Key::Char('a'));
+    hold(&mut s, control, Key::Char('k'));
+    assert_eq!(s.state.text, "one twoA\n", "Control+K deletes to the end of the line");
+    hold(&mut s, control, Key::Char('h'));
+    assert_eq!(s.state.text, "one twoA", "Control+H deletes the letter before the caret");
+    s.key(Key::Home);
+    hold(&mut s, control, Key::Char('d'));
+    assert_eq!(s.state.text, "ne twoA", "Control+D deletes the letter after the caret");
+    s.key(Key::End);
+    s.key(Key::Left);
+    hold(&mut s, control, Key::Char('t'));
+    assert_eq!(s.state.text, "ne twAo", "Control+T swaps the letters around the caret");
+    s.key(Key::End);
+    hold(&mut s, control, Key::Char('t'));
+    assert_eq!(s.state.text, "ne twoA", "Control+T at the end swaps the last two letters");
+
+    s.key(Key::Home);
+    hold(&mut s, select, Key::Char('e'));
+    s.type_text("D");
+    assert_eq!(s.state.text, "D", "Control+Shift+E selects to the end of the line");
+
+    let mut s =
+        Sim::new(Form { text: "one two\nthree four".into(), ..Form::default() }, many_lines);
+    s.click(vec2(120.0, 70.0));
+    s.key(Key::Home);
+    s.key(Key::Right);
+    hold(&mut s, control, Key::Char('o'));
+    assert_eq!(s.state.text, "o\nne two\nthree four", "Control+O opens a line after the caret");
+    s.type_text("X");
+    assert_eq!(s.state.text, "oX\nne two\nthree four", "the caret stayed before the new line");
+}
+
+/// Control+K keeps what it removes, and Control+Y puts it back.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_y_yanks_what_control_k_removed_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s =
+        Sim::new(Form { text: "one two\nthree four".into(), ..Form::default() }, many_lines);
+    s.click(vec2(120.0, 70.0));
+    s.key(Key::Home);
+    hold(&mut s, control, Key::Char('k'));
+    assert_eq!(s.state.text, "\nthree four", "Control+K deletes to the end of the line");
+    hold(&mut s, control, Key::Char('y'));
+    assert_eq!(s.state.text, "one two\nthree four", "Control+Y puts the killed text back");
+    s.key(Key::Home);
+    hold(&mut s, control, Key::Char('y'));
+    assert_eq!(
+        s.state.text, "one twoone two\nthree four",
+        "Control+Y puts the same killed text back again"
+    );
+
+    let mut s = Sim::new(Form { text: "one two".into(), ..Form::default() }, field);
+    s.click(vec2(100.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, Modifiers { shift: true, ..Modifiers::default() }, Key::Right);
+    hold(&mut s, control, Key::Char('k'));
+    assert_eq!(s.state.text, "ne two", "Control+K deletes the selection");
+    hold(&mut s, control, Key::Char('y'));
+    assert_eq!(s.state.text, "one two", "Control+Y puts the selection back");
+
+    let mut s = Sim::new(Form::default(), |ui, s| {
+        region(ui, |ui| s.rect = ui.add(TextField::new("Password", &mut s.text).password()).rect);
+    });
+    s.click(s.state.rect.center());
+    s.type_text("secret");
+    s.key(Key::Home);
+    hold(&mut s, control, Key::Char('k'));
+    assert_eq!(s.state.text, "ecret", "Control+K still removes one letter of a password");
+    hold(&mut s, control, Key::Char('y'));
+    assert_eq!(s.state.text, "secret", "Control+Y puts that letter back");
+}
+
+/// Control+K and Control+Y leave a field that cannot be written into.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_k_and_y_leave_a_read_only_field_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one two".into(), ..Form::default() }, |ui, s| {
+        region(ui, |ui| {
+            ui.add(TextField::new("Name", &mut s.text).width(300.0).read_only());
+        });
+    });
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, control, Key::Char('k'));
+    hold(&mut s, control, Key::Char('y'));
+    assert_eq!(s.state.text, "one two", "Control+K and Control+Y leave a read-only field");
+}
+
+/// Control+H and Control+D leave a field that cannot be written into.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_h_and_d_leave_a_read_only_field_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one two".into(), ..Form::default() }, |ui, s| {
+        region(ui, |ui| {
+            ui.add(TextField::new("Name", &mut s.text).width(300.0).read_only());
+        });
+    });
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::End);
+    hold(&mut s, control, Key::Char('h'));
+    s.key(Key::Home);
+    hold(&mut s, control, Key::Char('d'));
+    assert_eq!(s.state.text, "one two", "Control+H and Control+D leave a read-only field");
+}
+
+/// A read-only field still moves with Control+A.
+#[cfg(target_os = "macos")]
+#[test]
+fn a_read_only_field_still_moves_with_control_a_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one two".into(), ..Form::default() }, |ui, s| {
+        region(ui, |ui| {
+            ui.add(TextField::new("Name", &mut s.text).width(300.0).read_only());
+        });
+    });
+    s.click(vec2(300.0, 65.0));
+    hold(&mut s, control, Key::Char('a'));
+    hold(&mut s, Modifiers { shift: true, command: true, ..Modifiers::default() }, Key::End);
+    s.frame([
+        Event::Modifiers(Modifiers { command: true, ..Modifiers::default() }),
+        Event::Key(Key::Char('c')),
+    ]);
+    let copied = format!("{:?}", s.out.commands);
+    assert!(
+        copied.contains("one two"),
+        "Control+A went to the start, then Command+Shift+End selected all: {copied}"
+    );
+}
+
+/// Control+T still swaps letters of a password, and keeps its length.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_t_swaps_letters_of_a_password_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form::default(), |ui, s| {
+        region(ui, |ui| s.rect = ui.add(TextField::new("Password", &mut s.text).password()).rect);
+    });
+    s.click(s.state.rect.center());
+    s.type_text("secret");
+    s.key(Key::End);
+    hold(&mut s, control, Key::Char('t'));
+    assert_eq!(s.state.text, "secrte", "Control+T swaps the last two letters");
+}
+
+/// Control+O in a field of one line does not open a line.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_o_does_not_open_a_line_in_a_single_line_field() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one two".into(), ..Form::default() }, field);
+    s.click(vec2(100.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, control, Key::Char('o'));
+    s.type_text("X");
+    assert_eq!(s.state.text, "Xone two", "Control+O left the one line as it was");
+}
+
+/// Control+T swaps whole Thai characters.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_t_swaps_thai_characters_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "กขค".into(), ..Form::default() }, field);
+    s.click(vec2(100.0, 65.0));
+    s.key(Key::End);
+    hold(&mut s, control, Key::Char('t'));
+    assert_eq!(s.state.text, "กคข", "Control+T swaps the last two Thai characters");
+}
+
+/// Control+K at the end of a line removes the line break, as in other fields on macOS.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_k_joins_the_next_line_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s =
+        Sim::new(Form { text: "one two\nthree four".into(), ..Form::default() }, many_lines);
+    s.click(vec2(120.0, 70.0));
+    s.key(Key::Home);
+    hold(&mut s, control, Key::Char('e'));
+    hold(&mut s, control, Key::Char('k'));
+    assert_eq!(s.state.text, "one twothree four", "Control+K at the end of a line joins the next");
+    hold(&mut s, control, Key::Char('y'));
+    assert_eq!(s.state.text, "one two\nthree four", "Control+Y puts the line break back");
+}
+
+/// Command with Backspace keeps what it removes, and Control+Y puts it back.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_y_yanks_what_command_backspace_removed_on_macos() {
+    let command = Modifiers { command: true, ..Modifiers::default() };
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one two".into(), ..Form::default() }, field);
+    s.click(vec2(100.0, 65.0));
+    s.key(Key::End);
+    hold(&mut s, command, Key::Backspace);
+    assert_eq!(s.state.text, "", "Command+Backspace deletes to the start of the line");
+    hold(&mut s, control, Key::Char('y'));
+    assert_eq!(s.state.text, "one two", "Control+Y puts back what Command+Backspace removed");
+
+    let mut s = Sim::new(Form { text: "one two".into(), ..Form::default() }, field);
+    s.click(vec2(100.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, command, Key::Delete);
+    assert_eq!(s.state.text, "", "Command+Delete deletes to the end of the line");
+    hold(&mut s, control, Key::Char('y'));
+    assert_eq!(s.state.text, "one two", "Control+Y puts back what Command+Delete removed");
+}
+
+/// Two Control+K kills in a row stay together, and Control+Y puts both back. The second kill
+/// removes the line break after the first line is empty.
+#[cfg(target_os = "macos")]
+#[test]
+fn consecutive_control_k_kills_stay_together_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s =
+        Sim::new(Form { text: "one two\nthree four".into(), ..Form::default() }, many_lines);
+    s.click(vec2(120.0, 70.0));
+    s.key(Key::Home);
+    hold(&mut s, control, Key::Char('k'));
+    hold(&mut s, control, Key::Char('k'));
+    hold(&mut s, control, Key::Char('y'));
+    assert_eq!(
+        s.state.text, "one two\nthree four",
+        "Control+Y puts back both kills that followed each other"
+    );
+
+    let mut s =
+        Sim::new(Form { text: "one two\nthree four".into(), ..Form::default() }, many_lines);
+    s.click(vec2(120.0, 70.0));
+    s.key(Key::Home);
+    hold(&mut s, control, Key::Char('k'));
+    s.key(Key::Left);
+    hold(&mut s, control, Key::Char('k'));
+    hold(&mut s, control, Key::Char('y'));
+    assert_eq!(s.state.text, "\nthree four", "a key between two kills starts the kill anew");
+}
+
+/// Control+Y replaces the selection with the killed text.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_y_replaces_the_selection_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one two".into(), ..Form::default() }, field);
+    s.click(vec2(100.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, control, Key::Char('k'));
+    s.type_text("ab");
+    s.key(Key::Home);
+    hold(&mut s, Modifiers { shift: true, ..Modifiers::default() }, Key::End);
+    hold(&mut s, control, Key::Char('y'));
+    assert_eq!(s.state.text, "one two", "Control+Y replaces the selection");
+}
+
+/// Control+K and Control+Y still work on Thai text.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_k_and_y_edit_thai_text_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "กขค".into(), ..Form::default() }, field);
+    s.click(vec2(100.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, control, Key::Char('k'));
+    assert_eq!(s.state.text, "", "Control+K deletes the Thai line");
+    hold(&mut s, control, Key::Char('y'));
+    assert_eq!(s.state.text, "กขค", "Control+Y puts the Thai text back");
+}
+
+/// Control+Shift+F selects the next letter, as Control+F moves it.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_shift_f_selects_the_next_letter_on_macos() {
+    let select = Modifiers { shift: true, ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one two".into(), ..Form::default() }, field);
+    s.click(vec2(100.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, select, Key::Char('f'));
+    s.type_text("X");
+    assert_eq!(s.state.text, "Xne two", "Control+Shift+F selects the next letter");
+}
+
+/// Control+Shift+B selects the letter before the caret, as Control+B moves it.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_shift_b_selects_the_letter_before_on_macos() {
+    let select = Modifiers { shift: true, ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one two".into(), ..Form::default() }, field);
+    s.click(vec2(100.0, 65.0));
+    s.key(Key::End);
+    hold(&mut s, select, Key::Char('b'));
+    s.type_text("X");
+    assert_eq!(s.state.text, "one twX", "Control+Shift+B selects the letter before the caret");
+}
+
+/// Control+Shift+P selects to the start of the line, as Control+P goes there.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_shift_p_selects_to_the_start_on_macos() {
+    let select = Modifiers { shift: true, ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one two".into(), ..Form::default() }, field);
+    s.click(vec2(100.0, 65.0));
+    s.key(Key::End);
+    hold(&mut s, select, Key::Char('p'));
+    s.type_text("X");
+    assert_eq!(s.state.text, "X", "Control+Shift+P selects to the start of the line");
+}
+
+/// Control+Shift+N selects to the end of the line, as Control+N goes there.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_shift_n_selects_to_the_end_on_macos() {
+    let select = Modifiers { shift: true, ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one two".into(), ..Form::default() }, field);
+    s.click(vec2(100.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, select, Key::Char('n'));
+    s.type_text("X");
+    assert_eq!(s.state.text, "X", "Control+Shift+N selects to the end of the line");
+}
+
+/// Control+Y leaves a field when nothing has been killed.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_y_leaves_a_field_when_nothing_has_been_killed_on_macos() {
+    let mut s = Sim::new(Form { text: "one".into(), ..Form::default() }, field);
+    s.click(vec2(100.0, 65.0));
+    s.frame([Event::Modifiers(Modifiers { ctrl: true, ..Modifiers::default() })]);
+    s.key(Key::Char('y'));
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    assert_eq!(s.state.text, "one", "Control+Y left the field when the kill ring was empty");
+}
+
+/// Control+K leaves an empty field.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_k_leaves_an_empty_field_on_macos() {
+    let mut s = Sim::new(Form::default(), field);
+    s.click(vec2(100.0, 65.0));
+    s.frame([Event::Modifiers(Modifiers { ctrl: true, ..Modifiers::default() })]);
+    s.key(Key::Char('k'));
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    assert_eq!(s.state.text, "", "Control+K left the empty field");
+}
+
+/// Control+V goes a page down in a field with several rows, as Page Down does.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_v_moves_a_page_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let text = (0..12).map(|i| format!("line {i}")).collect::<Vec<_>>().join("\n");
+    let mut s = Sim::new(Form { text, ..Form::default() }, many_lines);
+    s.click(vec2(80.0, 70.0));
+    s.key(Key::Home);
+    hold(&mut s, control, Key::Char('v'));
+    s.type_text("X");
+    assert!(
+        s.state.text.contains("Xline 4") || s.state.text.contains("line 4X"),
+        "Control+V should land four rows down, got {:?}",
+        s.state.text
+    );
+}
+
+/// What Control+K removes in one field can be put back in another.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_y_yanks_into_another_field_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new((String::from("one two"), String::new()), |ui, s| {
+        region(ui, |ui| {
+            ui.add(TextField::new("First", &mut s.0).width(300.0));
+            ui.add(TextField::new("Second", &mut s.1).width(300.0));
+        });
+    });
+    s.click(vec2(120.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, control, Key::Char('k'));
+    assert_eq!(s.state.0, "", "Control+K clears the first field");
+    s.click(vec2(120.0, 105.0));
+    hold(&mut s, control, Key::Char('y'));
+    assert_eq!(s.state.1, "one two", "Control+Y puts the killed text into the other field");
+}
+
+/// A line break that Control+K removed does not go into a field of one line.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_y_does_not_put_a_line_break_into_a_single_line_field_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new((String::from("one\ntwo"), String::from("name")), |ui, s| {
+        region(ui, |ui| {
+            ui.add(TextField::new("Notes", &mut s.0).width(300.0).rows(4));
+            ui.add(TextField::new("Name", &mut s.1).width(300.0));
+        });
+    });
+    s.click(vec2(120.0, 70.0));
+    s.key(Key::Home);
+    s.key(Key::End);
+    hold(&mut s, control, Key::Char('k'));
+    assert_eq!(s.state.0, "onetwo", "Control+K joins the next line");
+    s.click(vec2(120.0, 160.0));
+    s.key(Key::End);
+    hold(&mut s, control, Key::Char('y'));
+    assert_eq!(s.state.1, "name", "Control+Y left the one line without a line break");
+}
+
+/// What Command+Backspace removes from a password does not go into another field.
+#[cfg(target_os = "macos")]
+#[test]
+fn a_password_command_backspace_does_not_yank_into_another_field_on_macos() {
+    let command = Modifiers { command: true, ..Modifiers::default() };
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new((String::from("secret"), String::new()), |ui, s| {
+        region(ui, |ui| {
+            ui.add(TextField::new("Password", &mut s.0).password().width(300.0));
+            ui.add(TextField::new("Name", &mut s.1).width(300.0));
+        });
+    });
+    s.click(vec2(120.0, 65.0));
+    s.key(Key::End);
+    hold(&mut s, command, Key::Backspace);
+    assert_eq!(s.state.0, "secre", "Command+Backspace still removes one letter of a password");
+    s.click(vec2(120.0, 105.0));
+    hold(&mut s, control, Key::Char('y'));
+    assert_eq!(s.state.1, "", "Control+Y does not put a password letter into another field");
+}
+
+/// Control+Y keeps a line break when the other field has several lines.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_y_keeps_a_line_break_in_a_field_of_several_lines_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new((String::from("one\ntwo"), String::new()), |ui, s| {
+        region(ui, |ui| {
+            ui.add(TextField::new("Notes", &mut s.0).width(300.0).rows(4));
+            ui.add(TextField::new("Copy", &mut s.1).width(300.0).rows(4));
+        });
+    });
+    s.click(vec2(120.0, 70.0));
+    hold(&mut s, COMMAND, Key::Char('a'));
+    hold(&mut s, control, Key::Char('k'));
+    assert_eq!(s.state.0, "", "Control+K clears the notes");
+    s.click(vec2(120.0, 180.0));
+    hold(&mut s, control, Key::Char('y'));
+    assert_eq!(s.state.1, "one\ntwo", "Control+Y keeps the line break in a field of several lines");
+}
+
+/// Two lines that Control+K removed become one line with a space, as a paste does.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_y_joins_two_lines_with_a_space_in_a_single_line_field_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new((String::from("one\ntwo"), String::from("name")), |ui, s| {
+        region(ui, |ui| {
+            ui.add(TextField::new("Notes", &mut s.0).width(300.0).rows(4));
+            ui.add(TextField::new("Name", &mut s.1).width(300.0));
+        });
+    });
+    s.click(vec2(120.0, 70.0));
+    hold(&mut s, COMMAND, Key::Char('a'));
+    hold(&mut s, control, Key::Char('k'));
+    assert_eq!(s.state.0, "", "Control+K clears the notes");
+    s.click(vec2(120.0, 160.0));
+    s.key(Key::End);
+    hold(&mut s, control, Key::Char('y'));
+    assert_eq!(s.state.1, "nameone two", "Control+Y joins the two lines with a space");
+}
+
+/// Control+Y can put the same killed text back more than once.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_y_can_be_repeated_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one".into(), ..Form::default() }, field);
+    s.click(vec2(100.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, control, Key::Char('k'));
+    hold(&mut s, control, Key::Char('y'));
+    hold(&mut s, control, Key::Char('y'));
+    assert_eq!(s.state.text, "oneone", "Control+Y puts the killed text back twice");
+}
+
+/// Command+Z takes back what Control+Y put in.
+#[cfg(target_os = "macos")]
+#[test]
+fn undo_takes_back_a_control_y_yank_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one two".into(), ..Form::default() }, field);
+    s.click(vec2(100.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, control, Key::Char('k'));
+    hold(&mut s, control, Key::Char('y'));
+    assert_eq!(s.state.text, "one two", "Control+Y puts the line back");
+    hold(&mut s, COMMAND, Key::Char('z'));
+    assert_eq!(s.state.text, "", "Command+Z takes the yanked text back");
+}
+
+/// Typing ends a kill chain, and Control+Y still puts the last kill back.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_y_still_works_after_typing_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one two".into(), ..Form::default() }, field);
+    s.click(vec2(100.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, control, Key::Char('k'));
+    s.type_text("X");
+    hold(&mut s, control, Key::Char('y'));
+    assert_eq!(s.state.text, "Xone two", "Control+Y still puts the killed text after typing");
+}
+
+/// Control+K of a selection keeps that selection, and Control+Y puts it back.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_k_of_a_selection_can_be_yanked_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one two".into(), ..Form::default() }, field);
+    s.click(vec2(100.0, 65.0));
+    hold(&mut s, COMMAND, Key::Char('a'));
+    hold(&mut s, control, Key::Char('k'));
+    assert_eq!(s.state.text, "", "Control+K deletes the selection");
+    hold(&mut s, control, Key::Char('y'));
+    assert_eq!(s.state.text, "one two", "Control+Y puts the selection back");
+}
+
+/// Control+T at the start of a field leaves the text as it is.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_t_at_the_start_leaves_the_field_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one".into(), ..Form::default() }, field);
+    s.click(vec2(100.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, control, Key::Char('t'));
+    assert_eq!(s.state.text, "one", "Control+T at the start leaves the letters");
+}
+
+/// Control+P in a field of one line goes to the start, as Up does.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_p_goes_to_the_start_of_a_single_line_field_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one two".into(), ..Form::default() }, field);
+    s.click(vec2(100.0, 65.0));
+    s.key(Key::End);
+    hold(&mut s, control, Key::Char('p'));
+    s.type_text("X");
+    assert_eq!(s.state.text, "Xone two", "Control+P goes to the start of the one line");
+}
+
+/// Control+H deletes a whole Thai character, as Backspace does.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_h_deletes_a_whole_thai_character_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "ที่นี่".into(), ..Form::default() }, field);
+    s.click(vec2(100.0, 65.0));
+    s.key(Key::End);
+    hold(&mut s, control, Key::Char('h'));
+    assert_eq!(s.state.text, "ที่", "Control+H deletes the last Thai character");
+}
+
+/// Command+X uses the clipboard, and Control+Y does not put that cut back.
+#[cfg(target_os = "macos")]
+#[test]
+fn command_x_does_not_fill_the_kill_ring_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one two".into(), ..Form::default() }, field);
+    s.click(vec2(100.0, 65.0));
+    hold(&mut s, COMMAND, Key::Char('a'));
+    hold(&mut s, COMMAND, Key::Char('x'));
+    assert_eq!(s.state.text, "", "Command+X cuts the line");
+    hold(&mut s, control, Key::Char('y'));
+    assert_eq!(s.state.text, "", "Control+Y does not put the cut back");
+}
+
+/// What Command+Delete removes from a password does not go into another field.
+#[cfg(target_os = "macos")]
+#[test]
+fn a_password_command_delete_does_not_yank_into_another_field_on_macos() {
+    let command = Modifiers { command: true, ..Modifiers::default() };
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new((String::from("secret"), String::new()), |ui, s| {
+        region(ui, |ui| {
+            ui.add(TextField::new("Password", &mut s.0).password().width(300.0));
+            ui.add(TextField::new("Name", &mut s.1).width(300.0));
+        });
+    });
+    s.click(vec2(120.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, command, Key::Delete);
+    assert_eq!(s.state.0, "ecret", "Command+Delete still removes one letter of a password");
+    s.click(vec2(120.0, 105.0));
+    hold(&mut s, control, Key::Char('y'));
+    assert_eq!(s.state.1, "", "Control+Y does not put a password letter into another field");
+}
+
+/// Command+Z takes back what Control+K removed.
+#[cfg(target_os = "macos")]
+#[test]
+fn undo_takes_back_a_control_k_kill_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one two".into(), ..Form::default() }, field);
+    s.click(vec2(100.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, control, Key::Char('k'));
+    assert_eq!(s.state.text, "", "Control+K deletes the line");
+    hold(&mut s, COMMAND, Key::Char('z'));
+    assert_eq!(s.state.text, "one two", "Command+Z puts the killed line back");
+}
+
+/// A read-only field still moves with Control+E.
+#[cfg(target_os = "macos")]
+#[test]
+fn a_read_only_field_still_moves_with_control_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one two".into(), ..Form::default() }, |ui, s| {
+        region(ui, |ui| {
+            ui.add(TextField::new("Name", &mut s.text).width(300.0).read_only());
+        });
+    });
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, control, Key::Char('e'));
+    hold(&mut s, Modifiers { shift: true, command: true, ..Modifiers::default() }, Key::Home);
+    s.frame([Event::Modifiers(COMMAND), Event::Key(Key::Char('c'))]);
+    let copied = format!("{:?}", s.out.commands);
+    assert!(
+        copied.contains("one two"),
+        "Control+E went to the end, then Command+Shift+Home selected all: {copied}"
+    );
+}
+
+/// Control+A, Control+K and Control+Y still edit a search field.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_letters_edit_a_search_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one two".into(), ..Form::default() }, |ui, s| {
+        region(ui, |ui| {
+            ui.add(TextField::new("Find", &mut s.text).width(300.0).search());
+        });
+    });
+    s.click(vec2(120.0, 65.0));
+    hold(&mut s, control, Key::Char('a'));
+    hold(&mut s, control, Key::Char('k'));
+    assert_eq!(s.state.text, "", "Control+K deletes the search");
+    hold(&mut s, control, Key::Char('y'));
+    assert_eq!(s.state.text, "one two", "Control+Y puts the search back");
+}
+
+/// Control+Y puts back a search that Command+Delete removed.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_y_puts_back_a_search_that_command_delete_removed_on_macos() {
+    let command = Modifiers { command: true, ..Modifiers::default() };
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one two".into(), ..Form::default() }, |ui, s| {
+        region(ui, |ui| {
+            ui.add(TextField::new("Find", &mut s.text).width(300.0).search());
+        });
+    });
+    s.click(vec2(120.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, command, Key::Delete);
+    assert_eq!(s.state.text, "", "Command+Delete clears the search");
+    hold(&mut s, control, Key::Char('y'));
+    assert_eq!(s.state.text, "one two", "Control+Y puts the search back");
+}
+
+/// Control+B and Control+F still move one letter of a search.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_b_and_f_move_a_search_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one two".into(), ..Form::default() }, |ui, s| {
+        region(ui, |ui| {
+            ui.add(TextField::new("Find", &mut s.text).width(300.0).search());
+        });
+    });
+    s.click(vec2(120.0, 65.0));
+    s.key(Key::End);
+    hold(&mut s, control, Key::Char('b'));
+    s.type_text("X");
+    assert_eq!(s.state.text, "one twXo", "Control+B goes back one letter of the search");
+    hold(&mut s, control, Key::Char('f'));
+    s.type_text("Y");
+    assert_eq!(s.state.text, "one twXoY", "Control+F goes forward one letter of the search");
+}
+
+/// Control+P and Control+N still go to the ends of a search.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_p_and_n_move_to_the_ends_of_a_search_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one two".into(), ..Form::default() }, |ui, s| {
+        region(ui, |ui| {
+            ui.add(TextField::new("Find", &mut s.text).width(300.0).search());
+        });
+    });
+    s.click(vec2(120.0, 65.0));
+    s.key(Key::End);
+    hold(&mut s, control, Key::Char('p'));
+    s.type_text("X");
+    assert_eq!(s.state.text, "Xone two", "Control+P goes to the start of the search");
+    hold(&mut s, control, Key::Char('n'));
+    s.type_text("Y");
+    assert_eq!(s.state.text, "Xone twoY", "Control+N goes to the end of the search");
+}
+
+/// Control+T still swaps letters of a search.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_t_swaps_letters_of_a_search_on_macos() {
+    let mut s = Sim::new(Form { text: "one".into(), ..Form::default() }, |ui, s| {
+        region(ui, |ui| {
+            ui.add(TextField::new("Find", &mut s.text).width(300.0).search());
+        });
+    });
+    s.click(vec2(120.0, 65.0));
+    s.key(Key::End);
+    s.frame([Event::Modifiers(Modifiers { ctrl: true, ..Modifiers::default() })]);
+    s.key(Key::Char('t'));
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    assert_eq!(s.state.text, "oen", "Control+T swaps the last two letters of the search");
+}
+
+/// Control+H is the Cocoa backspace, and still deletes a letter of a search.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_h_deletes_a_letter_of_a_search_on_macos() {
+    let mut s = Sim::new(Form { text: "one two".into(), ..Form::default() }, |ui, s| {
+        region(ui, |ui| {
+            ui.add(TextField::new("Find", &mut s.text).width(300.0).search());
+        });
+    });
+    s.click(vec2(120.0, 65.0));
+    s.key(Key::End);
+    s.frame([Event::Modifiers(Modifiers { ctrl: true, ..Modifiers::default() })]);
+    s.key(Key::Char('h'));
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    assert_eq!(s.state.text, "one tw", "Control+H deletes the last letter of the search");
+}
+
+/// Control+V in a field of one line does not type a letter.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_v_does_not_type_in_a_single_line_field() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one two".into(), ..Form::default() }, field);
+    s.click(vec2(100.0, 65.0));
+    s.key(Key::End);
+    hold(&mut s, control, Key::Char('v'));
+    assert_eq!(s.state.text, "one two", "Control+V left the one line as it was");
+}
+
+/// Control+O and Control+V leave a search of one line.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_o_and_v_leave_a_search_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one two".into(), ..Form::default() }, |ui, s| {
+        region(ui, |ui| {
+            ui.add(TextField::new("Find", &mut s.text).width(300.0).search());
+        });
+    });
+    s.click(vec2(120.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, control, Key::Char('o'));
+    s.type_text("X");
+    assert_eq!(s.state.text, "Xone two", "Control+O left the search as it was");
+    hold(&mut s, control, Key::Char('v'));
+    assert_eq!(s.state.text, "Xone two", "Control+V left the search as it was");
+}
+
+/// Control+Shift+V selects a page, as Shift+Page Down does.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_shift_v_selects_a_page_on_macos() {
+    let select = Modifiers { shift: true, ctrl: true, ..Modifiers::default() };
+    let text = (0..12).map(|i| format!("line {i}")).collect::<Vec<_>>().join("\n");
+    let mut s = Sim::new(Form { text, ..Form::default() }, many_lines);
+    s.click(vec2(80.0, 70.0));
+    s.key(Key::Home);
+    hold(&mut s, select, Key::Char('v'));
+    s.type_text("Z");
+    assert!(
+        s.state.text.starts_with("Z") && !s.state.text.starts_with("Zline 0"),
+        "Control+Shift+V replaces the selected page, got {:?}",
+        s.state.text
+    );
+    assert!(!s.state.text.contains("line 0"), "the first page was selected");
+    assert!(s.state.text.contains("line 4"), "the later lines stayed");
+}
+
+/// What Control+K removes from a password does not go into another field.
+#[cfg(target_os = "macos")]
+#[test]
+fn a_password_kill_does_not_yank_into_another_field_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new((String::from("secret"), String::new()), |ui, s| {
+        region(ui, |ui| {
+            ui.add(TextField::new("Password", &mut s.0).password().width(300.0));
+            ui.add(TextField::new("Name", &mut s.1).width(300.0));
+        });
+    });
+    s.click(vec2(120.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, control, Key::Char('k'));
+    assert_eq!(s.state.0, "ecret", "Control+K still removes one letter of a password");
+    s.click(vec2(120.0, 105.0));
+    hold(&mut s, control, Key::Char('y'));
+    assert_eq!(s.state.1, "", "Control+Y does not put a password letter into another field");
+    s.click(vec2(120.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, control, Key::Char('y'));
+    assert_eq!(s.state.0, "secret", "Control+Y still puts the letter back in the password");
+}
+
+/// A password does not take what Control+K removed from another field.
+#[cfg(target_os = "macos")]
+#[test]
+fn a_password_does_not_yank_from_another_field_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new((String::from("one two"), String::from("secret")), |ui, s| {
+        region(ui, |ui| {
+            ui.add(TextField::new("Name", &mut s.0).width(300.0));
+            ui.add(TextField::new("Password", &mut s.1).password().width(300.0));
+        });
+    });
+    s.click(vec2(120.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, control, Key::Char('k'));
+    assert_eq!(s.state.0, "", "Control+K clears the name");
+    s.click(vec2(120.0, 105.0));
+    s.key(Key::Home);
+    hold(&mut s, control, Key::Char('y'));
+    assert_eq!(s.state.1, "secret", "Control+Y does not put the name into the password");
+}
+
+/// Two passwords keep what Control+K removes apart.
+#[cfg(target_os = "macos")]
+#[test]
+fn two_passwords_keep_their_own_kills_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new((String::from("secret"), String::from("hidden")), |ui, s| {
+        region(ui, |ui| {
+            ui.add(TextField::new("First", &mut s.0).password().width(300.0));
+            ui.add(TextField::new("Second", &mut s.1).password().width(300.0));
+        });
+    });
+    s.click(vec2(120.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, control, Key::Char('k'));
+    assert_eq!(s.state.0, "ecret", "Control+K removes one letter of the first password");
+    s.click(vec2(120.0, 105.0));
+    s.key(Key::Home);
+    hold(&mut s, control, Key::Char('k'));
+    assert_eq!(s.state.1, "idden", "Control+K removes one letter of the second password");
+    s.click(vec2(120.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, control, Key::Char('y'));
+    assert_eq!(s.state.0, "secret", "Control+Y puts back the first password letter");
+    s.click(vec2(120.0, 105.0));
+    s.key(Key::Home);
+    hold(&mut s, control, Key::Char('y'));
+    assert_eq!(s.state.1, "hidden", "Control+Y puts back the second password letter");
+}
+
+/// A password kill leaves what another field can still yank.
+#[cfg(target_os = "macos")]
+#[test]
+fn a_password_kill_leaves_the_shared_yank_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new((String::from("one two"), String::from("secret")), |ui, s| {
+        region(ui, |ui| {
+            ui.add(TextField::new("Name", &mut s.0).width(300.0));
+            ui.add(TextField::new("Password", &mut s.1).password().width(300.0));
+        });
+    });
+    s.click(vec2(120.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, control, Key::Char('k'));
+    s.click(vec2(120.0, 105.0));
+    s.key(Key::Home);
+    hold(&mut s, control, Key::Char('k'));
+    assert_eq!(s.state.1, "ecret", "Control+K still removes one letter of a password");
+    s.click(vec2(120.0, 65.0));
+    hold(&mut s, control, Key::Char('y'));
+    assert_eq!(s.state.0, "one two", "Control+Y still puts back what the name lost");
+}
+
+/// Command+Backspace on a password still removes one letter, and Control+Y puts it back.
+#[cfg(target_os = "macos")]
+#[test]
+fn command_backspace_on_a_password_can_be_yanked_on_macos() {
+    let command = Modifiers { command: true, ..Modifiers::default() };
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form::default(), |ui, s| {
+        region(ui, |ui| s.rect = ui.add(TextField::new("Password", &mut s.text).password()).rect);
+    });
+    s.click(s.state.rect.center());
+    s.type_text("secret");
+    s.key(Key::End);
+    hold(&mut s, command, Key::Backspace);
+    assert_eq!(s.state.text, "secre", "Command+Backspace still removes one letter");
+    hold(&mut s, control, Key::Char('y'));
+    assert_eq!(s.state.text, "secret", "Control+Y puts that letter back");
+    s.key(Key::Home);
+    hold(&mut s, command, Key::Delete);
+    assert_eq!(s.state.text, "ecret", "Command+Delete still removes one letter");
+    hold(&mut s, control, Key::Char('y'));
+    assert_eq!(s.state.text, "secret", "Control+Y puts that letter back as well");
+}
+
+/// Control+Y still keeps a field to its length and to the letters it takes.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_y_keeps_the_length_and_the_letters_of_a_field_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new((String::from("abcdef"), String::from("12")), |ui, s| {
+        region(ui, |ui| {
+            ui.add(TextField::new("Name", &mut s.0).width(300.0));
+            ui.add(
+                TextField::new("Code", &mut s.1)
+                    .max_length(4)
+                    .accept(|c| c.is_ascii_digit())
+                    .width(300.0),
+            );
+        });
+    });
+    s.click(vec2(120.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, control, Key::Char('k'));
+    assert_eq!(s.state.0, "", "Control+K clears the name");
+    s.click(vec2(120.0, 105.0));
+    s.key(Key::End);
+    hold(&mut s, control, Key::Char('y'));
+    assert_eq!(s.state.1, "12", "Control+Y leaves letters that the code does not take");
+
+    let mut s = Sim::new(String::from("abcd"), |ui, t| {
+        region(ui, |ui| {
+            ui.add(TextField::new("Short", t).max_length(4).width(300.0));
+        });
+    });
+    s.click(vec2(120.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, control, Key::Char('k'));
+    assert_eq!(s.state, "", "Control+K clears the short field");
+    s.type_text("xy");
+    s.key(Key::End);
+    hold(&mut s, control, Key::Char('y'));
+    assert_eq!(s.state, "xyab", "Control+Y fills only what is left of the length");
+}
+
+/// Control+A and Control+E still move through Thai text.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_a_and_e_move_through_thai_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "กขค".into(), ..Form::default() }, field);
+    s.click(vec2(100.0, 65.0));
+    hold(&mut s, control, Key::Char('a'));
+    s.type_text("ง");
+    assert_eq!(s.state.text, "งกขค", "Control+A goes to the start of the Thai line");
+    hold(&mut s, control, Key::Char('e'));
+    s.type_text("จ");
+    assert_eq!(s.state.text, "งกขคจ", "Control+E goes to the end of the Thai line");
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn command_y_does_not_redo_on_macos() {
+    let mut s = Sim::new(Form::default(), field);
+    s.click(vec2(100.0, 65.0));
+    s.type_text("one");
+    hold(&mut s, COMMAND, Key::Char('z'));
+    assert_eq!(s.state.text, "");
+    hold(&mut s, COMMAND, Key::Char('y'));
+    assert_eq!(s.state.text, "", "macOS redos with Command+Shift+Z, not Command+Y");
+    hold(&mut s, Modifiers { shift: true, ..COMMAND }, Key::Char('z'));
+    assert_eq!(s.state.text, "one");
+}
+
+#[test]
+fn option_or_alt_moves_by_words() {
+    let word = Modifiers { alt: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one two three".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::End);
+    hold(&mut s, word, Key::Left);
+    s.type_text("X");
+    assert_eq!(s.state.text, "one two Xthree");
+    hold(&mut s, word, Key::Backspace);
+    assert_eq!(s.state.text, "one two three");
+    s.key(Key::Home);
+    hold(&mut s, word, Key::Delete);
+    assert_eq!(s.state.text, " two three", "Option+Delete removes the next word");
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn control_arrows_move_by_letters_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one two three".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::End);
+    hold(&mut s, control, Key::Left);
+    s.type_text("X");
+    assert_eq!(s.state.text, "one two threXe", "Control+Left moves one letter on macOS");
+}
+
 #[test]
 fn an_input_method_composes_text() {
     let mut s = Sim::new(Form { text: "ab".into(), ..Form::default() }, field);
@@ -277,6 +1463,185 @@ fn thai_text_is_edited_by_whole_characters() {
     s.key(Key::End);
     s.type_text("ครับ");
     assert_eq!(s.state.text, "ที่กนี่ครับ");
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn option_moves_to_the_ends_of_a_paragraph_on_macos() {
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+    let mut s =
+        Sim::new(Form { text: "one two\nthree four\nfive".into(), ..Form::default() }, many_lines);
+    s.click(vec2(120.0, 70.0));
+    s.key(Key::Down);
+    s.key(Key::End);
+    hold(&mut s, option, Key::Up);
+    s.type_text("X");
+    assert_eq!(
+        s.state.text, "one two\nXthree four\nfive",
+        "Option+Up goes to the start of the paragraph"
+    );
+    hold(&mut s, option, Key::Up);
+    s.type_text("Y");
+    assert_eq!(
+        s.state.text, "one two\nYXthree four\nfive",
+        "Option+Up from inside the paragraph still goes to its start"
+    );
+    s.key(Key::Home);
+    hold(&mut s, option, Key::Up);
+    s.type_text("A");
+    assert_eq!(
+        s.state.text, "Aone two\nYXthree four\nfive",
+        "Option+Up at the start goes to the paragraph before"
+    );
+    s.key(Key::Down);
+    s.key(Key::Home);
+    hold(&mut s, option, Key::Down);
+    s.type_text("Z");
+    assert_eq!(
+        s.state.text, "Aone two\nYXthree fourZ\nfive",
+        "Option+Down goes to the end of the paragraph"
+    );
+    hold(&mut s, option, Key::Down);
+    s.type_text("B");
+    assert_eq!(
+        s.state.text, "Aone two\nYXthree fourZ\nfiveB",
+        "Option+Down at the end goes to the paragraph after"
+    );
+}
+
+#[test]
+fn command_home_and_end_go_to_the_ends_of_the_text() {
+    let command = Modifiers { command: true, ..Modifiers::default() };
+    let mut s =
+        Sim::new(Form { text: "one two\nthree four".into(), ..Form::default() }, |ui, s| {
+            region(ui, |ui| {
+                let r = ui.add(TextField::new("Name", &mut s.text).width(300.0).rows(4));
+                s.changes += u32::from(r.changed);
+                s.rect = r.rect;
+            });
+        });
+    s.click(vec2(120.0, 70.0));
+    s.key(Key::Down);
+    hold(&mut s, command, Key::Home);
+    s.type_text("A");
+    assert_eq!(s.state.text, "Aone two\nthree four", "Command+Home goes to the start of the text");
+    hold(&mut s, command, Key::End);
+    s.type_text("Z");
+    assert_eq!(s.state.text, "Aone two\nthree fourZ", "Command+End goes to the end of the text");
+    s.key(Key::Home);
+    s.type_text("L");
+    assert_eq!(s.state.text, "Aone two\nLthree fourZ", "Home without Command stays on the line");
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn option_shift_selects_by_words_and_paragraphs_on_macos() {
+    let select = Modifiers { shift: true, alt: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one two three".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::End);
+    hold(&mut s, select, Key::Left);
+    s.type_text("X");
+    assert_eq!(s.state.text, "one two X", "Option+Shift+Left selects the last word");
+
+    let mut s =
+        Sim::new(Form { text: "one two\nthree four\nfive".into(), ..Form::default() }, many_lines);
+    s.click(vec2(120.0, 70.0));
+    s.key(Key::Down);
+    s.key(Key::End);
+    hold(&mut s, select, Key::Up);
+    s.type_text("Y");
+    assert_eq!(
+        s.state.text, "one two\nY\nfive",
+        "Option+Shift+Up selects to the start of the paragraph"
+    );
+}
+
+#[test]
+fn a_read_only_field_still_moves_with_command() {
+    let command = Modifiers { command: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one two".into(), ..Form::default() }, |ui, s| {
+        region(ui, |ui| {
+            ui.add(TextField::new("Name", &mut s.text).width(300.0).read_only());
+        });
+    });
+    s.click(vec2(300.0, 65.0));
+    hold(&mut s, command, Key::Home);
+    hold(&mut s, Modifiers { shift: true, command: true, ..Modifiers::default() }, Key::End);
+    s.frame([Event::Modifiers(command), Event::Key(Key::Char('c'))]);
+    let copied = format!("{:?}", s.out.commands);
+    assert!(copied.contains("one two"), "{copied}");
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.key(Key::Backspace);
+    s.type_text("new");
+    assert_eq!(s.state.text, "one two");
+    hold(&mut s, command, Key::End);
+    hold(&mut s, command, Key::Backspace);
+    hold(&mut s, command, Key::Delete);
+    assert_eq!(
+        s.state.text, "one two",
+        "Command+Backspace and Command+Delete leave a read-only field"
+    );
+}
+
+#[test]
+fn page_keys_move_through_a_long_field() {
+    let text = (0..12).map(|i| format!("line {i}")).collect::<Vec<_>>().join("\n");
+    let mut s = Sim::new(Form { text, ..Form::default() }, many_lines_anywhere);
+    s.click(vec2(80.0, 70.0));
+    s.key(Key::Home);
+    s.key(Key::PageDown);
+    s.type_text("X");
+    assert!(
+        s.state.text.contains("Xline 4") || s.state.text.contains("line 4X"),
+        "PageDown should land four rows down, got {:?}",
+        s.state.text
+    );
+    s.key(Key::PageUp);
+    s.key(Key::Home);
+    s.type_text("Y");
+    assert!(
+        s.state.text.starts_with("Yline 0"),
+        "PageUp returns to the first page, got {:?}",
+        s.state.text
+    );
+
+    let text = (0..12).map(|i| format!("line {i}")).collect::<Vec<_>>().join("\n");
+    let mut s = Sim::new(Form { text, ..Form::default() }, many_lines_anywhere);
+    s.click(vec2(80.0, 70.0));
+    s.key(Key::Home);
+    s.frame([Event::Modifiers(Modifiers { shift: true, ..Modifiers::default() })]);
+    s.key(Key::PageDown);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.type_text("Z");
+    assert!(
+        s.state.text.starts_with("Zline 4") || s.state.text.starts_with("Z"),
+        "Shift+PageDown replaces the selected page, got {:?}",
+        s.state.text
+    );
+    assert!(!s.state.text.contains("line 0"), "the first page was selected");
+
+    let mut s = Sim::new(Form { text: "one two".into(), ..Form::default() }, field);
+    s.click(vec2(100.0, 65.0));
+    s.key(Key::End);
+    s.key(Key::PageDown);
+    s.type_text("Z");
+    assert_eq!(s.state.text, "one twoZ", "a single line keeps the caret");
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn command_moves_through_thai_by_whole_characters() {
+    let command = Modifiers { command: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "ที่นี่\nครับ".into(), ..Form::default() }, many_lines);
+    s.click(vec2(120.0, 70.0));
+    hold(&mut s, command, Key::Down);
+    hold(&mut s, command, Key::Left);
+    s.type_text("ก");
+    assert_eq!(s.state.text, "ที่นี่\nกครับ");
+    hold(&mut s, command, Key::Right);
+    s.type_text("ข");
+    assert_eq!(s.state.text, "ที่นี่\nกครับข");
 }
 
 #[test]
@@ -999,6 +2364,584 @@ fn a_command_is_found_and_run_from_the_keyboard() {
     assert_eq!(sim.ctx.focus(), field, "the keyboard goes back");
 }
 
+/// On macOS, Command with Up or Down goes to the ends of the query, and leaves the list where it is.
+#[cfg(target_os = "macos")]
+#[test]
+fn command_moves_to_the_ends_of_a_palette_query_on_macos() {
+    let mut sim = finder();
+    sim.state.open = true;
+    sim.idle(30);
+    sim.type_text("4");
+    sim.idle(2);
+    let command = Modifiers { command: true, ..Modifiers::default() };
+    sim.frame([Event::Modifiers(command), Event::Key(Key::Up)]);
+    sim.frame([Event::Modifiers(Modifiers::default())]);
+    sim.type_text("1");
+    sim.idle(2);
+    sim.key(Key::Enter);
+    sim.idle(40);
+    assert_eq!(sim.state.chosen, Some(14), "the query became 14, and the first match ran");
+
+    sim.state.open = true;
+    sim.idle(30);
+    sim.type_text("4");
+    sim.idle(2);
+    sim.frame([Event::Modifiers(command), Event::Key(Key::Backspace)]);
+    sim.frame([Event::Modifiers(Modifiers::default())]);
+    sim.idle(2);
+    sim.type_text("1");
+    sim.idle(2);
+    sim.key(Key::Enter);
+    sim.idle(40);
+    assert_eq!(sim.state.chosen, Some(1), "Command+Backspace cleared the query");
+}
+
+/// Control+K and Control+Y still edit a command palette query.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_k_and_y_edit_a_palette_query_on_macos() {
+    let mut sim = finder();
+    sim.state.open = true;
+    sim.idle(30);
+    sim.type_text("14");
+    sim.idle(2);
+    sim.key(Key::Home);
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    sim.frame([Event::Modifiers(control), Event::Key(Key::Char('k'))]);
+    sim.frame([Event::Modifiers(Modifiers::default())]);
+    sim.idle(2);
+    sim.frame([Event::Modifiers(control), Event::Key(Key::Char('y'))]);
+    sim.frame([Event::Modifiers(Modifiers::default())]);
+    sim.idle(2);
+    sim.key(Key::Enter);
+    sim.idle(40);
+    assert_eq!(sim.state.chosen, Some(14), "Control+Y puts the palette query back");
+}
+
+/// Control+H is the Cocoa backspace, and still deletes a letter of a palette query.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_h_deletes_a_letter_of_a_palette_query_on_macos() {
+    let mut sim = finder();
+    sim.state.open = true;
+    sim.idle(30);
+    sim.type_text("14");
+    sim.idle(2);
+    sim.key(Key::End);
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    sim.frame([Event::Modifiers(control), Event::Key(Key::Char('h'))]);
+    sim.frame([Event::Modifiers(Modifiers::default())]);
+    sim.idle(2);
+    sim.key(Key::Enter);
+    sim.idle(40);
+    assert_eq!(sim.state.chosen, Some(1), "Control+H deletes the last letter of the palette query");
+}
+
+/// Control+D is the Cocoa forward delete, and still deletes a letter of a palette query.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_d_deletes_a_letter_of_a_palette_query_on_macos() {
+    let mut sim = finder();
+    sim.state.open = true;
+    sim.idle(30);
+    sim.type_text("14");
+    sim.idle(2);
+    sim.key(Key::Home);
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    sim.frame([Event::Modifiers(control), Event::Key(Key::Char('d'))]);
+    sim.frame([Event::Modifiers(Modifiers::default())]);
+    sim.idle(2);
+    sim.key(Key::Enter);
+    sim.idle(40);
+    assert_eq!(
+        sim.state.chosen,
+        Some(4),
+        "Control+D deletes the first letter of the palette query"
+    );
+}
+
+/// Command with Delete still clears a palette query from the start.
+#[cfg(target_os = "macos")]
+#[test]
+fn command_delete_clears_a_palette_query_on_macos() {
+    let mut sim = finder();
+    sim.state.open = true;
+    sim.idle(30);
+    sim.type_text("14");
+    sim.idle(2);
+    sim.key(Key::Home);
+    let command = Modifiers { command: true, ..Modifiers::default() };
+    sim.frame([Event::Modifiers(command), Event::Key(Key::Delete)]);
+    sim.frame([Event::Modifiers(Modifiers::default())]);
+    sim.idle(2);
+    sim.type_text("1");
+    sim.idle(2);
+    sim.key(Key::Enter);
+    sim.idle(40);
+    assert_eq!(sim.state.chosen, Some(1), "Command+Delete cleared the palette query");
+}
+
+/// Control+Y puts back a palette query that Command+Delete removed.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_y_puts_back_a_palette_query_that_command_delete_removed_on_macos() {
+    let mut sim = finder();
+    sim.state.open = true;
+    sim.idle(30);
+    sim.type_text("14");
+    sim.idle(2);
+    sim.key(Key::Home);
+    let command = Modifiers { command: true, ..Modifiers::default() };
+    sim.frame([Event::Modifiers(command), Event::Key(Key::Delete)]);
+    sim.frame([Event::Modifiers(Modifiers::default())]);
+    sim.idle(2);
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    sim.frame([Event::Modifiers(control), Event::Key(Key::Char('y'))]);
+    sim.frame([Event::Modifiers(Modifiers::default())]);
+    sim.idle(2);
+    sim.key(Key::Enter);
+    sim.idle(40);
+    assert_eq!(sim.state.chosen, Some(14), "Control+Y puts the palette query back");
+}
+
+/// Control+P and Control+N go to the ends of a palette query, and leave the list where it is.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_p_and_n_move_to_the_ends_of_a_palette_query_on_macos() {
+    let mut sim = finder();
+    sim.state.open = true;
+    sim.idle(30);
+    sim.type_text("4");
+    sim.idle(2);
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    sim.frame([Event::Modifiers(control), Event::Key(Key::Char('p'))]);
+    sim.frame([Event::Modifiers(Modifiers::default())]);
+    sim.type_text("1");
+    sim.idle(2);
+    sim.key(Key::Enter);
+    sim.idle(40);
+    assert_eq!(sim.state.chosen, Some(14), "Control+P went to the start, and the query became 14");
+
+    sim.state.open = true;
+    sim.idle(30);
+    sim.type_text("1");
+    sim.idle(2);
+    sim.key(Key::Home);
+    sim.frame([Event::Modifiers(control), Event::Key(Key::Char('n'))]);
+    sim.frame([Event::Modifiers(Modifiers::default())]);
+    sim.type_text("4");
+    sim.idle(2);
+    sim.key(Key::Enter);
+    sim.idle(40);
+    assert_eq!(sim.state.chosen, Some(14), "Control+N went to the end, and the query became 14");
+}
+
+/// Control+A and Control+E still go to the ends of a palette query.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_a_and_e_move_to_the_ends_of_a_palette_query_on_macos() {
+    let mut sim = finder();
+    sim.state.open = true;
+    sim.idle(30);
+    sim.type_text("4");
+    sim.idle(2);
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    sim.frame([Event::Modifiers(control), Event::Key(Key::Char('a'))]);
+    sim.frame([Event::Modifiers(Modifiers::default())]);
+    sim.type_text("1");
+    sim.idle(2);
+    sim.key(Key::Enter);
+    sim.idle(40);
+    assert_eq!(sim.state.chosen, Some(14), "Control+A went to the start, and the query became 14");
+
+    sim.state.open = true;
+    sim.idle(30);
+    sim.type_text("1");
+    sim.idle(2);
+    sim.key(Key::Home);
+    sim.frame([Event::Modifiers(control), Event::Key(Key::Char('e'))]);
+    sim.frame([Event::Modifiers(Modifiers::default())]);
+    sim.type_text("4");
+    sim.idle(2);
+    sim.key(Key::Enter);
+    sim.idle(40);
+    assert_eq!(sim.state.chosen, Some(14), "Control+E went to the end, and the query became 14");
+}
+
+/// Control+T still swaps letters of a palette query.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_t_swaps_letters_of_a_palette_query_on_macos() {
+    let mut sim = finder();
+    sim.state.open = true;
+    sim.idle(30);
+    sim.type_text("14");
+    sim.idle(2);
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    sim.frame([Event::Modifiers(control), Event::Key(Key::Char('t'))]);
+    sim.frame([Event::Modifiers(Modifiers::default())]);
+    sim.idle(2);
+    sim.key(Key::Enter);
+    sim.idle(40);
+    assert_eq!(sim.state.chosen, Some(41), "Control+T swapped the palette query to 41");
+}
+
+/// Control+O and Control+V leave a palette query of one line.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_o_and_v_leave_a_palette_query_on_macos() {
+    let mut sim = finder();
+    sim.state.open = true;
+    sim.idle(30);
+    sim.type_text("4");
+    sim.idle(2);
+    sim.key(Key::Home);
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    sim.frame([Event::Modifiers(control), Event::Key(Key::Char('o'))]);
+    sim.frame([Event::Modifiers(Modifiers::default())]);
+    sim.type_text("1");
+    sim.idle(2);
+    sim.frame([Event::Modifiers(control), Event::Key(Key::Char('v'))]);
+    sim.frame([Event::Modifiers(Modifiers::default())]);
+    sim.idle(2);
+    sim.key(Key::Enter);
+    sim.idle(40);
+    assert_eq!(
+        sim.state.chosen,
+        Some(14),
+        "Control+O put 1 at the start, and Control+V left the query"
+    );
+}
+
+/// Control+N in a field of one line goes to the end, as Down does.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_n_goes_to_the_end_of_a_single_line_field_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one two".into(), ..Form::default() }, field);
+    s.click(vec2(100.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, control, Key::Char('n'));
+    s.type_text("X");
+    assert_eq!(s.state.text, "one twoX", "Control+N goes to the end of the one line");
+}
+
+/// Option+Backspace still removes one letter of a password.
+#[cfg(target_os = "macos")]
+#[test]
+fn option_backspace_still_removes_one_letter_of_a_password_on_macos() {
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form::default(), |ui, s| {
+        region(ui, |ui| s.rect = ui.add(TextField::new("Password", &mut s.text).password()).rect);
+    });
+    s.click(s.state.rect.center());
+    s.type_text("secret");
+    s.key(Key::End);
+    hold(&mut s, option, Key::Backspace);
+    assert_eq!(s.state.text, "secre", "Option+Backspace still removes one letter of a password");
+}
+
+/// Control+D is the Cocoa forward delete, and still deletes a letter of a search.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_d_deletes_a_letter_of_a_search_on_macos() {
+    let mut s = Sim::new(Form { text: "one two".into(), ..Form::default() }, |ui, s| {
+        region(ui, |ui| {
+            ui.add(TextField::new("Find", &mut s.text).width(300.0).search());
+        });
+    });
+    s.click(vec2(120.0, 65.0));
+    s.key(Key::Home);
+    s.frame([Event::Modifiers(Modifiers { ctrl: true, ..Modifiers::default() })]);
+    s.key(Key::Char('d'));
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    assert_eq!(s.state.text, "ne two", "Control+D deletes the first letter of the search");
+}
+
+/// Command with Delete still clears a search from the start.
+#[cfg(target_os = "macos")]
+#[test]
+fn command_delete_clears_a_search_on_macos() {
+    let mut s = Sim::new(Form { text: "one two".into(), ..Form::default() }, |ui, s| {
+        region(ui, |ui| {
+            ui.add(TextField::new("Find", &mut s.text).width(300.0).search());
+        });
+    });
+    s.click(vec2(120.0, 65.0));
+    s.key(Key::Home);
+    s.frame([Event::Modifiers(Modifiers { command: true, ..Modifiers::default() })]);
+    s.key(Key::Delete);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    assert_eq!(s.state.text, "", "Command+Delete clears the search");
+}
+
+/// Control+D still removes one letter of a password.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_d_still_removes_one_letter_of_a_password_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form::default(), |ui, s| {
+        region(ui, |ui| s.rect = ui.add(TextField::new("Password", &mut s.text).password()).rect);
+    });
+    s.click(s.state.rect.center());
+    s.type_text("secret");
+    s.key(Key::Home);
+    hold(&mut s, control, Key::Char('d'));
+    assert_eq!(s.state.text, "ecret", "Control+D still removes one letter of a password");
+}
+
+/// Option+Delete still removes one letter of a password.
+#[cfg(target_os = "macos")]
+#[test]
+fn option_delete_still_removes_one_letter_of_a_password_on_macos() {
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form::default(), |ui, s| {
+        region(ui, |ui| s.rect = ui.add(TextField::new("Password", &mut s.text).password()).rect);
+    });
+    s.click(s.state.rect.center());
+    s.type_text("secret");
+    s.key(Key::Home);
+    hold(&mut s, option, Key::Delete);
+    assert_eq!(s.state.text, "ecret", "Option+Delete still removes one letter of a password");
+}
+
+/// Control+H leaves a field while an input method is composing.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_h_leaves_a_field_while_an_input_method_composes_on_macos() {
+    let mut s = Sim::new(Form { text: "ab".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.frame([Event::Compose("にほ".into(), Some(6))]);
+    s.frame([Event::Modifiers(Modifiers { ctrl: true, ..Modifiers::default() })]);
+    s.key(Key::Char('h'));
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    assert_eq!(s.state.text, "ab", "Control+H leaves the field while the input method composes");
+}
+
+/// Control+D leaves a field while an input method is composing.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_d_leaves_a_field_while_an_input_method_composes_on_macos() {
+    let mut s = Sim::new(Form { text: "ab".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.frame([Event::Compose("にほ".into(), Some(6))]);
+    s.frame([Event::Modifiers(Modifiers { ctrl: true, ..Modifiers::default() })]);
+    s.key(Key::Char('d'));
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    assert_eq!(s.state.text, "ab", "Control+D leaves the field while the input method composes");
+}
+
+/// Control+H still removes one letter of a password.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_h_still_removes_one_letter_of_a_password_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form::default(), |ui, s| {
+        region(ui, |ui| s.rect = ui.add(TextField::new("Password", &mut s.text).password()).rect);
+    });
+    s.click(s.state.rect.center());
+    s.type_text("secret");
+    s.key(Key::End);
+    hold(&mut s, control, Key::Char('h'));
+    assert_eq!(s.state.text, "secre", "Control+H still removes one letter of a password");
+}
+
+/// Control+K leaves a field while an input method is composing.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_k_leaves_a_field_while_an_input_method_composes_on_macos() {
+    let mut s = Sim::new(Form { text: "ab".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.frame([Event::Compose("にほ".into(), Some(6))]);
+    s.frame([Event::Modifiers(Modifiers { ctrl: true, ..Modifiers::default() })]);
+    s.key(Key::Char('k'));
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    assert_eq!(s.state.text, "ab", "Control+K leaves the field while the input method composes");
+}
+
+/// Control+B still moves one letter of a password.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_b_still_moves_one_letter_of_a_password_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form::default(), |ui, s| {
+        region(ui, |ui| s.rect = ui.add(TextField::new("Password", &mut s.text).password()).rect);
+    });
+    s.click(s.state.rect.center());
+    s.type_text("secret");
+    s.key(Key::End);
+    hold(&mut s, control, Key::Char('b'));
+    s.type_text("X");
+    assert_eq!(s.state.text, "secreXt", "Control+B still moves one letter of a password");
+}
+
+/// A read-only field still moves with Control+B.
+#[cfg(target_os = "macos")]
+#[test]
+fn a_read_only_field_still_moves_with_control_b_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one two".into(), ..Form::default() }, |ui, s| {
+        region(ui, |ui| {
+            ui.add(TextField::new("Name", &mut s.text).width(300.0).read_only());
+        });
+    });
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::End);
+    hold(&mut s, control, Key::Char('b'));
+    hold(&mut s, Modifiers { shift: true, command: true, ..Modifiers::default() }, Key::End);
+    s.frame([Event::Modifiers(COMMAND), Event::Key(Key::Char('c'))]);
+    let copied = format!("{:?}", s.out.commands);
+    assert!(
+        copied.contains("\"o\"") && !copied.contains("one two"),
+        "Control+B went back one letter, then Command+Shift+End selected it: {copied}"
+    );
+}
+
+/// Control+P still goes to the start of a password.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_p_still_goes_to_the_start_of_a_password_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form::default(), |ui, s| {
+        region(ui, |ui| s.rect = ui.add(TextField::new("Password", &mut s.text).password()).rect);
+    });
+    s.click(s.state.rect.center());
+    s.type_text("secret");
+    s.key(Key::End);
+    hold(&mut s, control, Key::Char('p'));
+    s.type_text("X");
+    assert_eq!(s.state.text, "Xsecret", "Control+P still goes to the start of a password");
+}
+
+/// A read-only field still moves with Control+P.
+#[cfg(target_os = "macos")]
+#[test]
+fn a_read_only_field_still_moves_with_control_p_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one two".into(), ..Form::default() }, |ui, s| {
+        region(ui, |ui| {
+            ui.add(TextField::new("Name", &mut s.text).width(300.0).read_only());
+        });
+    });
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::End);
+    hold(&mut s, control, Key::Char('p'));
+    hold(&mut s, Modifiers { shift: true, command: true, ..Modifiers::default() }, Key::End);
+    s.frame([Event::Modifiers(COMMAND), Event::Key(Key::Char('c'))]);
+    let copied = format!("{:?}", s.out.commands);
+    assert!(
+        copied.contains("one two"),
+        "Control+P went to the start, then Command+Shift+End selected all: {copied}"
+    );
+}
+
+/// Control+P leaves a field while an input method is composing.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_p_leaves_a_field_while_an_input_method_composes_on_macos() {
+    let mut s = Sim::new(Form { text: "ab".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.frame([Event::Compose("にほ".into(), Some(6))]);
+    s.frame([Event::Modifiers(Modifiers { ctrl: true, ..Modifiers::default() })]);
+    s.key(Key::Char('p'));
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    assert_eq!(s.state.text, "ab", "Control+P leaves the field while the input method composes");
+}
+
+/// Control+T leaves a field while an input method is composing.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_t_leaves_a_field_while_an_input_method_composes_on_macos() {
+    let mut s = Sim::new(Form { text: "ab".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.frame([Event::Compose("にほ".into(), Some(6))]);
+    s.frame([Event::Modifiers(Modifiers { ctrl: true, ..Modifiers::default() })]);
+    s.key(Key::Char('t'));
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    assert_eq!(s.state.text, "ab", "Control+T leaves the field while the input method composes");
+}
+
+/// Control+N leaves a field while an input method is composing.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_n_leaves_a_field_while_an_input_method_composes_on_macos() {
+    let mut s = Sim::new(Form { text: "ab".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.frame([Event::Compose("にほ".into(), Some(6))]);
+    s.frame([Event::Modifiers(Modifiers { ctrl: true, ..Modifiers::default() })]);
+    s.key(Key::Char('n'));
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    assert_eq!(s.state.text, "ab", "Control+N leaves the field while the input method composes");
+}
+
+/// Control+B leaves a field while an input method is composing.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_b_leaves_a_field_while_an_input_method_composes_on_macos() {
+    let mut s = Sim::new(Form { text: "ab".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.frame([Event::Compose("にほ".into(), Some(6))]);
+    s.frame([Event::Modifiers(Modifiers { ctrl: true, ..Modifiers::default() })]);
+    s.key(Key::Char('b'));
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    assert_eq!(s.state.text, "ab", "Control+B leaves the field while the input method composes");
+}
+
+/// A read-only field leaves Control+T.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_t_leaves_a_read_only_field_on_macos() {
+    let mut s = Sim::new(Form { text: "one".into(), ..Form::default() }, |ui, s| {
+        region(ui, |ui| {
+            ui.add(TextField::new("Name", &mut s.text).width(300.0).read_only());
+        });
+    });
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::End);
+    s.frame([Event::Modifiers(Modifiers { ctrl: true, ..Modifiers::default() })]);
+    s.key(Key::Char('t'));
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    assert_eq!(s.state.text, "one", "Control+T left the read-only field");
+}
+
+/// Control+N still goes to the end of a password.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_n_still_goes_to_the_end_of_a_password_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form::default(), |ui, s| {
+        region(ui, |ui| s.rect = ui.add(TextField::new("Password", &mut s.text).password()).rect);
+    });
+    s.click(s.state.rect.center());
+    s.type_text("secret");
+    s.key(Key::Home);
+    hold(&mut s, control, Key::Char('n'));
+    s.type_text("X");
+    assert_eq!(s.state.text, "secretX", "Control+N still goes to the end of a password");
+}
+
+/// A read-only field still moves with Control+N.
+#[cfg(target_os = "macos")]
+#[test]
+fn a_read_only_field_still_moves_with_control_n_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one two".into(), ..Form::default() }, |ui, s| {
+        region(ui, |ui| {
+            ui.add(TextField::new("Name", &mut s.text).width(300.0).read_only());
+        });
+    });
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, control, Key::Char('n'));
+    hold(&mut s, Modifiers { shift: true, command: true, ..Modifiers::default() }, Key::Home);
+    s.frame([Event::Modifiers(COMMAND), Event::Key(Key::Char('c'))]);
+    let copied = format!("{:?}", s.out.commands);
+    assert!(
+        copied.contains("one two"),
+        "Control+N went to the end, then Command+Shift+Home selected all: {copied}"
+    );
+}
+
 #[test]
 fn a_command_palette_closes_with_one_escape_and_starts_anew() {
     let mut sim = finder();
@@ -1087,6 +3030,30 @@ fn a_day_is_picked_with_the_keyboard() {
     sim.idle(60);
     sim.key(Key::Left);
     assert_eq!(sim.state, day(2027, 2, 10), "a closed calendar takes no keys");
+}
+
+/// Command with Page Down still goes a month on, as Page Down does.
+#[test]
+fn command_page_keys_still_move_a_calendar_by_a_month() {
+    let mut sim = calendar();
+    sim.click(vec2(80.0, 70.0));
+    sim.idle(60);
+    sim.frame([Event::Modifiers(Modifiers { command: true, ..Modifiers::default() })]);
+    sim.key(Key::PageDown);
+    sim.frame([Event::Modifiers(Modifiers::default())]);
+    assert_eq!(sim.state, day(2027, 1, 20), "Command+PageDown still goes a month");
+}
+
+/// Command with Right still goes one day on, as Right does.
+#[test]
+fn command_arrows_still_move_a_calendar_by_a_day() {
+    let mut sim = calendar();
+    sim.click(vec2(80.0, 70.0));
+    sim.idle(60);
+    sim.frame([Event::Modifiers(Modifiers { command: true, ..Modifiers::default() })]);
+    sim.key(Key::Right);
+    sim.frame([Event::Modifiers(Modifiers::default())]);
+    assert_eq!(sim.state, day(2026, 12, 21), "Command+Right still goes a day");
 }
 
 // ---- Input that comes all at once, or ends without a click ----
@@ -1197,6 +3164,11 @@ fn a_password_hides_where_its_words_are_from_every_key() {
     s.frame([Event::Modifiers(held)]);
     s.key(Key::Backspace);
     assert_eq!(s.state.text, "two word");
+    s.key(Key::Left);
+    s.key(Key::Delete);
+    assert_eq!(s.state.text, "two wor", "Command+Delete still removes one letter");
+    hold(&mut s, Modifiers { command: true, ..Modifiers::default() }, Key::Backspace);
+    assert_eq!(s.state.text, "two wo", "Command+Backspace still removes one letter");
 }
 
 // ---- Things that are on their way out ----
@@ -1254,4 +3226,1145 @@ fn a_click_on_the_page_does_not_bring_it_above_what_floats() {
     s.click(vec2(500.0, 500.0));
     s.click(vec2(150.0, 150.0));
     assert!(s.state, "the page covered what lies above it");
+}
+
+fn twice<S>(s: &mut Sim<S>, at: Vec2) {
+    s.click(at);
+    s.frame([Event::PointerMoved(at)]);
+    s.frame([Event::PointerDown]);
+    s.frame([Event::PointerUp]);
+}
+
+fn thrice<S>(s: &mut Sim<S>, at: Vec2) {
+    twice(s, at);
+    s.frame([Event::PointerDown]);
+    s.frame([Event::PointerUp]);
+}
+
+fn copied(s: &Sim<Form>, text: &str) -> bool {
+    s.out.commands.iter().any(|c| matches!(c, Command::Copy(t) if t == text))
+}
+
+#[test]
+fn a_double_click_selects_the_word() {
+    let mut s = Sim::new(Form { text: "one two three".into(), ..Form::default() }, field);
+    twice(&mut s, vec2(78.0, 65.0));
+    s.frame([Event::Modifiers(COMMAND), Event::Key(Key::Char('c'))]);
+    assert!(copied(&s, "one"), "a double click selects the word: {:?}", s.out.commands);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.type_text("X");
+    assert_eq!(s.state.text, "X two three", "typing replaces the word that was double clicked");
+}
+
+#[test]
+fn a_drag_after_a_double_click_selects_by_words() {
+    let mut s = Sim::new(Form { text: "one two three".into(), ..Form::default() }, field);
+    s.click(vec2(78.0, 65.0));
+    s.frame([Event::PointerMoved(vec2(78.0, 65.0))]);
+    s.frame([Event::PointerDown]);
+    s.frame([Event::PointerMoved(vec2(100.0, 65.0))]);
+    s.frame([Event::PointerUp]);
+    s.frame([Event::Modifiers(COMMAND), Event::Key(Key::Char('c'))]);
+    assert!(
+        copied(&s, "one two"),
+        "a drag after a double click selects whole words: {:?}",
+        s.out.commands
+    );
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.type_text("Y");
+    assert_eq!(s.state.text, "Y three");
+}
+
+#[test]
+fn a_triple_click_selects_the_line() {
+    let mut s = Sim::new(Form { text: "one two three".into(), ..Form::default() }, field);
+    thrice(&mut s, vec2(78.0, 65.0));
+    s.frame([Event::Modifiers(COMMAND), Event::Key(Key::Char('c'))]);
+    assert!(copied(&s, "one two three"), "a triple click selects the line: {:?}", s.out.commands);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.type_text("Z");
+    assert_eq!(s.state.text, "Z", "typing replaces the line that was triple clicked");
+
+    let mut s = Sim::new(
+        Form { text: "one two\nthree four".into(), ..Form::default() },
+        many_lines_anywhere,
+    );
+    thrice(&mut s, vec2(90.0, 70.0));
+    s.frame([Event::Modifiers(COMMAND), Event::Key(Key::Char('c'))]);
+    assert!(
+        copied(&s, "one two"),
+        "a triple click selects the paragraph of a field with several rows: {:?}",
+        s.out.commands
+    );
+}
+
+#[test]
+fn a_password_double_click_does_not_select_the_word() {
+    let mut s = Sim::new(Form { text: "secret word".into(), ..Form::default() }, |ui, s| {
+        region(ui, |ui| s.rect = ui.add(TextField::new("Password", &mut s.text).password()).rect);
+    });
+    let at = vec2(s.state.rect.min.x + 20.0, s.state.rect.center().y);
+    twice(&mut s, at);
+    s.type_text("X");
+    assert_eq!(s.state.text, "sXecret word", "a password keeps a double click to the caret");
+}
+
+#[test]
+fn a_read_only_field_still_selects_with_a_double_click() {
+    let mut s = Sim::new(Form { text: "one two".into(), ..Form::default() }, |ui, s| {
+        region(ui, |ui| {
+            ui.add(TextField::new("Name", &mut s.text).width(300.0).read_only());
+        });
+    });
+    twice(&mut s, vec2(78.0, 65.0));
+    s.frame([Event::Modifiers(COMMAND), Event::Key(Key::Char('c'))]);
+    assert!(copied(&s, "one"), "a read-only field still selects the word: {:?}", s.out.commands);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.type_text("Z");
+    assert_eq!(s.state.text, "one two");
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn option_right_and_shift_move_by_words_on_macos() {
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one two three".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, option, Key::Right);
+    s.type_text("X");
+    assert_eq!(s.state.text, "oneX two three", "Option+Right moves one word");
+    hold(&mut s, Modifiers { shift: true, alt: true, ..Modifiers::default() }, Key::Right);
+    s.type_text("Y");
+    assert_eq!(s.state.text, "oneXY three", "Option+Shift+Right selects the next word");
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn option_left_still_moves_one_letter_of_a_password_on_macos() {
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "secret word".into(), ..Form::default() }, |ui, s| {
+        region(ui, |ui| s.rect = ui.add(TextField::new("Password", &mut s.text).password()).rect);
+    });
+    s.click(s.state.rect.center());
+    s.key(Key::End);
+    hold(&mut s, option, Key::Left);
+    s.type_text("X");
+    assert_eq!(s.state.text, "secret worXd", "Option+Left still moves one letter of a password");
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn a_read_only_field_still_moves_by_words_with_option_on_macos() {
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one two".into(), ..Form::default() }, |ui, s| {
+        region(ui, |ui| {
+            ui.add(TextField::new("Name", &mut s.text).width(300.0).read_only());
+        });
+    });
+    s.click(vec2(300.0, 65.0));
+    hold(&mut s, option, Key::Left);
+    s.type_text("Z");
+    assert_eq!(s.state.text, "one two");
+    hold(&mut s, Modifiers { shift: true, alt: true, ..Modifiers::default() }, Key::Left);
+    s.frame([Event::Modifiers(COMMAND), Event::Key(Key::Char('c'))]);
+    assert!(
+        copied(&s, "one "),
+        "Option+Shift still selects a word of a read-only field: {:?}",
+        s.out.commands
+    );
+}
+
+#[test]
+fn a_drag_after_a_triple_click_selects_by_lines() {
+    let mut s = Sim::new(
+        Form { text: "one two\nthree four".into(), ..Form::default() },
+        many_lines_anywhere,
+    );
+    twice(&mut s, vec2(90.0, 70.0));
+    s.frame([Event::PointerDown]);
+    s.frame([Event::PointerMoved(vec2(90.0, 95.0))]);
+    s.frame([Event::PointerUp]);
+    s.frame([Event::Modifiers(COMMAND), Event::Key(Key::Char('c'))]);
+    assert!(
+        copied(&s, "one two\nthree four"),
+        "a drag after a triple click selects whole lines: {:?}",
+        s.out.commands
+    );
+}
+
+#[test]
+fn a_drag_back_after_a_double_click_selects_by_words() {
+    let mut s = Sim::new(Form { text: "one two three".into(), ..Form::default() }, field);
+    s.click(vec2(160.0, 65.0));
+    s.frame([Event::PointerMoved(vec2(160.0, 65.0))]);
+    s.frame([Event::PointerDown]);
+    s.frame([Event::PointerMoved(vec2(78.0, 65.0))]);
+    s.frame([Event::PointerUp]);
+    s.frame([Event::Modifiers(COMMAND), Event::Key(Key::Char('c'))]);
+    assert!(
+        copied(&s, "one two three"),
+        "a drag back after a double click selects whole words: {:?}",
+        s.out.commands
+    );
+}
+
+#[test]
+fn a_fourth_click_places_the_caret() {
+    let mut s = Sim::new(Form { text: "one two three".into(), ..Form::default() }, field);
+    thrice(&mut s, vec2(78.0, 65.0));
+    s.frame([Event::PointerDown]);
+    s.frame([Event::PointerUp]);
+    s.type_text("Q");
+    assert_eq!(s.state.text, "onQe two three", "a fourth click places the caret");
+}
+
+#[test]
+fn a_password_triple_click_does_not_select_the_line() {
+    let mut s = Sim::new(Form { text: "secret word".into(), ..Form::default() }, |ui, s| {
+        region(ui, |ui| s.rect = ui.add(TextField::new("Password", &mut s.text).password()).rect);
+    });
+    let at = vec2(s.state.rect.min.x + 20.0, s.state.rect.center().y);
+    thrice(&mut s, at);
+    s.type_text("X");
+    assert_eq!(s.state.text, "sXecret word", "a password keeps a triple click to the caret");
+}
+
+#[test]
+fn a_read_only_field_still_selects_with_a_triple_click() {
+    let mut s = Sim::new(Form { text: "one two".into(), ..Form::default() }, |ui, s| {
+        region(ui, |ui| {
+            ui.add(TextField::new("Name", &mut s.text).width(300.0).read_only());
+        });
+    });
+    thrice(&mut s, vec2(78.0, 65.0));
+    s.frame([Event::Modifiers(COMMAND), Event::Key(Key::Char('c'))]);
+    assert!(
+        copied(&s, "one two"),
+        "a read-only field still selects the line: {:?}",
+        s.out.commands
+    );
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn option_moves_by_words_of_a_search_on_macos() {
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one two".into(), ..Form::default() }, |ui, s| {
+        region(ui, |ui| {
+            ui.add(TextField::new("Find", &mut s.text).width(300.0).search());
+        });
+    });
+    s.click(vec2(120.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, option, Key::Delete);
+    assert_eq!(s.state.text, " two", "Option+Delete removes the first word of the search");
+    s.key(Key::End);
+    hold(&mut s, option, Key::Backspace);
+    assert_eq!(s.state.text, " ", "Option+Backspace removes the last word of the search");
+    s.type_text("two");
+    s.key(Key::End);
+    hold(&mut s, option, Key::Left);
+    s.type_text("X");
+    assert_eq!(s.state.text, " Xtwo", "Option+Left moves one word of the search");
+    s.key(Key::End);
+    hold(&mut s, option, Key::Up);
+    s.type_text("Y");
+    assert_eq!(s.state.text, "Y Xtwo", "Option+Up goes to the start of the search");
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn option_leaves_a_field_while_an_input_method_composes_on_macos() {
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "ab".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.frame([Event::Compose("にほ".into(), Some(6))]);
+    hold(&mut s, option, Key::Left);
+    hold(&mut s, option, Key::Right);
+    hold(&mut s, option, Key::Delete);
+    s.frame([Event::Compose(String::new(), None)]);
+    s.idle(2);
+    assert_eq!(s.state.text, "ab", "Option leaves the field while the input method composes");
+}
+
+/// Option+Backspace and Command+Backspace leave a field while an input method is composing.
+#[cfg(target_os = "macos")]
+#[test]
+fn option_backspace_and_command_backspace_leave_a_composing_field_on_macos() {
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "ab".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.frame([Event::Compose("にほ".into(), Some(6))]);
+    hold(&mut s, option, Key::Backspace);
+    s.frame([Event::Compose(String::new(), None)]);
+    s.idle(2);
+    assert_eq!(
+        s.state.text, "ab",
+        "Option+Backspace leaves the field while the input method composes"
+    );
+
+    let mut s = Sim::new(Form { text: "ab".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.frame([Event::Compose("にほ".into(), Some(6))]);
+    hold(&mut s, COMMAND, Key::Backspace);
+    s.frame([Event::Compose(String::new(), None)]);
+    s.idle(2);
+    assert_eq!(
+        s.state.text, "ab",
+        "Command+Backspace leaves the field while the input method composes"
+    );
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn a_double_click_selects_a_thai_word() {
+    let mut s = Sim::new(Form { text: "ที่นี่ ครับ".into(), ..Form::default() }, field);
+    twice(&mut s, vec2(70.0, 65.0));
+    s.frame([Event::Modifiers(COMMAND), Event::Key(Key::Char('c'))]);
+    assert!(
+        copied(&s, "นี่"),
+        "a double click selects the Thai word under the pointer: {:?}",
+        s.out.commands
+    );
+}
+
+/// On macOS, Option with Up goes to the start of a palette query, and leaves the list where it is.
+#[cfg(target_os = "macos")]
+#[test]
+fn option_moves_to_the_ends_of_a_palette_query_on_macos() {
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+    let mut sim = finder();
+    sim.state.open = true;
+    sim.idle(30);
+    sim.type_text("4");
+    sim.idle(2);
+    sim.frame([Event::Modifiers(option), Event::Key(Key::Up)]);
+    sim.frame([Event::Modifiers(Modifiers::default())]);
+    sim.type_text("1");
+    sim.idle(2);
+    sim.key(Key::Enter);
+    sim.idle(40);
+    assert_eq!(sim.state.chosen, Some(14), "Option+Up went to the start, and the query became 14");
+
+    sim.state.open = true;
+    sim.idle(30);
+    sim.type_text("1");
+    sim.idle(2);
+    sim.key(Key::Home);
+    sim.frame([Event::Modifiers(option), Event::Key(Key::Down)]);
+    sim.frame([Event::Modifiers(Modifiers::default())]);
+    sim.type_text("4");
+    sim.idle(2);
+    sim.key(Key::Enter);
+    sim.idle(40);
+    assert_eq!(sim.state.chosen, Some(14), "Option+Down went to the end, and the query became 14");
+}
+
+/// Option+Delete removes the next word of a palette query.
+#[cfg(target_os = "macos")]
+#[test]
+fn option_delete_removes_the_next_word_of_a_palette_query_on_macos() {
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+    let mut sim = finder();
+    sim.state.open = true;
+    sim.idle(30);
+    sim.type_text("one two");
+    sim.idle(2);
+    sim.key(Key::Home);
+    sim.frame([Event::Modifiers(option), Event::Key(Key::Delete)]);
+    sim.frame([Event::Modifiers(Modifiers::default())]);
+    sim.idle(2);
+    sim.frame([Event::Modifiers(COMMAND), Event::Key(Key::Char('a'))]);
+    sim.frame([Event::Modifiers(COMMAND), Event::Key(Key::Char('c'))]);
+    assert!(
+        sim.out.commands.iter().any(|c| matches!(c, Command::Copy(t) if t == " two")),
+        "Option+Delete removes the first word of the palette query: {:?}",
+        sim.out.commands
+    );
+}
+
+#[test]
+fn a_shift_click_selects_up_to_the_click() {
+    let mut s = Sim::new(Form { text: "one two three".into(), ..Form::default() }, field);
+    s.click(vec2(78.0, 65.0));
+    s.frame([Event::Modifiers(Modifiers { shift: true, ..Modifiers::default() })]);
+    s.click(vec2(160.0, 65.0));
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.frame([Event::Modifiers(COMMAND), Event::Key(Key::Char('c'))]);
+    assert!(copied(&s, "e two three"), "Shift+click selects up to the click: {:?}", s.out.commands);
+}
+
+#[test]
+fn typing_replaces_the_word_of_a_double_click() {
+    let mut s = Sim::new(Form { text: "one two three".into(), ..Form::default() }, field);
+    twice(&mut s, vec2(78.0, 65.0));
+    s.type_text("X");
+    assert_eq!(s.state.text, "X two three", "typing replaces the word of a double click");
+}
+
+#[test]
+fn a_drag_past_the_edge_keeps_selecting() {
+    let long = (0..40).map(|i| format!("word{i}")).collect::<Vec<_>>().join(" ");
+    let mut s = Sim::new(Form { text: long.clone(), ..Form::default() }, field);
+    s.click(vec2(80.0, 65.0));
+    s.frame([Event::PointerDown]);
+    s.frame([Event::PointerMoved(vec2(700.0, 65.0))]);
+    s.idle(20);
+    s.frame([Event::PointerUp]);
+    s.frame([Event::Modifiers(COMMAND), Event::Key(Key::Char('c'))]);
+    assert!(
+        copied(&s, &long),
+        "a drag past the edge selects the rest of the line: {:?}",
+        s.out.commands
+    );
+
+    let lines = (0..20).map(|i| format!("line {i}")).collect::<Vec<_>>().join("\n");
+    let mut s = Sim::new(Form { text: lines, ..Form::default() }, many_lines_anywhere);
+    s.click(vec2(90.0, 70.0));
+    s.frame([Event::PointerDown]);
+    s.frame([Event::PointerMoved(vec2(90.0, 400.0))]);
+    s.idle(40);
+    s.frame([Event::PointerUp]);
+    s.frame([Event::Modifiers(COMMAND), Event::Key(Key::Char('c'))]);
+    let down = s.out.commands.iter().find_map(|c| match c {
+        Command::Copy(t) => Some(t.as_str()),
+        _ => None,
+    });
+    // The field shows four rows, so a later line means the drag kept going past the bottom.
+    assert!(
+        down.is_some_and(|t| t.contains("line 10") && t.contains('\n')),
+        "a drag past the bottom selects lines below the field: {:?}",
+        s.out.commands
+    );
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn option_shift_down_selects_to_the_end_of_the_paragraph_on_macos() {
+    let select = Modifiers { shift: true, alt: true, ..Modifiers::default() };
+    let mut s =
+        Sim::new(Form { text: "one two\nthree four\nfive".into(), ..Form::default() }, many_lines);
+    s.click(vec2(120.0, 70.0));
+    s.key(Key::Home);
+    hold(&mut s, select, Key::Down);
+    s.frame([Event::Modifiers(COMMAND), Event::Key(Key::Char('c'))]);
+    assert!(
+        copied(&s, "one two"),
+        "Option+Shift+Down selects to the end of the paragraph: {:?}",
+        s.out.commands
+    );
+}
+
+/// On macOS, Option with Left or Right still moves by words when some of the text is selected.
+#[cfg(target_os = "macos")]
+#[test]
+fn option_moves_by_words_of_a_selection_on_macos() {
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one two three".into(), ..Form::default() }, field);
+    twice(&mut s, vec2(78.0, 65.0));
+    hold(&mut s, option, Key::Right);
+    s.type_text("X");
+    assert_eq!(
+        s.state.text, "one twoX three",
+        "Option+Right leaves the selected word for the next"
+    );
+
+    let mut s = Sim::new(Form { text: "one two three".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.frame([Event::Modifiers(COMMAND), Event::Key(Key::Char('a'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    hold(&mut s, option, Key::Left);
+    s.type_text("X");
+    assert_eq!(
+        s.state.text, "one two Xthree",
+        "Option+Left leaves a whole selection for the last word"
+    );
+
+    let mut s = Sim::new(Form { text: "one two three".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::End);
+    s.key(Key::Left);
+    s.frame([Event::Modifiers(Modifiers { shift: true, ..Modifiers::default() })]);
+    s.key(Key::Left);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    hold(&mut s, option, Key::Left);
+    s.type_text("X");
+    assert_eq!(
+        s.state.text, "one two Xthree",
+        "Option+Left leaves a selection for the start of the word"
+    );
+}
+
+#[test]
+fn a_plain_arrow_still_collapses_a_selection() {
+    let mut s = Sim::new(Form { text: "one two three".into(), ..Form::default() }, field);
+    twice(&mut s, vec2(78.0, 65.0));
+    s.key(Key::Right);
+    s.type_text("X");
+    assert_eq!(s.state.text, "oneX two three", "Right still collapses a selection to its end");
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn option_deletes_a_selected_word_on_macos() {
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one two three".into(), ..Form::default() }, field);
+    twice(&mut s, vec2(78.0, 65.0));
+    hold(&mut s, option, Key::Backspace);
+    assert_eq!(s.state.text, " two three", "Option+Backspace removes the selected word");
+
+    let mut s = Sim::new(Form { text: "one two three".into(), ..Form::default() }, field);
+    twice(&mut s, vec2(78.0, 65.0));
+    hold(&mut s, option, Key::Delete);
+    assert_eq!(s.state.text, " two three", "Option+Delete removes the selected word");
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn command_left_after_a_double_click_goes_to_the_start_on_macos() {
+    let mut s = Sim::new(Form { text: "one two three".into(), ..Form::default() }, field);
+    twice(&mut s, vec2(78.0, 65.0));
+    hold(&mut s, COMMAND, Key::Left);
+    s.type_text("X");
+    assert_eq!(s.state.text, "Xone two three", "Command+Left leaves a selected word for the start");
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn option_moves_around_punctuation_on_macos() {
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "hello, world".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, option, Key::Right);
+    s.type_text("X");
+    assert_eq!(s.state.text, "helloX, world", "Option+Right stops at the end of the first word");
+    s.key(Key::Home);
+    hold(&mut s, option, Key::Right);
+    hold(&mut s, option, Key::Right);
+    s.type_text("Y");
+    assert_eq!(s.state.text, "helloX, worldY", "the next Option+Right goes to the next word");
+    s.key(Key::End);
+    hold(&mut s, option, Key::Left);
+    s.type_text("Z");
+    assert_eq!(s.state.text, "helloX, ZworldY", "Option+Left goes to the start of the last word");
+
+    let mut s = Sim::new(Form { text: "hello, world".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, option, Key::Delete);
+    assert_eq!(
+        s.state.text, ", world",
+        "Option+Delete removes the first word and leaves the comma"
+    );
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn a_password_option_left_of_a_selection_goes_to_the_start_on_macos() {
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "secret word".into(), ..Form::default() }, |ui, s| {
+        region(ui, |ui| s.rect = ui.add(TextField::new("Password", &mut s.text).password()).rect);
+    });
+    s.click(s.state.rect.center());
+    s.frame([Event::Modifiers(COMMAND), Event::Key(Key::Char('a'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    hold(&mut s, option, Key::Left);
+    s.type_text("X");
+    assert_eq!(
+        s.state.text, "Xsecret word",
+        "Option+Left of a password selection goes to the start, and keeps the words hidden"
+    );
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn option_right_at_the_end_of_a_line_goes_to_the_next_word_on_macos() {
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+    let mut s =
+        Sim::new(Form { text: "one two\nthree four".into(), ..Form::default() }, many_lines);
+    s.click(vec2(120.0, 70.0));
+    s.key(Key::Home);
+    s.key(Key::End);
+    hold(&mut s, option, Key::Right);
+    s.type_text("X");
+    assert_eq!(
+        s.state.text, "one two\nthreeX four",
+        "Option+Right at the end of a line goes to the next word"
+    );
+}
+
+/// Control+Shift+H, Control+Shift+D and Control+Shift+K still delete, as the keys without Shift do.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_shift_h_d_and_k_still_delete_on_macos() {
+    let select = Modifiers { shift: true, ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one two".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::End);
+    hold(&mut s, select, Key::Char('h'));
+    assert_eq!(s.state.text, "one tw", "Control+Shift+H still deletes the letter before the caret");
+    s.key(Key::Home);
+    hold(&mut s, select, Key::Char('d'));
+    assert_eq!(s.state.text, "ne tw", "Control+Shift+D still deletes the letter after the caret");
+    s.key(Key::Home);
+    hold(&mut s, select, Key::Char('k'));
+    assert_eq!(s.state.text, "", "Control+Shift+K still deletes to the end of the line");
+}
+
+/// Command+Z takes back a word that Option+Backspace removed.
+#[cfg(target_os = "macos")]
+#[test]
+fn undo_takes_back_an_option_backspace_on_macos() {
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one two three".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::End);
+    hold(&mut s, option, Key::Backspace);
+    assert_eq!(s.state.text, "one two ", "Option+Backspace removes the last word");
+    hold(&mut s, COMMAND, Key::Char('z'));
+    assert_eq!(s.state.text, "one two three", "Command+Z puts the word back");
+}
+
+/// Option+Shift+Backspace and Option+Shift+Delete still remove a word.
+#[cfg(target_os = "macos")]
+#[test]
+fn option_shift_backspace_and_delete_remove_a_word_on_macos() {
+    let option_shift = Modifiers { shift: true, alt: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one two three".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::End);
+    hold(&mut s, option_shift, Key::Backspace);
+    assert_eq!(s.state.text, "one two ", "Option+Shift+Backspace removes the last word");
+
+    let mut s = Sim::new(Form { text: "one two three".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, option_shift, Key::Delete);
+    s.type_text("X");
+    assert_eq!(s.state.text, "X two three", "Option+Shift+Delete removes the first word");
+}
+
+/// Command with Option still goes to the ends, as Command does without Option.
+#[cfg(target_os = "macos")]
+#[test]
+fn command_option_still_goes_to_the_ends_on_macos() {
+    let command_option = Modifiers { command: true, alt: true, ..Modifiers::default() };
+    let mut s =
+        Sim::new(Form { text: "one two\nthree four".into(), ..Form::default() }, many_lines);
+    s.click(vec2(120.0, 70.0));
+    s.key(Key::Down);
+    s.key(Key::End);
+    hold(&mut s, command_option, Key::Left);
+    s.type_text("X");
+    assert_eq!(
+        s.state.text, "one two\nXthree four",
+        "Command+Option+Left goes to the start of the line"
+    );
+    s.key(Key::End);
+    hold(&mut s, command_option, Key::Up);
+    s.type_text("Y");
+    assert_eq!(
+        s.state.text, "Yone two\nXthree four",
+        "Command+Option+Up goes to the start of the text"
+    );
+
+    let mut s = Sim::new(Form { text: "one two three".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::End);
+    hold(&mut s, command_option, Key::Backspace);
+    assert_eq!(s.state.text, "", "Command+Option+Backspace clears the line");
+}
+
+/// A hover after a double click keeps the word that was selected.
+#[test]
+fn hover_keeps_the_word_of_a_double_click() {
+    let mut s = Sim::new(Form { text: "one two three".into(), ..Form::default() }, field);
+    twice(&mut s, vec2(78.0, 65.0));
+    s.frame([Event::PointerMoved(vec2(400.0, 65.0))]);
+    s.idle(2);
+    s.frame([Event::Modifiers(COMMAND), Event::Key(Key::Char('c'))]);
+    assert!(copied(&s, "one"), "a hover keeps the word of a double click: {:?}", s.out.commands);
+}
+
+/// Command+Z takes back typing that replaced a double-clicked word.
+#[test]
+fn undo_takes_back_typing_over_a_double_clicked_word() {
+    let mut s = Sim::new(Form { text: "one two three".into(), ..Form::default() }, field);
+    twice(&mut s, vec2(78.0, 65.0));
+    s.type_text("X");
+    hold(&mut s, COMMAND, Key::Char('z'));
+    assert_eq!(s.state.text, "one two three", "Command+Z puts the double-clicked word back");
+}
+
+/// Option+Shift+Right extends a word that a double click selected.
+#[cfg(target_os = "macos")]
+#[test]
+fn option_shift_right_extends_a_double_clicked_word_on_macos() {
+    let option_shift = Modifiers { shift: true, alt: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one two three".into(), ..Form::default() }, field);
+    twice(&mut s, vec2(78.0, 65.0));
+    hold(&mut s, option_shift, Key::Right);
+    s.frame([Event::Modifiers(COMMAND), Event::Key(Key::Char('c'))]);
+    assert!(
+        copied(&s, "one two"),
+        "Option+Shift+Right extends a double-clicked word: {:?}",
+        s.out.commands
+    );
+}
+
+/// Option+Backspace and Option+Delete leave a read-only field, and leave the ends of the text.
+#[cfg(target_os = "macos")]
+#[test]
+fn option_delete_leaves_a_read_only_field_and_the_ends_on_macos() {
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one two".into(), ..Form::default() }, |ui, s| {
+        region(ui, |ui| {
+            ui.add(TextField::new("Name", &mut s.text).width(300.0).read_only());
+        });
+    });
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::End);
+    hold(&mut s, option, Key::Backspace);
+    assert_eq!(s.state.text, "one two", "Option+Backspace leaves a read-only field");
+    s.key(Key::Home);
+    hold(&mut s, option, Key::Delete);
+    assert_eq!(s.state.text, "one two", "Option+Delete leaves a read-only field");
+
+    let mut s = Sim::new(Form { text: "one two three".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::End);
+    hold(&mut s, option, Key::Delete);
+    assert_eq!(s.state.text, "one two three", "Option+Delete at the end leaves the text");
+    s.key(Key::Home);
+    hold(&mut s, option, Key::Backspace);
+    assert_eq!(s.state.text, "one two three", "Option+Backspace at the start leaves the text");
+}
+
+/// Command+Option+Left still moves one letter of a password.
+#[cfg(target_os = "macos")]
+#[test]
+fn command_option_left_still_moves_one_letter_of_a_password_on_macos() {
+    let command_option = Modifiers { command: true, alt: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "secret word".into(), ..Form::default() }, |ui, s| {
+        region(ui, |ui| s.rect = ui.add(TextField::new("Password", &mut s.text).password()).rect);
+    });
+    s.click(s.state.rect.center());
+    s.key(Key::End);
+    hold(&mut s, command_option, Key::Left);
+    s.type_text("X");
+    assert_eq!(
+        s.state.text, "secret worXd",
+        "Command+Option+Left still moves one letter of a password"
+    );
+}
+
+/// Option from leading punctuation goes to the next word.
+#[cfg(target_os = "macos")]
+#[test]
+fn option_from_leading_punctuation_goes_to_the_next_word_on_macos() {
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: ", hello".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, option, Key::Right);
+    s.type_text("X");
+    assert_eq!(s.state.text, ", helloX", "Option+Right from a leading comma goes to the next word");
+
+    let mut s = Sim::new(Form { text: ", hello".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::End);
+    hold(&mut s, option, Key::Left);
+    s.type_text("Y");
+    assert_eq!(
+        s.state.text, ", Yhello",
+        "Option+Left goes to the start of the word after the comma"
+    );
+}
+
+/// Command with Option still deletes to the end of the line.
+#[cfg(target_os = "macos")]
+#[test]
+fn command_option_delete_still_goes_to_the_end_of_the_line_on_macos() {
+    let command_option = Modifiers { command: true, alt: true, ..Modifiers::default() };
+    let mut s =
+        Sim::new(Form { text: "one two\nthree four".into(), ..Form::default() }, many_lines);
+    s.click(vec2(120.0, 70.0));
+    s.key(Key::Home);
+    hold(&mut s, command_option, Key::Delete);
+    assert_eq!(s.state.text, "\nthree four", "Command+Option+Delete goes to the end of the line");
+}
+
+/// Control with Option still moves by words, as Option does.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_option_left_moves_by_words_on_macos() {
+    let control_option = Modifiers { ctrl: true, alt: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one two three".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::End);
+    hold(&mut s, control_option, Key::Left);
+    s.type_text("X");
+    assert_eq!(s.state.text, "one two Xthree", "Control+Option+Left moves one word");
+}
+
+/// Control+Y leaves what Option+Backspace removed, because that is no kill.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_y_leaves_what_option_backspace_removed_on_macos() {
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one two three".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::End);
+    hold(&mut s, option, Key::Backspace);
+    hold(&mut s, control, Key::Char('y'));
+    assert_eq!(s.state.text, "one two ", "Control+Y leaves what Option+Backspace removed");
+}
+
+/// Option+Shift+Left of a selected word takes the selection back to its start, as on macOS.
+#[cfg(target_os = "macos")]
+#[test]
+fn option_shift_left_of_a_selected_word_goes_to_its_start_on_macos() {
+    let option_shift = Modifiers { shift: true, alt: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one two three".into(), ..Form::default() }, field);
+    twice(&mut s, vec2(78.0, 65.0));
+    hold(&mut s, option_shift, Key::Left);
+    s.type_text("X");
+    assert_eq!(
+        s.state.text, "Xone two three",
+        "Option+Shift+Left of a selected word goes to the start of that word"
+    );
+}
+
+/// Option+Shift+Left still selects one letter of a password.
+#[cfg(target_os = "macos")]
+#[test]
+fn option_shift_left_still_selects_one_letter_of_a_password_on_macos() {
+    let option_shift = Modifiers { shift: true, alt: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "secret word".into(), ..Form::default() }, |ui, s| {
+        region(ui, |ui| s.rect = ui.add(TextField::new("Password", &mut s.text).password()).rect);
+    });
+    s.click(s.state.rect.center());
+    s.key(Key::End);
+    hold(&mut s, option_shift, Key::Left);
+    s.type_text("X");
+    assert_eq!(
+        s.state.text, "secret worX",
+        "Option+Shift+Left still selects one letter of a password"
+    );
+}
+
+/// Option+Delete at the end of a line removes the next word across the line break, as on macOS.
+#[cfg(target_os = "macos")]
+#[test]
+fn option_delete_at_the_end_of_a_line_takes_the_next_word_on_macos() {
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+    let mut s =
+        Sim::new(Form { text: "one two\nthree four".into(), ..Form::default() }, many_lines);
+    s.click(vec2(120.0, 70.0));
+    s.key(Key::End);
+    hold(&mut s, option, Key::Delete);
+    assert_eq!(
+        s.state.text, "one two four",
+        "Option+Delete at the end of a line takes the next word"
+    );
+}
+
+/// Option+Backspace at the start of a line removes the previous word across the line break, as on macOS.
+#[cfg(target_os = "macos")]
+#[test]
+fn option_backspace_at_the_start_of_a_line_takes_the_previous_word_on_macos() {
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+    let mut s =
+        Sim::new(Form { text: "one two\nthree four".into(), ..Form::default() }, many_lines);
+    s.click(vec2(120.0, 70.0));
+    s.key(Key::Down);
+    s.key(Key::Home);
+    hold(&mut s, option, Key::Backspace);
+    assert_eq!(
+        s.state.text, "one three four",
+        "Option+Backspace at the start of a line takes the previous word"
+    );
+}
+
+/// Command+Z takes back a word that Option+Delete removed.
+#[cfg(target_os = "macos")]
+#[test]
+fn undo_takes_back_an_option_delete_on_macos() {
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one two three".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, option, Key::Delete);
+    assert_eq!(s.state.text, " two three", "Option+Delete removes the first word");
+    hold(&mut s, COMMAND, Key::Char('z'));
+    assert_eq!(s.state.text, "one two three", "Command+Z puts the word back");
+}
+
+/// Control with Option still removes a word, as Option does.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_option_backspace_removes_a_word_on_macos() {
+    let control_option = Modifiers { ctrl: true, alt: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one two three".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::End);
+    hold(&mut s, control_option, Key::Backspace);
+    assert_eq!(s.state.text, "one two ", "Control+Option+Backspace removes the last word");
+}
+
+/// Command with Option and Shift still selects to the start of the line.
+#[cfg(target_os = "macos")]
+#[test]
+fn command_option_shift_left_selects_to_the_start_of_the_line_on_macos() {
+    let command_option_shift =
+        Modifiers { command: true, alt: true, shift: true, ..Modifiers::default() };
+    let mut s =
+        Sim::new(Form { text: "one two\nthree four".into(), ..Form::default() }, many_lines);
+    s.click(vec2(120.0, 70.0));
+    s.key(Key::Down);
+    s.key(Key::End);
+    hold(&mut s, command_option_shift, Key::Left);
+    s.frame([Event::Modifiers(COMMAND), Event::Key(Key::Char('c'))]);
+    assert!(
+        copied(&s, "three four"),
+        "Command+Option+Shift+Left selects to the start of the line: {:?}",
+        s.out.commands
+    );
+}
+
+/// Command with Option still goes to the end of the line.
+#[cfg(target_os = "macos")]
+#[test]
+fn command_option_right_still_goes_to_the_end_of_the_line_on_macos() {
+    let command_option = Modifiers { command: true, alt: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one two three".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, command_option, Key::Right);
+    s.type_text("X");
+    assert_eq!(s.state.text, "one two threeX", "Command+Option+Right goes to the end of the line");
+}
+
+/// Option+Shift+Right still selects one letter of a password.
+#[cfg(target_os = "macos")]
+#[test]
+fn option_shift_right_still_selects_one_letter_of_a_password_on_macos() {
+    let option_shift = Modifiers { shift: true, alt: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "secret word".into(), ..Form::default() }, |ui, s| {
+        region(ui, |ui| s.rect = ui.add(TextField::new("Password", &mut s.text).password()).rect);
+    });
+    s.click(s.state.rect.center());
+    s.key(Key::Home);
+    hold(&mut s, option_shift, Key::Right);
+    s.type_text("X");
+    assert_eq!(
+        s.state.text, "Xecret word",
+        "Option+Shift+Right still selects one letter of a password"
+    );
+}
+
+/// Option+Left after a triple click goes to the start of the last word.
+#[cfg(target_os = "macos")]
+#[test]
+fn option_left_after_a_triple_click_goes_to_the_last_word_on_macos() {
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one two three".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    thrice(&mut s, vec2(78.0, 65.0));
+    hold(&mut s, option, Key::Left);
+    s.type_text("X");
+    assert_eq!(
+        s.state.text, "one two Xthree",
+        "Option+Left after a triple click goes to the start of the last word"
+    );
+}
+
+/// Command+Shift+Z puts back a word that Option+Backspace removed and Command+Z took back.
+#[cfg(target_os = "macos")]
+#[test]
+fn redo_puts_back_an_option_backspace_on_macos() {
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one two three".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::End);
+    hold(&mut s, option, Key::Backspace);
+    hold(&mut s, COMMAND, Key::Char('z'));
+    hold(&mut s, Modifiers { shift: true, ..COMMAND }, Key::Char('z'));
+    assert_eq!(s.state.text, "one two ", "Command+Shift+Z puts the Option+Backspace back");
+}
+
+/// Option+Backspace removes a whole selection.
+#[cfg(target_os = "macos")]
+#[test]
+fn option_backspace_removes_a_whole_selection_on_macos() {
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one two three".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.frame([Event::Modifiers(COMMAND), Event::Key(Key::Char('a'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    hold(&mut s, option, Key::Backspace);
+    assert_eq!(s.state.text, "", "Option+Backspace removes the whole selection");
+}
+
+/// Option+Delete at the end of the text removes a trailing line break.
+#[cfg(target_os = "macos")]
+#[test]
+fn option_delete_removes_a_trailing_line_break_on_macos() {
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one two\n".into(), ..Form::default() }, many_lines);
+    s.click(vec2(120.0, 70.0));
+    s.key(Key::Home);
+    s.key(Key::End);
+    hold(&mut s, option, Key::Delete);
+    assert_eq!(s.state.text, "one two", "Option+Delete removes the trailing line break");
+}
+
+/// Option moves and deletes by words around an emoji.
+#[cfg(target_os = "macos")]
+#[test]
+fn option_moves_and_deletes_by_words_around_an_emoji_on_macos() {
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "hello 😀 world".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, option, Key::Right);
+    s.type_text("X");
+    assert_eq!(s.state.text, "helloX 😀 world", "Option+Right stops at the end of the first word");
+    s.key(Key::End);
+    hold(&mut s, option, Key::Left);
+    s.type_text("Y");
+    assert_eq!(s.state.text, "helloX 😀 Yworld", "Option+Left goes to the start of the last word");
+
+    let mut s = Sim::new(Form { text: "hello 😀 world".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, option, Key::Delete);
+    assert_eq!(s.state.text, " 😀 world", "Option+Delete removes the first word before the emoji");
+}
+
+/// Option+Right still moves by words of mixed Thai and Latin text.
+#[cfg(target_os = "macos")]
+#[test]
+fn option_right_moves_by_words_of_mixed_thai_and_latin_on_macos() {
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one ที่นี่ two".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, option, Key::Right);
+    s.type_text("X");
+    assert_eq!(s.state.text, "oneX ที่นี่ two", "Option+Right stops at the end of the Latin word");
+}
+
+/// Option+Shift+Up selects to the start of the paragraph.
+#[cfg(target_os = "macos")]
+#[test]
+fn option_shift_up_selects_to_the_start_of_the_paragraph_on_macos() {
+    let option_shift = Modifiers { shift: true, alt: true, ..Modifiers::default() };
+    let mut s =
+        Sim::new(Form { text: "one two\nthree four".into(), ..Form::default() }, many_lines);
+    s.click(vec2(120.0, 70.0));
+    s.key(Key::Down);
+    s.key(Key::End);
+    hold(&mut s, option_shift, Key::Up);
+    s.frame([Event::Modifiers(COMMAND), Event::Key(Key::Char('c'))]);
+    assert!(
+        copied(&s, "three four"),
+        "Option+Shift+Up selects to the start of the paragraph: {:?}",
+        s.out.commands
+    );
+}
+
+/// Option+Backspace removes the last word of a palette query, and Command with Option goes to the start.
+#[cfg(target_os = "macos")]
+#[test]
+fn option_backspace_and_command_option_edit_a_palette_query_on_macos() {
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+    let command_option = Modifiers { command: true, alt: true, ..Modifiers::default() };
+    let mut sim = finder();
+    sim.state.open = true;
+    sim.idle(30);
+    sim.type_text("one two");
+    sim.idle(2);
+    sim.key(Key::End);
+    sim.frame([Event::Modifiers(option), Event::Key(Key::Backspace)]);
+    sim.frame([Event::Modifiers(Modifiers::default())]);
+    sim.idle(2);
+    sim.frame([Event::Modifiers(COMMAND), Event::Key(Key::Char('a'))]);
+    sim.frame([Event::Modifiers(COMMAND), Event::Key(Key::Char('c'))]);
+    assert!(
+        sim.out.commands.iter().any(|c| matches!(c, Command::Copy(t) if t == "one ")),
+        "Option+Backspace removes the last word of the palette query: {:?}",
+        sim.out.commands
+    );
+
+    let mut sim = finder();
+    sim.state.open = true;
+    sim.idle(30);
+    sim.type_text("one two");
+    sim.idle(2);
+    sim.key(Key::End);
+    sim.frame([Event::Modifiers(command_option), Event::Key(Key::Left)]);
+    sim.frame([Event::Modifiers(Modifiers::default())]);
+    sim.idle(2);
+    sim.type_text("X");
+    sim.idle(2);
+    sim.frame([Event::Modifiers(COMMAND), Event::Key(Key::Char('a'))]);
+    sim.frame([Event::Modifiers(COMMAND), Event::Key(Key::Char('c'))]);
+    assert!(
+        sim.out.commands.iter().any(|c| matches!(c, Command::Copy(t) if t == "Xone two")),
+        "Command+Option+Left goes to the start of the palette query: {:?}",
+        sim.out.commands
+    );
+}
+
+/// Option+Backspace leaves a disabled field.
+#[cfg(target_os = "macos")]
+#[test]
+fn option_backspace_leaves_a_disabled_field_on_macos() {
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one two".into(), ..Form::default() }, |ui, s| {
+        region(ui, |ui| {
+            ui.enabled(false, |ui| {
+                ui.add(TextField::new("Name", &mut s.text).width(300.0));
+            });
+        });
+    });
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::End);
+    hold(&mut s, option, Key::Backspace);
+    assert_eq!(s.state.text, "one two", "Option+Backspace leaves a disabled field");
+}
+
+/// Option+Up leaves a field while an input method is composing.
+#[cfg(target_os = "macos")]
+#[test]
+fn option_up_leaves_a_composing_field_on_macos() {
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "ab".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.frame([Event::Compose("にほ".into(), Some(6))]);
+    hold(&mut s, option, Key::Up);
+    s.frame([Event::Compose(String::new(), None)]);
+    s.idle(2);
+    assert_eq!(s.state.text, "ab", "Option+Up leaves the field while the input method composes");
+}
+
+/// Option+Shift+Right from the start selects the first word.
+#[cfg(target_os = "macos")]
+#[test]
+fn option_shift_right_from_the_start_selects_the_first_word_on_macos() {
+    let option_shift = Modifiers { shift: true, alt: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one two three".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, option_shift, Key::Right);
+    s.frame([Event::Modifiers(COMMAND), Event::Key(Key::Char('c'))]);
+    assert!(
+        copied(&s, "one"),
+        "Option+Shift+Right from the start selects the first word: {:?}",
+        s.out.commands
+    );
 }

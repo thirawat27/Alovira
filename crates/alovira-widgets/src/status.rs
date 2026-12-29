@@ -173,8 +173,15 @@ impl Widget for Chip<'_> {
             ui.painter().icon(at.center(), 11.0, Icon::Close, ink.fade(0.6 + 0.4 * seen));
             let name = format!("{} {}", ui.ctx.theme.words.remove, self.label);
             ui.describe(|| AccessNode::new(c.id, Role::Button, at, name));
-            let input = &mut ui.ctx.input;
-            let key = r.focused && (input.take_key(Key::Delete) || input.take_key(Key::Backspace));
+            let cocoa = cfg!(target_os = "macos")
+                && ui.ctx.input.modifiers.ctrl
+                && !ui.ctx.input.modifiers.command;
+            let key = r.focused && {
+                let input = &mut ui.ctx.input;
+                let cocoa_key =
+                    cocoa && (input.take_key(Key::Char('h')) || input.take_key(Key::Char('d')));
+                input.take_key(Key::Delete) || input.take_key(Key::Backspace) || cocoa_key
+            };
             r.changed = c.clicked || key;
         }
         r

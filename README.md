@@ -1170,7 +1170,24 @@ fn draw(ui: &mut Embedded, game: &wgpu::TextureView, screen: &wgpu::TextureView)
 ## Keyboard
 
 Tab moves between widgets, and stays in a dialog while one is open. Fields know the usual shortcuts.
-React to your own like this. Control is the Command key on macOS:
+On macOS, Command with the arrow keys goes to the ends of the line or of the text, and Command with
+Backspace or Delete removes what lies in between. Command with Home or End goes to the start or the
+end of the text. That holds in a number, a suggestion, a search and a command palette as well.
+Control with A, E and K does the same, and Control with B, F, P, N, H, D, T, O and Y moves, deletes,
+swaps, opens one letter or line, or puts back what Control+K or Command with Backspace or Delete
+removed, as in other fields there. Control+K at the end of a line removes the line break.
+Control+Y can put that text into another field, and still keeps the lines, the length and the letters
+of that field. A password keeps what Control+K or Command with Backspace or Delete removes to itself.
+Control+Y also puts back a code that Command+Backspace removed.
+Control+V goes a page down.
+Control+H also takes back the last digit of a code and the last tag, and Control+H or Control+D
+removes a chip and clears a cell.
+Option moves and deletes by words, and Option with Up or
+Down goes to the ends of the paragraph. Page Up and Page Down move the caret by a page in a field
+with several rows. In a table, a tree, a wheel, a row of segments or a tab bar, Command with an
+arrow goes to the first or last row, column, stop, segment, tab or page of a carousel. Command with
+Backspace clears a code.
+React to your own like this. Shortcuts use Command on macOS:
 
 ```rust
 use alovira::input::Key;

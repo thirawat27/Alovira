@@ -169,14 +169,21 @@ impl State {
     /// Turns the wheel with the keys, and for a screen reader.
     fn use_keys(&mut self, ui: &mut Ui, r: &Response, stops: Stops) {
         if r.focused {
+            let start = self.target - self.target.rem_euclid(stops.count);
+            let end = start + stops.count - 1;
+            // Command with Up or Down goes to the first or last stop, as Home and End do.
+            let command = ui.ctx.input.modifiers.command;
             for (key, by) in [(Key::Up, -1), (Key::Down, 1), (Key::PageUp, -5), (Key::PageDown, 5)]
             {
                 while ui.ctx.input.take_key(key) {
-                    self.target = stops.limit(self.target + by);
+                    self.target = match (command, key) {
+                        (true, Key::Up) => start,
+                        (true, Key::Down) => end,
+                        _ => stops.limit(self.target + by),
+                    };
                 }
             }
-            let start = self.target - self.target.rem_euclid(stops.count);
-            for (key, to) in [(Key::Home, start), (Key::End, start + stops.count - 1)] {
+            for (key, to) in [(Key::Home, start), (Key::End, end)] {
                 if ui.ctx.input.take_key(key) {
                     self.target = to;
                 }

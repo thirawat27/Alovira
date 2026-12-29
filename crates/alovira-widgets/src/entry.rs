@@ -8,6 +8,8 @@ use alovira_core::{
     Corners, Cursor, Icon, Id, Motion, Response, Sense, Ui, Vec2, Widget, rect, vec2,
 };
 
+#[cfg(target_os = "macos")]
+use crate::field::kill_ring;
 use crate::field::{TextField, draw_caret, field_surface, submitted_key, take_pasted};
 use crate::numbers::{Asked, Number, PAGE, digits, limits, mend, steps, whole_range};
 use crate::util::{Text, asked, fade, offer_hand, semibold};
@@ -23,7 +25,8 @@ fn digit(c: char) -> Option<char> {
 
 /// A field to type a number into, with arrows that change it by a step.
 ///
-/// The arrow keys change it too, and Page Up and Page Down by ten steps.
+/// The arrow keys change it too, and Page Up and Page Down by ten steps. On macOS, Command or
+/// Option with Up or Down goes to the start or the end of the number.
 ///
 /// ```
 /// use alovira_core::Ui;
@@ -181,8 +184,12 @@ impl<T: Number> Widget for NumberField<'_, T> {
         let mut by_keys = 0.0;
         if focused && ui.is_enabled() && ui.ctx.input.composition.is_empty() {
             // Left and Right move the caret.
-            by_keys =
-                steps(ui, [Key::Up, Key::Down]) + PAGE * steps(ui, [Key::PageUp, Key::PageDown]);
+            // On macOS, Command or Option with Up or Down goes to the ends of the text, as in
+            // other fields.
+            let to_ends = cfg!(target_os = "macos")
+                && (ui.ctx.input.modifiers.command || ui.ctx.input.modifiers.alt);
+            let arrows = if to_ends { 0.0 } else { steps(ui, [Key::Up, Key::Down]) };
+            by_keys = arrows + PAGE * steps(ui, [Key::PageUp, Key::PageDown]);
         }
         if let Some(id) = draft.field {
             let now = self.value.to_f64();
@@ -290,9 +297,51 @@ impl<'a> CodeField<'a> {
     }
 
     /// Takes what was typed and pasted.
-    fn take_input(&mut self, ui: &mut Ui) {
-        while ui.ctx.input.take_key(Key::Backspace) {
-            self.code.pop();
+    fn take_input(&mut self, ui: &mut Ui, id: Id) {
+        #[cfg(not(target_os = "macos"))]
+        let _ = id;
+        // Command with Backspace removes the whole code, as it removes a line in other fields.
+        // Control+H is the Cocoa backspace. Control+Y puts back what was removed.
+        let whole = ui.ctx.input.modifiers.command;
+        let cocoa = cfg!(target_os = "macos")
+            && ui.ctx.input.modifiers.ctrl
+            && !ui.ctx.input.modifiers.command;
+        #[cfg(target_os = "macos")]
+        let (mut killed, mut kill_chain) = ui.ctx.get::<(String, bool)>(kill_ring());
+        #[cfg(target_os = "macos")]
+        let mut password_kill: String = ui.ctx.get(id.with("password kill"));
+        loop {
+            let back = ui.ctx.input.take_key(Key::Backspace);
+            let cocoa_back = cocoa && ui.ctx.input.take_key(Key::Char('h'));
+            if !back && !cocoa_back {
+                break;
+            }
+            if whole {
+                #[cfg(target_os = "macos")]
+                if !self.code.is_empty() {
+                    if self.password {
+                        password_kill = self.code.clone();
+                    } else if kill_chain {
+                        killed.push_str(self.code);
+                    } else {
+                        killed = self.code.clone();
+                    }
+                    kill_chain = !self.password;
+                }
+                self.code.clear();
+            } else {
+                self.code.pop();
+            }
+        }
+        if cocoa && ui.ctx.input.take_key(Key::Char('y')) {
+            #[cfg(target_os = "macos")]
+            {
+                let yank = if self.password { password_kill.as_str() } else { killed.as_str() };
+                let left = self.length.saturating_sub(self.code.chars().count());
+                let new = self.taken(yank, left);
+                self.code.push_str(&new);
+                kill_chain = false;
+            }
         }
         if ui.ctx.input.take_key(Key::Escape) {
             ui.ctx.set_focus(None);
@@ -301,7 +350,18 @@ impl<'a> CodeField<'a> {
         let new = typed + &take_pasted(ui, false).unwrap_or_default();
         let left = self.length.saturating_sub(self.code.chars().count());
         let new = self.taken(&new, left);
+        if !new.is_empty() {
+            #[cfg(target_os = "macos")]
+            {
+                kill_chain = false;
+            }
+        }
         self.code.push_str(&new);
+        #[cfg(target_os = "macos")]
+        {
+            ui.ctx.set(kill_ring(), (killed, kill_chain));
+            ui.ctx.set(id.with("password kill"), password_kill);
+        }
     }
 
     /// The boxes with what is in them.
@@ -356,8 +416,14 @@ impl Widget for CodeField<'_> {
         }
         let before = self.code.clone();
         let mut since: f64 = ui.ctx.get(id);
+        // Keep the kill ring while a code is on the page.
+        #[cfg(target_os = "macos")]
+        {
+            let ring = ui.ctx.get::<(String, bool)>(kill_ring());
+            ui.ctx.set(kill_ring(), ring);
+        }
         if r.focused && ui.is_enabled() && ui.ctx.input.composition.is_empty() {
-            self.take_input(ui);
+            self.take_input(ui, id);
         }
         let wanted = |q: &AccessRequest| matches!(q, AccessRequest::SetText(_));
         if let Some(AccessRequest::SetText(new)) = asked(ui, id, wanted) {

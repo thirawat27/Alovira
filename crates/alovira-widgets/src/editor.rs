@@ -159,6 +159,33 @@ impl Editor {
         (self.anchor, self.caret) = (range.start, range.end);
     }
 
+    /// Selects the line between line breaks at the caret.
+    pub fn select_line(&mut self, text: &str) {
+        let line = Self::line(text, self.caret);
+        (self.anchor, self.caret) = (line.start, line.end);
+    }
+
+    /// Extends a selection of words so that it also covers the word at `at`.
+    pub fn extend_words(&mut self, text: &str, from: Range<usize>, at: usize) {
+        let mut here = Self { caret: at.min(text.len()), ..Self::default() };
+        here.select_word(text);
+        self.cover(from, here.selection(), at);
+    }
+
+    /// Extends a selection of lines so that it also covers the line at `at`.
+    pub fn extend_lines(&mut self, text: &str, from: Range<usize>, at: usize) {
+        self.cover(from, Self::line(text, at.min(text.len())), at);
+    }
+
+    /// Keeps `from` and `now` in one selection, with the caret on the side of `at`.
+    fn cover(&mut self, from: Range<usize>, now: Range<usize>, at: usize) {
+        if at < from.start {
+            (self.anchor, self.caret) = (from.end, now.start);
+        } else {
+            (self.anchor, self.caret) = (from.start, now.end.max(from.end));
+        }
+    }
+
     /// How the next letter will look: like the one before it, unless something else was chosen.
     /// What replaces a selection looks like the beginning of that.
     fn next_mark(&self, part: &Range<usize>) -> Mark {
@@ -272,6 +299,28 @@ impl Editor {
         self.replace(text, self.selection(), with, time);
     }
 
+    /// Swaps the letters around the caret, as Control+T does on macOS. At the end of the text the
+    /// last two letters change places. The caret then stands after both of them.
+    pub fn transpose(&mut self, text: &mut String, time: f64) {
+        if !self.selection().is_empty() {
+            return;
+        }
+        let (start, mid, end) = if self.caret == text.len() {
+            let mid = Self::before(text, text.len(), Step::Letter);
+            let start = Self::before(text, mid, Step::Letter);
+            (start, mid, text.len())
+        } else {
+            let start = Self::before(text, self.caret, Step::Letter);
+            let end = Self::after(text, self.caret, Step::Letter);
+            (start, self.caret, end)
+        };
+        if start == mid || mid == end {
+            return;
+        }
+        let swapped = format!("{}{}", &text[mid..end], &text[start..mid]);
+        self.replace(text, start..end, &swapped, time);
+    }
+
     /// Deletes the selection, or what lies before or after the caret.
     pub fn delete(&mut self, text: &mut String, forward: bool, step: Step, time: f64) {
         let mut part = self.selection();
@@ -341,6 +390,25 @@ mod tests {
         assert_eq!(Editor::before("hello big world", 15, Step::Word), 10);
         assert_eq!(Editor::after("hello big", 0, Step::Word), 5);
         assert_eq!(Editor::line("ab\ncd\nef", 4), 3..5);
+    }
+
+    #[test]
+    fn transpose_swaps_the_letters_around_the_caret() {
+        let mut text = "teh".to_owned();
+        let mut e = at(3);
+        e.sync(&text, &[]);
+        e.transpose(&mut text, 0.0);
+        assert_eq!((text.as_str(), e.caret), ("the", 3));
+        text = "abcd".into();
+        e = at(1);
+        e.sync(&text, &[]);
+        e.transpose(&mut text, 1.0);
+        assert_eq!((text.as_str(), e.caret), ("bacd", 2));
+        text = "a".into();
+        e = at(1);
+        e.sync(&text, &[]);
+        e.transpose(&mut text, 2.0);
+        assert_eq!(text, "a");
     }
 
     #[test]
@@ -431,6 +499,13 @@ mod tests {
         e.go(11, false);
         e.select_word("hello world");
         assert_eq!(e.selection(), 6..11);
+        e.extend_words("hello world", 0..5, 8);
+        assert_eq!(e.selection(), 0..11);
+        e.go(1, false);
+        e.select_line("one\ntwo");
+        assert_eq!(e.selection(), 0..3);
+        e.extend_lines("one\ntwo", 0..3, 5);
+        assert_eq!(e.selection(), 0..7);
     }
 
     #[test]

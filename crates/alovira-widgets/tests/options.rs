@@ -150,6 +150,80 @@ fn sliders_know_the_keys_for_pages_and_ends() {
     assert_eq!(s.state.1, (80, 80), "no thumb passes the other");
 }
 
+/// Command with an arrow still moves a slider by one step. Home and End go to the ends.
+#[test]
+fn command_arrows_still_move_a_slider_by_one_step() {
+    let mut s = Sim::new((50, (20, 80)), |ui, s| {
+        ui.add(Slider::new("One", &mut s.0, 0..=100));
+        ui.add(RangeSlider::new("Two", &mut s.1, 0..=100));
+    });
+    s.key(Key::Tab);
+    s.frame([Event::Modifiers(Modifiers { command: true, ..Modifiers::default() })]);
+    s.key(Key::Right);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    assert_eq!(s.state.0, 51, "Command+Right still moves one step");
+    s.key(Key::End);
+    assert_eq!(s.state.0, 100, "End still goes to the end of the slider");
+}
+
+/// Command with an arrow still moves a drag value by one step.
+#[test]
+fn command_arrows_still_move_a_drag_value_by_one_step() {
+    let mut s = Sim::new(50, |ui, n| {
+        ui.add(DragValue::new("Size", n).range(0..=100));
+    });
+    s.key(Key::Tab);
+    s.frame([Event::Modifiers(Modifiers { command: true, ..Modifiers::default() })]);
+    s.key(Key::Right);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    assert_eq!(s.state, 51, "Command+Right still moves one step");
+}
+
+/// Command with an arrow still moves a calendar of a range by a day.
+#[test]
+fn command_arrows_still_move_a_date_range_by_a_day() {
+    let day = Date::new(2026, 12, 28).expect("a day that exists");
+    let mut s = Sim::new((day, day), |ui, days| {
+        DateRangePicker::new("Stay", days).show(ui);
+    });
+    s.click_on("Stay");
+    s.idle(60);
+    s.frame([Event::Modifiers(Modifiers { command: true, ..Modifiers::default() })]);
+    s.key(Key::Right);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.key(Key::Enter);
+    s.idle(10);
+    s.key(Key::Enter);
+    s.idle(60);
+    assert_eq!(s.state.0, Date::new(2026, 12, 29).expect("a day that exists"));
+}
+
+/// Command with an arrow still moves a stepper by one step.
+#[test]
+fn command_arrows_still_move_a_stepper_by_one_step() {
+    let mut s = Sim::new(10, |ui, n| {
+        ui.add(Stepper::new("Minutes", n, 0..=60).step(15));
+    });
+    s.key(Key::Tab);
+    s.frame([Event::Modifiers(Modifiers { command: true, ..Modifiers::default() })]);
+    s.key(Key::Right);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    assert_eq!(s.state, 25, "Command+Right still moves one step");
+}
+
+/// Command with an arrow still moves a range slider by one step.
+#[test]
+fn command_arrows_still_move_a_range_slider_by_one_step() {
+    let mut s = Sim::new((20, 80), |ui, s| {
+        ui.add(RangeSlider::new("Two", s, 0..=100));
+    });
+    s.key(Key::Tab);
+    s.frame([Event::Modifiers(Modifiers { command: true, ..Modifiers::default() })]);
+    s.key(Key::Right);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    assert_eq!(s.state, (21, 80), "Command+Right still moves one step");
+}
+
 // ---- Options that were missing ----
 
 #[test]

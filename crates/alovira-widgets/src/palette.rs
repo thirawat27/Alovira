@@ -190,13 +190,18 @@ impl Keys {
         if !ui.ctx.input.composition.is_empty() || !ui.ctx.has_keyboard() {
             return Self::default();
         }
+        // On macOS, Command or Option with Up or Down goes to the ends of the query in the field.
+        let to_ends = cfg!(target_os = "macos")
+            && (ui.ctx.input.modifiers.command || ui.ctx.input.modifiers.alt);
         let input = &mut ui.ctx.input;
         let mut steps = 0;
-        while input.take_key(Key::Down) {
-            steps += 1;
-        }
-        while input.take_key(Key::Up) {
-            steps -= 1;
+        if !to_ends {
+            while input.take_key(Key::Down) {
+                steps += 1;
+            }
+            while input.take_key(Key::Up) {
+                steps -= 1;
+            }
         }
         Self { steps, enter: input.take_key(Key::Enter), escape: input.take_key(Key::Escape) }
     }

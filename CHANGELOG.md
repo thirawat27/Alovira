@@ -1,5 +1,46 @@
 # Changelog
 
+## Unreleased
+
+Fixed:
+
+- On macOS, Command with the arrow keys, Backspace and Delete goes to the ends of the line or of
+  the text, as in other programs there.
+- On macOS, Control with A, E, B, F, P, N, H, D and K edits a field as other programs there do, and
+  Option moves and deletes by words.
+- On macOS, Command with Up or Down goes to the ends of a number, a suggestion, a search and a
+  command palette, and leaves the list or the number where it is.
+- Command with an arrow goes to the first or last row or column of a table.
+- Command with Home or End goes to the start or the end of the text. On macOS, Option with Up or
+  Down goes to the ends of the paragraph, and Control with a letter still edits a field on a Thai
+  keyboard.
+- Page Up and Page Down move the caret by a page in a field with several rows.
+- Command with Left or Right in a nested table goes to the first or last column, and leaves an
+  open row open.
+- Command with Up or Down goes to the first or last row of a tree, and to the first or last stop of
+  a wheel. Command with Left or Right goes to the first or last segment or tab. Command with
+  Backspace clears a code.
+- Command with Left or Right goes to the first or last tab of a row of tabs, and to the first or
+  last page of a carousel.
+- On macOS, Control+T swaps the letters around the caret. Control+H also takes back the last digit
+  of a code and the last tag.
+- On macOS, Control+O opens a line after the caret. Control+H and Control+D also remove a chip and
+  clear a cell of a table.
+- On macOS, Control+Y puts back the text that Control+K removed.
+- On macOS, Control+K at the end of a line removes the line break. Control+Y also puts back what
+  Command with Backspace or Delete removed, and two kills in a row stay together.
+- On macOS, Control+Y can put killed text into another field. Control+V goes a page down.
+- On macOS, what Control+K removes from a password stays in that field.
+- On macOS, Control+Y keeps the length and the letters of the field. Command+Backspace on a
+  password can still be put back with Control+Y.
+- On macOS, Control+Y does not put a line break into a field of one line.
+- On macOS, Control+Y puts back a code that Command+Backspace removed, and can put digits into a
+  code. A password code keeps what it lost to itself.
+- A drag after a double click selects by words, and a triple click selects the line.
+- On macOS, Option with Up or Down goes to the ends of a number, a suggestion, a combo box query
+  and a command palette, and leaves the number or the list where it is.
+- On macOS, Option with Left or Right still moves by words when some of the text is selected.
+
 ## 0.10.0
 
 Programs look and work as before. This version puts right what cannot change any more after 1.0.

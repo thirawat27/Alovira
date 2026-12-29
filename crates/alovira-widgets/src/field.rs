@@ -92,8 +92,23 @@ struct State {
     /// What is on the field pressed it just before too. The word that this selects stays selected
     /// until the pointer has really moved.
     tapped: bool,
+    /// The press that is held was the third of a triple click.
+    triple: bool,
+    /// The word that a double click selected, while the pointer still drags from it.
+    word_drag: Option<Range<usize>>,
+    /// The line that a triple click selected, while the pointer still drags from it.
+    line_drag: Option<Range<usize>>,
     /// What was copied here last with its marks, which the clipboard does not keep.
     copied: (String, Vec<Span>),
+    /// What Control+K last removed from a password. It stays in this field.
+    #[cfg(target_os = "macos")]
+    password_kill: String,
+}
+
+/// What Control+K last removed, which Control+Y puts back, and whether the last key was a kill.
+#[cfg(target_os = "macos")]
+pub(crate) fn kill_ring() -> Id {
+    Id::new("macos kill")
 }
 
 impl State {
@@ -284,23 +299,175 @@ impl<'a> TextField<'a> {
     fn keys(&mut self, ui: &mut Ui, s: &mut State, wrap: Option<f32>) -> bool {
         let (m, time) = (ui.ctx.input.modifiers, ui.ctx.time());
         let (many, edits) = (self.rows > 1, !self.read_only);
+        // On macOS the Command key goes to the ends of the line or of the text.
+        // A password keeps every step to one letter, so that its length is all that shows.
+        let to_ends = cfg!(target_os = "macos") && m.command && !self.password;
+        // Cocoa text fields use Control with a letter for those ends, and for one letter.
+        let cocoa = cfg!(target_os = "macos") && m.ctrl && !m.command;
         // Steps of a word would tell where the words of a password are.
-        let by_words = (m.ctrl || m.alt) && !self.password;
+        // On macOS those steps belong to Option, as in other programs there.
+        let by_words = if cfg!(target_os = "macos") {
+            m.alt && !self.password && !to_ends
+        } else {
+            (m.ctrl || m.alt) && !self.password && !to_ends
+        };
         let step = if by_words { Step::Word } else { Step::Letter };
         let keys = ui.ctx.input.take_keys();
         let any = !keys.is_empty();
+        #[cfg(target_os = "macos")]
+        let (mut killed, mut kill_chain) = ui.ctx.get::<(String, bool)>(kill_ring());
+        #[cfg(target_os = "macos")]
+        let mut password_kill = s.password_kill.clone();
         for key in keys {
+            #[cfg(target_os = "macos")]
+            let mut kept = false;
             let e = &mut s.editor;
             let chosen = e.selection();
+            let key = match key {
+                Key::Char('p') if cocoa => Key::Up,
+                Key::Char('n') if cocoa => Key::Down,
+                // Control+V goes a page down, as in other fields on macOS.
+                Key::Char('v') if cocoa && many => Key::PageDown,
+                other => other,
+            };
             match key {
-                Key::Left if !m.shift && !chosen.is_empty() => e.go(chosen.start, false),
-                Key::Right if !m.shift && !chosen.is_empty() => e.go(chosen.end, false),
+                Key::Char('a') if cocoa => e.go(Editor::line(self.text, e.caret).start, m.shift),
+                Key::Char('e') if cocoa => e.go(Editor::line(self.text, e.caret).end, m.shift),
+                Key::Char('b') if cocoa => {
+                    e.go(Editor::before(self.text, e.caret, Step::Letter), m.shift)
+                }
+                Key::Char('f') if cocoa => {
+                    e.go(Editor::after(self.text, e.caret, Step::Letter), m.shift)
+                }
+                Key::Char('h') if cocoa && edits => e.delete(self.text, false, Step::Letter, time),
+                Key::Char('d') if cocoa && edits => e.delete(self.text, true, Step::Letter, time),
+                Key::Char('t') if cocoa && edits => e.transpose(self.text, time),
+                // Control+O opens a line after the caret, and leaves the caret where it is.
+                Key::Char('o') if cocoa && edits && many => {
+                    let at = e.selection().start;
+                    let new = self.taken("\n", chosen);
+                    if !new.is_empty() {
+                        e.insert(self.text, &new, time);
+                        e.go(at, false);
+                    }
+                }
+                Key::Char('k') if cocoa && edits && !self.password => {
+                    let chosen = e.selection();
+                    if chosen.is_empty() {
+                        let end = Editor::line(self.text, e.caret).end;
+                        // At the end of a line, Control+K removes the line break.
+                        let to = if e.caret < end {
+                            Some(end)
+                        } else if e.caret < self.text.len() {
+                            Some(Editor::after(self.text, e.caret, Step::Letter))
+                        } else {
+                            None
+                        };
+                        if let Some(to) = to {
+                            #[cfg(target_os = "macos")]
+                            {
+                                let piece = self.text[e.caret..to].to_string();
+                                if kill_chain {
+                                    killed.push_str(&piece);
+                                } else {
+                                    killed = piece;
+                                }
+                                kept = true;
+                            }
+                            e.go(to, true);
+                            e.delete(self.text, true, Step::Letter, time);
+                        }
+                    } else {
+                        #[cfg(target_os = "macos")]
+                        {
+                            let piece = self.text[chosen.clone()].to_string();
+                            if kill_chain {
+                                killed.push_str(&piece);
+                            } else {
+                                killed = piece;
+                            }
+                            kept = true;
+                        }
+                        e.delete(self.text, true, Step::Letter, time);
+                    }
+                }
+                Key::Char('k') if cocoa && edits => {
+                    let chosen = e.selection();
+                    let start = if chosen.is_empty() {
+                        Editor::after(self.text, e.caret, Step::Letter)
+                    } else {
+                        chosen.end
+                    };
+                    if !chosen.is_empty() || start > e.caret {
+                        #[cfg(target_os = "macos")]
+                        {
+                            let from = if chosen.is_empty() { e.caret } else { chosen.start };
+                            let piece = self.text[from..start].to_string();
+                            // A password keeps what it removes to itself.
+                            if self.password {
+                                password_kill = piece;
+                            } else if kill_chain {
+                                killed.push_str(&piece);
+                            } else {
+                                killed = piece;
+                            }
+                            kept = !self.password;
+                        }
+                    }
+                    e.delete(self.text, true, Step::Letter, time);
+                }
+                Key::Char('y') if cocoa && edits => {
+                    #[cfg(target_os = "macos")]
+                    {
+                        let yank = if self.password { &password_kill } else { &killed };
+                        // What is put back still keeps the lines, the length and the letters of the field.
+                        let yank = clean(yank, many);
+                        let new = self.taken(&yank, e.selection());
+                        if !new.is_empty() {
+                            e.insert(self.text, &new, time);
+                        }
+                    }
+                }
+                Key::Left if to_ends => e.go(Editor::line(self.text, e.caret).start, m.shift),
+                Key::Right if to_ends => e.go(Editor::line(self.text, e.caret).end, m.shift),
+                // A plain arrow collapses a selection. A step of a word still moves from the caret.
+                Key::Left if !m.shift && !chosen.is_empty() && !by_words => {
+                    e.go(chosen.start, false)
+                }
+                Key::Right if !m.shift && !chosen.is_empty() && !by_words => {
+                    e.go(chosen.end, false)
+                }
                 Key::Left => e.go(Editor::before(self.text, e.caret, step), m.shift),
                 Key::Right => e.go(Editor::after(self.text, e.caret, step), m.shift),
+                Key::Home if m.command => e.go(0, m.shift),
+                Key::End if m.command => e.go(self.text.len(), m.shift),
                 Key::Home => e.go(Editor::line(self.text, e.caret).start, m.shift),
                 Key::End => e.go(Editor::line(self.text, e.caret).end, m.shift),
-                Key::Up if !many => e.go(0, m.shift),
-                Key::Down if !many => e.go(self.text.len(), m.shift),
+                Key::Up if to_ends || !many => e.go(0, m.shift),
+                Key::Down if to_ends || !many => e.go(self.text.len(), m.shift),
+                // On macOS, Option with Up or Down goes to the ends of the paragraph.
+                Key::Up if cfg!(target_os = "macos") && m.alt && !self.password => {
+                    let line = Editor::line(self.text, e.caret);
+                    let to = if e.caret > line.start {
+                        line.start
+                    } else if line.start > 0 {
+                        Editor::line(self.text, line.start - 1).start
+                    } else {
+                        0
+                    };
+                    e.go(to, m.shift);
+                }
+                Key::Down if cfg!(target_os = "macos") && m.alt && !self.password => {
+                    let line = Editor::line(self.text, e.caret);
+                    let to = if e.caret < line.end {
+                        line.end
+                    } else if line.end < self.text.len() {
+                        Editor::line(self.text, line.end + 1).end
+                    } else {
+                        self.text.len()
+                    };
+                    e.go(to, m.shift);
+                }
                 Key::Up | Key::Down => {
                     let style = ui.ctx.theme.body();
                     let layout = lay_out_marked(ui, self.text, &e.marks, &style, wrap);
@@ -313,8 +480,114 @@ impl<'a> TextField<'a> {
                     };
                     e.go(to, m.shift);
                 }
-                Key::Backspace if edits => e.delete(self.text, false, step, time),
-                Key::Delete if edits => e.delete(self.text, true, step, time),
+                // A page of a field with several rows is as tall as the field.
+                Key::PageUp | Key::PageDown if many => {
+                    let style = ui.ctx.theme.body();
+                    let layout = lay_out_marked(ui, self.text, &e.marks, &style, wrap);
+                    let (row, x) = (layout.line_of(e.caret), layout.caret(e.caret).min.x);
+                    let page = self.rows.max(1);
+                    let last = layout.lines.len().saturating_sub(1);
+                    let to = match key {
+                        Key::PageUp if row == 0 => 0,
+                        Key::PageUp => layout.index_in_line(row.saturating_sub(page), x),
+                        _ if row == last => self.text.len(),
+                        _ => layout.index_in_line((row + page).min(last), x),
+                    };
+                    e.go(to, m.shift);
+                }
+                Key::Backspace if edits && to_ends => {
+                    if e.selection().is_empty() {
+                        let start = Editor::line(self.text, e.caret).start;
+                        if e.caret > start {
+                            #[cfg(target_os = "macos")]
+                            {
+                                let piece = self.text[start..e.caret].to_string();
+                                if kill_chain {
+                                    killed.push_str(&piece);
+                                } else {
+                                    killed = piece;
+                                }
+                                kept = true;
+                            }
+                            e.go(start, true);
+                            e.delete(self.text, false, Step::Letter, time);
+                        }
+                    } else {
+                        #[cfg(target_os = "macos")]
+                        {
+                            let piece = self.text[e.selection()].to_string();
+                            if kill_chain {
+                                killed.push_str(&piece);
+                            } else {
+                                killed = piece;
+                            }
+                            kept = true;
+                        }
+                        e.delete(self.text, false, Step::Letter, time);
+                    }
+                }
+                Key::Delete if edits && to_ends => {
+                    if e.selection().is_empty() {
+                        let end = Editor::line(self.text, e.caret).end;
+                        if e.caret < end {
+                            #[cfg(target_os = "macos")]
+                            {
+                                let piece = self.text[e.caret..end].to_string();
+                                if kill_chain {
+                                    killed.push_str(&piece);
+                                } else {
+                                    killed = piece;
+                                }
+                                kept = true;
+                            }
+                            e.go(end, true);
+                            e.delete(self.text, true, Step::Letter, time);
+                        }
+                    } else {
+                        #[cfg(target_os = "macos")]
+                        {
+                            let piece = self.text[e.selection()].to_string();
+                            if kill_chain {
+                                killed.push_str(&piece);
+                            } else {
+                                killed = piece;
+                            }
+                            kept = true;
+                        }
+                        e.delete(self.text, true, Step::Letter, time);
+                    }
+                }
+                Key::Backspace if edits => {
+                    // A password keeps what Command+Backspace removes, as Control+K does.
+                    #[cfg(target_os = "macos")]
+                    if self.password && m.command {
+                        let chosen = e.selection();
+                        if chosen.is_empty() {
+                            let from = Editor::before(self.text, e.caret, Step::Letter);
+                            if from < e.caret {
+                                password_kill = self.text[from..e.caret].to_string();
+                            }
+                        } else {
+                            password_kill = self.text[chosen].to_string();
+                        }
+                    }
+                    e.delete(self.text, false, step, time);
+                }
+                Key::Delete if edits => {
+                    #[cfg(target_os = "macos")]
+                    if self.password && m.command {
+                        let chosen = e.selection();
+                        if chosen.is_empty() {
+                            let to = Editor::after(self.text, e.caret, Step::Letter);
+                            if to > e.caret {
+                                password_kill = self.text[e.caret..to].to_string();
+                            }
+                        } else {
+                            password_kill = self.text[chosen].to_string();
+                        }
+                    }
+                    e.delete(self.text, true, step, time);
+                }
                 Key::Enter if many && edits => {
                     let new = self.taken("\n", chosen);
                     if !new.is_empty() {
@@ -352,6 +625,15 @@ impl<'a> TextField<'a> {
                 Key::Char(_) | Key::Space => {}
                 _ => ui.ctx.input.apply(&Event::Key(key), time),
             }
+            #[cfg(target_os = "macos")]
+            {
+                kill_chain = kept;
+            }
+        }
+        #[cfg(target_os = "macos")]
+        {
+            ui.ctx.set(kill_ring(), (killed, kill_chain));
+            s.password_kill = password_kill;
         }
         any
     }
@@ -416,6 +698,11 @@ impl<'a> TextField<'a> {
                 s.editor.insert(self.text, &typed, time);
             }
             s.active = time;
+            #[cfg(target_os = "macos")]
+            {
+                let (killed, _) = ui.ctx.get::<(String, bool)>(kill_ring());
+                ui.ctx.set(kill_ring(), (killed, false));
+            }
         }
     }
 
@@ -425,18 +712,34 @@ impl<'a> TextField<'a> {
         let layout = lay_out_marked(ui, &self.shown(), &s.editor.marks, &form.style, form.wrap);
         let pointer = r.pointer.unwrap_or(form.inner.min);
         let at = self.to_text(layout.index_at(pointer - form.inner.min + s.scroll));
-        if r.double_clicked && !self.password {
+        if r.triple_clicked && !self.password {
+            s.editor.caret = at;
+            s.editor.select_line(self.text);
+            s.word_drag = None;
+            s.line_drag = Some(s.editor.selection());
+            s.active = time;
+        } else if r.double_clicked && !self.password {
             s.editor.caret = at;
             s.editor.select_word(self.text);
+            s.line_drag = None;
+            s.word_drag = Some(s.editor.selection());
             s.active = time;
         } else if r.pressed {
             s.editor.go(at, ui.ctx.input.modifiers.shift);
+            s.word_drag = None;
+            s.line_drag = None;
             s.active = time;
         } else if s.tapped && !left_its_place(&ui.ctx.input, pointer) {
             // Still a double click.
         } else if r.delta != Vec2::ZERO || !form.inner.contains(pointer) {
             // Going on past the edge keeps scrolling.
-            s.editor.go(at, true);
+            if let Some(from) = s.line_drag.clone() {
+                s.editor.extend_lines(self.text, from, at);
+            } else if let Some(from) = s.word_drag.clone() {
+                s.editor.extend_words(self.text, from, at);
+            } else {
+                s.editor.go(at, true);
+            }
             ui.ctx.request_repaint();
         }
     }
@@ -743,7 +1046,8 @@ impl TextField<'_> {
         if tapped {
             let press = with(*r, |r| {
                 r.pressed = true;
-                r.double_clicked = s.tapped;
+                r.double_clicked = s.tapped && !s.triple;
+                r.triple_clicked = s.triple;
             });
             self.point(ui, s, &press, form);
         } else if r.held && !ui.ctx.has_finger() {
@@ -788,12 +1092,19 @@ impl Widget for TextField<'_> {
         let before = self.text.clone();
         let mut s: State = ui.ctx.take(id).unwrap_or_default();
         s.editor.sync(self.text, self.marks.as_deref().map_or(&[], |m| m));
+        // Keep the kill ring while a field is on the page.
+        #[cfg(target_os = "macos")]
+        {
+            let ring = ui.ctx.get::<(String, bool)>(kill_ring());
+            ui.ctx.set(kill_ring(), ring);
+        }
 
         // A finger that lands may be about to scroll, so it counts when it is lifted.
         let finger = ui.ctx.has_finger();
         let tapped = finger && r.released && r.clicked;
         if r.pressed {
-            s.tapped = r.double_clicked;
+            s.tapped = r.double_clicked || r.triple_clicked;
+            s.triple = r.triple_clicked;
         }
         if tapped || (r.pressed && !finger) {
             ui.ctx.set_focus(Some(id));

@@ -5,7 +5,7 @@ mod person;
 
 use alovira_core::access::AccessRequest;
 use alovira_core::context::Repaint;
-use alovira_core::input::{Event, Key};
+use alovira_core::input::{Event, Key, Modifiers};
 use alovira_core::{Color, Corners, Id, Ui, rect, vec2};
 use alovira_widgets::{Avatar, Badge, Banner, Chip, Rating, TagField, Widgets};
 use common::Sim;
@@ -72,6 +72,69 @@ fn chips_are_switched_and_removed() {
     s.rests();
 }
 
+/// Control+H and Control+D are the Cocoa delete keys, and still remove a focused chip.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_h_and_d_remove_a_chip_on_macos() {
+    let mut s = sim(|ui, s| {
+        within(ui, s, |ui, s| {
+            s.removed += u32::from(ui.add(Chip::new("Tag").removable()).changed);
+        });
+    });
+    let id = s.find("Tag").expect("the chip").id;
+    s.ctx.access_request(id, AccessRequest::Focus);
+    s.idle(2);
+    s.frame([Event::Modifiers(Modifiers { ctrl: true, ..Modifiers::default() })]);
+    s.key(Key::Char('h'));
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    assert_eq!(s.state.removed, 1, "Control+H removes the chip");
+    s.ctx.access_request(id, AccessRequest::Focus);
+    s.idle(2);
+    s.frame([Event::Modifiers(Modifiers { ctrl: true, ..Modifiers::default() })]);
+    s.key(Key::Char('d'));
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    assert_eq!(s.state.removed, 2, "Control+D removes the chip");
+}
+
+/// Command with Backspace still removes a focused chip, as Backspace does.
+#[test]
+fn command_backspace_removes_a_chip() {
+    let mut s = sim(|ui, s| {
+        within(ui, s, |ui, s| {
+            s.removed += u32::from(ui.add(Chip::new("Tag").removable()).changed);
+        });
+    });
+    let id = s.find("Tag").expect("the chip").id;
+    s.ctx.access_request(id, AccessRequest::Focus);
+    s.idle(2);
+    s.frame([Event::Modifiers(Modifiers { command: true, ..Modifiers::default() })]);
+    s.key(Key::Backspace);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    assert_eq!(s.state.removed, 1, "Command+Backspace removes the chip");
+}
+
+/// Command with Delete still removes a focused chip, as Delete does.
+#[cfg(target_os = "macos")]
+#[test]
+fn command_delete_removes_a_chip_on_macos() {
+    let mut s = sim(|ui, s| {
+        within(ui, s, |ui, s| {
+            s.removed += u32::from(ui.add(Chip::new("Tag").removable()).changed);
+        });
+    });
+    let id = s.find("Tag").expect("the chip").id;
+    s.ctx.access_request(id, AccessRequest::Focus);
+    s.idle(2);
+    s.frame([Event::Modifiers(Modifiers { command: true, ..Modifiers::default() })]);
+    s.key(Key::Delete);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    assert_eq!(s.state.removed, 1, "Command+Delete removes the chip");
+}
+
 fn tags(ui: &mut Ui, s: &mut Page) {
     within(ui, s, |ui, s| _ = ui.add(TagField::new("Add", &mut s.tags)));
 }
@@ -98,6 +161,396 @@ fn tags_are_written_and_taken_back() {
     assert_eq!(s.state.tags, ["red", "green", "ฟ้า"]);
     click_on(&mut s, "Remove green");
     assert_eq!(s.state.tags, ["red", "ฟ้า"]);
+}
+
+/// Command with Left or Backspace still edits the text that is being typed as a tag.
+#[cfg(target_os = "macos")]
+#[test]
+fn command_edits_the_text_of_a_tag_on_macos() {
+    let command = Modifiers { command: true, ..Modifiers::default() };
+    let mut s = sim(tags);
+    s.state.tags = vec!["red".into()];
+    click_on(&mut s, "Add");
+    s.frame([Event::Text("blue".into())]);
+    s.idle(2);
+    s.frame([Event::Modifiers(command), Event::Key(Key::Left)]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.frame([Event::Text("x".into())]);
+    s.key(Key::Enter);
+    assert_eq!(s.state.tags, ["red", "xblue"], "Command+Left goes to the start of the tag");
+
+    s.frame([Event::Text("green".into())]);
+    s.idle(2);
+    s.frame([Event::Modifiers(command), Event::Key(Key::Backspace)]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.key(Key::Enter);
+    assert_eq!(s.state.tags, ["red", "xblue"], "Command+Backspace clears the tag being typed");
+    s.frame([Event::Modifiers(command), Event::Key(Key::Backspace)]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    assert_eq!(
+        s.state.tags,
+        ["red"],
+        "Command+Backspace takes back the last tag when nothing is typed"
+    );
+}
+
+/// Control+H is the Cocoa backspace, and still takes back the last tag when nothing is being typed.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_h_takes_back_the_last_tag_on_macos() {
+    let mut s = sim(tags);
+    s.state.tags = vec!["red".into(), "blue".into()];
+    click_on(&mut s, "Add");
+    s.frame([Event::Modifiers(Modifiers { ctrl: true, ..Modifiers::default() })]);
+    s.key(Key::Char('h'));
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    assert_eq!(s.state.tags, ["red"], "Control+H takes back the last tag");
+    s.frame([Event::Text("blue".into())]);
+    s.idle(2);
+    s.frame([Event::Modifiers(Modifiers { ctrl: true, ..Modifiers::default() })]);
+    s.key(Key::Char('h'));
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    assert_eq!(s.state.tags, ["red"], "Control+H while typing takes back the letter");
+    s.key(Key::Enter);
+    assert_eq!(s.state.tags, ["red", "blu"]);
+}
+
+/// Control+D is the Cocoa forward delete, and still takes a letter of the tag being typed.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_d_deletes_a_letter_of_a_tag_on_macos() {
+    let mut s = sim(tags);
+    s.state.tags = vec!["red".into()];
+    click_on(&mut s, "Add");
+    s.frame([Event::Text("blue".into())]);
+    s.idle(2);
+    s.key(Key::Home);
+    s.frame([Event::Modifiers(Modifiers { ctrl: true, ..Modifiers::default() })]);
+    s.key(Key::Char('d'));
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    s.key(Key::Enter);
+    assert_eq!(s.state.tags, ["red", "lue"], "Control+D deletes the first letter of the tag");
+}
+
+/// Control+K still clears the tag being typed, as Command+Backspace does.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_k_clears_the_tag_being_typed_on_macos() {
+    let mut s = sim(tags);
+    s.state.tags = vec!["red".into()];
+    click_on(&mut s, "Add");
+    s.frame([Event::Text("blue".into())]);
+    s.idle(2);
+    s.key(Key::Home);
+    s.frame([Event::Modifiers(Modifiers { ctrl: true, ..Modifiers::default() })]);
+    s.key(Key::Char('k'));
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    s.key(Key::Enter);
+    assert_eq!(
+        s.state.tags,
+        ["red"],
+        "Control+K clears the tag being typed, so Enter adds nothing"
+    );
+    s.frame([Event::Modifiers(Modifiers { ctrl: true, ..Modifiers::default() })]);
+    s.key(Key::Char('y'));
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    s.key(Key::Enter);
+    assert_eq!(s.state.tags, ["red", "blue"], "Control+Y puts the tag being typed back");
+}
+
+/// Command with Delete still clears the tag being typed.
+#[cfg(target_os = "macos")]
+#[test]
+fn command_delete_clears_the_tag_being_typed_on_macos() {
+    let command = Modifiers { command: true, ..Modifiers::default() };
+    let mut s = sim(tags);
+    s.state.tags = vec!["red".into()];
+    click_on(&mut s, "Add");
+    s.frame([Event::Text("blue".into())]);
+    s.idle(2);
+    s.key(Key::Home);
+    s.frame([Event::Modifiers(command), Event::Key(Key::Delete)]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    s.key(Key::Enter);
+    assert_eq!(s.state.tags, ["red"], "Command+Delete clears the tag being typed");
+}
+
+/// Control+Y puts back a tag that Command+Delete removed.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_y_puts_back_a_tag_that_command_delete_removed_on_macos() {
+    let command = Modifiers { command: true, ..Modifiers::default() };
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = sim(tags);
+    s.state.tags = vec!["red".into()];
+    click_on(&mut s, "Add");
+    s.frame([Event::Text("blue".into())]);
+    s.idle(2);
+    s.key(Key::Home);
+    s.frame([Event::Modifiers(command), Event::Key(Key::Delete)]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('y'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    s.key(Key::Enter);
+    assert_eq!(s.state.tags, ["red", "blue"], "Control+Y puts the tag being typed back");
+}
+
+/// Control+Y puts back a tag that Command+Backspace removed.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_y_puts_back_a_tag_that_command_backspace_removed_on_macos() {
+    let command = Modifiers { command: true, ..Modifiers::default() };
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = sim(tags);
+    s.state.tags = vec!["red".into()];
+    click_on(&mut s, "Add");
+    s.frame([Event::Text("blue".into())]);
+    s.idle(2);
+    s.key(Key::End);
+    s.frame([Event::Modifiers(command), Event::Key(Key::Backspace)]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('y'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    s.key(Key::Enter);
+    assert_eq!(s.state.tags, ["red", "blue"], "Control+Y puts the tag being typed back");
+}
+
+/// Control+A and Control+E still go to the ends of the tag being typed.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_a_and_e_move_to_the_ends_of_a_tag_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = sim(tags);
+    s.state.tags = vec!["red".into()];
+    click_on(&mut s, "Add");
+    s.frame([Event::Text("blue".into())]);
+    s.idle(2);
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('a'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.frame([Event::Text("x".into())]);
+    s.key(Key::Enter);
+    assert_eq!(s.state.tags, ["red", "xblue"], "Control+A goes to the start of the tag");
+    click_on(&mut s, "Add");
+    s.frame([Event::Text("green".into())]);
+    s.idle(2);
+    s.key(Key::Home);
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('e'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.frame([Event::Text("y".into())]);
+    s.key(Key::Enter);
+    assert_eq!(s.state.tags, ["red", "xblue", "greeny"], "Control+E goes to the end of the tag");
+}
+
+/// Control+T still swaps letters of the tag being typed.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_t_swaps_letters_of_a_tag_on_macos() {
+    let mut s = sim(tags);
+    s.state.tags = vec!["red".into()];
+    click_on(&mut s, "Add");
+    s.frame([Event::Text("blue".into())]);
+    s.idle(2);
+    s.key(Key::End);
+    s.frame([Event::Modifiers(Modifiers { ctrl: true, ..Modifiers::default() })]);
+    s.key(Key::Char('t'));
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    s.key(Key::Enter);
+    assert_eq!(s.state.tags, ["red", "bleu"], "Control+T swaps the last two letters of the tag");
+}
+
+/// Control+B and Control+F still move one letter of the tag being typed.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_b_and_f_move_a_tag_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = sim(tags);
+    s.state.tags = vec!["red".into()];
+    click_on(&mut s, "Add");
+    s.frame([Event::Text("blue".into())]);
+    s.idle(2);
+    s.key(Key::End);
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('b'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.frame([Event::Text("X".into())]);
+    s.idle(2);
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('f'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.frame([Event::Text("Y".into())]);
+    s.idle(2);
+    s.key(Key::Enter);
+    assert_eq!(
+        s.state.tags,
+        ["red", "bluXeY"],
+        "Control+B and Control+F move one letter of the tag"
+    );
+}
+
+/// Control+P and Control+N still go to the ends of the tag being typed.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_p_and_n_move_to_the_ends_of_a_tag_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = sim(tags);
+    s.state.tags = vec!["red".into()];
+    click_on(&mut s, "Add");
+    s.frame([Event::Text("blue".into())]);
+    s.idle(2);
+    s.key(Key::End);
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('p'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.frame([Event::Text("x".into())]);
+    s.idle(2);
+    s.key(Key::Home);
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('n'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.frame([Event::Text("y".into())]);
+    s.idle(2);
+    s.key(Key::Enter);
+    assert_eq!(
+        s.state.tags,
+        ["red", "xbluey"],
+        "Control+P and Control+N go to the ends of the tag"
+    );
+}
+
+/// Control+O and Control+V leave the tag being typed.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_o_and_v_leave_a_tag_on_macos() {
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let mut s = sim(tags);
+    s.state.tags = vec!["red".into()];
+    click_on(&mut s, "Add");
+    s.frame([Event::Text("blue".into())]);
+    s.idle(2);
+    s.key(Key::Home);
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('o'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.frame([Event::Text("x".into())]);
+    s.idle(2);
+    s.frame([Event::Modifiers(control), Event::Key(Key::Char('v'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    s.key(Key::Enter);
+    assert_eq!(s.state.tags, ["red", "xblue"], "Control+O and Control+V left the tag as it was");
+}
+
+/// Option moves and deletes by words of the tag being typed.
+#[cfg(target_os = "macos")]
+#[test]
+fn option_moves_and_deletes_by_words_of_a_tag_on_macos() {
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+    let mut s = sim(tags);
+    s.state.tags = vec!["red".into()];
+    click_on(&mut s, "Add");
+    s.frame([Event::Text("hello world".into())]);
+    s.idle(2);
+    s.key(Key::End);
+    s.frame([Event::Modifiers(option), Event::Key(Key::Left)]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.frame([Event::Text("X".into())]);
+    s.idle(2);
+    s.key(Key::Enter);
+    assert_eq!(s.state.tags, ["red", "hello Xworld"], "Option+Left moves one word of the tag");
+
+    click_on(&mut s, "Add");
+    s.frame([Event::Text("hello world".into())]);
+    s.idle(2);
+    s.key(Key::End);
+    s.frame([Event::Modifiers(option), Event::Key(Key::Backspace)]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.key(Key::Enter);
+    assert_eq!(
+        s.state.tags,
+        ["red", "hello Xworld", "hello"],
+        "Option+Backspace removes the last word of the tag"
+    );
+}
+
+/// On macOS, Option with Up goes to the start of the tag being typed.
+#[cfg(target_os = "macos")]
+#[test]
+fn option_moves_to_the_start_of_a_tag_on_macos() {
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+    let mut s = sim(tags);
+    s.state.tags = vec!["red".into()];
+    click_on(&mut s, "Add");
+    s.frame([Event::Text("hello world".into())]);
+    s.idle(2);
+    s.key(Key::End);
+    s.frame([Event::Modifiers(option), Event::Key(Key::Up)]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.frame([Event::Text("X".into())]);
+    s.idle(2);
+    s.key(Key::Enter);
+    assert_eq!(s.state.tags, ["red", "Xhello world"], "Option+Up goes to the start of the tag");
+}
+
+/// Option+Delete removes the next word of the tag being typed.
+#[cfg(target_os = "macos")]
+#[test]
+fn option_delete_removes_the_next_word_of_a_tag_on_macos() {
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+    let mut s = sim(tags);
+    s.state.tags = vec!["red".into()];
+    click_on(&mut s, "Add");
+    s.frame([Event::Text("hello world".into())]);
+    s.idle(2);
+    s.key(Key::Home);
+    s.frame([Event::Modifiers(option), Event::Key(Key::Delete)]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.key(Key::Enter);
+    assert_eq!(s.state.tags, ["red", "world"], "Option+Delete removes the next word of the tag");
+}
+
+/// Option+Shift+Right selects a word of the tag being typed.
+#[cfg(target_os = "macos")]
+#[test]
+fn option_shift_right_selects_a_word_of_a_tag_on_macos() {
+    let option_shift = Modifiers { shift: true, alt: true, ..Modifiers::default() };
+    let mut s = sim(tags);
+    s.state.tags = vec!["red".into()];
+    click_on(&mut s, "Add");
+    s.frame([Event::Text("hello world".into())]);
+    s.idle(2);
+    s.key(Key::Home);
+    s.frame([Event::Modifiers(option_shift), Event::Key(Key::Right)]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.frame([Event::Text("X".into())]);
+    s.idle(2);
+    s.key(Key::Enter);
+    assert_eq!(s.state.tags, ["red", "X world"], "Option+Shift+Right selects a word of the tag");
+}
+
+/// Option+Backspace still removes a focused chip, as Backspace does.
+#[cfg(target_os = "macos")]
+#[test]
+fn option_backspace_removes_a_chip_on_macos() {
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+    let mut s = sim(|ui, s| {
+        within(ui, s, |ui, s| {
+            s.removed += u32::from(ui.add(Chip::new("Tag").removable()).changed);
+        });
+    });
+    let id = s.find("Tag").expect("the chip").id;
+    s.ctx.access_request(id, AccessRequest::Focus);
+    s.idle(3);
+    s.frame([Event::Modifiers(option), Event::Key(Key::Backspace)]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    assert_eq!(s.state.removed, 1, "Option+Backspace removes the chip");
 }
 
 #[test]
@@ -166,6 +619,24 @@ fn a_rating_is_set_and_taken_back() {
     s.idle(2);
     assert_eq!(s.state.stars, 5);
     s.rests();
+}
+
+/// Command with Left or Right still moves one star.
+#[cfg(target_os = "macos")]
+#[test]
+fn command_arrows_still_move_one_star_on_macos() {
+    let mut s = sim(|ui, s| {
+        within(ui, s, |ui, s| _ = ui.add(Rating::new("Taste", &mut s.stars)));
+    });
+    s.state.stars = 3;
+    s.idle(2);
+    let id = s.find("Taste").expect("stars").id;
+    s.ctx.access_request(id, AccessRequest::Focus);
+    s.idle(2);
+    s.frame([Event::Modifiers(Modifiers { command: true, ..Modifiers::default() })]);
+    s.key(Key::Right);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    assert_eq!(s.state.stars, 4, "Command+Right still moves one star");
 }
 
 #[test]

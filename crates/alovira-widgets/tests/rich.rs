@@ -210,6 +210,212 @@ fn a_selection_is_marked_and_undone() {
     assert_eq!(sim.state.text.text(), "one two");
 }
 
+/// Command with Left or Right still goes to the ends of a line of marked text.
+#[cfg(target_os = "macos")]
+#[test]
+fn command_moves_to_the_ends_of_marked_text_on_macos() {
+    let mut sim = note(StyledText::new("one two"));
+    let command = Modifiers { command: true, ..Modifiers::default() };
+    sim.frame([Event::Modifiers(command), Event::Key(Key::Left)]);
+    sim.frame([Event::Modifiers(Modifiers::default())]);
+    sim.write("X");
+    assert_eq!(sim.state.text.text(), "Xone two");
+    sim.frame([Event::Modifiers(command), Event::Key(Key::Right)]);
+    sim.frame([Event::Modifiers(command), Event::Key(Key::Backspace)]);
+    sim.frame([Event::Modifiers(Modifiers::default())]);
+    assert_eq!(sim.state.text.text(), "", "Command+Backspace clears the marked text");
+}
+
+/// Command with Delete still clears marked text from the start.
+#[cfg(target_os = "macos")]
+#[test]
+fn command_delete_clears_marked_text_on_macos() {
+    let mut sim = note(StyledText::new("one two"));
+    sim.key(Key::Home);
+    let command = Modifiers { command: true, ..Modifiers::default() };
+    sim.frame([Event::Modifiers(command), Event::Key(Key::Delete)]);
+    sim.frame([Event::Modifiers(Modifiers::default())]);
+    assert_eq!(sim.state.text.text(), "", "Command+Delete clears the marked text");
+}
+
+/// Control+Y puts back marked text that Command+Delete removed.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_y_puts_back_marked_text_that_command_delete_removed_on_macos() {
+    let mut sim = note(StyledText::new("one two"));
+    sim.key(Key::Home);
+    let command = Modifiers { command: true, ..Modifiers::default() };
+    sim.frame([Event::Modifiers(command), Event::Key(Key::Delete)]);
+    sim.frame([Event::Modifiers(Modifiers::default())]);
+    assert_eq!(sim.state.text.text(), "", "Command+Delete clears the marked text");
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    sim.frame([Event::Modifiers(control), Event::Key(Key::Char('y'))]);
+    sim.frame([Event::Modifiers(Modifiers::default())]);
+    assert_eq!(sim.state.text.text(), "one two", "Control+Y puts the marked text back");
+}
+
+/// Control+A and Control+E still go to the ends of marked text.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_a_and_e_move_to_the_ends_of_marked_text_on_macos() {
+    let mut sim = note(StyledText::new("one two"));
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    sim.frame([Event::Modifiers(control), Event::Key(Key::Char('a'))]);
+    sim.frame([Event::Modifiers(Modifiers::default())]);
+    sim.write("X");
+    assert_eq!(sim.state.text.text(), "Xone two", "Control+A goes to the start of marked text");
+    sim.frame([Event::Modifiers(control), Event::Key(Key::Char('e'))]);
+    sim.frame([Event::Modifiers(Modifiers::default())]);
+    sim.write("Y");
+    assert_eq!(sim.state.text.text(), "Xone twoY", "Control+E goes to the end of marked text");
+}
+
+/// Control+K and Control+Y still edit marked text.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_k_and_y_edit_marked_text_on_macos() {
+    let mut sim = note(StyledText::new("one two"));
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    sim.frame([Event::Modifiers(control), Event::Key(Key::Char('a'))]);
+    sim.frame([Event::Modifiers(control), Event::Key(Key::Char('k'))]);
+    sim.frame([Event::Modifiers(Modifiers::default())]);
+    assert_eq!(sim.state.text.text(), "", "Control+K deletes the marked text");
+    sim.frame([Event::Modifiers(control), Event::Key(Key::Char('y'))]);
+    sim.frame([Event::Modifiers(Modifiers::default())]);
+    assert_eq!(sim.state.text.text(), "one two", "Control+Y puts the marked text back");
+}
+
+/// Control+T still swaps letters of marked text.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_t_swaps_letters_of_marked_text_on_macos() {
+    let mut sim = note(StyledText::new("one"));
+    sim.key(Key::End);
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    sim.frame([Event::Modifiers(control), Event::Key(Key::Char('t'))]);
+    sim.frame([Event::Modifiers(Modifiers::default())]);
+    assert_eq!(sim.state.text.text(), "oen", "Control+T swaps the last two letters of marked text");
+}
+
+/// Control+B and Control+F still move one letter of marked text.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_b_and_f_move_marked_text_on_macos() {
+    let mut sim = note(StyledText::new("one"));
+    sim.key(Key::End);
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    sim.frame([Event::Modifiers(control), Event::Key(Key::Char('b'))]);
+    sim.frame([Event::Modifiers(Modifiers::default())]);
+    sim.write("X");
+    assert_eq!(sim.state.text.text(), "onXe", "Control+B goes back one letter of marked text");
+    sim.frame([Event::Modifiers(control), Event::Key(Key::Char('f'))]);
+    sim.frame([Event::Modifiers(Modifiers::default())]);
+    sim.write("Y");
+    assert_eq!(sim.state.text.text(), "onXeY", "Control+F goes forward one letter of marked text");
+}
+
+/// Control+P and Control+N still go to the ends of marked text of one line.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_p_and_n_move_to_the_ends_of_marked_text_on_macos() {
+    let mut sim = note(StyledText::new("one two"));
+    sim.key(Key::End);
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    sim.frame([Event::Modifiers(control), Event::Key(Key::Char('p'))]);
+    sim.frame([Event::Modifiers(Modifiers::default())]);
+    sim.write("X");
+    assert_eq!(sim.state.text.text(), "Xone two", "Control+P goes to the start of marked text");
+    sim.key(Key::Home);
+    sim.frame([Event::Modifiers(control), Event::Key(Key::Char('n'))]);
+    sim.frame([Event::Modifiers(Modifiers::default())]);
+    sim.write("Y");
+    assert_eq!(sim.state.text.text(), "Xone twoY", "Control+N goes to the end of marked text");
+}
+
+/// Control+H and Control+D still delete letters of marked text.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_h_and_d_edit_marked_text_on_macos() {
+    let mut sim = note(StyledText::new("one"));
+    sim.key(Key::End);
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    sim.frame([Event::Modifiers(control), Event::Key(Key::Char('h'))]);
+    sim.frame([Event::Modifiers(Modifiers::default())]);
+    assert_eq!(sim.state.text.text(), "on", "Control+H deletes the last letter of marked text");
+    sim.key(Key::Home);
+    sim.frame([Event::Modifiers(control), Event::Key(Key::Char('d'))]);
+    sim.frame([Event::Modifiers(Modifiers::default())]);
+    assert_eq!(sim.state.text.text(), "n", "Control+D deletes the first letter of marked text");
+}
+
+/// Control+O still opens a line of marked text.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_o_opens_a_line_of_marked_text_on_macos() {
+    let mut sim = note(StyledText::new("one"));
+    sim.key(Key::Home);
+    sim.key(Key::Right);
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    sim.frame([Event::Modifiers(control), Event::Key(Key::Char('o'))]);
+    sim.frame([Event::Modifiers(Modifiers::default())]);
+    assert_eq!(
+        sim.state.text.text(),
+        "o\nne",
+        "Control+O opens a line after the caret of marked text"
+    );
+    sim.write("X");
+    assert_eq!(sim.state.text.text(), "oX\nne", "the caret stayed before the new line");
+}
+
+/// Control+V still goes a page down in marked text.
+#[cfg(target_os = "macos")]
+#[test]
+fn control_v_moves_a_page_of_marked_text_on_macos() {
+    let text = (0..12).map(|i| format!("line {i}")).collect::<Vec<_>>().join("\n");
+    let mut sim = note(StyledText::new(&text));
+    sim.key(Key::Home);
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    sim.frame([Event::Modifiers(control), Event::Key(Key::Char('v'))]);
+    sim.frame([Event::Modifiers(Modifiers::default())]);
+    sim.write("X");
+    let got = sim.state.text.text();
+    assert!(
+        got.contains("Xline 4") || got.contains("line 4X"),
+        "Control+V should land four rows down in marked text, got {got:?}"
+    );
+}
+
+/// Option moves by words of marked text.
+#[cfg(target_os = "macos")]
+#[test]
+fn option_moves_by_words_of_marked_text_on_macos() {
+    let mut sim = note(StyledText::new("one two"));
+    sim.key(Key::End);
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+    sim.frame([Event::Modifiers(option), Event::Key(Key::Left)]);
+    sim.frame([Event::Modifiers(Modifiers::default())]);
+    sim.write("X");
+    assert_eq!(sim.state.text.text(), "one Xtwo", "Option+Left moves one word of marked text");
+    sim.key(Key::Home);
+    sim.frame([Event::Modifiers(option), Event::Key(Key::Right)]);
+    sim.frame([Event::Modifiers(Modifiers::default())]);
+    sim.write("Y");
+    assert_eq!(sim.state.text.text(), "oneY Xtwo", "Option+Right moves one word of marked text");
+}
+
+/// On macOS, Option with Up goes to the start of marked text.
+#[cfg(target_os = "macos")]
+#[test]
+fn option_moves_to_the_start_of_marked_text_on_macos() {
+    let mut sim = note(StyledText::new("one two"));
+    sim.key(Key::End);
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+    sim.frame([Event::Modifiers(option), Event::Key(Key::Up)]);
+    sim.frame([Event::Modifiers(Modifiers::default())]);
+    sim.write("X");
+    assert_eq!(sim.state.text.text(), "Xone two", "Option+Up goes to the start of marked text");
+}
+
 #[test]
 fn marks_are_copied_within_the_field() {
     let mut sim = note(StyledText::with_spans("ab", &[Span::new(1..2, Mark::BOLD)]));
@@ -277,4 +483,36 @@ fn typing_what_was_copied_is_no_paste() {
     sim.write("a");
     assert_eq!(sim.state.text.text(), "a ba");
     assert_eq!(sim.marks(), [(0, 1, Mark::BOLD)]);
+}
+
+/// Option+Delete removes the next word of marked text.
+#[cfg(target_os = "macos")]
+#[test]
+fn option_delete_removes_the_next_word_of_marked_text_on_macos() {
+    let mut sim = note(StyledText::new("one two"));
+    sim.key(Key::Home);
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+    sim.frame([Event::Modifiers(option), Event::Key(Key::Delete)]);
+    sim.frame([Event::Modifiers(Modifiers::default())]);
+    assert_eq!(
+        sim.state.text.text(),
+        " two",
+        "Option+Delete removes the first word of marked text"
+    );
+}
+
+/// Option+Backspace removes the last word of marked text.
+#[cfg(target_os = "macos")]
+#[test]
+fn option_backspace_removes_the_last_word_of_marked_text_on_macos() {
+    let mut sim = note(StyledText::new("one two"));
+    sim.key(Key::End);
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+    sim.frame([Event::Modifiers(option), Event::Key(Key::Backspace)]);
+    sim.frame([Event::Modifiers(Modifiers::default())]);
+    assert_eq!(
+        sim.state.text.text(),
+        "one ",
+        "Option+Backspace removes the last word of marked text"
+    );
 }
