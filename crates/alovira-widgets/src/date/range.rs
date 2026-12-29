@@ -70,7 +70,8 @@ impl<'a> DateRangePicker<'a> {
         changed(r, *self.dates != before)
     }
 
-    fn pick(&self, ui: &mut Ui, id: Id, dates: (Date, Date)) -> Option<(Date, Date)> {
+    /// Goes on with what was picked so far, or begins anew once the bubble was closed.
+    fn load(&self, ui: &mut Ui, id: Id, dates: (Date, Date)) -> Picking {
         let frame = ui.ctx.frame();
         let usable = ui.is_enabled();
         let kept = ui.ctx.try_get::<Picking>(id).filter(|p| !usable || p.seen + 1 >= frame);
@@ -80,6 +81,11 @@ impl<'a> DateRangePicker<'a> {
         if usable {
             p.seen = frame;
         }
+        p
+    }
+
+    fn pick(&self, ui: &mut Ui, id: Id, dates: (Date, Date)) -> Option<(Date, Date)> {
+        let mut p = self.load(ui, id, dates);
         let moved = moved_by_keys(ui, p.at);
         let by_keys = moved != p.at;
         if by_keys {
