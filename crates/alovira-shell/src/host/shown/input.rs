@@ -71,6 +71,24 @@ impl Shown {
         }
     }
 
+    /// Keeps what the event means for the next frame.
+    fn take_input(&mut self, c: &mut Common<impl Program>, e: &WindowEvent, scale: f64) {
+        let Some(open) = &mut self.open else { return };
+        if matches!(e, WindowEvent::CursorLeft { .. }) {
+            open.edge = None;
+        }
+        let (mut new, now) = (Vec::new(), Instant::now());
+        let pasted = open.translator.translate(e, scale, |e| new.push((e, now)));
+        self.pace.need_if(!new.is_empty());
+        self.events.append(&mut new);
+        if pasted {
+            self.paste(c);
+        }
+        if matches!(e, WindowEvent::Focused(_)) {
+            self.expose();
+        }
+    }
+
     /// Something happens to the window.
     pub fn window_event(&mut self, c: &mut Common<impl Program>, e: WindowEvent) {
         let Some(open) = &mut self.open else {
@@ -113,21 +131,7 @@ impl Shown {
                     _ = open.window.drag_resize_window(edge);
                 }
             }
-            e => {
-                if matches!(e, WindowEvent::CursorLeft { .. }) {
-                    open.edge = None;
-                }
-                let (mut new, now) = (Vec::new(), Instant::now());
-                let pasted = open.translator.translate(&e, scale, |e| new.push((e, now)));
-                self.pace.need_if(!new.is_empty());
-                self.events.append(&mut new);
-                if pasted {
-                    self.paste(c);
-                }
-                if matches!(e, WindowEvent::Focused(_)) {
-                    self.expose();
-                }
-            }
+            e => self.take_input(c, &e, scale),
         }
     }
 
