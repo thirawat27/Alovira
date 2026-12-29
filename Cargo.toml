@@ -21,6 +21,8 @@ cosmic-text = "0.19"
 # The language of the system, on Windows. The same version as the one of `cosmic-text`.
 sys-locale = "0.3"
 unicode-segmentation = "1"
+# Finds words in Thai, Lao, Khmer and Burmese, which put no spaces between them.
+icu_segmenter = { version = "2.4", default-features = false, features = ["compiled_data", "lstm"] }
 zeno = "0.3.3"
 # Without OpenGL and the web, which nothing here uses.
 wgpu = { version = "31", default-features = false, features = ["std", "wgsl", "vulkan", "dx12", "metal"] }
