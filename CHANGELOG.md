@@ -37,6 +37,8 @@ Fixed:
 - On macOS, Control+Y puts back a code that Command+Backspace removed, and can put digits into a
   code. A password code keeps what it lost to itself.
 - A drag after a double click selects by words, and a triple click selects the line.
+- On macOS, Option with Up or Down goes to the ends of a number, a suggestion, a combo box query
+  and a command palette, and leaves the number or the list where it is.
 
 ## 0.10.0
 

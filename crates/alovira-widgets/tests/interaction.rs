@@ -3361,3 +3361,152 @@ fn a_read_only_field_still_moves_by_words_with_option_on_macos() {
         s.out.commands
     );
 }
+
+#[test]
+fn a_drag_after_a_triple_click_selects_by_lines() {
+    let mut s = Sim::new(
+        Form { text: "one two\nthree four".into(), ..Form::default() },
+        many_lines_anywhere,
+    );
+    twice(&mut s, vec2(90.0, 70.0));
+    s.frame([Event::PointerDown]);
+    s.frame([Event::PointerMoved(vec2(90.0, 95.0))]);
+    s.frame([Event::PointerUp]);
+    s.frame([Event::Modifiers(COMMAND), Event::Key(Key::Char('c'))]);
+    assert!(
+        copied(&s, "one two\nthree four"),
+        "a drag after a triple click selects whole lines: {:?}",
+        s.out.commands
+    );
+}
+
+#[test]
+fn a_drag_back_after_a_double_click_selects_by_words() {
+    let mut s = Sim::new(Form { text: "one two three".into(), ..Form::default() }, field);
+    s.click(vec2(160.0, 65.0));
+    s.frame([Event::PointerMoved(vec2(160.0, 65.0))]);
+    s.frame([Event::PointerDown]);
+    s.frame([Event::PointerMoved(vec2(78.0, 65.0))]);
+    s.frame([Event::PointerUp]);
+    s.frame([Event::Modifiers(COMMAND), Event::Key(Key::Char('c'))]);
+    assert!(
+        copied(&s, "one two three"),
+        "a drag back after a double click selects whole words: {:?}",
+        s.out.commands
+    );
+}
+
+#[test]
+fn a_fourth_click_places_the_caret() {
+    let mut s = Sim::new(Form { text: "one two three".into(), ..Form::default() }, field);
+    thrice(&mut s, vec2(78.0, 65.0));
+    s.frame([Event::PointerDown]);
+    s.frame([Event::PointerUp]);
+    s.type_text("Q");
+    assert_eq!(s.state.text, "onQe two three", "a fourth click places the caret");
+}
+
+#[test]
+fn a_password_triple_click_does_not_select_the_line() {
+    let mut s = Sim::new(Form { text: "secret word".into(), ..Form::default() }, |ui, s| {
+        region(ui, |ui| s.rect = ui.add(TextField::new("Password", &mut s.text).password()).rect);
+    });
+    let at = vec2(s.state.rect.min.x + 20.0, s.state.rect.center().y);
+    thrice(&mut s, at);
+    s.type_text("X");
+    assert_eq!(s.state.text, "sXecret word", "a password keeps a triple click to the caret");
+}
+
+#[test]
+fn a_read_only_field_still_selects_with_a_triple_click() {
+    let mut s = Sim::new(Form { text: "one two".into(), ..Form::default() }, |ui, s| {
+        region(ui, |ui| {
+            ui.add(TextField::new("Name", &mut s.text).width(300.0).read_only());
+        });
+    });
+    thrice(&mut s, vec2(78.0, 65.0));
+    s.frame([Event::Modifiers(COMMAND), Event::Key(Key::Char('c'))]);
+    assert!(
+        copied(&s, "one two"),
+        "a read-only field still selects the line: {:?}",
+        s.out.commands
+    );
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn option_moves_by_words_of_a_search_on_macos() {
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one two".into(), ..Form::default() }, |ui, s| {
+        region(ui, |ui| {
+            ui.add(TextField::new("Find", &mut s.text).width(300.0).search());
+        });
+    });
+    s.click(vec2(120.0, 65.0));
+    s.key(Key::End);
+    hold(&mut s, option, Key::Left);
+    s.type_text("X");
+    assert_eq!(s.state.text, "one Xtwo", "Option+Left moves one word of the search");
+    s.key(Key::End);
+    hold(&mut s, option, Key::Up);
+    s.type_text("Y");
+    assert_eq!(s.state.text, "Yone Xtwo", "Option+Up goes to the start of the search");
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn option_leaves_a_field_while_an_input_method_composes_on_macos() {
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "ab".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.frame([Event::Compose("にほ".into(), Some(6))]);
+    hold(&mut s, option, Key::Left);
+    s.frame([Event::Compose(String::new(), None)]);
+    s.idle(2);
+    assert_eq!(s.state.text, "ab", "Option+Left leaves the field while the input method composes");
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn a_double_click_selects_a_thai_word() {
+    let mut s = Sim::new(Form { text: "ที่นี่ ครับ".into(), ..Form::default() }, field);
+    twice(&mut s, vec2(70.0, 65.0));
+    s.frame([Event::Modifiers(COMMAND), Event::Key(Key::Char('c'))]);
+    assert!(
+        copied(&s, "นี่"),
+        "a double click selects the Thai word under the pointer: {:?}",
+        s.out.commands
+    );
+}
+
+/// On macOS, Option with Up goes to the start of a palette query, and leaves the list where it is.
+#[cfg(target_os = "macos")]
+#[test]
+fn option_moves_to_the_ends_of_a_palette_query_on_macos() {
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+    let mut sim = finder();
+    sim.state.open = true;
+    sim.idle(30);
+    sim.type_text("4");
+    sim.idle(2);
+    sim.frame([Event::Modifiers(option), Event::Key(Key::Up)]);
+    sim.frame([Event::Modifiers(Modifiers::default())]);
+    sim.type_text("1");
+    sim.idle(2);
+    sim.key(Key::Enter);
+    sim.idle(40);
+    assert_eq!(sim.state.chosen, Some(14), "Option+Up went to the start, and the query became 14");
+
+    sim.state.open = true;
+    sim.idle(30);
+    sim.type_text("1");
+    sim.idle(2);
+    sim.key(Key::Home);
+    sim.frame([Event::Modifiers(option), Event::Key(Key::Down)]);
+    sim.frame([Event::Modifiers(Modifiers::default())]);
+    sim.type_text("4");
+    sim.idle(2);
+    sim.key(Key::Enter);
+    sim.idle(40);
+    assert_eq!(sim.state.chosen, Some(14), "Option+Down went to the end, and the query became 14");
+}

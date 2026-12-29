@@ -1183,6 +1183,40 @@ fn option_moves_by_words_of_a_combo_and_a_suggestion_on_macos() {
     assert_eq!(s.state.text, "New XYork", "Option+Left moves one word of the suggestion");
 }
 
+/// On macOS, Option with Up goes to the start of a combo box query and of a suggestion.
+#[cfg(target_os = "macos")]
+#[test]
+fn option_moves_to_the_ends_of_a_combo_and_a_suggestion_on_macos() {
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+    let mut s = cities();
+    s.click_on("City");
+    s.write("Bangkok");
+    s.key(Key::End);
+    s.frame([Event::Modifiers(option), Event::Key(Key::Up)]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.write("x");
+    let query = s.find("Search").and_then(|n| n.value.clone());
+    assert_eq!(
+        query.as_deref(),
+        Some("xBangkok"),
+        "Option+Up goes to the start of the combo query"
+    );
+    s.key(Key::Escape);
+
+    s.click_on("Town");
+    s.write("bang");
+    s.key(Key::End);
+    s.frame([Event::Modifiers(option), Event::Key(Key::Up)]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.write("x");
+    assert_eq!(s.state.text, "xbang", "Option+Up goes to the start of the suggestion");
+    s.key(Key::Home);
+    s.frame([Event::Modifiers(option), Event::Key(Key::Down)]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.write("y");
+    assert_eq!(s.state.text, "xbangy", "Option+Down goes to the end of the suggestion");
+}
+
 // ---- Ranges ----
 
 struct Ranges {

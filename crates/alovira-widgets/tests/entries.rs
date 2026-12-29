@@ -1094,6 +1094,29 @@ fn option_moves_by_words_of_a_number_and_a_multi_select_query_on_macos() {
     );
 }
 
+/// On macOS, Option with Up or Down goes to the ends of the number, and leaves the number where it is.
+#[cfg(target_os = "macos")]
+#[test]
+fn option_moves_to_the_ends_of_a_number_on_macos() {
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+    let mut s = Sim::new(123_u32, |ui, n| {
+        ui.add(NumberField::new("Seats", n).range(1..=999_999));
+    });
+    s.click_on("Seats");
+    s.key(Key::End);
+    s.frame([Event::Modifiers(option), Event::Key(Key::Up)]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    assert_eq!(s.state, 123, "Option+Up left the number");
+    s.write("9");
+    assert_eq!(s.state, 9123, "Option+Up put the caret at the start of the number");
+    s.key(Key::Home);
+    s.frame([Event::Modifiers(option), Event::Key(Key::Down)]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.write("8");
+    assert_eq!(s.state, 91238, "Option+Down put the caret at the end of the number");
+    s.rests_when_left();
+}
+
 #[test]
 fn odd_values_do_no_harm() {
     let state = (f64::NAN, "\u{e01}\u{1f600}\u{301}toolong".to_owned(), vec![usize::MAX], 0_u8);
