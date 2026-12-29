@@ -17,31 +17,10 @@ pub(crate) fn show(ui: &mut Ui) {
         // What is on top, and then the smallest: a button rather than the group it is in.
         below.min_by(|a, b| b.layer.0.cmp(&a.layer.0).then(area(a).total_cmp(&area(b)))).cloned()
     });
-    let mut lines = Vec::new();
-    if let Some(n) = &node {
-        lines.push(format!("{:?} {:?}", n.role, short(&n.name)));
-        let r = n.rect;
-        let (w, h) = (r.width(), r.height());
-        lines.push(format!("{w:.1} \u{d7} {h:.1} at {:.1}, {:.1}", r.min.x, r.min.y));
-        lines.push(format!("{:?} layer, id {:x}", n.layer.0, n.id.value()));
-        if let Some(v) = &n.value {
-            lines.push(format!("value {:?}", short(v)));
-        }
-        let states = [
-            (n.toggled == Some(true), "on"),
-            (n.selected == Some(true), "selected"),
-            (n.expanded == Some(true), "open"),
-            (n.disabled, "disabled"),
-            (n.focusable, "takes the focus"),
-            (ui.ctx.focus() == Some(n.id), "has the focus"),
-        ];
-        let states: Vec<_> = states.iter().filter(|s| s.0).map(|s| s.1).collect();
-        if !states.is_empty() {
-            lines.push(states.join(", "));
-        }
-    } else {
-        lines.push("Nothing that is described".into());
-    }
+    let mut lines = match &node {
+        Some(n) => described(n, ui.ctx.focus() == Some(n.id)),
+        None => vec!["Nothing that is described".into()],
+    };
     let p = ui.ctx.performance;
     let gpu = p.gpu_ms.map_or("-".into(), |v| format!("{v:.1}"));
     lines.push(format!("code {:.1}, encoding {:.1}, card {gpu} ms", p.ui_ms, p.encode_ms));
@@ -68,6 +47,30 @@ pub(crate) fn show(ui: &mut Ui) {
         painter.stroke(place, 8.0, 1.0, Color::WHITE.alpha(0.2));
         painter.text(place.min + vec2(10.0, 8.0), &layout, Color::gray(0.95));
     });
+}
+
+/// What is known about a widget, line by line.
+fn described(n: &AccessNode, focused: bool) -> Vec<String> {
+    let (r, w, h) = (n.rect, n.rect.width(), n.rect.height());
+    let mut lines = vec![
+        format!("{:?} {:?}", n.role, short(&n.name)),
+        format!("{w:.1} \u{d7} {h:.1} at {:.1}, {:.1}", r.min.x, r.min.y),
+        format!("{:?} layer, id {:x}", n.layer.0, n.id.value()),
+    ];
+    lines.extend(n.value.as_ref().map(|v| format!("value {:?}", short(v))));
+    let states = [
+        (n.toggled == Some(true), "on"),
+        (n.selected == Some(true), "selected"),
+        (n.expanded == Some(true), "open"),
+        (n.disabled, "disabled"),
+        (n.focusable, "takes the focus"),
+        (focused, "has the focus"),
+    ];
+    let states: Vec<_> = states.iter().filter(|s| s.0).map(|s| s.1).collect();
+    if !states.is_empty() {
+        lines.push(states.join(", "));
+    }
+    lines
 }
 
 fn short(text: &str) -> String {
