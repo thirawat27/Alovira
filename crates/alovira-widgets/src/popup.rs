@@ -114,25 +114,8 @@ fn popup_at<R>(
 ) -> Option<R> {
     // What it grows out of. Beside a control it starts behind it.
     let source = if beside { anchor.scale(0.8) } else { anchor };
-    let open = ui.ctx.is_open(id);
-    let frame = ui.ctx.frame();
-    let (kept, focus) = (ui.ctx.try_get::<State>(id), ui.ctx.focus());
-    let mut s = kept.or_else(|| open.then(|| State::new(source, anchor, frame, focus)))?;
-    if ui.ctx.is_hidden() {
-        return None;
-    }
-    s.follow(anchor);
-    if open && !s.open {
-        // It opens again before it was gone.
-        (s.opened, s.opener, s.slides) = (frame, focus, true);
-    }
-    s.open = open;
-    if ui.ctx.input.pressed && frame != s.opened {
-        s.slides = false;
-    }
-    if !open && s.inside.take().is_some_and(|i| focus == Some(i)) {
-        ui.ctx.set_focus(s.opener);
-    }
+    let mut s = State::load(ui.ctx, id, source, anchor)?;
+    let (open, frame) = (s.open, ui.ctx.frame());
 
     let full = full_place(ui.ctx.screen(), anchor, vec2(width, s.height), beside);
     let moving = s.step(ui.ctx, open, if open { full } else { source });
@@ -189,14 +172,8 @@ fn popup_at<R>(
         Some(inner)
     });
 
-    if open {
-        let outside = (ui.ctx.input.pressed || ui.ctx.input.secondary_clicked)
-            && frame > s.opened + 1
-            && !covered
-            && ui.ctx.input.pointer.is_none_or(|p| !shape.union(anchor).contains(p));
-        if outside || escaped {
-            ui.ctx.set_open(id, false);
-        }
+    if open && (escaped || (!covered && s.is_left(ui.ctx, shape.union(anchor)))) {
+        ui.ctx.set_open(id, false);
     }
     ui.ctx.set(id, s);
     result.inner
@@ -223,6 +200,36 @@ fn full_place(screen: Rect, anchor: Rect, size: Vec2, beside: bool) -> Rect {
 }
 
 impl State {
+    /// The state in this frame, unless the bubble is gone or cannot be seen.
+    fn load(ctx: &mut Context, id: Id, source: Rect, anchor: Rect) -> Option<Self> {
+        let (open, frame, focus) = (ctx.is_open(id), ctx.frame(), ctx.focus());
+        let kept = ctx.try_get::<Self>(id);
+        let mut s = kept.or_else(|| open.then(|| Self::new(source, anchor, frame, focus)))?;
+        if ctx.is_hidden() {
+            return None;
+        }
+        s.follow(anchor);
+        if open && !s.open {
+            // It opens again before it was gone.
+            (s.opened, s.opener, s.slides) = (frame, focus, true);
+        }
+        s.open = open;
+        if ctx.input.pressed && frame != s.opened {
+            s.slides = false;
+        }
+        if !open && s.inside.take().is_some_and(|i| focus == Some(i)) {
+            ctx.set_focus(s.opener);
+        }
+        Some(s)
+    }
+
+    /// Whether the user clicked outside of `reach`, the bubble and its control.
+    fn is_left(&self, ctx: &Context, reach: Rect) -> bool {
+        let clicked = ctx.input.pressed || ctx.input.secondary_clicked;
+        let outside = ctx.input.pointer.is_none_or(|p| !reach.contains(p));
+        clicked && outside && ctx.frame() > self.opened + 1
+    }
+
     fn new(source: Rect, anchor: Rect, opened: u64, opener: Option<Id>) -> Self {
         let (shape, t) = (SpringRect::new(source), Spring::new(0.0));
         // The height is a guess, until that of the content is known.
