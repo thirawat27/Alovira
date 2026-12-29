@@ -1,7 +1,7 @@
 //! A floating button with more buttons.
 
 use alovira_core::access::{AccessNode, Role};
-use alovira_core::{Color, Corners, Icon, Id, Motion, Order, Rect, Sense, Ui, Vec2, rect, vec2};
+use alovira_core::{Color, Icon, Id, Motion, Order, Rect, Sense, Ui, Vec2, rect, vec2};
 
 use crate::press::press;
 use crate::util::{Text, appears, glass, medium, offer_hand, on_glass, smoothstep};
@@ -96,8 +96,11 @@ impl<'a> SpeedDial<'a> {
             }
             let p = press(ui, &r, 1.0);
             let tint = self.tint.unwrap_or(ui.ctx.theme.accent);
-            let mut g =
-                glass(p.rect, Corners::Capsule, crate::tinted_glass(ui.ctx.theme.regular, tint));
+            let mut g = glass(
+                p.rect,
+                ui.ctx.theme.pill(p.rect.size()),
+                crate::tinted_glass(ui.ctx.theme.regular, tint),
+            );
             p.apply(&mut g);
             ui.glass(id, g, false);
             let ink = tint.contrasting();
@@ -105,7 +108,7 @@ impl<'a> SpeedDial<'a> {
             let (center, size) = (p.rect.center(), 24.0 * p.scale);
             painter.icon(center, size, self.icon, ink.fade(1.0 - t.clamp(0.0, 1.0)));
             painter.icon(center, size, Icon::Close, ink.fade(t.clamp(0.0, 1.0)));
-            ui.focus_ring(id, place, Corners::Capsule);
+            ui.focus_ring(id, place, ui.ctx.theme.pill(place.size()));
             ui.describe(|| AccessNode::new(id, Role::Button, place, &*self.name).expanded(open));
             clicked
         });
@@ -144,7 +147,7 @@ impl<'a> SpeedDial<'a> {
         offer_hand(ui, &r);
         let p = press(ui, &r, 0.6);
         for (n, place) in [label, button].into_iter().enumerate() {
-            let mut g = glass(place, Corners::Capsule, ui.ctx.theme.regular);
+            let mut g = glass(place, ui.ctx.theme.pill(place.size()), ui.ctx.theme.regular);
             p.apply(&mut g);
             g.presence = seen;
             let s = ui.glass(id.with(n), g, true);
@@ -155,7 +158,7 @@ impl<'a> SpeedDial<'a> {
                 painter.icon(place.center(), 19.0 * p.scale, *icon, s.text());
             }
         }
-        ui.focus_ring(id, button, Corners::Capsule);
+        ui.focus_ring(id, button, ui.ctx.theme.pill(button.size()));
         if usable {
             ui.describe(|| AccessNode::new(id, Role::Button, r.rect, &**name));
         }
