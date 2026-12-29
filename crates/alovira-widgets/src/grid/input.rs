@@ -8,6 +8,16 @@ use super::{DataGrid, GridCell, GridEvent, State, Table};
 use crate::field::take_pasted;
 use crate::scroll::Scroll;
 
+/// What a key did with rows that lie in each other.
+enum Nested {
+    /// This row has to open or close.
+    Turned(usize),
+    /// Another row is selected.
+    Moved,
+    /// Nothing, it is for something else.
+    Not,
+}
+
 impl DataGrid<'_> {
     /// Lets the pointer and the keys select a cell and do something with it.
     pub(super) fn select(
@@ -73,6 +83,24 @@ impl DataGrid<'_> {
         if std::mem::take(&mut s.double) && same { self.enter(ui, s, cell, table) } else { None }
     }
 
+    /// Goes through what lies in each other, which left and right do in the first column.
+    fn go_nested(&self, key: Key, at: &mut Option<GridCell>, last: usize) -> Nested {
+        let nests = self.nested.is_some() && (!self.by_cell || at.is_some_and(|c| c.column == 0));
+        let Some(c) = at.filter(|_| nests && matches!(key, Key::Left | Key::Right)) else {
+            return Nested::Not;
+        };
+        let n = self.nesting(c.row);
+        if n.open == Some(key == Key::Left) {
+            return Nested::Turned(c.row);
+        }
+        if key == Key::Right && self.by_cell {
+            return Nested::Not;
+        }
+        let row = self.outer_or_inner(c.row, n.depth, key, last);
+        *at = Some(GridCell { row: row.unwrap_or(c.row), ..c });
+        Nested::Moved
+    }
+
     /// Moves through the cells with the keys, and copies or writes what is selected.
     pub(super) fn use_keys(
         &self,
@@ -94,20 +122,13 @@ impl DataGrid<'_> {
         let last = GridCell { row: table.rows - 1, column: self.columns.len().saturating_sub(1) };
         let to_ends = ui.ctx.input.modifiers.command || !self.by_cell;
         while let Some(key) = keys.next() {
-            // In the first column, left and right go through what lies in each other.
-            let nests =
-                self.nested.is_some() && (!self.by_cell || at.is_some_and(|c| c.column == 0));
-            if let Some(c) = at.filter(|_| nests && matches!(key, Key::Left | Key::Right)) {
-                let n = self.nesting(c.row);
-                if n.open == Some(key == Key::Left) {
+            match self.go_nested(key, at, last.row) {
+                Nested::Turned(row) => {
                     s.keys = keys.collect();
-                    return Some(GridEvent::Turned(c.row));
+                    return Some(GridEvent::Turned(row));
                 }
-                if key == Key::Left || !self.by_cell {
-                    let row = self.outer_or_inner(c.row, n.depth, key, last.row);
-                    *at = Some(GridCell { row: row.unwrap_or(c.row), ..c });
-                    continue;
-                }
+                Nested::Moved => continue,
+                Nested::Not => {}
             }
             if let Some(to) = self.step(at.unwrap_or_default(), key, last, page, to_ends) {
                 // The first key only selects the first cell.
