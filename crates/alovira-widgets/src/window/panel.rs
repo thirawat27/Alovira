@@ -2,7 +2,7 @@
 
 use std::hash::Hash;
 
-use alovira_core::{Corners, Id, Insets, Material, Order, Placed, Rect, Sense, Ui};
+use alovira_core::{Corners, Id, Insets, Material, Order, Part, Placed, Rect, Sense, Ui};
 
 use crate::util::glass;
 
@@ -12,7 +12,7 @@ use crate::util::glass;
 pub struct Panel {
     id: Id,
     rect: Rect,
-    corners: Corners,
+    corners: Option<Corners>,
     material: Option<Material>,
     padding: Insets,
     adaptive: bool,
@@ -25,7 +25,7 @@ impl Panel {
         Self {
             id: Id::new("panel").with(name),
             rect,
-            corners: Corners::Smooth(28.0),
+            corners: None,
             material: None,
             padding: Insets::all(14.0),
             adaptive: false,
@@ -35,7 +35,7 @@ impl Panel {
 
     /// Changes the corners.
     pub fn corners(mut self, corners: impl Into<Corners>) -> Self {
-        self.corners = corners.into();
+        self.corners = Some(corners.into());
         self
     }
 
@@ -66,11 +66,13 @@ impl Panel {
     /// Shows the panel.
     pub fn show<R>(self, ui: &mut Ui, content: impl FnOnce(&mut Ui) -> R) -> Placed<R> {
         let r = self.rect.snap(ui.ctx.pixels_per_point());
-        let material = self.material.unwrap_or(ui.ctx.theme.thick);
+        let material = self.material.unwrap_or(ui.ctx.theme.material_of(Part::Window));
         let surface = ui.ctx.theme.surface_of(&material.finish);
         ui.layer(self.order, self.id, r.inset(self.padding), surface, |ui| {
             ui.interact(self.id, r, Sense::Hover);
-            ui.surface = ui.glass(self.id, glass(r, self.corners, material), self.adaptive);
+            let usual = ui.ctx.theme.corners_of(Part::Window, 28.0, r.size());
+            let corners = self.corners.unwrap_or(usual);
+            ui.surface = ui.glass(self.id, glass(r, corners, material), self.adaptive);
             content(ui)
         })
     }
