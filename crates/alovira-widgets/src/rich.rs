@@ -3,7 +3,7 @@
 use std::ops::Range;
 
 use alovira_core::access::{AccessNode, Role};
-use alovira_core::{Cursor, Mark, Response, Sense, Span, Surface, TextStyle, Ui, Widget};
+use alovira_core::{Color, Cursor, Mark, Response, Sense, Span, Surface, TextStyle, Ui, Widget};
 
 use crate::styled::StyledText;
 use crate::util::with;
@@ -111,11 +111,8 @@ impl RichText {
         self.show_in(ui, Role::Label).1
     }
 
-    pub(crate) fn show_in(self, ui: &mut Ui, role: Role) -> (Response, Option<String>) {
-        let id = ui.name(("rich", &*self.text));
-        let (s, accent) = (ui.surface, ui.ctx.theme.accent);
-        // Which link the pointer was on in the last frame. Its line follows from that.
-        let hovered: Option<usize> = ui.ctx.take(id);
+    /// How the parts look on a surface. The pointer may be on a link.
+    fn spans(&self, s: Surface, accent: Color, hovered: Option<usize>) -> Vec<Span> {
         let spans = self.parts.iter().enumerate().map(|(i, (range, part))| {
             let mark = match part {
                 Part::Marked(m) => *m,
@@ -134,7 +131,15 @@ impl RichText {
             };
             Span::new(range.clone(), mark)
         });
-        let spans: Vec<Span> = spans.collect();
+        spans.collect()
+    }
+
+    pub(crate) fn show_in(self, ui: &mut Ui, role: Role) -> (Response, Option<String>) {
+        let id = ui.name(("rich", &*self.text));
+        let (s, accent) = (ui.surface, ui.ctx.theme.accent);
+        // Which link the pointer was on in the last frame. Its line follows from that.
+        let hovered: Option<usize> = ui.ctx.take(id);
+        let spans = self.spans(s, accent, hovered);
         let style = self.style.unwrap_or(ui.ctx.theme.body());
         let width = (!ui.is_horizontal()).then(|| ui.available_width().max(10.0));
         let layout = ui.layout_marked(&self.text, &spans, &style, width);
