@@ -2,10 +2,11 @@
 
 mod again;
 mod glass;
+mod pen;
 
 use alovira_core::context::Look;
 use alovira_core::material::Material;
-use alovira_core::paint::{Draw, Glass, Mask, Op, Outline, Paint};
+use alovira_core::paint::{Draw, Glass, Op, Outline};
 use alovira_core::text::{Glyph, GlyphKey, TextEngine, TextLayout, TextLine};
 use alovira_core::{Color, Icon, Id, Rect, Vec2, vec2};
 use bytemuck::{Pod, Zeroable};
@@ -13,6 +14,7 @@ use bytemuck::{Pod, Zeroable};
 pub use self::again::Again;
 use self::again::Start;
 use self::glass::GpuGlass;
+use self::pen::{FILL, PICTURE, Pen, gpu_outline};
 use crate::atlas::{Atlas, Full, Key, Slot};
 use crate::plan::{Area, Item, hash_bytes, mix};
 
@@ -62,12 +64,6 @@ pub struct GpuShape {
 /// of wgpu, so what comes later is left out.
 const MOST_SHAPES: usize = (128 << 20) / size_of::<GpuShape>();
 
-const FILL: u32 = 0;
-const STROKE: u32 = 1;
-const SHADOW: u32 = 2;
-const LINE: u32 = 3;
-const ARC: u32 = 4;
-const PICTURE: u32 = 5;
 const LETTER: u32 = 6;
 const COLORED_LETTER: u32 = 7;
 
@@ -145,35 +141,6 @@ fn grown(a: [f32; 4], d: f32) -> [f32; 4] {
     [a[0] - d, a[1] - d, a[2] + d, a[3] + d]
 }
 
-impl GpuOutline {
-    fn masking(m: &Mask, k: f32) -> Self {
-        let f = m.feather;
-        Self {
-            outside: if m.outside { 1.0 } else { 0.0 },
-            extra: [f.left, f.top, f.right, f.bottom].map(|v| v * k),
-            ..gpu_outline(&m.outline, k)
-        }
-    }
-}
-
-fn gpu_outline(o: &Outline, k: f32) -> GpuOutline {
-    let (radii, exponent) = o.curve();
-    let (mut c, mut h) = (o.rect.center() * k, o.rect.size() * (0.5 * k));
-    if !(h.x < FARTHEST && h.y < FARTHEST) {
-        // It may go on without an end, which has no center.
-        let [x0, y0, x1, y1] = px(o.rect, k);
-        (c, h) = (vec2(x0 + x1, y0 + y1) * 0.5, vec2(x1 - x0, y1 - y0) * 0.5);
-    }
-    GpuOutline {
-        center: [c.x, c.y],
-        half_size: [h.x.max(0.0), h.y.max(0.0)],
-        radii: [radii.x * k, radii.y * k],
-        exponent,
-        turn: [o.angle.cos(), o.angle.sin()],
-        ..GpuOutline::default()
-    }
-}
-
 /// Finds the image of a glyph, or makes it. Returns whether it has colors of its own, and `None`
 /// for glyphs without pixels, such as a space.
 fn find_letter(glyph: GlyphKey, env: &mut Surroundings<'_>) -> Result<Option<(Slot, bool)>, Full> {
@@ -194,100 +161,6 @@ fn find_letter(glyph: GlyphKey, env: &mut Surroundings<'_>) -> Result<Option<(Sl
         env.letters.insert_empty(key);
     }
     Ok(slot.map(|slot| (slot, i.colored)))
-}
-
-/// Turns what is drawn at one place into shapes.
-struct Pen {
-    base: GpuShape,
-    opacity: f32,
-    /// Pixels per point.
-    k: f32,
-}
-
-impl Pen {
-    fn new(draw: &Draw, k: f32) -> Self {
-        let base = GpuShape { clip: px(draw.clip, k), ..GpuShape::default() };
-        Self { base, opacity: draw.opacity, k }
-    }
-
-    fn faded(&self, c: Color) -> [f32; 4] {
-        let c = c.to_array();
-        [c[0], c[1], c[2], c[3] * self.opacity]
-    }
-
-    fn painted(&self, outline: &Outline, paint: &Paint) -> GpuShape {
-        let k = self.k;
-        let o = gpu_outline(outline, k);
-        let mut s = GpuShape {
-            area: grown(px(outline.bounds(), k), 1.0),
-            place: [o.center[0], o.center[1], o.half_size[0], o.half_size[1]],
-            form: [o.radii[0], o.radii[1], o.exponent, 0.0],
-            turn: outline.angle,
-            ..self.base
-        };
-        match paint {
-            Paint::Solid(c) => s.color = self.faded(*c),
-            Paint::Linear { from, to, start, end } => {
-                let (center, half) = (vec2(s.place[0], s.place[1]), vec2(s.place[2], s.place[3]));
-                let at =
-                    |p: Vec2| center + vec2((2.0 * p.x - 1.0) * half.x, (2.0 * p.y - 1.0) * half.y);
-                let (a, b) = (at(*start), at(*end));
-                (s.color, s.color_end) = (self.faded(*from), self.faded(*to));
-                s.extra = [a.x, a.y, b.x, b.y];
-            }
-            // `Paint` may get more kinds, and this has to learn each of them.
-            _ => debug_assert!(false, "a paint that cannot be drawn: {paint:?}"),
-        }
-        s
-    }
-
-    fn stroke(&self, outline: &Outline, width: f32, paint: &Paint) -> GpuShape {
-        let mut s = GpuShape { kind: STROKE, ..self.painted(outline, paint) };
-        s.form[3] = (width * self.k).max(0.75);
-        s
-    }
-
-    fn shadow(&self, outline: &Outline, radius: f32, color: Color) -> GpuShape {
-        let mut s = GpuShape { kind: SHADOW, ..self.painted(outline, &color.into()) };
-        s.form[3] = radius * self.k;
-        s.area = grown(s.area, 2.5 * radius * self.k);
-        s
-    }
-
-    fn line(&self, (from, to): (Vec2, Vec2), width: f32, color: Color) -> GpuShape {
-        let k = self.k;
-        let (a, b, w) = (from * k, to * k, (width * k).max(0.7));
-        let r = px(Rect::from_min_max(from.min(to), from.max(to)), k);
-        GpuShape {
-            kind: LINE,
-            area: grown(r, 0.5 * w + 1.0),
-            place: [a.x, a.y, b.x, b.y],
-            form: [0.0, 0.0, 0.0, w],
-            color: self.faded(color),
-            ..self.base
-        }
-    }
-
-    fn arc(
-        &self,
-        (center, radius): (Vec2, f32),
-        width: f32,
-        (start, sweep): (f32, f32),
-        colors: [Color; 2],
-    ) -> GpuShape {
-        let (c, r, w) = (center * self.k, radius * self.k, width * self.k);
-        let reach = r + 0.5 * w + 1.0;
-        GpuShape {
-            kind: ARC,
-            area: [c.x - reach, c.y - reach, c.x + reach, c.y + reach],
-            place: [c.x, c.y, r, start],
-            form: [0.0, 0.0, 0.0, w],
-            color: self.faded(colors[0]),
-            color_end: self.faded(colors[1]),
-            extra: [sweep.min(std::f32::consts::TAU), 0.0, 0.0, 0.0],
-            ..self.base
-        }
-    }
 }
 
 impl Encoded {
