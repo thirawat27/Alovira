@@ -334,6 +334,26 @@ impl<'a> DataGrid<'a> {
         .inner
     }
 
+    /// Selects the row that a screen reader clicks, and opens or closes what lies in it.
+    fn answer(
+        &self,
+        ui: &mut Ui,
+        id: Id,
+        row: usize,
+        at: &mut Option<GridCell>,
+    ) -> Option<GridEvent> {
+        let (selects, opens) = (self.selected.is_some(), self.nesting(row).open.is_some());
+        let clicks = |q: &AccessRequest| *q == AccessRequest::Click;
+        if !(selects || opens) || asked(ui, id, clicks).is_none() {
+            return None;
+        }
+        if selects {
+            *at = Some(GridCell { row, column: at.map_or(0, |c| c.column) });
+        }
+        ui.ctx.request_repaint();
+        opens.then_some(GridEvent::Turned(row))
+    }
+
     fn show_in<'t>(
         &mut self,
         ui: &mut Ui,
@@ -369,7 +389,6 @@ impl<'a> DataGrid<'a> {
                 ui.ctx.set_focus(Some(id));
             }
         }
-        let selects = self.selected.is_some();
         let mut event = self.select(ui, &mut s, &r, shown, &table, &mut at);
         if at != before
             && let Some(c) = at
@@ -383,17 +402,7 @@ impl<'a> DataGrid<'a> {
             ui.reserve(vec2(table.places.width(), 0.0));
             for row in visible {
                 let row_id = id.with(("row", row));
-                let wanted = |q: &AccessRequest| *q == AccessRequest::Click;
-                let opens = self.nesting(row).open.is_some();
-                if (selects || opens) && asked(ui, row_id, wanted).is_some() {
-                    if selects {
-                        at = Some(GridCell { row, column: at.map_or(0, |c| c.column) });
-                    }
-                    if opens {
-                        event = Some(GridEvent::Turned(row));
-                    }
-                    ui.ctx.request_repaint();
-                }
+                event = self.answer(ui, row_id, row, &mut at).or(event.take());
                 self.show_row(ui, row_id, row, &Shown { body: &r, origin, at }, &table);
             }
             self.show_editor(ui, id, &mut s, origin, &table)
