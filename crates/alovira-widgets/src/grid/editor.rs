@@ -77,7 +77,7 @@ impl DataGrid<'_> {
                 input.apply(&Event::Key(key), time);
             }
         }
-        let place = self.cell_place(origin, &table.places, cell).shrink(1.0);
+        let place = self.cell_place(origin, table, cell).shrink(1.0);
         let usual = std::mem::replace(&mut ui.ctx.theme.control_height, place.height());
         let field = TextField::new(&*self.columns[cell.column].title, &mut edit.text);
         let field = field.width(place.width());
