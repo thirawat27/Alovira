@@ -85,6 +85,23 @@ struct State {
     before: Option<Id>,
 }
 
+impl State {
+    /// The state in this frame, and whether the palette has just been opened. One that closes is on
+    /// its way out, and starts anew when it opens again.
+    fn load(ui: &mut Ui, id: Id, usable: bool) -> (Self, bool) {
+        let frame = ui.ctx.frame();
+        let mut s: Self = ui.ctx.take(id).unwrap_or_default();
+        let fresh = usable && s.seen + 1 < frame;
+        if fresh {
+            s = Self { before: ui.ctx.focus(), ..Self::default() };
+        }
+        if usable {
+            s.seen = frame;
+        }
+        (s, fresh)
+    }
+}
+
 impl<'a> CommandPalette<'a> {
     const ROW: f32 = 40.0;
     const SPACING: f32 = 2.0;
@@ -116,17 +133,7 @@ impl<'a> CommandPalette<'a> {
         let usable = *open;
         let mut escaped = false;
         let chosen = modal(ui, id, open, width, |ui| {
-            let frame = ui.ctx.frame();
-            let mut s: State = ui.ctx.take(id).unwrap_or_default();
-            // One that closes is on its way out, and starts anew when it opens again.
-            let fresh = usable && s.seen + 1 < frame;
-            if fresh {
-                s = State { before: ui.ctx.focus(), ..State::default() };
-            }
-            if usable {
-                s.seen = frame;
-            }
-
+            let (mut s, fresh) = State::load(ui, id, usable);
             let keys = if usable { Keys::take(ui) } else { Keys::default() };
             escaped = keys.escape;
             let width = ui.available_width();
