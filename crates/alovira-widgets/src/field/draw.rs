@@ -7,7 +7,8 @@ use std::time::Duration;
 
 use alovira_core::access::{AccessNode, Role};
 use alovira_core::{
-    Color, Corners, FieldForm, Icon, Id, Rect, Response, Surface, TextLayout, Ui, Vec2, rect, vec2,
+    Color, Corners, FieldForm, Icon, Id, Part, Rect, Response, Surface, TextLayout, Ui, Vec2, rect,
+    vec2,
 };
 
 use super::{ERROR_GAP, Form, State, TextField, lay_out_marked};
@@ -45,7 +46,7 @@ pub(crate) fn field_surface(
         ui.painter().fill(area, corners, fill);
         return ui.surface;
     }
-    let mut m = ui.ctx.theme.regular;
+    let mut m = ui.ctx.theme.material_of(Part::Field);
     m.blur = m.blur.max(4.0);
     ui.glass(id, glass(area, corners, m), reacts)
 }

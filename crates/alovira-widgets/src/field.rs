@@ -10,7 +10,7 @@ use std::sync::Arc;
 use alovira_core::access::{AccessNode, NumericValue, Role};
 use alovira_core::input::Input;
 use alovira_core::{
-    Corners, Cursor, Icon, Id, Motion, Rect, Response, Span, TextLayout, TextStyle, Ui, Vec2,
+    Corners, Cursor, Icon, Id, Motion, Part, Rect, Response, Span, TextLayout, TextStyle, Ui, Vec2,
     Widget, vec2,
 };
 
@@ -339,7 +339,7 @@ impl TextField<'_> {
         let y = inner.min.y;
         Form {
             style,
-            corners: theme.corners(corners, area.size()),
+            corners: theme.corners_of(Part::Field, corners, area.size()),
             inner,
             wrap: many.then(|| inner.width().max(10.0)),
             icon_y: if many { inner.min.y + row * 0.5 } else { area.center().y },
