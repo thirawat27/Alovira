@@ -63,7 +63,7 @@ jobs:
       - if: runner.os != 'macOS'
         shell: bash
         run: echo "RUST_TEST_THREADS=1" >> "$GITHUB_ENV"
-      - run: cargo test --workspace --all-features --locked
+      - run: cargo test --workspace --all-features --locked --no-fail-fast
       # Opens a real window, minimizes it, brings it back and closes it. The second program also
       # loses its graphics card some times.
       - run: cargo build -p showcase --locked
