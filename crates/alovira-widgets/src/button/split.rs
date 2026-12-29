@@ -88,6 +88,15 @@ fn draw_glass(
     ui.glass(id, g, true).text()
 }
 
+fn draw_icons(ui: &mut Ui, drops: &[Drop], items: &[(Icon, Color)]) {
+    let mut painter = ui.painter();
+    for (d, (icon, color)) in drops.iter().zip(items) {
+        let q = ((d.t - 0.35) / 0.5).clamp(0.0, 1.0);
+        let size = 22.0 * d.press.scale * (0.6 + 0.4 * q);
+        painter.icon(d.press.rect.center(), size, *icon, color.contrasting().alpha(q));
+    }
+}
+
 /// Shows a round button that splits into colored drops. Returns the drop that was clicked.
 pub(crate) fn split_button(ui: &mut Ui, icon: Icon, items: &[(Icon, Color)]) -> Option<usize> {
     const SIZE: f32 = 52.0;
@@ -127,12 +136,7 @@ pub(crate) fn split_button(ui: &mut Ui, icon: Icon, items: &[(Icon, Color)]) -> 
 
     let turn = ui.ctx.animate(id.with("turn"), if open { 1.0 } else { 0.0 }, Motion::BOUNCY);
     draw_split_icon(ui, icon, &p, turn, ink);
-    let mut painter = ui.painter();
-    for (d, (icon, color)) in drops.iter().zip(items) {
-        let q = ((d.t - 0.35) / 0.5).clamp(0.0, 1.0);
-        let size = 22.0 * d.press.scale * (0.6 + 0.4 * q);
-        painter.icon(d.press.rect.center(), size, *icon, color.contrasting().alpha(q));
-    }
+    draw_icons(ui, &drops, items);
     ui.focus_ring(id, p.rect, Corners::Capsule);
     if was_open {
         for (i, d) in drops.iter().enumerate() {
