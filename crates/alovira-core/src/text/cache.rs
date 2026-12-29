@@ -1,0 +1,136 @@
+//! Layouts that are kept for as long as they are shown, and a while longer.
+
+use std::hash::Hasher;
+use std::sync::Arc;
+
+use super::layout::TextLayout;
+use super::mark::Span;
+use super::{TextEngine, TextStyle, Weight};
+use crate::id::IdHasher;
+
+/// What a layout was made with, besides its text and marks.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) struct LayoutLook {
+    size: u32,
+    weight: Weight,
+    monospace: bool,
+    line_height: u32,
+    max_lines: usize,
+    width: Option<u32>,
+}
+
+impl LayoutLook {
+    pub(super) fn new(style: &TextStyle, width: Option<f32>) -> Self {
+        Self {
+            size: style.size.to_bits(),
+            weight: style.weight,
+            monospace: style.monospace,
+            line_height: style.line_height.to_bits(),
+            max_lines: style.max_lines,
+            width: width.map(f32::to_bits),
+        }
+    }
+
+    /// Where such a layout is in the cache.
+    pub(super) fn key(&self, text: &str, parts: &[Span]) -> u64 {
+        let pair = |a: u32, b: u32| u64::from(a) << 32 | u64::from(b);
+        let mut h = IdHasher::default();
+        h.write_u64(pair(self.size, self.line_height));
+        h.write_u64(pair(self.weight.number().into(), self.monospace.into()));
+        h.write_u64(self.max_lines as u64);
+        h.write_u64(self.width.map_or(u64::MAX, u64::from));
+        h.write_u64(text.len() as u64);
+        h.write(text.as_bytes());
+        for p in parts {
+            h.write_u64(p.range.end as u64);
+            p.mark.bits().iter().for_each(|b| h.write_u64((*b).into()));
+        }
+        h.finish()
+    }
+}
+
+pub(super) struct Cached {
+    pub(super) layout: Arc<TextLayout>,
+    pub(super) look: LayoutLook,
+    pub(super) marks: Vec<(usize, [u32; 11])>,
+    pub(super) used: u64,
+    pub(super) time: f64,
+}
+
+impl Cached {
+    /// Whether it was made of this. Another text may have the same hash.
+    pub(super) fn is_of(&self, text: &str, parts: &[Span], look: LayoutLook) -> bool {
+        self.look == look
+            && self.layout.text == text
+            && self.marks.len() == parts.len()
+            && self.marks.iter().zip(parts).all(|(m, p)| *m == (p.range.end, p.mark.bits()))
+    }
+}
+
+impl TextEngine {
+    /// Bytes for layouts that nobody shows. This is some thousand short texts, which are enough to
+    /// go back and forth. Without a limit, a long table that scrolls fills the memory.
+    pub(super) const ROOM: usize = 8 << 20;
+
+    /// Keeps unused layouts for this many frames and seconds, whichever is longer. When they need
+    /// much memory, the oldest go earlier.
+    pub fn set_retention(&mut self, frames: u64, seconds: f64) {
+        self.retention = (frames, seconds);
+    }
+
+    /// Starts a frame at `now` seconds and drops layouts that were not used for long. Lines
+    /// are a whole number of physical pixels high, so `pixels_per_point` is needed too.
+    #[doc(hidden)]
+    pub fn begin_frame(&mut self, now: f64, pixels_per_point: f32) {
+        if self.pixels != pixels_per_point && pixels_per_point > 0.0 {
+            self.pixels = pixels_per_point;
+            self.forget_layouts();
+        }
+        self.frame += 1;
+        self.now = now;
+        if self.frame.is_multiple_of(64) {
+            let (frame, (frames, seconds)) = (self.frame, self.retention);
+            self.keep(|c| frame - c.used <= frames || now - c.time <= seconds);
+        }
+        if self.kept > self.room {
+            self.drop_oldest();
+        }
+    }
+
+    fn keep(&mut self, wanted: impl Fn(&Cached) -> bool) {
+        self.cache.retain(|_, c| wanted(c));
+        self.kept = self.cache.values().map(|c| c.layout.bytes()).sum();
+    }
+
+    /// Drops layouts until those that nobody shows need half of their room.
+    fn drop_oldest(&mut self) {
+        // What the last frame has shown stays, however much it is.
+        let last = self.frame - 1;
+        let unused = self.cache.values().filter(|c| c.used < last);
+        let mut unused: Vec<_> = unused.map(|c| (c.used, c.layout.bytes())).collect();
+        unused.sort_unstable_by(|a, b| b.cmp(a));
+        let mut left = Self::ROOM / 2;
+        let too_much = unused.iter().find(|(_, bytes)| {
+            let fits = *bytes <= left;
+            left = left.saturating_sub(*bytes);
+            !fits
+        });
+        if let Some(&(oldest, _)) = too_much {
+            self.keep(|c| c.used > oldest);
+        }
+        let shown = self.cache.values().filter(|c| c.used >= last);
+        self.room = shown.map(|c| c.layout.bytes()).sum::<usize>() + Self::ROOM;
+    }
+
+    pub(super) fn forget_layouts(&mut self) {
+        self.weights = [None, None];
+        self.cache.clear();
+        self.long.clear();
+        (self.kept, self.room) = (0, Self::ROOM);
+    }
+
+    /// Number of remembered layouts.
+    pub fn cached_layouts(&self) -> usize {
+        self.cache.len()
+    }
+}
