@@ -5,12 +5,29 @@ What to change in a program when it moves to a new version. The
 
 | From | What to do |
 |---|---|
+| [0.11](#from-011-to-012) | Nothing. Thai wraps between words, and two fingers zoom |
 | [0.10](#from-010-to-011) | Nothing. A few keys and presses do something else |
 | [0.9](#from-09-to-010) | Add `.changed()` or `.clicked()` to some widgets, and follow a few new names |
 | [0.8](#from-08-to-09) | Change how themes, words and materials are written |
 
 Go one version at a time, from the bottom of the table to the top. The compiler points at every place, and
 where a name is only deprecated, its warning tells the new one.
+
+## From 0.11 to 0.12
+
+```sh
+cargo add alovira@0.12
+```
+
+No code has to change, and a theme that you made looks as before. Look at these once:
+
+- Thai, Lao, Khmer and Burmese wrap between words. A text may have more or fewer lines than before. Ctrl with an
+  arrow key and a double click take one word, and not all up to the next space.
+- Ctrl with the wheel, and two fingers, no longer scroll what is below when the widget there zooms. Only the new
+  canvases, maps and pages, and charts with `zooms`, do that.
+- A program gets about 370 KB larger, mostly from what is needed to find words.
+
+To go back, ask for the old version with `cargo add alovira@0.11`. Nothing that a program saves has changed.
 
 ## From 0.10 to 0.11
 
