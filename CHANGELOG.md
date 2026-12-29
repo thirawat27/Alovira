@@ -44,6 +44,7 @@ Fixed:
 - On Linux without a compositor, what passed over a window no longer stays in its picture.
 - On Linux and Windows, a key that is already down when a window gets the focus does nothing in it.
   Before, Backspace could delete a letter and Enter could confirm.
+- On Linux and Windows, Alt with a letter no longer writes the letter into a field.
 
 ## 0.10.0
 
