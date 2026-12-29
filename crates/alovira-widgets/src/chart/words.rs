@@ -1,10 +1,20 @@
-//! What a chart says about its values: the legend, the tip at the pointer, and the summary for screen readers.
+//! What a chart says about its values: the legend, the tip at the pointer, and the summary for
+//! screen readers.
 
-use alovira_core::{Color, Corners, Order, Rect, Ui, rect, vec2};
+use std::sync::Arc;
 
-use super::Chart;
+use alovira_core::{Color, Corners, Order, Rect, TextLayout, Ui, rect, vec2};
+
 use super::axis::{Axis, number};
+use super::{Chart, Series};
 use crate::util::{glass, keep_inside, medium, on_glass, semibold};
+
+/// What the tip says about one series.
+struct TipLine {
+    color: Color,
+    value: Arc<TextLayout>,
+    name: Arc<TextLayout>,
+}
 
 impl Chart<'_> {
     /// Names and colors of all series in one line. Returns the height it took.
@@ -30,6 +40,27 @@ impl Chart<'_> {
         y + 26.0 - r.min.y
     }
 
+    /// The numbers of all series at one place.
+    fn tip_lines(&self, ui: &mut Ui, i: usize, axis: Axis, dark: bool) -> Vec<TipLine> {
+        let decimals = self.decimals.unwrap_or(axis.decimals() + 1);
+        let exact = |v: f32| {
+            // Whole numbers need no digits after the point.
+            let whole = self.decimals.is_none() && v.fract() == 0.0;
+            format!("{}{}", number(v, if whole { 0 } else { decimals }), self.unit)
+        };
+        let (small, strong) = (medium(ui.ctx.theme.caption_size), semibold(13.0));
+        let line = |(n, s): (usize, &Series)| {
+            let v = s.values.get(i).copied().filter(|v| v.is_finite())?;
+            let name = if self.series.len() > 1 { &*s.name } else { "" };
+            Some(TipLine {
+                color: self.color_of(n, dark),
+                value: ui.layout_text(&exact(v), &strong, None),
+                name: ui.layout_text(name, &small, None),
+            })
+        };
+        self.series.iter().enumerate().filter_map(line).collect()
+    }
+
     /// Shows the numbers of one place beside the pointer.
     pub(super) fn tip(
         &self,
@@ -40,38 +71,16 @@ impl Chart<'_> {
         i: usize,
         axis: Axis,
     ) {
-        let decimals = self.decimals.unwrap_or(axis.decimals() + 1);
-        let exact = |v: f32| {
-            // Whole numbers need no digits after the point.
-            let whole = self.decimals.is_none() && v.fract() == 0.0;
-            format!("{}{}", number(v, if whole { 0 } else { decimals }), self.unit)
-        };
         let title = self.labels.get(i).copied().unwrap_or("");
-        let (small, strong) = (medium(ui.ctx.theme.caption_size), semibold(13.0));
+        let small = medium(ui.ctx.theme.caption_size);
         let title = (!title.is_empty()).then(|| ui.layout_text(title, &small, None));
         let surface = on_glass(&ui.ctx.theme);
-        let lines: Vec<_> = self
-            .series
-            .iter()
-            .enumerate()
-            .filter_map(|(n, s)| {
-                let v = s.values.get(i).copied().filter(|v| v.is_finite())?;
-                let name = if self.series.len() > 1 { &*s.name } else { "" };
-                let color = self.color_of(n, surface.darkness > 0.5);
-                Some((
-                    color,
-                    ui.layout_text(&exact(v), &strong, None),
-                    ui.layout_text(name, &small, None),
-                ))
-            })
-            .collect();
+        let lines = self.tip_lines(ui, i, axis, surface.darkness > 0.5);
         if lines.is_empty() {
             return;
         }
-        let widest = |f: &dyn Fn(&(Color, _, _)) -> f32| lines.iter().map(f).fold(0.0, f32::max);
-        let numbers =
-            widest(&|l: &(Color, std::sync::Arc<alovira_core::TextLayout>, _)| l.1.size.x);
-        let names = lines.iter().map(|l| l.2.size.x).fold(0.0, f32::max);
+        let widest = |size: fn(&TipLine) -> f32| lines.iter().map(size).fold(0.0, f32::max);
+        let (numbers, names) = (widest(|l| l.value.size.x), widest(|l| l.name.size.x));
         let gap = if names > 0.0 { 8.0 } else { 0.0 };
         let head = title.as_ref().map_or(0.0, |t| t.size.y + 4.0);
         let width = (14.0 + numbers + gap + names).max(title.as_ref().map_or(0.0, |t| t.size.x));
@@ -91,7 +100,7 @@ impl Chart<'_> {
                 painter.text(at, t, s.secondary());
                 at.y += head;
             }
-            for (color, value, name) in &lines {
+            for TipLine { color, value, name } in &lines {
                 let middle = at.y + 9.5;
                 painter.fill(rect(at.x, middle - 4.0, 8.0, 8.0), 2.5, *color);
                 painter.text(vec2(at.x + 14.0, middle - value.size.y * 0.5), value, s.text());
