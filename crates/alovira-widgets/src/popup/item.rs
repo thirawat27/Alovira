@@ -73,6 +73,36 @@ fn slid_to(ui: &Ui, place: Rect) -> bool {
 }
 
 impl MenuItem<'_> {
+    fn draw(&self, ui: &mut Ui, r: &Response) {
+        let hover = fade(ui.ctx, r.id.with("hover"), r.hovered);
+        let s = ui.surface;
+        let ink = if self.destructive { ui.ctx.theme.danger } else { s.text() };
+        let (style, small) = (medium(ui.ctx.theme.body_size), ui.ctx.theme.caption());
+        let keys = ui.layout_text(&self.shortcut, &small, None);
+        let taken = 24.0
+            + if self.icon.is_some() { 30.0 } else { 0.0 }
+            + if self.checked { 24.0 } else { 0.0 }
+            + if self.shortcut.is_empty() { 0.0 } else { keys.size.x + 12.0 };
+        let label = one_line(ui, &self.label, &style, r.rect.width() - taken);
+        let (y, mut x) = (r.rect.center().y, r.rect.min.x + 12.0);
+        let corners = ui.ctx.theme.corners(14.0, r.rect.size());
+        let mut painter = ui.painter();
+        painter.fill(r.rect, corners, s.fill().fade(hover));
+        if let Some(icon) = self.icon {
+            painter.icon(vec2(x + 9.0, y), 18.0, icon, ink);
+            x += 30.0;
+        }
+        painter.text(vec2(x, y - label.size.y * 0.5), &label, ink);
+        let mut end = r.rect.max.x - 12.0;
+        if self.checked {
+            painter.icon(vec2(end - 8.0, y), 16.0, Icon::Check, ink);
+            end -= 24.0;
+        }
+        painter.text(vec2(end - keys.size.x, y - keys.size.y * 0.5), &keys, s.secondary());
+        let corners = ui.ctx.theme.corners(10.5, r.rect.size());
+        ui.focus_ring(r.id, r.rect.shrink(3.5), corners);
+    }
+
     /// Lets a press slide to it from another one, and closes the menu around it once it is chosen.
     fn choose(&self, ui: &mut Ui, r: &mut Response) {
         let menu = ui.ctx.try_get::<Shown>(shown_key());
@@ -102,33 +132,7 @@ impl Widget for MenuItem<'_> {
         offer_hand(ui, &r);
         self.choose(ui, &mut r);
 
-        let hover = fade(ui.ctx, id.with("hover"), r.hovered);
-        let s = ui.surface;
-        let ink = if self.destructive { ui.ctx.theme.danger } else { s.text() };
-        let (style, small) = (medium(ui.ctx.theme.body_size), ui.ctx.theme.caption());
-        let keys = ui.layout_text(&self.shortcut, &small, None);
-        let taken = 24.0
-            + if self.icon.is_some() { 30.0 } else { 0.0 }
-            + if self.checked { 24.0 } else { 0.0 }
-            + if self.shortcut.is_empty() { 0.0 } else { keys.size.x + 12.0 };
-        let label = one_line(ui, &self.label, &style, r.rect.width() - taken);
-        let (y, mut x) = (r.rect.center().y, r.rect.min.x + 12.0);
-        let corners = ui.ctx.theme.corners(14.0, r.rect.size());
-        let mut painter = ui.painter();
-        painter.fill(r.rect, corners, s.fill().fade(hover));
-        if let Some(icon) = self.icon {
-            painter.icon(vec2(x + 9.0, y), 18.0, icon, ink);
-            x += 30.0;
-        }
-        painter.text(vec2(x, y - label.size.y * 0.5), &label, ink);
-        let mut end = r.rect.max.x - 12.0;
-        if self.checked {
-            painter.icon(vec2(end - 8.0, y), 16.0, Icon::Check, ink);
-            end -= 24.0;
-        }
-        painter.text(vec2(end - keys.size.x, y - keys.size.y * 0.5), &keys, s.secondary());
-        let corners = ui.ctx.theme.corners(10.5, r.rect.size());
-        ui.focus_ring(id, r.rect.shrink(3.5), corners);
+        self.draw(ui, &r);
         ui.describe(|| {
             let node = AccessNode::new(id, Role::MenuItem, r.rect, self.label);
             if self.checked { node.selected(true) } else { node }
