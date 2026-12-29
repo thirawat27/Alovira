@@ -166,7 +166,7 @@ impl<'a, T: Number> NumberField<'a, T> {
 }
 
 /// Reads a number as people write it, such as `1,250.5` or `๑๒`.
-fn read(text: &str) -> Option<f64> {
+pub(crate) fn read(text: &str) -> Option<f64> {
     let plain = |c: char| match c {
         ',' | ' ' | '_' => None,
         '\u{2212}' => Some('-'),

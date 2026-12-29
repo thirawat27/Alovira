@@ -234,6 +234,11 @@ impl<'a> TextField<'a> {
         self
     }
 
+    /// The text of the user.
+    pub(crate) fn content(&self) -> &str {
+        self.text
+    }
+
     /// Byte in what is shown for a byte in the text.
     fn to_shown(&self, at: usize) -> usize {
         if self.password { self.text[..at].chars().count() * BULLET.len_utf8() } else { at }
