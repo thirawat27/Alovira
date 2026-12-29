@@ -25,7 +25,7 @@ use super::Message;
 use super::kept::Kept;
 use super::pace::Pace;
 use super::picture::Picture;
-use super::window::{set_title_bar, viewport_of};
+use super::window::{can_show, set_title_bar};
 use crate::clipboard::Clipboard;
 use crate::events::Translator;
 use crate::performance::remark;
@@ -186,7 +186,7 @@ impl Shown {
     /// Whether nobody can see it.
     pub fn is_hidden(&self) -> bool {
         self.open.as_ref().is_none_or(|o| {
-            o.occluded || o.window.is_visible() == Some(false) || viewport_of(&o.window).is_none()
+            !can_show(&o.window, o.occluded) || o.window.is_visible() == Some(false)
         })
     }
 
@@ -211,8 +211,8 @@ impl Shown {
                 poll = Some(now + Self::POLL);
             }
         }
-        // A minimized window has no size.
-        let seen = !open.occluded && viewport_of(&open.window).is_some();
+        // A minimized window has no size on some systems, and keeps it on others.
+        let seen = can_show(&open.window, open.occluded);
         if self.pace.ask(now, seen && self.picture.is_some()) {
             open.window.request_redraw();
         }

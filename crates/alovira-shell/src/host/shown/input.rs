@@ -115,7 +115,11 @@ impl Shown {
                 if pasted {
                     self.paste(c);
                 }
-                if matches!(e, WindowEvent::Focused(_)) {
+                if matches!(e, WindowEvent::Focused(true)) {
+                    // Coming back from minimized does not always change the size.
+                    self.pace.need();
+                    self.expose();
+                } else if matches!(e, WindowEvent::Focused(_)) {
                     self.expose();
                 }
             }
