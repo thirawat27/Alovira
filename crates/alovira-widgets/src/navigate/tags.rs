@@ -62,6 +62,32 @@ impl<'a> TagField<'a> {
     }
 }
 
+/// Space between tags, and between their lines.
+const GAP: f32 = 6.0;
+
+impl TagField<'_> {
+    /// Shows the tags. Returns where the next thing goes, counted from the start, and the tag that
+    /// is to go away.
+    fn show_tags(&self, ui: &mut Ui, id: Id, room: f32) -> (Vec2, Option<usize>) {
+        let (start, line) = (ui.cursor(), ui.ctx.theme.control_height);
+        let (mut at, mut removed) = (Vec2::ZERO, None);
+        for (i, tag) in self.tags.iter().enumerate() {
+            let chip = Chip::new(tag.as_str()).removable();
+            let size = chip.size(ui).min(vec2(room, line));
+            if at.x > 0.0 && at.x + size.x > room {
+                at = vec2(0.0, at.y + line + GAP);
+            }
+            let y = 0.5 * (line - size.y);
+            let place = Rect::from_min_size(start + at + vec2(0.0, y), size);
+            if ui.at(id.with(tag), place, |ui| ui.add(chip)).inner.changed {
+                removed = Some(i);
+            }
+            at.x += size.x + GAP;
+        }
+        (at, removed)
+    }
+}
+
 impl Widget for TagField<'_> {
     /// The response is the one of the field, and `changed` tells that the tags changed.
     fn show(mut self, ui: &mut Ui) -> Response {
@@ -80,24 +106,11 @@ impl Widget for TagField<'_> {
         }
 
         let room = self.width.unwrap_or(ui.available_width());
-        let (start, gap) = (ui.cursor(), 6.0);
-        let line = ui.ctx.theme.control_height;
-        let mut at = Vec2::ZERO;
-        for (i, tag) in self.tags.iter().enumerate() {
-            let chip = Chip::new(tag.as_str()).removable();
-            let size = chip.size(ui).min(vec2(room, line));
-            if at.x > 0.0 && at.x + size.x > room {
-                at = vec2(0.0, at.y + line + gap);
-            }
-            let y = 0.5 * (line - size.y);
-            let place = Rect::from_min_size(start + at + vec2(0.0, y), size);
-            if ui.at(id.with(tag), place, |ui| ui.add(chip)).inner.changed {
-                removed = Some(i);
-            }
-            at.x += size.x + gap;
-        }
+        let (start, line) = (ui.cursor(), ui.ctx.theme.control_height);
+        let (mut at, clicked) = self.show_tags(ui, id, room);
+        removed = clicked.or(removed);
         if at.x > 0.0 && at.x + LEAST > room {
-            at = vec2(0.0, at.y + line + gap);
+            at = vec2(0.0, at.y + line + GAP);
         }
         let place = Rect::from_min_size(start + at, vec2(room - at.x, line));
         let mut r = if before < self.most {
