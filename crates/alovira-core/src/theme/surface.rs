@@ -14,17 +14,20 @@ pub struct Surface {
     /// Colors that stand out more. Every [`Ui`](crate::Ui) takes it from
     /// [`Theme::increase_contrast`](crate::Theme::increase_contrast).
     pub contrast: bool,
+    /// Color of text on light and on dark, instead of nearly black and white. Every [`Ui`](crate::Ui)
+    /// takes it from [`Theme::ink`](crate::Theme::ink).
+    pub ink: Option<[Color; 2]>,
 }
 
 impl Surface {
     /// Something that one cannot see through, of some darkness.
     pub const fn solid(darkness: f32) -> Self {
-        Self { glass: false, darkness, contrast: false }
+        Self { glass: false, darkness, contrast: false, ink: None }
     }
 
     /// Glass of some darkness.
     pub const fn glass(darkness: f32) -> Self {
-        Self { glass: true, darkness, contrast: false }
+        Self { glass: true, darkness, contrast: false, ink: None }
     }
 
     fn pick(self, light: Color, dark: Color) -> Color {
@@ -35,7 +38,8 @@ impl Surface {
     /// more contrast.
     fn ink(self, light: f32, dark: f32, strong: f32) -> Color {
         let (light, dark) = if self.contrast { (strong, strong) } else { (light, dark) };
-        self.pick(Color::BLACK.alpha(light), Color::WHITE.alpha(dark))
+        let [black, white] = self.ink.unwrap_or([Color::BLACK, Color::WHITE]);
+        self.pick(black.alpha(light), white.alpha(dark))
     }
 
     /// Color of text.
@@ -43,7 +47,8 @@ impl Surface {
         if self.contrast {
             return self.pick(Color::BLACK, Color::WHITE);
         }
-        self.pick(Color::gray(0.04), Color::gray(0.99))
+        let [black, white] = self.ink.unwrap_or([Color::gray(0.04), Color::gray(0.99)]);
+        self.pick(black, white)
     }
 
     /// Color of less important text.
@@ -84,7 +89,7 @@ mod tests {
     #[test]
     fn text_contrasts_with_its_surface() {
         for (darkness, paper) in [(0.0, Color::gray(0.95)), (1.0, Color::gray(0.1))] {
-            let s = Surface { glass: false, darkness, contrast: false };
+            let s = Surface::solid(darkness);
             assert!(s.text().contrast(paper) > 12.0);
         }
     }

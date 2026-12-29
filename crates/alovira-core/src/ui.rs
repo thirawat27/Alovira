@@ -140,6 +140,7 @@ impl<'a> Ui<'a> {
     ) -> Self {
         let spacing = ctx.theme.spacing;
         surface.contrast |= ctx.theme.increase_contrast;
+        surface.ink = surface.ink.or(ctx.theme.ink);
         Self {
             ctx,
             spacing,

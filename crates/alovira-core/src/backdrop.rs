@@ -88,7 +88,7 @@ impl Context {
             self.request_repaint();
         }
         let contrast = self.theme.increase_contrast;
-        Surface { glass: see_through, darkness: glass.darkness, contrast }
+        Surface { glass: see_through, darkness: glass.darkness, contrast, ink: self.theme.ink }
     }
 }
 
