@@ -13,6 +13,7 @@ use unicode_segmentation::UnicodeSegmentation;
 use super::fonts::{near_weight, nearest, weights_of};
 use super::layout::{LINE_ENDS, TextLayout};
 use super::mark::Span;
+use super::words::{BREAK, Breaks};
 use super::{Family as Chosen, Font, TextAlign, TextEngine, TextStyle, mark};
 
 /// Puts spaces in the place of what separates paragraphs without being the end of a line. The shaper
@@ -200,13 +201,20 @@ impl TextEngine {
         if self.fonts.db().is_empty() {
             return TextLayout::without_fonts(text, row);
         }
-        let buffer = self.shape_buffer(&without_separators(text), parts, style, width, metrics);
+        let clean = without_separators(text);
+        let breaks = width.and_then(|_| Breaks::find(&clean));
+        let buffer = match &breaks {
+            Some(b) => self.shape_buffer(b.text(), &b.spans(parts), style, width, metrics),
+            None => self.shape_buffer(&clean, parts, style, width, metrics),
+        };
         let mut out = TextLayout::empty(text);
         // Where each paragraph starts in the text, and the empty one after the last line break.
         let starts = LineIter::new(text).map(|(line, _)| line.start);
         let starts: Vec<usize> = starts.chain([text.len()]).collect();
         for run in buffer.layout_runs() {
-            out.add_run(&run, starts[run.line_i], parts, (size, style.spacing()));
+            let base = starts[run.line_i];
+            let breaks = breaks.as_ref().map(|b| (b, b.to_new(base)));
+            out.add_run(&run, base, parts, (size, style.spacing()), breaks);
         }
         // Long texts are rare, and would keep much memory.
         self.buffer = (text.len() < 1024).then_some(buffer);
@@ -330,7 +338,11 @@ impl TextEngine {
             let first = out.len();
             for (at, letter) in text[range.clone()].grapheme_indices(true) {
                 let (start, end) = (range.start + at, range.start + at + letter.len());
-                let font = self.fallback_for(family, letter);
+                let font = match out[first..].last() {
+                    // Nothing is drawn for it, so it needs no font of its own.
+                    Some(last) if letter.starts_with(BREAK) => last.2,
+                    _ => self.fallback_for(family, letter),
+                };
                 match out[first..].last_mut() {
                     Some(last) if last.2 == font => last.0.end = end,
                     _ => out.push((start..end, part, font)),

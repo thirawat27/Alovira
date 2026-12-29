@@ -9,6 +9,7 @@ mod mark;
 mod shape;
 mod style;
 mod system;
+mod words;
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -21,6 +22,8 @@ pub use self::glyph::{Glyph, GlyphImage, GlyphKey};
 pub use self::layout::{TextLayout, TextLine};
 pub use self::mark::{Mark, Span};
 pub use self::style::{Font, FontFeature, TextAlign, TextStyle, Weight};
+#[doc(hidden)]
+pub use self::words::{word_after, word_at, word_before};
 use crate::id::IdMap;
 
 /// Which font a part of a text gets.
@@ -215,6 +218,59 @@ mod tests {
                 assert_eq!(l.index_at(c.center()), i, "{text:?} at {i}");
             }
         }
+    }
+
+    /// Thai puts no spaces between words, and the shaper alone would cut them anywhere.
+    #[test]
+    fn thai_wraps_between_words() {
+        let mut t = TextEngine::new();
+        let text = "ขนมปังของเราต้องหมักไว้หนึ่งคืน ก่อนเข้าเตาอบ 4 นาที";
+        let marks = [Span::new(0.."ขนมปังของ".len(), Mark::UNDERLINE)];
+        let ends = [
+            "ขนมปัง",
+            "ของ",
+            "เรา",
+            "ต้อง",
+            "หมัก",
+            "ไว้",
+            "หนึ่ง",
+            "คืน",
+            "ก่อน",
+            "เข้า",
+            "เตา",
+            "อบ",
+            "4",
+            "นาที",
+        ];
+        for marks in [&[][..], &marks] {
+            for spacing in [0.0, 0.1] {
+                let style = BODY.letter_spacing(spacing);
+                let whole = t.layout_marked(text, marks, &style, None);
+                for width in [60.0, 75.0, 90.0, 120.0, 200.0, 900.0] {
+                    let l = t.layout_marked(text, marks, &style, Some(width));
+                    let mut last = 0;
+                    for line in &l.lines {
+                        let part = text[line.start..line.end].trim_end();
+                        assert!(ends.iter().any(|e| part.ends_with(e)), "{width}: {part:?}");
+                        assert!(line.rect.width() <= width + 0.5, "{width}: {:?}", line.rect);
+                        assert!(text[last..line.start].trim().is_empty(), "nothing is left out");
+                        last = line.end;
+                    }
+                    assert_eq!(last, text.len());
+                    assert_eq!(l.text(), text);
+                }
+                let wide = t.layout_marked(text, marks, &style, Some(900.0));
+                assert_eq!(wide.glyphs.len(), whole.glyphs.len());
+                for (a, b) in wide.glyphs.iter().zip(&whole.glyphs) {
+                    assert_eq!(a.index, b.index);
+                    let d = (a.position.x - b.position.x).abs();
+                    assert!(d < 0.05, "{spacing}: {d}");
+                }
+            }
+        }
+        // A word that is wider than the line is still cut, but not between a letter and its marks.
+        let l = t.layout("ประชาธิปไตย", &BODY, Some(20.0));
+        assert!(l.lines.len() > 2);
     }
 
     #[test]

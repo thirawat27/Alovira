@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use cosmic_text::{LayoutGlyph, LayoutRun, LineIter};
 
+use super::words::Breaks;
 use super::{Glyph, Span, TextAlign};
 use crate::color::Color;
 use crate::geometry::{Rect, Vec2, rect, vec2};
@@ -242,15 +243,21 @@ impl TextLayout {
     }
 
     /// Adds a line as it comes from the shaper. Its paragraph starts at `base`. The text has a size,
-    /// and a multiple of that between its letters.
+    /// and a multiple of that between its letters. `breaks` are the places for line breaks that were put
+    /// into the text, and where the paragraph starts in the text with them.
     pub(super) fn add_run(
         &mut self,
         run: &LayoutRun<'_>,
         base: usize,
         parts: &[Span],
         (size, spacing): (f32, f32),
+        breaks: Option<(&Breaks, usize)>,
     ) {
-        let joined = (spacing != 0.0).then(|| join_letters(run, spacing));
+        let mut joined = (spacing != 0.0).then(|| join_letters(run, spacing));
+        if let Some((breaks, start)) = breaks {
+            let (glyphs, less) = joined.get_or_insert_with(|| (run.glyphs.to_vec(), 0.0));
+            *less += breaks.take_out(glyphs, start, base);
+        }
         let (glyphs, line_w) = match &joined {
             Some((glyphs, less)) => (&glyphs[..], run.line_w - less),
             None => (run.glyphs, run.line_w),
