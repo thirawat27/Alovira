@@ -370,6 +370,10 @@ impl<'a> Carousel<'a> {
             grabbed: 0.0,
             pulled: false,
         });
+        // Between here and a page that is gone there is nothing to see.
+        if turn.at.value > last as f32 + 1.0 {
+            turn.at = Spring::new(before as f32);
+        }
         let mut now = turn.follow(ui, id, frame, (before, last)).min(last);
         self.show_pages(ui, id, frame, (turn.at.value, now), &mut content);
         ui.focus_ring(id, frame, 14.0);

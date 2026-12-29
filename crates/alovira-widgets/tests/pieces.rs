@@ -211,6 +211,15 @@ fn a_carousel_shows_the_last_page_that_there_is() {
     assert!(s.find("Next page").is_none());
 }
 
+#[test]
+fn a_carousel_is_never_empty_when_pages_go() {
+    let mut s = Sim::new(Album { page: 9, count: 10, ..ALBUM }, album);
+    s.state.count = 3;
+    s.frame([]);
+    assert_eq!(s.says("Album"), "3 / 3");
+    assert!(s.find("Like 2").is_some());
+}
+
 // ---- What opens ----
 
 #[test]
