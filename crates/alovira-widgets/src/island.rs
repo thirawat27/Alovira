@@ -136,13 +136,8 @@ impl<'a> Island<'a> {
         if ui.ctx.is_hidden() {
             return Response::idle(id, Rect::ZERO);
         }
-        let mut s = ui.ctx.try_get(id).unwrap_or_else(|| State {
-            size: SpringVec2::new(if *open { expanded } else { compact }),
-            t: Spring::new(if *open { 1.0 } else { 0.0 }),
-            height: 0.0,
-            seen: now,
-            was_open: *open,
-        });
+        let size = if *open { expanded } else { compact };
+        let mut s = ui.ctx.try_get(id).unwrap_or_else(|| State::new(*open, size, now));
         if *open && !s.was_open {
             // The program opened it, and the pointer had no time to get there.
             s.seen = now;
@@ -160,16 +155,7 @@ impl<'a> Island<'a> {
                 ui.ctx.set_cursor(Cursor::Hand);
             }
 
-            let dt = ui.ctx.dt();
-            let (goal, size, motion) = match *open {
-                true => (1.0, expanded, Motion::new(0.44, 0.72)),
-                false => (0.0, compact, Motion::new(0.38, 0.82)),
-            };
-            let (motion, melt) = (ui.ctx.motion(motion), ui.ctx.motion(Motion::new(0.34, 1.0)));
-            let grows = s.size.step_within(size, motion, dt, 0.05);
-            if s.t.step(goal, melt, dt) | grows {
-                ui.ctx.request_repaint();
-            }
+            let grows = s.grow(ui, *open, (compact, expanded));
             let t = s.t.value.clamp(0.0, 1.0);
             let body = place(s.size.value().max(Vec2::splat(8.0)));
             let body = if grows { body } else { body.snap(ui.ctx.pixels_per_point()) };
@@ -260,6 +246,35 @@ impl<'a> Island<'a> {
                 .feather(Insets::all(soft));
             ui.painter().masked(mask).fill(r, corners, self.color);
         }
+    }
+}
+
+impl State {
+    fn new(open: bool, size: Vec2, now: f64) -> Self {
+        Self {
+            size: SpringVec2::new(size),
+            t: Spring::new(if open { 1.0 } else { 0.0 }),
+            height: 0.0,
+            seen: now,
+            was_open: open,
+        }
+    }
+
+    /// Goes on toward one of the sizes, compact or expanded. Returns whether that is still another
+    /// one.
+    fn grow(&mut self, ui: &mut Ui, open: bool, (compact, expanded): (Vec2, Vec2)) -> bool {
+        let dt = ui.ctx.dt();
+        let (goal, size, motion) = if open {
+            (1.0, expanded, Motion::new(0.44, 0.72))
+        } else {
+            (0.0, compact, Motion::new(0.38, 0.82))
+        };
+        let (motion, melt) = (ui.ctx.motion(motion), ui.ctx.motion(Motion::new(0.34, 1.0)));
+        let grows = self.size.step_within(size, motion, dt, 0.05);
+        if self.t.step(goal, melt, dt) | grows {
+            ui.ctx.request_repaint();
+        }
+        grows
     }
 }
 
