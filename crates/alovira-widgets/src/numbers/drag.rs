@@ -84,6 +84,25 @@ impl<'a, T: Number> DragValue<'a, T> {
     }
 }
 
+impl<T: Number> DragValue<'_, T> {
+    /// The number that was `held` before, moved by the hand.
+    fn pulled(&self, ui: &mut Ui, r: &Response, held: T) -> f64 {
+        let (lo, hi) = self.range;
+        // Keeps the fractions of a slow drag, which whole numbers would lose.
+        let exact = r.id.with("exact");
+        let mut now = held.to_f64();
+        if r.held {
+            if !r.pressed {
+                let kept = ui.ctx.try_get::<f64>(exact).unwrap_or(now);
+                now = if T::from_f64(kept) == held { kept } else { now };
+            }
+            now = (now + r.delta.x as f64 * self.speed).clamp(lo, hi);
+            ui.ctx.set(exact, now);
+        }
+        now
+    }
+}
+
 impl<T: Number> Widget for DragValue<'_, T> {
     fn show(self, ui: &mut Ui) -> Response {
         let id = ui.name(("drag value", &*self.name));
@@ -103,17 +122,7 @@ impl<T: Number> Widget for DragValue<'_, T> {
         }
 
         let (lo, hi) = self.range;
-        // Keeps the fractions of a slow drag, which whole numbers would lose.
-        let exact = id.with("exact");
-        let mut now = held.to_f64();
-        if r.held {
-            if !r.pressed {
-                let kept = ui.ctx.try_get::<f64>(exact).unwrap_or(now);
-                now = if T::from_f64(kept) == held { kept } else { now };
-            }
-            now = (now + r.delta.x as f64 * self.speed).clamp(lo, hi);
-            ui.ctx.set(exact, now);
-        }
+        let mut now = self.pulled(ui, &r, held);
         let step = if T::WHOLE { self.speed.abs().max(1.0) } else { self.speed };
         if r.focused {
             now += arrows(ui) * step;
