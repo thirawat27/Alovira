@@ -193,6 +193,16 @@ impl Planner {
         self.old_tiles.clear();
     }
 
+    /// The plan of a frame that looks like the last one.
+    pub fn still(&self) -> Plan {
+        Plan {
+            passes: self.passes.clone(),
+            captures: vec![Capture::default(); self.passes.len()],
+            rereads: vec![false; self.items.len()],
+            redraw: Vec::new(),
+        }
+    }
+
     /// Plans a frame. `size` is a multiple of [`TILE`].
     pub fn plan(&mut self, size: (i32, i32), items: &[Item]) -> Plan {
         if self.size != size {
@@ -203,14 +213,13 @@ impl Planner {
         // The passes only depend on the places, and most frames change nothing but a few colors.
         let stays = |(old, new): (&Item, &Item)| old.bounds == new.bounds && old.glass == new.glass;
         let placed = self.items.len() == items.len() && self.items.iter().zip(items).all(stays);
-        let rereads = vec![false; items.len()];
         if placed && !self.old_tiles.is_empty() && self.items == items {
-            let captures = vec![Capture::default(); self.passes.len()];
-            return Plan { passes: self.passes.clone(), captures, rereads, redraw: Vec::new() };
+            return self.still();
         }
         if !placed {
             self.passes = Arc::new(self.assign_passes(items));
         }
+        let rereads = vec![false; items.len()];
         let mut plan = Plan { passes: self.passes.clone(), rereads, ..Plan::default() };
         self.find_changes(items, &mut plan);
         self.items.clear();

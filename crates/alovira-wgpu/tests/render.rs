@@ -930,3 +930,14 @@ fn a_frame_looks_the_same_whatever_came_before_it() {
         assert!(most <= Some(2), "round {round} is off by {most:?}: {cells:?}");
     }
 }
+
+/// The same picture can be shown twice without another frame.
+#[test]
+fn a_picture_can_be_drawn_again_without_a_new_frame() {
+    let Some(mut b) = Bench::new(256, 256, 1.0) else { return };
+    b.show(|ctx| strip(ctx, Color::WHITE, Some(Id::new("strip"))));
+    let before = b.pixels();
+    let view = b.target.create_view(&wgpu::TextureViewDescriptor::default());
+    assert_eq!(b.renderer.draw(&view).redrawn, 0);
+    assert!(b.pixels() == before);
+}

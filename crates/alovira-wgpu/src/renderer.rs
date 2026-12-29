@@ -397,7 +397,9 @@ impl Renderer {
 
     /// The second half of [`Renderer::render`]: draws what was prepared into `target`.
     pub fn draw(&mut self, target: &wgpu::TextureView) -> Stats {
-        let (plan, thrift) = self.ready.take().unwrap_or_default();
+        let (plan, thrift) = self.ready.take().unwrap_or_else(|| {
+            (self.planner.still(), self.last_clear.map_or(0, |(_, thrift)| thrift))
+        });
         let glass = |s: &&Source| matches!(s, Source::Glass(_) | Source::Coated(_));
         let mut stats = Stats {
             thrift,
