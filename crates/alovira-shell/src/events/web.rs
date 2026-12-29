@@ -14,6 +14,15 @@ pub fn open_url(url: &str) {
     }
 }
 
+/// Opens a file that this program wrote itself, with the program that the system has for it.
+#[cfg(feature = "print")]
+pub fn open_file(path: &Path) -> std::io::Result<()> {
+    let path = path.to_str().ok_or(std::io::ErrorKind::InvalidInput)?;
+    let mut child = opener(path).spawn()?;
+    std::thread::spawn(move || child.wait());
+    Ok(())
+}
+
 /// The program of the system that opens an address in the browser.
 fn opener(url: &str) -> std::process::Command {
     use std::process::Command;

@@ -13,6 +13,8 @@ use winit::window::CursorIcon;
 
 use self::fingers::Fingers;
 use self::keys::{makes_shortcut, meant, plain, takes_letters};
+#[cfg(feature = "print")]
+pub use self::web::open_file;
 pub use self::web::open_url;
 
 /// A place in points.
