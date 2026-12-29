@@ -370,6 +370,18 @@ fn draw_carried(ui: &mut Ui, id: Id, title: &str, pointer: Vec2) {
     });
 }
 
+/// Shows that a line between panes can be dragged, while the pointer is `near` or it has the focus.
+fn draw_grip(ui: &mut Ui, id: Id, line: Rect, stacked: bool, near: bool) {
+    if near {
+        ui.ctx.set_cursor(if stacked { Cursor::ResizeVertical } else { Cursor::ResizeHorizontal });
+    }
+    let seen = fade(ui.ctx, id, near || ui.ctx.shows_focus(id));
+    let (across, accent) = (line.size(), ui.ctx.theme.accent);
+    let size = if stacked { vec2(across.x.min(48.0), 3.0) } else { vec2(3.0, across.y.min(48.0)) };
+    let grip = Rect::from_center_size(line.center(), size);
+    ui.painter().fill(grip, Corners::Capsule, accent.fade(seen));
+}
+
 /// Divides an area in two and lets the user drag the line between them.
 fn divide(ui: &mut Ui, id: Id, area: Rect, stacked: bool, part: &mut f32) -> [Rect; 2] {
     let along = |v: Vec2| if stacked { v.y } else { v.x };
@@ -407,15 +419,7 @@ fn divide(ui: &mut Ui, id: Id, area: Rect, stacked: bool, part: &mut f32) -> [Re
         *part = now;
         ui.ctx.request_repaint();
     }
-    let strong = r.hovered || r.held;
-    if strong {
-        ui.ctx.set_cursor(if stacked { Cursor::ResizeVertical } else { Cursor::ResizeHorizontal });
-    }
-    let seen = fade(ui.ctx, id, strong || ui.ctx.shows_focus(id));
-    let (across, accent) = (line.size(), ui.ctx.theme.accent);
-    let size = if stacked { vec2(across.x.min(48.0), 3.0) } else { vec2(3.0, across.y.min(48.0)) };
-    let grip = Rect::from_center_size(line.center(), size);
-    ui.painter().fill(grip, Corners::Capsule, accent.fade(seen));
+    draw_grip(ui, id, line, stacked, r.hovered || r.held);
     let name = ui.ctx.theme.words.divider;
     ui.describe(|| {
         let node = AccessNode::new(id, Role::Slider, line, name);
