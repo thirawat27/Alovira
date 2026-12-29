@@ -188,6 +188,15 @@ impl Theme {
         self
     }
 
+    /// Puts a line around all widgets, with its color in light and in dark surroundings, whatever they are made
+    /// of. 0 takes it away. [`Theme::made_of`] brings the line of the finish back.
+    pub fn bordered(mut self, width: f32, light: Color, dark: Color) -> Self {
+        for m in [&mut self.regular, &mut self.clear, &mut self.thick] {
+            m.finish = m.finish.bordered(width, light, dark);
+        }
+        self
+    }
+
     /// Changes the whole look: shapes, colors, borders, shadows, room and motion. What belongs to the
     /// user stays, such as light or dark, the language and what makes things easier to read.
     ///
@@ -336,6 +345,14 @@ mod tests {
         assert_eq!(of(0.5, Corners::Capsule), Corners::Smooth(10.0));
         assert_eq!(of(2.0, Corners::Capsule), Corners::Capsule);
         assert_eq!(of(2.0, Corners::Round(8.0)), Corners::Round(16.0));
+    }
+
+    #[test]
+    fn a_line_goes_around_all_widgets() {
+        let t = Theme::default().bordered(2.0, Color::RED, Color::BLUE);
+        assert!([t.regular, t.clear, t.thick].iter().all(|m| m.finish.border == 2.0));
+        assert!(t.regular.finish.is_glass());
+        assert_eq!(t.made_of(Finish::GLASS), Theme::default());
     }
 
     #[test]
