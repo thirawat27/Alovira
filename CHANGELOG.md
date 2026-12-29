@@ -12,7 +12,7 @@ Added:
 Changed:
 
 - On Linux, screen readers and the tray are on zbus 6, and zbus 5 is no longer built. Screen readers are reached
-  through `nexaccess-unix`, and the tray uses `ksni` 0.4.
+  through `nexaccess-winit`, on macOS too, and the tray uses `ksni` 0.4.
 - Markdown is shown without a copy of its text in every frame, rows of a table that cannot be seen cost less, and
   a list with a search field that is empty is not made anew.
 

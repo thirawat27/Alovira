@@ -33,7 +33,7 @@ use crate::{Program, display};
 
 enum Message {
     Wake,
-    Access(accesskit_winit::Event),
+    Access(nexaccess_winit::Event),
     /// The graphics card is open, or `None` when that went wrong.
     Ready(Option<Box<Picture>>),
     /// What the user picked in a dialog of this name.
@@ -46,8 +46,8 @@ enum Message {
     Menu(crate::menu::Choice),
 }
 
-impl From<accesskit_winit::Event> for Message {
-    fn from(e: accesskit_winit::Event) -> Self {
+impl From<nexaccess_winit::Event> for Message {
+    fn from(e: nexaccess_winit::Event) -> Self {
         Self::Access(e)
     }
 }

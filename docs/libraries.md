@@ -19,7 +19,7 @@ Android.
 
 | Before | Now | Why |
 | --- | --- | --- |
-| `accesskit_unix`, through `accesskit_winit` | `nexaccess-unix` | It reaches screen readers through zbus 6. `accesskit_winit` is built without its part for Linux. |
+| `accesskit_unix`, through `accesskit_winit` | `nexaccess-unix`, through `nexaccess-winit` | It reaches screen readers through zbus 6. `nexaccess-winit` is a fork of `accesskit_winit` with the same methods. On macOS it brings `nexaccess-macos`, which is on `objc2` 0.6. |
 | `ksni` 0.3, through `tray-icon` | `ksni` 0.4 directly | `tray-icon` 0.29 has not moved yet. It is still used on Windows and macOS. |
 
 ## What is left
@@ -27,7 +27,7 @@ Android.
 | Held by | Old versions | What would end that |
 | --- | --- | --- |
 | `winit` 0.30, with `calloop`, `smithay-client-toolkit` and `ndk` | `thiserror` 1, `rustix` 0.38, `linux-raw-sys` 0.4, `smol_str` 0.2, `bitflags` 1, `redox_syscall` 0.4, `windows-sys` 0.52 and 0.59, `jni-sys` 0.3, `objc2` 0.5 and what belongs to it | `winit` 0.31, which is only a beta. It changes windows and events, so `alovira-shell` needs work. |
-| `accesskit_macos` 0.27, `accesskit_ios` 0.3 | `objc2` 0.5 and what belongs to it | A version on `objc2` 0.6, or a fork, see below. |
+| `accesskit_ios` 0.3 | `objc2` 0.5 and what belongs to it | A version on `objc2` 0.6, or a fork, see below. |
 | `cosmic-text` 0.19, with `harfrust` 0.5 | `skrifa` 0.40, `read-fonts` 0.37, `font-types` 0.11 | A version on `skrifa` 0.50, which `swash` already has. |
 | `png` 0.18 | `miniz_oxide` 0.8 | A version on `miniz_oxide` 0.9, which `flate2` already has. |
 | `gpu-allocator` 0.28, through `wgpu` | `hashbrown` 0.16 | A version on `hashbrown` 0.17. |
@@ -43,15 +43,10 @@ library that holds the old one has to change.
 
 ## Where a fork would help
 
-1. **`accesskit_winit`**, small. It is about 640 lines, and always brings the parts for macOS and iOS. A crate such
-   as `nexaccess-winit`, beside `nexaccess-unix` and `nexaccess-macos`, could use those two and take the rest from
-   AccessKit. `nexaccess-macos` is on `objc2` 0.6, and its adapter has the same methods. Alovira cannot call it
-   itself, because that needs `unsafe`, which is forbidden here. `access/linux.rs` in `alovira-shell` would no
-   longer be needed either. `winit` and `accesskit_ios` would still hold `objc2` 0.5.
-2. **`png`**, **`gpu-allocator`** and **`petgraph`**, probably small. Try the new number first, and run their
+1. **`png`**, **`gpu-allocator`** and **`petgraph`**, probably small. Try the new number first, and run their
    tests.
-3. **`cosmic-text`**, larger. `harfrust` has to move together with `skrifa`.
-4. **`winit`**: better wait for 0.31 than fork. It ends most of the table.
+2. **`cosmic-text`**, larger. `harfrust` has to move together with `skrifa`.
+3. **`winit`**: better wait for 0.31 than fork. It ends most of the table.
 
 ## No longer looked after
 

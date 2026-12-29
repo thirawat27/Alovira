@@ -52,20 +52,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "accesskit_macos"
-version = "0.27.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1b39619ee890fc2143aea1eb3463c27a7bbf345c8d26d3e95ccb7493f1fa70e8"
-dependencies = [
- "accesskit",
- "accesskit_consumer",
- "hashbrown 0.17.2",
- "objc2 0.5.3",
- "objc2-app-kit 0.2.2",
- "objc2-foundation 0.2.2",
-]
-
-[[package]]
 name = "accesskit_windows"
 version = "0.35.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -77,20 +63,6 @@ dependencies = [
  "static_assertions",
  "windows",
  "windows-core",
-]
-
-[[package]]
-name = "accesskit_winit"
-version = "0.34.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0f40e0334712f85951a788509caa660b37a55fe92fd497efc5ce246174d74964"
-dependencies = [
- "accesskit",
- "accesskit_ios",
- "accesskit_macos",
- "accesskit_windows",
- "raw-window-handle",
- "winit",
 ]
 
 [[package]]
@@ -159,14 +131,13 @@ name = "alovira-shell"
 version = "0.10.0"
 dependencies = [
  "accesskit",
- "accesskit_winit",
  "alovira-core",
  "alovira-wgpu",
  "alovira-widgets",
  "arboard",
  "ksni",
  "muda",
- "nexaccess-unix",
+ "nexaccess-winit",
  "notify-rust",
  "pollster",
  "rfd",
@@ -1405,6 +1376,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "nexaccess-macos"
+version = "0.5.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c7e993c8dfeecc49b0144b2212e6d108c73251ea47d8a2370c732a127b187117"
+dependencies = [
+ "accesskit",
+ "accesskit_consumer",
+ "hashbrown 0.17.2",
+ "objc2 0.6.5",
+ "objc2-app-kit 0.3.2",
+ "objc2-foundation 0.3.2",
+]
+
+[[package]]
 name = "nexaccess-unix"
 version = "0.3.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1417,6 +1402,21 @@ dependencies = [
  "nexaccess-atspi-adapter",
  "serde",
  "zbus",
+]
+
+[[package]]
+name = "nexaccess-winit"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "cbe39f89cd33f6c08a7b6e90d718ec675ad237dd17774599f31336f18708a015"
+dependencies = [
+ "accesskit",
+ "accesskit_ios",
+ "accesskit_windows",
+ "nexaccess-macos",
+ "nexaccess-unix",
+ "raw-window-handle",
+ "winit",
 ]
 
 [[package]]

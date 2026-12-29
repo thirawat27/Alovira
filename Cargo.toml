@@ -28,9 +28,7 @@ pollster = "1"
 winit = "0.30.13"
 winsafe = { version = "0.0.29", features = ["gdi", "psapi"] }
 accesskit = "0.25"
-# Without its adapter for Linux, which needs zbus 5. The one of `nexaccess-unix` is on zbus 6.
-accesskit_winit = { version = "0.34.3", default-features = false, features = ["rwh_06"] }
-nexaccess-unix = "0.3.12"
+nexaccess-winit = "0.1"
 # Only with the feature of each. They need no libraries of the system to build.
 rfd = "0.18"
 tray-icon = { version = "0.29", default-features = false }

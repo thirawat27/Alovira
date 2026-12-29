@@ -2,9 +2,9 @@
 
 use std::time::Instant;
 
-use accesskit_winit::WindowEvent as AccessEvent;
 use alovira_core::Id;
 use alovira_core::input::Event;
+use nexaccess_winit::WindowEvent as AccessEvent;
 use winit::dpi::PhysicalPosition;
 use winit::event::{ElementState, MouseButton, WindowEvent};
 use winit::window::ResizeDirection;
