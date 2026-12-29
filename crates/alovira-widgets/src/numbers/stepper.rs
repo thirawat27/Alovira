@@ -3,7 +3,7 @@
 use std::ops::RangeInclusive;
 
 use alovira_core::access::{AccessNode, Role};
-use alovira_core::{Corners, Icon, Id, Rect, Response, Sense, Ui, Vec2, Widget, rect, vec2};
+use alovira_core::{Corners, Icon, Id, Part, Rect, Response, Sense, Ui, Vec2, Widget, rect, vec2};
 
 use super::keys::{Asked, arrows};
 use super::{Number, limits, mend};
@@ -49,7 +49,7 @@ fn draw_stepper(ui: &mut Ui, id: Id, place: Rect, halves: [(Id, Press); 2], at_e
         }
     }
     let light = (pressed_light(minus.amount.max(plus.amount)), brighter(minus.glow, plus.glow));
-    let regular = ui.ctx.theme.regular;
+    let regular = ui.ctx.theme.material_of(Part::Button);
     let ink = control_surface(ui, id, body, ui.ctx.theme.pill(body.size()), regular, light).text();
     let mut painter = ui.painter();
     let line = rect(place.center().x - 0.5, place.min.y + 8.0, 1.0, 16.0);
