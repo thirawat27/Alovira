@@ -1,0 +1,77 @@
+# Own widgets and tests
+
+[The guide](README.md) ·
+[Own widgets](#own-widgets) ·
+[Testing](#testing)
+
+## Own widgets
+
+A widget takes space, asks what happened there, and paints:
+
+```rust
+use alovira::prelude::*;
+
+/// A dot that grows while the pointer is over it.
+struct Dot(Color);
+
+impl Widget for Dot {
+    fn show(self, ui: &mut Ui) -> Response {
+        let id = ui.name("dot");
+        let r = ui.allocate_response(id, vec2(32.0, 32.0), Sense::Click);
+        let size = if r.hovered() { 28.0 } else { 18.0 };
+        let size = ui.ctx.animate(id.with("size"), size, Motion::BOUNCY);
+        let place = Rect::from_center_size(r.rect.center(), Vec2::splat(size));
+        ui.painter().fill(place, Corners::Capsule, self.0);
+        r
+    }
+}
+
+fn dots(ui: &mut Ui) {
+    ui.row(|ui| {
+        for color in [Color::RED, Color::ORANGE, Color::GREEN] {
+            ui.add(Dot(color));
+        }
+    });
+}
+```
+
+- `ui.painter()` draws shapes, lines, arcs, icons, text, images, shadows and glass.
+- `ui.ctx.animate` follows a target with a spring, see [Motion](motion.md#motion). The window sleeps again by
+  itself once it arrives.
+- `ui.ctx.set(id, value)` and `ui.ctx.get(id)` keep state between frames.
+- `ui.focusable(&r)` and `ui.describe(…)` open the widget to the keyboard and to screen readers.
+- `ui.ctx.hold_focus()` keeps the keyboard in a dialog of your own. Call it in every frame in which the
+  dialog is open.
+
+## Testing
+
+`Headless` runs a program with a simulated clock and real pictures, but without a window:
+
+```rust,no_run
+use alovira::Headless;
+use alovira::input::Event;
+use alovira::prelude::*;
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let mut clicks = 0;
+    let mut program = |ui: &mut Ui| {
+        if ui.button("Count").clicked() {
+            clicks += 1;
+        }
+    };
+
+    let mut window = Headless::new(400, 300, 1.0)?;
+    assert!(window.settle(&mut program, 2.0), "it should come to rest");
+    let button = vec2(20.0, 15.0);
+    window.step(&mut program, 0.02, [Event::PointerMoved(button)]);
+    window.step(&mut program, 0.02, [Event::PointerDown, Event::PointerUp]);
+    window.settle(&mut program, 2.0);
+
+    let picture = window.picture();
+    assert_eq!((picture.width, picture.height), (400, 300));
+    assert_eq!(clicks, 1);
+    Ok(())
+}
+```
+
+`settle` returns `false` when a program never stops drawing, which is worth a test of its own.
