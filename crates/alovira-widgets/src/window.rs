@@ -54,6 +54,15 @@ struct State {
     slide: SpringVec2,
 }
 
+/// How far a window has come in, or nothing once it is gone.
+fn appears(ui: &mut Ui, id: Id, open: bool) -> Option<f32> {
+    let (goal, motion) =
+        if open { (1.0, Motion::new(0.44, 0.70)) } else { (0.0, Motion::new(0.26, 1.0)) };
+    let motion = ui.ctx.motion(motion);
+    let k = follow(ui.ctx, id, 0.0, goal, motion, Spring::PRECISION);
+    (open || k >= 0.005).then_some(k)
+}
+
 impl<'a> Window<'a> {
     const TITLE: f32 = 46.0;
     const CORNERS: f32 = 26.0;
@@ -141,13 +150,7 @@ impl<'a> Window<'a> {
         let closes = self.open.take();
         let kept = self.place.take();
         let open = closes.as_ref().is_none_or(|o| **o);
-        let (goal, motion) =
-            if open { (1.0, Motion::new(0.44, 0.70)) } else { (0.0, Motion::new(0.26, 1.0)) };
-        let motion = ui.ctx.motion(motion);
-        let k = follow(ui.ctx, id, 0.0, goal, motion, Spring::PRECISION);
-        if !open && k < 0.005 {
-            return None;
-        }
+        let k = appears(ui, id, open)?;
         // It may come from a file, and be no place at all.
         let is_place = |r: &&Rect| !r.is_empty() && r.min.is_finite() && r.max.is_finite();
         let mut s = self.load(ui, id, kept.as_deref().filter(is_place));
