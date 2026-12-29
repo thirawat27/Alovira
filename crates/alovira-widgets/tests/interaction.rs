@@ -1660,16 +1660,24 @@ fn page_keys_move_through_a_long_field() {
     s.key(Key::Home);
     s.key(Key::PageDown);
     s.type_text("X");
-    assert!(
-        s.state.text.contains("Xline 4") || s.state.text.contains("line 4X"),
-        "PageDown should land four rows down, got {:?}",
-        s.state.text
-    );
+    if cfg!(target_os = "macos") {
+        assert!(
+            s.state.text.starts_with("Xline 0"),
+            "PageDown leaves the caret on macOS, got {:?}",
+            s.state.text
+        );
+    } else {
+        assert!(
+            s.state.text.contains("Xline 4") || s.state.text.contains("line 4X"),
+            "PageDown should land four rows down, got {:?}",
+            s.state.text
+        );
+    }
     s.key(Key::PageUp);
     s.key(Key::Home);
     s.type_text("Y");
     assert!(
-        s.state.text.starts_with("Yline 0"),
+        s.state.text.starts_with("Yline 0") || s.state.text.starts_with("YXline 0"),
         "PageUp returns to the first page, got {:?}",
         s.state.text
     );
@@ -5184,4 +5192,67 @@ fn control_backspace_takes_a_letter_apart_on_macos() {
     s.key(Key::End);
     hold(&mut s, control, Key::Backspace);
     assert_eq!(s.state.text, "café", "Control+Backspace leaves a read-only field");
+}
+
+/// Page keys and Control with Up or Down scroll a field and leave the caret, as on macOS.
+#[cfg(target_os = "macos")]
+#[test]
+fn page_keys_scroll_and_leave_the_caret_on_macos() {
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+    let control = Modifiers { ctrl: true, ..Modifiers::default() };
+    let text = (0..12).map(|i| format!("line {i}")).collect::<Vec<_>>().join("\n");
+
+    let mut s = Sim::new(Form { text: text.clone(), ..Form::default() }, many_lines);
+    s.click(vec2(80.0, 70.0));
+    s.key(Key::Home);
+    s.key(Key::PageDown);
+    s.type_text("X");
+    assert!(
+        s.state.text.starts_with("Xline 0"),
+        "PageDown leaves the caret where it is: {:?}",
+        s.state.text
+    );
+
+    let mut s = Sim::new(Form { text: text.clone(), ..Form::default() }, many_lines);
+    s.click(vec2(80.0, 70.0));
+    s.key(Key::Home);
+    hold(&mut s, option, Key::PageDown);
+    s.type_text("Y");
+    assert!(
+        s.state.text.contains("Yline 4") || s.state.text.contains("line 4Y"),
+        "Option+PageDown moves the caret a page: {:?}",
+        s.state.text
+    );
+
+    let mut s = Sim::new(Form { text: text.clone(), ..Form::default() }, many_lines);
+    s.click(vec2(80.0, 70.0));
+    s.key(Key::Home);
+    hold(&mut s, control, Key::Down);
+    s.type_text("Z");
+    assert!(
+        s.state.text.starts_with("Zline 0"),
+        "Control+Down leaves the caret where it is: {:?}",
+        s.state.text
+    );
+
+    let mut s = Sim::new(Form { text: text.clone(), ..Form::default() }, many_lines);
+    s.click(vec2(80.0, 70.0));
+    s.key(Key::Home);
+    hold(&mut s, control, Key::Char('n'));
+    s.type_text("W");
+    assert!(
+        s.state.text.contains("Wline 1") || s.state.text.starts_with("line 0\nW"),
+        "Control+N still moves the caret down: {:?}",
+        s.state.text
+    );
+
+    let mut s = Sim::new(Form { text: "one two".into(), ..Form::default() }, field);
+    s.click(vec2(100.0, 65.0));
+    s.key(Key::Home);
+    for _ in 0..3 {
+        s.key(Key::Right);
+    }
+    hold(&mut s, control, Key::Up);
+    s.type_text("Q");
+    assert_eq!(s.state.text, "oneQ two", "Control+Up leaves the caret in a field of one line");
 }

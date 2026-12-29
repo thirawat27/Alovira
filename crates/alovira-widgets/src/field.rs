@@ -129,6 +129,8 @@ struct State {
     /// What Control+K last removed from a password. It stays in this field.
     #[cfg(target_os = "macos")]
     password_kill: String,
+    /// Page keys and Control with Up or Down scrolled, and left the caret where it is.
+    held_scroll: bool,
 }
 
 /// What Control+K last removed, which Control+Y puts back, and whether the last key was a kill.
@@ -141,7 +143,7 @@ impl State {
     /// Scrolls just enough to show the caret, and never past the end.
     fn show_caret(&mut self, c: &Content, view: Vec2, many: bool, focused: bool) {
         let (scroll, caret) = (&mut self.scroll, c.caret);
-        if focused {
+        if focused && !self.held_scroll {
             scroll.x = scroll.x.min(caret.min.x).max(caret.min.x + 2.0 - view.x);
             scroll.y = scroll.y.min(caret.min.y).max(caret.max.y - view.y);
         }
@@ -322,7 +324,7 @@ impl<'a> TextField<'a> {
     }
 
     /// Keys that edit or leave the field. Returns whether one was pressed.
-    fn keys(&mut self, ui: &mut Ui, s: &mut State, wrap: Option<f32>) -> bool {
+    fn keys(&mut self, ui: &mut Ui, s: &mut State, wrap: Option<f32>, view: f32) -> bool {
         let (m, time) = (ui.ctx.input.modifiers, ui.ctx.time());
         let (many, edits) = (self.rows > 1, !self.read_only);
         // On macOS the Command key goes to the ends of the line or of the text.
@@ -348,8 +350,7 @@ impl<'a> TextField<'a> {
         for key in keys {
             #[cfg(target_os = "macos")]
             let mut kept = false;
-            let e = &mut s.editor;
-            let chosen = e.selection();
+            let pressed = key;
             let key = match key {
                 Key::Char('p') if cocoa => Key::Up,
                 Key::Char('n') if cocoa => Key::Down,
@@ -357,6 +358,33 @@ impl<'a> TextField<'a> {
                 Key::Char('v') if cocoa && many => Key::PageDown,
                 other => other,
             };
+            // On macOS, Page Up, Page Down, and Control with Up or Down scroll and leave the caret.
+            // Shift, Option, and Control+V still move it.
+            let scrolls = cfg!(target_os = "macos")
+                && !m.shift
+                && !m.alt
+                && match pressed {
+                    Key::PageUp | Key::PageDown => true,
+                    Key::Up | Key::Down => cocoa,
+                    _ => false,
+                };
+            if scrolls {
+                let style = ui.ctx.theme.body();
+                let layout = lay_out_marked(ui, self.text, &s.editor.marks, &style, wrap);
+                let most = (layout.size.y - view).max(0.0);
+                let down = matches!(pressed, Key::PageDown | Key::Down);
+                s.scroll.y =
+                    if down { (s.scroll.y + view).min(most) } else { (s.scroll.y - view).max(0.0) };
+                s.held_scroll = true;
+                #[cfg(target_os = "macos")]
+                {
+                    kill_chain = false;
+                }
+                continue;
+            }
+            s.held_scroll = false;
+            let e = &mut s.editor;
+            let chosen = e.selection();
             match key {
                 Key::Char('a') if cocoa => e.go(Editor::line(self.text, e.caret).start, m.shift),
                 Key::Char('e') if cocoa => e.go(Editor::line(self.text, e.caret).end, m.shift),
@@ -733,9 +761,16 @@ impl<'a> TextField<'a> {
     }
 
     /// Takes what was typed and pasted. Keys belong to the input method while it composes.
-    fn take_input(&mut self, ui: &mut Ui, s: &mut State, wrap: Option<f32>, composing: bool) {
+    fn take_input(
+        &mut self,
+        ui: &mut Ui,
+        s: &mut State,
+        wrap: Option<f32>,
+        view: f32,
+        composing: bool,
+    ) {
         let (time, many) = (ui.ctx.time(), self.rows > 1);
-        if !composing && self.keys(ui, s, wrap) {
+        if !composing && self.keys(ui, s, wrap, view) {
             s.active = time;
         }
         let pasted = take_pasted(ui, many).unwrap_or_default();
@@ -754,6 +789,7 @@ impl<'a> TextField<'a> {
             } else {
                 s.editor.insert(self.text, &typed, time);
             }
+            s.held_scroll = false;
             s.active = time;
             #[cfg(target_os = "macos")]
             {
@@ -769,6 +805,7 @@ impl<'a> TextField<'a> {
         let layout = lay_out_marked(ui, &self.shown(), &s.editor.marks, &form.style, form.wrap);
         let pointer = r.pointer.unwrap_or(form.inner.min);
         let at = self.to_text(layout.index_at(pointer - form.inner.min + s.scroll));
+        s.held_scroll = false;
         if r.triple_clicked && !self.password {
             s.editor.caret = at;
             s.editor.select_line(self.text);
@@ -1088,7 +1125,7 @@ impl TextField<'_> {
         let composition = if writes { ui.ctx.input.composition.clone() } else { String::new() };
         let composing = !composition.is_empty();
         if r.focused {
-            self.take_input(ui, s, form.wrap, composing);
+            self.take_input(ui, s, form.wrap, form.inner.height(), composing);
         }
         let wanted = |q: &AccessRequest| matches!(q, AccessRequest::SetText(_));
         if let Some(AccessRequest::SetText(new)) = asked(ui, r.id, wanted)
