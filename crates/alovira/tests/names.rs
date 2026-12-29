@@ -8,14 +8,14 @@ use alovira::context::{
     Sense, Viewport, Waker,
 };
 use alovira::geometry::rounded_distance;
-use alovira::input::{Event, Input, Key, Modifiers, Touch};
+use alovira::input::{Event, Input, Key, Modifiers, Pinch, Touch};
 use alovira::paint::{Glass, ImageId, Limits, Mask, Outline, Paint, Painter};
 use alovira::prelude::*;
 use alovira::text::{Mark, Span, TextEngine, TextLayout, TextLine, TextStyle, Weight};
 use alovira::{
-    Blend, ErrorKind, Headless, Layer, MenuBar, Own, OwnIcon, Picture, Placed, Power, Press,
-    Quality, Shadow, Spring, SpringRect, SpringVec2, Stats, Surface, Text, ThemeProblem,
-    TitleBarColors, TreeRows, popup, press, rubber, run, tinted_glass, toast,
+    Blend, ErrorKind, Headless, Layer, MapTile, MenuBar, Nodes, OnMap, Own, OwnIcon, Picture,
+    Placed, Power, Press, Quality, Shadow, Sheet, Spring, SpringRect, SpringVec2, Stats, Surface,
+    Text, ThemeProblem, TitleBarColors, TreeRows, popup, press, rubber, run, tinted_glass, toast,
 };
 
 /// Languages and looks of a program stay constants.

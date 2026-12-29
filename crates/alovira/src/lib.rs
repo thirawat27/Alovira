@@ -34,12 +34,13 @@
 #[cfg(feature = "unstable")]
 pub use alovira_core as internals;
 pub use alovira_core::{
-    AccessNode, Align, Blend, Breakpoints, CalendarNames, Color, Context, Corners, Cursor, Easing,
-    FieldForm, Finish, Font, FontFeature, Glass, Icon, Id, ImageId, Insets, Layer, Length, Mark,
-    Mask, Material, Motion, NewWindow, Order, Outline, Own, OwnColor, OwnIcon, OwnNumber, Paint,
-    Painter, Part, PartLook, Parts, Placed, Rect, Response, Role, Room, Sense, Shadow, Span,
-    Spring, SpringRect, SpringVec2, Style, Surface, TextAlign, TextEngine, TextLayout, TextStyle,
-    Theme, ThemeProblem, Track, Transform, Ui, Vec2, Weight, Widget, Words, rect, vec2,
+    AccessNode, Align, Blend, Breakpoints, CalendarNames, Color, Context, CornerShape, Corners,
+    Cursor, Easing, FieldForm, Finish, Font, FontFeature, Glass, Icon, Id, ImageId, Insets, Layer,
+    Length, Mark, Mask, Material, Motion, NewWindow, Order, Outline, Own, OwnColor, OwnIcon,
+    OwnNumber, Paint, Painter, Part, PartLook, Parts, Placed, Rect, Response, Role, Room, Sense,
+    Shadow, Span, Spring, SpringRect, SpringVec2, Style, Surface, TextAlign, TextEngine,
+    TextLayout, TextStyle, Theme, ThemeProblem, Track, Transform, Ui, Vec2, Weight, Widget, Words,
+    rect, vec2,
 };
 #[cfg(feature = "dialogs")]
 pub use alovira_core::{FileChoice, FileDialog};
@@ -74,7 +75,7 @@ pub mod geometry {
 
 /// What the user did since the last frame.
 pub mod input {
-    pub use alovira_core::input::{Event, Input, Key, Modifiers, Touch};
+    pub use alovira_core::input::{Event, Input, Key, Modifiers, Pinch, Touch};
 }
 
 /// What widgets paint with.
@@ -93,27 +94,29 @@ pub mod text {
 /// Everything most programs need.
 pub mod prelude {
     pub use alovira_core::{
-        Align, Color, Context, Corners, Cursor, Easing, FieldForm, Finish, Font, Icon, Id, ImageId,
-        Insets, Length, Mark, Material, Motion, NewWindow, OwnColor, OwnNumber, Paint, Part,
-        PartLook, Parts, Rect, Response, Room, Sense, Span, Style, TextAlign, TextStyle, Theme,
-        Track, Transform, Ui, Vec2, Weight, Widget, Words, rect, vec2,
+        Align, Color, Context, CornerShape, Corners, Cursor, Easing, FieldForm, Finish, Font, Icon,
+        Id, ImageId, Insets, Length, Mark, Material, Motion, NewWindow, OwnColor, OwnNumber, Paint,
+        Part, PartLook, Parts, Rect, Response, Room, Sense, Span, Style, TextAlign, TextStyle,
+        Theme, Track, Transform, Ui, Vec2, Weight, Widget, Words, rect, vec2,
     };
     pub use alovira_shell::{App, Error, Program};
     pub use alovira_widgets::{
         Accordion, Autocomplete, Avatar, AvatarGroup, Badge, Banner, Board, Breakdown, Bubble,
-        Button, CalendarNames, Carousel, Chart, ChatBubble, Checklist, Chip, ChoiceCards,
-        CodeBlock, CodeField, ColorPicker, Column, ComboBox, CommandPalette, Compare, Countdown,
-        CurveEditor, DataGrid, Date, DatePicker, DateRangePicker, DiffView, Dock, DockArea,
-        DragValue, Drawer, EmptyState, FileDrop, FontPicker, Funnel, Gallery, Gantt, Gauge,
-        GradientEditor, GridCell, GridEvent, Heatmap, IconPicker, Island, Knob, ListRow, LogLevel,
-        LogView, Markdown, Marquee, MenuButton, MenuItem, MonthView, MultiSelect, NavFrame,
-        NavStyle, Nesting, NumberField, NumberPad, PageHeader, PaletteItem, Pane, Panel, PlayerBar,
-        PlayerEvent, Poll, PriceCard, Progress, Radar, RangeSlider, Rating, ResponseExt, RichText,
-        Rings, RollingNumber, Scroll, Segmented, Setting, Shortcut, ShortcutField, SignaturePad,
-        Slider, Sort, SpeedDial, Spinner, Split, Stage, Stat, Stepper, StrengthMeter, StyledText,
-        Swipe, TabBar, Tabs, TagField, TextField, Time, TimePicker, Timeline, TitleBar, Toggle,
-        ToggleGroup, Tour, TransferList, Tree, Treemap, Waveform, WeekClick, WeekView, Wheel,
-        Widgets, Window,
+        Button, CalendarNames, Candle, Canvas, CanvasView, Carousel, Chart, ChatBubble, Checklist,
+        Chip, ChoiceCards, CodeBlock, CodeEditor, CodeField, ColorPicker, Column, ComboBox,
+        CommandPalette, Compare, Countdown, CurveEditor, Dashboard, DataGrid, Date, DatePicker,
+        DateRangePicker, DiffView, Dock, DockArea, DragValue, Drawer, EmptyState, Fields, FileDrop,
+        FontPicker, Form, Funnel, Gallery, Gantt, Gauge, GradientEditor, GridCell, GridEvent,
+        GridRange, Heatmap, Histogram, IconPicker, Island, Knob, Link, ListRow, LogLevel, LogView,
+        Map, MapPlace, MapTiles, MapView, Markdown, Marquee, MenuButton, MenuItem, MonthView,
+        MultiSelect, NavFrame, NavStyle, Nesting, Node, NodeEditor, NodeEvent, NumberField,
+        NumberPad, PageHeader, PageView, Pages, PaletteItem, Pane, Panel, PlayerBar, PlayerEvent,
+        Poll, PriceCard, Progress, Properties, PropertyGrid, Radar, RangeSlider, Rating,
+        ResponseExt, RichText, Rings, RollingNumber, Rule, Scatter, Scroll, Segmented, Setting,
+        Shortcut, ShortcutField, SignaturePad, Slider, Sort, SpeedDial, Spinner, Split, Stage,
+        Stat, Stepper, StrengthMeter, StyledText, Swipe, Syntax, TabBar, Tabs, TagField, TextField,
+        Tile, Time, TimePicker, Timeline, TitleBar, Toggle, ToggleGroup, Tour, TransferList, Tree,
+        Treemap, Waveform, WeekClick, WeekView, Wheel, Widgets, Window,
     };
 }
 
@@ -126,6 +129,51 @@ pub fn run(title: &str, ui: impl FnMut(&mut Ui)) -> Result<(), Error> {
 #[cfg(doctest)]
 #[doc = include_str!("../../../README.md")]
 struct Readme;
+
+/// The examples of the guide.
+#[cfg(doctest)]
+#[doc = include_str!("../../../docs/guide/basics.md")]
+struct GuideBasics;
+
+/// The examples of the guide.
+#[cfg(doctest)]
+#[doc = include_str!("../../../docs/guide/widgets.md")]
+struct GuideWidgets;
+
+/// The examples of the guide.
+#[cfg(doctest)]
+#[doc = include_str!("../../../docs/guide/dialogs.md")]
+struct GuideDialogs;
+
+/// The examples of the guide.
+#[cfg(doctest)]
+#[doc = include_str!("../../../docs/guide/motion.md")]
+struct GuideMotion;
+
+/// The examples of the guide.
+#[cfg(doctest)]
+#[doc = include_str!("../../../docs/guide/theme.md")]
+struct GuideTheme;
+
+/// The examples of the guide.
+#[cfg(doctest)]
+#[doc = include_str!("../../../docs/guide/pictures.md")]
+struct GuidePictures;
+
+/// The examples of the guide.
+#[cfg(doctest)]
+#[doc = include_str!("../../../docs/guide/input.md")]
+struct GuideInput;
+
+/// The examples of the guide.
+#[cfg(doctest)]
+#[doc = include_str!("../../../docs/guide/desktop.md")]
+struct GuideDesktop;
+
+/// The examples of the guide.
+#[cfg(doctest)]
+#[doc = include_str!("../../../docs/guide/own.md")]
+struct GuideOwn;
 
 /// The examples of the upgrade guide.
 #[cfg(doctest)]
