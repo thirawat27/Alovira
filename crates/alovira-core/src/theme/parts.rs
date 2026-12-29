@@ -1,8 +1,9 @@
 //! Looks of single kinds of widgets, beside the one of all.
 
 use super::Theme;
+use crate::color::Color;
 use crate::finish::Finish;
-use crate::geometry::{Corners, Vec2};
+use crate::geometry::{CornerShape, Corners, Vec2};
 use crate::material::Material;
 
 /// Kinds of widgets that a [`Theme`] can give a look of their own.
@@ -29,11 +30,16 @@ pub struct PartLook {
     pub finish: Option<Finish>,
     /// How round its corners are, instead of [`Theme::roundness`].
     pub roundness: Option<f32>,
+    /// How its corners are made, instead of [`Theme::corner_shape`].
+    pub corner_shape: Option<CornerShape>,
+    /// Width and colors of the line around it, light and dark, instead of [`Finish::border`].
+    pub border: Option<(f32, [Color; 2])>,
 }
 
 impl PartLook {
     /// As everywhere.
-    pub const USUAL: Self = Self { finish: None, roundness: None };
+    pub const USUAL: Self =
+        Self { finish: None, roundness: None, corner_shape: None, border: None };
 
     /// Made of something else.
     pub const fn made_of(self, finish: Finish) -> Self {
@@ -44,16 +50,30 @@ impl PartLook {
     pub const fn round(self, roundness: f32) -> Self {
         Self { roundness: Some(roundness), ..self }
     }
+
+    /// With corners that are made in another way, such as cut off.
+    pub const fn corners(self, shape: CornerShape) -> Self {
+        Self { corner_shape: Some(shape), ..self }
+    }
+
+    /// With a line around it, with its color in light and in dark surroundings. 0 takes the line away.
+    pub const fn bordered(self, width: f32, light: Color, dark: Color) -> Self {
+        Self { border: Some((width, [light, dark])), ..self }
+    }
 }
 
 /// The looks of all kinds, for [`Theme::parts`].
 ///
 /// ```
-/// use alovira_core::{Part, PartLook, Parts, Theme};
+/// use alovira_core::{Color, CornerShape, Part, PartLook, Parts, Theme};
 ///
 /// let mut theme = Theme::default();
 /// // Square cards with round buttons.
 /// theme.parts = Parts::USUAL.with(Part::Card, PartLook::USUAL.round(0.0));
+/// // Menus with cut corners and a golden line.
+/// let gold = Color::hex(0xC59B3A);
+/// let menu = PartLook::USUAL.corners(CornerShape::Cut).bordered(1.5, gold, gold);
+/// theme.parts = theme.parts.with(Part::Menu, menu);
 /// ```
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 #[allow(missing_docs)]
@@ -112,20 +132,25 @@ impl Theme {
 
     /// This material, made of what the kind of widget is made of.
     pub fn made_like(&self, part: Part, material: Material) -> Material {
-        self.parts.look(part).finish.map_or(material, |f| material.made_of(f))
+        let look = self.parts.look(part);
+        let mut material = look.finish.map_or(material, |f| material.made_of(f));
+        if let Some((width, [light, dark])) = look.border {
+            material.finish = material.finish.bordered(width, light, dark);
+        }
+        material
     }
 
     /// [`Theme::corners`] for a kind of widget, which may have its own.
     pub fn corners_of(&self, part: Part, corners: impl Into<Corners>, size: Vec2) -> Corners {
-        let k = self.parts.look(part).roundness.unwrap_or(self.roundness);
-        corners.into().rounded(k, size)
+        let look = self.parts.look(part);
+        let shape = look.corner_shape.unwrap_or(self.corner_shape);
+        corners.into().rounded(look.roundness.unwrap_or(self.roundness), size).shaped(shape, size)
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::color::Color;
 
     #[test]
     fn a_part_only_changes_itself() {
@@ -140,5 +165,20 @@ mod tests {
             assert_eq!(t.material_of(part), before.material_of(part));
             assert_eq!(t.corners_of(part, 8.0, size), t.corners(8.0, size));
         }
+    }
+
+    #[test]
+    fn a_part_has_its_own_corners_and_line() {
+        let size = Vec2::new(100.0, 40.0);
+        let mut t = Theme::default();
+        let look = PartLook::USUAL.corners(CornerShape::Cut).bordered(2.0, Color::RED, Color::BLUE);
+        t.parts = Parts::USUAL.with(Part::Menu, look);
+        assert_eq!(t.corners_of(Part::Menu, 8.0, size), Corners::Cut(8.0));
+        assert_eq!(t.corners_of(Part::Card, 8.0, size), Corners::Smooth(8.0));
+        let finish = t.material_of(Part::Menu).finish;
+        assert!(
+            finish.is_glass() && finish.border == 2.0 && finish.border_color(1.0) == Color::BLUE
+        );
+        assert_eq!(t.material_of(Part::Card).finish.border, 0.0);
     }
 }
