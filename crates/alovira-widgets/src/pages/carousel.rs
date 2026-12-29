@@ -179,6 +179,17 @@ pub(super) fn arrows(ui: &mut Ui, id: Id, frame: Rect, (now, last): (usize, usiz
 }
 
 impl Turn {
+    /// Keeps the page under the hand, which went `way` pages. Beyond the last one at `end` it pulls
+    /// like rubber.
+    fn hold(&mut self, ui: &mut Ui, way: f32, pitch: f32, end: f32) {
+        let free = self.grabbed - way;
+        let inside = free.clamp(0.0, end);
+        let to = inside + rubber((free - inside) * pitch, 60.0) / pitch;
+        let speed = speed_by_hand(self.at.velocity, to - self.at.value, ui.ctx.dt());
+        self.at = Spring { value: to, velocity: speed };
+        ui.ctx.request_repaint();
+    }
+
     /// Moves with the hand and the keys, and on its own to the page to be on, which it returns.
     fn follow(
         &mut self,
@@ -214,12 +225,7 @@ impl Turn {
         self.pulled |= r.held && sideways;
         let end = last as f32;
         if self.pulled && r.held {
-            let free = self.grabbed - way.x / pitch;
-            let inside = free.clamp(0.0, end);
-            let to = inside + rubber((free - inside) * pitch, 60.0) / pitch;
-            let speed = speed_by_hand(self.at.velocity, to - self.at.value, ui.ctx.dt());
-            self.at = Spring { value: to, velocity: speed };
-            ui.ctx.request_repaint();
+            self.hold(ui, way.x / pitch, pitch, end);
             return before;
         }
         if std::mem::take(&mut self.pulled) && r.released && !ui.ctx.input.canceled {
