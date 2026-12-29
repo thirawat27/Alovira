@@ -5,6 +5,11 @@ use std::ops::Range;
 use super::Weight;
 use crate::color::Color;
 
+/// A size of letters that the shaper accepts, which excludes zero.
+pub(super) fn letters(size: f32) -> f32 {
+    if size.is_finite() { size.clamp(0.5, 2000.0) } else { 14.0 }
+}
+
 /// How a part of a text differs from the rest of it. The default does not differ at all.
 ///
 /// ```
@@ -84,6 +89,11 @@ impl Mark {
             underline: self.underline || other.underline,
             strike: self.strike || other.strike,
         }
+    }
+
+    /// Size of its letters in a text of this size.
+    pub(super) fn letters(&self, size: f32) -> f32 {
+        self.scale.filter(|k| k.is_finite()).map_or(size, |k| letters(size * k))
     }
 
     /// The same for equal marks, to find a layout again.

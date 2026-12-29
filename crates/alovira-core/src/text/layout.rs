@@ -146,7 +146,7 @@ impl TextLayout {
             if mark.background.is_none() && !mark.underline && !mark.strike {
                 continue;
             }
-            let size = size * mark.scale.unwrap_or(1.0);
+            let size = mark.letters(size);
             let thick = (size * 0.075).max(1.0);
             let mut new = Vec::new();
             for l in self.lines_between(range.start + 1, range.end) {

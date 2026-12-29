@@ -821,8 +821,7 @@ impl TextEngine {
             let last = self.shape_lines(&text[start..], &rest, &style.max_lines(1), width);
             out.add_lines(&last, 0..last.lines.len().min(1), |i| i + start);
         }
-        let size = if style.size.is_finite() { style.size.clamp(0.5, 2000.0) } else { 14.0 };
-        out.decorate(parts, size);
+        out.decorate(parts, mark::letters(style.size));
         out
     }
 
@@ -833,8 +832,7 @@ impl TextEngine {
         style: &TextStyle,
         width: Option<f32>,
     ) -> TextLayout {
-        // The shaper does not accept a size of zero.
-        let size = if style.size.is_finite() { style.size.clamp(0.5, 2000.0) } else { 14.0 };
+        let size = mark::letters(style.size);
         let metrics = self.metrics(size, style);
         let row = metrics.line_height;
         if self.fonts.db().is_empty() {
@@ -909,9 +907,8 @@ impl TextEngine {
             if m.italic {
                 a = a.style(Style::Italic);
             }
-            if let Some(k) = m.scale.filter(|k| k.is_finite()) {
-                let size = (metrics.font_size * k).clamp(0.5, 2000.0);
-                a = a.metrics(self.metrics(size, style));
+            if m.scale.is_some() {
+                a = a.metrics(self.metrics(m.letters(metrics.font_size), style));
             }
             (p.range.clone(), a)
         });
@@ -984,6 +981,21 @@ impl TextEngine {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn decorations_are_as_large_as_their_letters() {
+        let mut t = TextEngine::new();
+        for scale in [f32::NAN, f32::INFINITY, 1e9, -2.0] {
+            let mark = Mark::scale(scale).and(Mark::UNDERLINE);
+            let style = TextStyle::new(14.0);
+            let l = t.layout_marked("word", &[Span::new(0..4, mark)], &style, None);
+            let area = l.decorations[0].area;
+            assert!(area.min.is_finite() && area.max.is_finite(), "{scale}: {area:?}");
+            let most = (l.glyphs[0].size * 0.075).max(1.0) * 1.01;
+            // Numbers this large are not exact.
+            assert!(area.height() <= most + 0.1, "{scale}: {area:?}");
+        }
+    }
     use crate::geometry::{Rect, vec2};
 
     const BODY: TextStyle = TextStyle::new(14.0);
