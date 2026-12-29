@@ -10,8 +10,8 @@ use std::sync::Arc;
 use alovira_core::access::{AccessNode, NumericValue, Role};
 use alovira_core::input::Input;
 use alovira_core::{
-    Corners, Cursor, Icon, Motion, Rect, Response, Span, TextLayout, TextStyle, Ui, Vec2, Widget,
-    vec2,
+    Corners, Cursor, Icon, Id, Motion, Rect, Response, Span, TextLayout, TextStyle, Ui, Vec2,
+    Widget, vec2,
 };
 
 use self::draw::Content;
@@ -383,6 +383,15 @@ impl TextField<'_> {
         }
     }
 
+    /// Tells screen readers about it.
+    fn tell(&self, ui: &mut Ui, id: Id, area: Rect) {
+        ui.describe(|| {
+            let name = self.name.as_ref().unwrap_or(&self.hint).clone();
+            let node = AccessNode::new(id, self.role(), area, name).value(self.shown());
+            with(node, |n| n.number = self.number)
+        });
+    }
+
     /// Hands the marks on, and tells whether they or the text are others than `before`.
     fn note_change(&mut self, ui: &mut Ui, s: &State, r: &mut Response, before: &str) {
         if let Some(marks) = &mut self.marks {
@@ -449,11 +458,7 @@ impl Widget for TextField<'_> {
         if let Some(error) = error {
             self.draw_error(ui, id, area, &error);
         }
-        ui.describe(|| {
-            let name = self.name.as_ref().unwrap_or(&self.hint).clone();
-            let node = AccessNode::new(id, self.role(), area, name).value(self.shown());
-            with(node, |n| n.number = self.number)
-        });
+        self.tell(ui, id, area);
         r
     }
 }
