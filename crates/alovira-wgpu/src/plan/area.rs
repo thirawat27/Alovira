@@ -110,11 +110,9 @@ fn waste(a: Area, b: Area) -> i64 {
     a.union(b).pixels() as i64 - a.pixels() as i64 - b.pixels() as i64
 }
 
-/// Covers the marked tiles with a few areas that do not overlap.
-pub(super) fn areas(dirty: &mut [bool], stride: i32) -> Vec<Area> {
-    let mut found: Vec<Area> = Vec::new();
-    let rows = dirty.len() as i32 / stride.max(1);
-    let mut todo = Vec::new();
+/// The smallest areas around marked tiles that touch each other. No tile is marked any more then.
+fn connected(dirty: &mut [bool], stride: i32, rows: i32) -> Vec<Area> {
+    let (mut found, mut todo) = (Vec::new(), Vec::new());
     for start in 0..dirty.len() {
         if !std::mem::take(&mut dirty[start]) {
             continue;
@@ -135,10 +133,11 @@ pub(super) fn areas(dirty: &mut [bool], stride: i32) -> Vec<Area> {
         }
         found.push(area);
     }
-    if found.len() > MANY_AREAS {
-        found = neighbours(&found, stride, rows);
-    }
-    // What costs nothing to merge goes first, which mostly leaves only a few.
+    found
+}
+
+/// Merges areas that cover no more together than on their own.
+fn merge_free(found: &mut Vec<Area>) {
     let mut i = 0;
     while i < found.len() {
         match (0..i).find(|j| waste(found[i], found[*j]) <= 0) {
@@ -151,6 +150,10 @@ pub(super) fn areas(dirty: &mut [bool], stride: i32) -> Vec<Area> {
             None => i += 1,
         }
     }
+}
+
+/// Merges the areas that waste the least, until there are few enough.
+fn merge_cheapest(found: &mut Vec<Area>) {
     while found.len() > MAX_AREAS {
         let pairs = (0..found.len()).flat_map(|i| (0..i).map(move |j| (i, j)));
         let cheapest = pairs.min_by_key(|(i, j)| waste(found[*i], found[*j]));
@@ -163,6 +166,18 @@ pub(super) fn areas(dirty: &mut [bool], stride: i32) -> Vec<Area> {
         }
         found.push(both);
     }
+}
+
+/// Covers the marked tiles with a few areas that do not overlap.
+pub(super) fn areas(dirty: &mut [bool], stride: i32) -> Vec<Area> {
+    let rows = dirty.len() as i32 / stride.max(1);
+    let mut found = connected(dirty, stride, rows);
+    if found.len() > MANY_AREAS {
+        found = neighbours(&found, stride, rows);
+    }
+    // What costs nothing to merge goes first, which mostly leaves only a few.
+    merge_free(&mut found);
+    merge_cheapest(&mut found);
     let to_px = |a: Area| Area::new(a.x0 * TILE, a.y0 * TILE, a.x1 * TILE, a.y1 * TILE);
     found.into_iter().map(to_px).collect()
 }
