@@ -101,6 +101,12 @@ impl Settings {
 const ACCENTS: [Color; 6] =
     [Color::hex(0x0F9A6C), Color::BLUE, Color::INDIGO, Color::PINK, Color::ORANGE, Color::TEAL];
 
+/// Whether something is made of this, whatever line goes around it.
+fn is_made_of(finish: Finish, other: Finish) -> bool {
+    let [light, dark] = other.border_colors;
+    finish.bordered(other.border, light, dark) == other
+}
+
 fn appearance(ui: &mut Ui) {
     let mut accent = ui.ctx.theme.accent;
     ui.setting("Accent color", |ui| {
@@ -110,7 +116,7 @@ fn appearance(ui: &mut Ui) {
     ui.separator();
     let styles = Style::ALL.map(|s| s.name);
     let worn = |t: &Theme| {
-        let is = |s: &Style| s.controls == t.regular.finish && s.density == t.density;
+        let is = |s: &Style| is_made_of(t.regular.finish, s.controls) && s.density == t.density;
         Style::ALL.iter().position(is).unwrap_or(0)
     };
     let mut style = worn(&ui.ctx.theme);
@@ -122,7 +128,7 @@ fn appearance(ui: &mut Ui) {
     ui.separator();
     let names = Finish::ALL.map(|f| f.0);
     let now = ui.ctx.theme.regular.finish;
-    let mut made_of = Finish::ALL.iter().position(|f| f.1 == now).unwrap_or(0);
+    let mut made_of = Finish::ALL.iter().position(|f| is_made_of(now, f.1)).unwrap_or(0);
     ui.setting("Everything is made of", |ui| {
         if ui.combo("Everything is made of", &mut made_of, &names).changed() {
             ui.ctx.theme = ui.ctx.theme.clone().made_of(Finish::ALL[made_of].1);
@@ -134,6 +140,29 @@ fn appearance(ui: &mut Ui) {
         ui.add(Slider::new("Roundness of corners", &mut roundness, 0.0..=1.6).width(180.0))
     });
     ui.ctx.theme.roundness = roundness;
+    ui.separator();
+    let shapes = [CornerShape::Smooth, CornerShape::Round, CornerShape::Cut, CornerShape::Scoop];
+    let mut shape = shapes.iter().position(|s| *s == ui.ctx.theme.corner_shape).unwrap_or(0);
+    ui.setting("Shape of corners", |ui| {
+        ui.combo("Shape of corners", &mut shape, &["Smooth", "Round", "Cut", "Scooped"])
+    });
+    ui.ctx.theme.corner_shape = shapes[shape];
+    ui.separator();
+    let finish = ui.ctx.theme.regular.finish;
+    let mut line = finish.border;
+    ui.setting("Line around everything", |ui| {
+        if ui
+            .add(Slider::new("Line around everything", &mut line, 0.0..=4.0).step(0.5).width(180.0))
+            .changed()
+        {
+            // Glass has no line of its own, so it gets one in the color that counts.
+            let own = Finish::ALL.iter().find(|f| is_made_of(finish, f.1)).map(|f| f.1);
+            let accent = ui.ctx.theme.accent;
+            let [light, dark] =
+                own.filter(|f| f.border > 0.0).map_or([accent; 2], |f| f.border_colors);
+            ui.ctx.theme = ui.ctx.theme.clone().bordered(line, light, dark);
+        }
+    });
     ui.separator();
     let languages = [&Words::ENGLISH, &Words::THAI];
     let now = ui.ctx.theme.words.close;
