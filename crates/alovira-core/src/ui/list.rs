@@ -61,6 +61,16 @@ impl Row {
         self.drawn_at = min;
     }
 
+    /// Gives it another place, to which it glides if the rows are in another order.
+    fn put(&mut self, place: f32, reordered: bool, direction: Direction) {
+        if reordered && self.place.is_finite() {
+            let jump = direction.vec2(self.place - place, 0.0);
+            self.offset.x.value += jump.x;
+            self.offset.y.value += jump.y;
+        }
+        self.place = place;
+    }
+
     fn opacity(&self) -> f32 {
         let t = ((self.grown.value - 0.3) / 0.7).clamp(0.0, 1.0);
         t * t * (3.0 - 2.0 * t)
@@ -136,6 +146,22 @@ fn merge(old: Vec<Row>, live: &[Id]) -> Vec<Row> {
 }
 
 impl Ui<'_> {
+    /// Goes on behind a list that began at `origin` and takes the length `at`. Its rows reach to `end`.
+    /// Returns to where the list itself does.
+    fn close_list(&mut self, origin: Vec2, at: f32, mut end: Vec2) -> Vec2 {
+        let along = |v: f32| self.direction.vec2(v, 0.0);
+        // Without the gap after the last one, and closed as far as those that go have closed.
+        let last = origin + along((at - self.spacing).max(0.0));
+        match self.direction {
+            Direction::Down => end.y = last.y,
+            Direction::Right => end.x = last.x,
+        }
+        self.cursor = origin + along(at);
+        self.used = self.used.max(end);
+        self.first = false;
+        end
+    }
+
     /// Shows a list whose items make room and appear when they are new, fade and close the gap
     /// when they are gone, and glide when they change places. Change the list however you like:
     /// what an item looked like last is all that is needed to let it go.
@@ -193,12 +219,7 @@ impl Ui<'_> {
                 return false;
             }
             moving |= changing;
-            if reordered && row.place.is_finite() {
-                let jump = along(row.place - at);
-                row.offset.x.value += jump.x;
-                row.offset.y.value += jump.y;
-            }
-            row.place = at;
+            row.put(at, reordered, direction);
             moving |= row.offset.step(Vec2::ZERO, glide, dt);
             let min = origin + along(at) + row.offset.value();
             if row.leaves {
@@ -214,15 +235,7 @@ impl Ui<'_> {
             self.ctx.request_repaint();
         }
         if !rows.is_empty() {
-            // Without the gap after the last one, and closed as far as those that go have closed.
-            let last = origin + along((at - self.spacing).max(0.0));
-            match direction {
-                Direction::Down => end.y = last.y,
-                Direction::Right => end.x = last.x,
-            }
-            self.cursor = origin + along(at);
-            self.used = self.used.max(end);
-            self.first = false;
+            end = self.close_list(origin, at, end);
         }
         self.ctx.set(id, State { rows, frame });
         Rect::from_min_max(origin, end)
