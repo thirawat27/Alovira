@@ -219,6 +219,12 @@ pub(crate) fn wrap_width(ui: &Ui, beside: f32) -> Option<f32> {
     (!goes_on).then(|| (ui.available_width() - beside).max(10.0))
 }
 
+/// How far something has to be scrolled that is at `at`, and shows `view` points, until all from
+/// `from` on for `size` points can be seen. It moves as little as it can.
+pub(crate) fn in_view(at: f32, from: f32, size: f32, view: f32) -> f32 {
+    at.min(from).max(from + size - view)
+}
+
 /// Grows or shrinks a rectangle around a point.
 pub(crate) fn scale_about(r: Rect, center: Vec2, k: f32) -> Rect {
     Rect::from_center_size(center + (r.center() - center) * k, r.size() * k)

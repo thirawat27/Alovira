@@ -8,7 +8,7 @@ use crate::dialog::modal;
 use crate::field::TextField;
 use crate::scroll::Scroll;
 use crate::search::{Found, LOOSE};
-use crate::util::{Text, medium, offer_hand};
+use crate::util::{Text, in_view, medium, offer_hand};
 
 /// One command in a [`CommandPalette`].
 #[derive(Clone, Debug)]
@@ -219,7 +219,7 @@ pub(crate) fn scroll_to_row(
 ) {
     let top = index as f32 * (row + gap);
     let at = scroll.offset(ui).y;
-    let to = at.min(top).max(top + row - height);
+    let to = in_view(at, top, row, height);
     if to != at {
         scroll.scroll_to(ui, vec2(0.0, to));
     }

@@ -7,6 +7,7 @@ use super::column::Places;
 use super::{DataGrid, GridCell, GridEvent, State, Table};
 use crate::field::take_pasted;
 use crate::scroll::Scroll;
+use crate::util::in_view;
 
 /// What a key did with rows that lie in each other.
 enum Nested {
@@ -254,7 +255,7 @@ impl DataGrid<'_> {
     ) {
         let at = scroll.offset(ui);
         let top = c.row as f32 * self.row_height;
-        let y = at.y.min(top).max(top + self.row_height - view.y);
+        let y = in_view(at.y, top, self.row_height, view.y);
         let x = if self.by_cell {
             let (from, to) = places.span(c.column);
             at.x.max(to - view.x).min(from)
