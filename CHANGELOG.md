@@ -36,6 +36,7 @@ Fixed:
 - On macOS, Control+Y does not put a line break into a field of one line.
 - On macOS, Control+Y puts back a code that Command+Backspace removed, and can put digits into a
   code. A password code keeps what it lost to itself.
+- A drag after a double click selects by words, and a triple click selects the line.
 
 ## 0.10.0
 

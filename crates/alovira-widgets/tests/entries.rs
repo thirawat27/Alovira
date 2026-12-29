@@ -1061,6 +1061,39 @@ fn control_o_and_v_leave_a_number_and_a_multi_select_query_on_macos() {
     assert_eq!(query.as_deref(), Some("xfri"), "Control+V left the multi-select query as it was");
 }
 
+/// Option moves by words of a number and of a multi-select query.
+#[cfg(target_os = "macos")]
+#[test]
+fn option_moves_by_words_of_a_number_and_a_multi_select_query_on_macos() {
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+    let mut s = Sim::new(123_u32, |ui, n| {
+        ui.add(NumberField::new("Seats", n).range(1..=999_999));
+    });
+    s.click_on("Seats");
+    s.key(Key::End);
+    s.frame([Event::Modifiers(option), Event::Key(Key::Left)]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.write("9");
+    assert_eq!(s.state, 9123, "Option+Left goes to the start of the number");
+
+    let mut s = Sim::new((vec![3, 0], 0), |ui, s| {
+        let select = MultiSelect::new("Days", &mut s.0, &DAYS).hint("No day yet");
+        s.1 += u32::from(select.show(ui).changed);
+    });
+    s.click_on("Days");
+    s.write("fri day");
+    s.key(Key::End);
+    s.frame([Event::Modifiers(option), Event::Key(Key::Left)]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.write("X");
+    let query = s.find("Search").and_then(|n| n.value.clone());
+    assert_eq!(
+        query.as_deref(),
+        Some("fri Xday"),
+        "Option+Left moves one word of the multi-select query"
+    );
+}
+
 #[test]
 fn odd_values_do_no_harm() {
     let state = (f64::NAN, "\u{e01}\u{1f600}\u{301}toolong".to_owned(), vec![usize::MAX], 0_u8);

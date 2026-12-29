@@ -111,6 +111,8 @@ pub struct Input {
     pub canceled: bool,
     /// The press in this frame is the second of a double click.
     pub double_clicked: bool,
+    /// The press in this frame is the third of a triple click.
+    pub triple_clicked: bool,
     /// The secondary button was clicked.
     pub secondary_clicked: bool,
     /// Where the current or last press started.
@@ -132,7 +134,7 @@ pub struct Input {
     /// Whether the window has the focus.
     pub focused: bool,
     keys: Vec<Key>,
-    last_press: Option<(f64, Vec2)>,
+    last_press: Option<(f64, Vec2, u8)>,
 }
 
 impl Input {
@@ -162,6 +164,7 @@ impl Input {
         self.released = false;
         self.canceled = false;
         self.double_clicked = false;
+        self.triple_clicked = false;
         self.secondary_clicked = false;
         self.scroll = Vec2::ZERO;
         self.text.clear();
@@ -308,11 +311,14 @@ impl Input {
 
     fn press(&mut self, time: f64, reach: f32) {
         let p = self.pointer.unwrap_or_default();
-        self.double_clicked = self
-            .last_press
-            .is_some_and(|(t, q)| time - t <= Self::DOUBLE_CLICK_TIME && p.distance(q) <= reach);
-        // A third press starts over instead of pairing with the second.
-        self.last_press = (!self.double_clicked).then_some((time, p));
+        let count = self.last_press.map_or(1, |(t, q, n)| {
+            let again = time - t <= Self::DOUBLE_CLICK_TIME && p.distance(q) <= reach;
+            if again { n + 1 } else { 1 }
+        });
+        self.double_clicked = count == 2;
+        self.triple_clicked = count == 3;
+        // A fourth press starts over instead of pairing with the third.
+        self.last_press = (count < 3).then_some((time, p, count));
         self.down = true;
         self.pressed = true;
         // The way to where it was pressed belongs to no drag.
@@ -378,25 +384,26 @@ mod tests {
     use super::*;
     use crate::geometry::vec2;
 
-    fn press(i: &mut Input, t: f64) -> bool {
+    fn press(i: &mut Input, t: f64) -> (bool, bool) {
         i.begin_frame();
         i.apply(&Event::PointerDown, t);
-        let double = i.double_clicked;
+        let clicks = (i.double_clicked, i.triple_clicked);
         i.begin_frame();
         i.apply(&Event::PointerUp, t + 0.05);
-        double
+        clicks
     }
 
     #[test]
     fn double_click_needs_time_and_place() {
         let mut i = Input::default();
         i.apply(&Event::PointerMoved(vec2(10.0, 10.0)), 0.0);
-        assert!(!press(&mut i, 0.0));
-        assert!(press(&mut i, 0.3));
-        assert!(!press(&mut i, 0.5), "a third press starts over");
-        assert!(!press(&mut i, 2.0));
+        assert_eq!(press(&mut i, 0.0), (false, false));
+        assert_eq!(press(&mut i, 0.3), (true, false));
+        assert_eq!(press(&mut i, 0.5), (false, true), "a third press is a triple click");
+        assert_eq!(press(&mut i, 0.7), (false, false), "a fourth press starts over");
+        assert_eq!(press(&mut i, 2.0), (false, false));
         i.apply(&Event::PointerMoved(vec2(40.0, 10.0)), 2.1);
-        assert!(!press(&mut i, 2.2));
+        assert_eq!(press(&mut i, 2.2), (false, false));
     }
 
     #[test]

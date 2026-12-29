@@ -436,6 +436,23 @@ fn control_t_swaps_letters_of_a_cell_on_macos() {
     assert_eq!(s.state.rows[1][0], "Row1 ", "Control+T swaps the last two letters of the cell");
 }
 
+/// Option moves by words of a cell that is being written into.
+#[cfg(target_os = "macos")]
+#[test]
+fn option_moves_by_words_of_a_cell_on_macos() {
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+    let mut s = sheet(5, true);
+    s.click(first(1));
+    s.key(Key::Enter);
+    s.idle(3);
+    s.key(Key::End);
+    s.frame([Event::Modifiers(option), Event::Key(Key::Left)]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.write("X");
+    s.key(Key::Enter);
+    assert_eq!(s.state.rows[1][0], "Row X1", "Option+Left moves one word of the cell");
+}
+
 #[test]
 fn a_title_sorts_also_while_a_cell_is_written_into() {
     let mut s = sheet(5, true);
@@ -1135,6 +1152,35 @@ fn control_o_and_v_leave_a_combo_and_a_suggestion_on_macos() {
     s.frame([Event::Modifiers(Modifiers::default())]);
     s.idle(2);
     assert_eq!(s.state.text, "xbang", "Control+V left the suggestion as it was");
+}
+
+/// Option moves by words of a combo box query and of a suggestion.
+#[cfg(target_os = "macos")]
+#[test]
+fn option_moves_by_words_of_a_combo_and_a_suggestion_on_macos() {
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+    let mut s = cities();
+    s.click_on("City");
+    s.write("New York");
+    s.key(Key::End);
+    s.frame([Event::Modifiers(option), Event::Key(Key::Left)]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.write("X");
+    let query = s.find("Search").and_then(|n| n.value.clone());
+    assert_eq!(
+        query.as_deref(),
+        Some("New XYork"),
+        "Option+Left moves one word of the combo query"
+    );
+    s.key(Key::Escape);
+
+    s.click_on("Town");
+    s.write("New York");
+    s.key(Key::End);
+    s.frame([Event::Modifiers(option), Event::Key(Key::Left)]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.write("X");
+    assert_eq!(s.state.text, "New XYork", "Option+Left moves one word of the suggestion");
 }
 
 // ---- Ranges ----

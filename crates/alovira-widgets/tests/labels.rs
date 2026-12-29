@@ -447,6 +447,38 @@ fn control_o_and_v_leave_a_tag_on_macos() {
     assert_eq!(s.state.tags, ["red", "xblue"], "Control+O and Control+V left the tag as it was");
 }
 
+/// Option moves and deletes by words of the tag being typed.
+#[cfg(target_os = "macos")]
+#[test]
+fn option_moves_and_deletes_by_words_of_a_tag_on_macos() {
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+    let mut s = sim(tags);
+    s.state.tags = vec!["red".into()];
+    click_on(&mut s, "Add");
+    s.frame([Event::Text("hello world".into())]);
+    s.idle(2);
+    s.key(Key::End);
+    s.frame([Event::Modifiers(option), Event::Key(Key::Left)]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.frame([Event::Text("X".into())]);
+    s.idle(2);
+    s.key(Key::Enter);
+    assert_eq!(s.state.tags, ["red", "hello Xworld"], "Option+Left moves one word of the tag");
+
+    click_on(&mut s, "Add");
+    s.frame([Event::Text("hello world".into())]);
+    s.idle(2);
+    s.key(Key::End);
+    s.frame([Event::Modifiers(option), Event::Key(Key::Backspace)]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.key(Key::Enter);
+    assert_eq!(
+        s.state.tags,
+        ["red", "hello Xworld", "hello"],
+        "Option+Backspace removes the last word of the tag"
+    );
+}
+
 #[test]
 fn tags_wrap_and_stay_inside() {
     let mut s = sim(tags);

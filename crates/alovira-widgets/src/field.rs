@@ -92,6 +92,12 @@ struct State {
     /// What is on the field pressed it just before too. The word that this selects stays selected
     /// until the pointer has really moved.
     tapped: bool,
+    /// The press that is held was the third of a triple click.
+    triple: bool,
+    /// The word that a double click selected, while the pointer still drags from it.
+    word_drag: Option<Range<usize>>,
+    /// The line that a triple click selected, while the pointer still drags from it.
+    line_drag: Option<Range<usize>>,
     /// What was copied here last with its marks, which the clipboard does not keep.
     copied: (String, Vec<Span>),
     /// What Control+K last removed from a password. It stays in this field.
@@ -701,18 +707,34 @@ impl<'a> TextField<'a> {
         let layout = lay_out_marked(ui, &self.shown(), &s.editor.marks, &form.style, form.wrap);
         let pointer = r.pointer.unwrap_or(form.inner.min);
         let at = self.to_text(layout.index_at(pointer - form.inner.min + s.scroll));
-        if r.double_clicked && !self.password {
+        if r.triple_clicked && !self.password {
+            s.editor.caret = at;
+            s.editor.select_line(self.text);
+            s.word_drag = None;
+            s.line_drag = Some(s.editor.selection());
+            s.active = time;
+        } else if r.double_clicked && !self.password {
             s.editor.caret = at;
             s.editor.select_word(self.text);
+            s.line_drag = None;
+            s.word_drag = Some(s.editor.selection());
             s.active = time;
         } else if r.pressed {
             s.editor.go(at, ui.ctx.input.modifiers.shift);
+            s.word_drag = None;
+            s.line_drag = None;
             s.active = time;
         } else if s.tapped && !left_its_place(&ui.ctx.input, pointer) {
             // Still a double click.
         } else if r.delta != Vec2::ZERO || !form.inner.contains(pointer) {
             // Going on past the edge keeps scrolling.
-            s.editor.go(at, true);
+            if let Some(from) = s.line_drag.clone() {
+                s.editor.extend_lines(self.text, from, at);
+            } else if let Some(from) = s.word_drag.clone() {
+                s.editor.extend_words(self.text, from, at);
+            } else {
+                s.editor.go(at, true);
+            }
             ui.ctx.request_repaint();
         }
     }
@@ -1019,7 +1041,8 @@ impl TextField<'_> {
         if tapped {
             let press = with(*r, |r| {
                 r.pressed = true;
-                r.double_clicked = s.tapped;
+                r.double_clicked = s.tapped && !s.triple;
+                r.triple_clicked = s.triple;
             });
             self.point(ui, s, &press, form);
         } else if r.held && !ui.ctx.has_finger() {
@@ -1075,7 +1098,8 @@ impl Widget for TextField<'_> {
         let finger = ui.ctx.has_finger();
         let tapped = finger && r.released && r.clicked;
         if r.pressed {
-            s.tapped = r.double_clicked;
+            s.tapped = r.double_clicked || r.triple_clicked;
+            s.triple = r.triple_clicked;
         }
         if tapped || (r.pressed && !finger) {
             ui.ctx.set_focus(Some(id));

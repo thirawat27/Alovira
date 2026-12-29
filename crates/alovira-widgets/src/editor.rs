@@ -159,6 +159,33 @@ impl Editor {
         (self.anchor, self.caret) = (range.start, range.end);
     }
 
+    /// Selects the line between line breaks at the caret.
+    pub fn select_line(&mut self, text: &str) {
+        let line = Self::line(text, self.caret);
+        (self.anchor, self.caret) = (line.start, line.end);
+    }
+
+    /// Extends a selection of words so that it also covers the word at `at`.
+    pub fn extend_words(&mut self, text: &str, from: Range<usize>, at: usize) {
+        let mut here = Self { caret: at.min(text.len()), ..Self::default() };
+        here.select_word(text);
+        self.cover(from, here.selection(), at);
+    }
+
+    /// Extends a selection of lines so that it also covers the line at `at`.
+    pub fn extend_lines(&mut self, text: &str, from: Range<usize>, at: usize) {
+        self.cover(from, Self::line(text, at.min(text.len())), at);
+    }
+
+    /// Keeps `from` and `now` in one selection, with the caret on the side of `at`.
+    fn cover(&mut self, from: Range<usize>, now: Range<usize>, at: usize) {
+        if at < from.start {
+            (self.anchor, self.caret) = (from.end, now.start);
+        } else {
+            (self.anchor, self.caret) = (from.start, now.end.max(from.end));
+        }
+    }
+
     /// How the next letter will look: like the one before it, unless something else was chosen.
     /// What replaces a selection looks like the beginning of that.
     fn next_mark(&self, part: &Range<usize>) -> Mark {
@@ -472,6 +499,13 @@ mod tests {
         e.go(11, false);
         e.select_word("hello world");
         assert_eq!(e.selection(), 6..11);
+        e.extend_words("hello world", 0..5, 8);
+        assert_eq!(e.selection(), 0..11);
+        e.go(1, false);
+        e.select_line("one\ntwo");
+        assert_eq!(e.selection(), 0..3);
+        e.extend_lines("one\ntwo", 0..3, 5);
+        assert_eq!(e.selection(), 0..7);
     }
 
     #[test]

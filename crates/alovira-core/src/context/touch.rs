@@ -61,7 +61,8 @@ impl Context {
             self.finger =
                 Finger { since: self.time, decided: way.is_some(), way, ..Finger::default() };
             if way.is_some() {
-                (self.input.pressed, self.input.double_clicked) = (false, false);
+                (self.input.pressed, self.input.double_clicked, self.input.triple_clicked) =
+                    (false, false, false);
             }
         }
     }

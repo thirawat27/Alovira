@@ -103,6 +103,8 @@ pub struct Response {
     pub clicked: bool,
     /// The press of this frame is the second of a double click.
     pub double_clicked: bool,
+    /// The press of this frame is the third of a triple click.
+    pub triple_clicked: bool,
     /// The secondary button was clicked on it.
     pub secondary_clicked: bool,
     /// It has the keyboard focus.
@@ -127,6 +129,7 @@ impl Response {
             released: false,
             clicked: false,
             double_clicked: false,
+            triple_clicked: false,
             secondary_clicked: false,
             focused: false,
             changed: false,
@@ -1147,6 +1150,7 @@ impl Context {
             self.active_in = (self.current, sense);
             r.pressed = true;
             r.double_clicked = self.input.double_clicked;
+            r.triple_clicked = self.input.triple_clicked;
         }
         if self.active == Some(id) {
             r.held = self.input.down;

@@ -3214,3 +3214,150 @@ fn a_click_on_the_page_does_not_bring_it_above_what_floats() {
     s.click(vec2(150.0, 150.0));
     assert!(s.state, "the page covered what lies above it");
 }
+
+fn twice<S>(s: &mut Sim<S>, at: Vec2) {
+    s.click(at);
+    s.frame([Event::PointerMoved(at)]);
+    s.frame([Event::PointerDown]);
+    s.frame([Event::PointerUp]);
+}
+
+fn thrice<S>(s: &mut Sim<S>, at: Vec2) {
+    twice(s, at);
+    s.frame([Event::PointerDown]);
+    s.frame([Event::PointerUp]);
+}
+
+fn copied(s: &Sim<Form>, text: &str) -> bool {
+    s.out.commands.iter().any(|c| matches!(c, Command::Copy(t) if t == text))
+}
+
+#[test]
+fn a_double_click_selects_the_word() {
+    let mut s = Sim::new(Form { text: "one two three".into(), ..Form::default() }, field);
+    twice(&mut s, vec2(78.0, 65.0));
+    s.frame([Event::Modifiers(COMMAND), Event::Key(Key::Char('c'))]);
+    assert!(copied(&s, "one"), "a double click selects the word: {:?}", s.out.commands);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.type_text("X");
+    assert_eq!(s.state.text, "X two three", "typing replaces the word that was double clicked");
+}
+
+#[test]
+fn a_drag_after_a_double_click_selects_by_words() {
+    let mut s = Sim::new(Form { text: "one two three".into(), ..Form::default() }, field);
+    s.click(vec2(78.0, 65.0));
+    s.frame([Event::PointerMoved(vec2(78.0, 65.0))]);
+    s.frame([Event::PointerDown]);
+    s.frame([Event::PointerMoved(vec2(100.0, 65.0))]);
+    s.frame([Event::PointerUp]);
+    s.frame([Event::Modifiers(COMMAND), Event::Key(Key::Char('c'))]);
+    assert!(
+        copied(&s, "one two"),
+        "a drag after a double click selects whole words: {:?}",
+        s.out.commands
+    );
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.type_text("Y");
+    assert_eq!(s.state.text, "Y three");
+}
+
+#[test]
+fn a_triple_click_selects_the_line() {
+    let mut s = Sim::new(Form { text: "one two three".into(), ..Form::default() }, field);
+    thrice(&mut s, vec2(78.0, 65.0));
+    s.frame([Event::Modifiers(COMMAND), Event::Key(Key::Char('c'))]);
+    assert!(copied(&s, "one two three"), "a triple click selects the line: {:?}", s.out.commands);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.type_text("Z");
+    assert_eq!(s.state.text, "Z", "typing replaces the line that was triple clicked");
+
+    let mut s = Sim::new(
+        Form { text: "one two\nthree four".into(), ..Form::default() },
+        many_lines_anywhere,
+    );
+    thrice(&mut s, vec2(90.0, 70.0));
+    s.frame([Event::Modifiers(COMMAND), Event::Key(Key::Char('c'))]);
+    assert!(
+        copied(&s, "one two"),
+        "a triple click selects the paragraph of a field with several rows: {:?}",
+        s.out.commands
+    );
+}
+
+#[test]
+fn a_password_double_click_does_not_select_the_word() {
+    let mut s = Sim::new(Form { text: "secret word".into(), ..Form::default() }, |ui, s| {
+        region(ui, |ui| s.rect = ui.add(TextField::new("Password", &mut s.text).password()).rect);
+    });
+    let at = vec2(s.state.rect.min.x + 20.0, s.state.rect.center().y);
+    twice(&mut s, at);
+    s.type_text("X");
+    assert_eq!(s.state.text, "sXecret word", "a password keeps a double click to the caret");
+}
+
+#[test]
+fn a_read_only_field_still_selects_with_a_double_click() {
+    let mut s = Sim::new(Form { text: "one two".into(), ..Form::default() }, |ui, s| {
+        region(ui, |ui| {
+            ui.add(TextField::new("Name", &mut s.text).width(300.0).read_only());
+        });
+    });
+    twice(&mut s, vec2(78.0, 65.0));
+    s.frame([Event::Modifiers(COMMAND), Event::Key(Key::Char('c'))]);
+    assert!(copied(&s, "one"), "a read-only field still selects the word: {:?}", s.out.commands);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.type_text("Z");
+    assert_eq!(s.state.text, "one two");
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn option_right_and_shift_move_by_words_on_macos() {
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one two three".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, option, Key::Right);
+    s.type_text("X");
+    assert_eq!(s.state.text, "oneX two three", "Option+Right moves one word");
+    hold(&mut s, Modifiers { shift: true, alt: true, ..Modifiers::default() }, Key::Right);
+    s.type_text("Y");
+    assert_eq!(s.state.text, "oneXY three", "Option+Shift+Right selects the next word");
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn option_left_still_moves_one_letter_of_a_password_on_macos() {
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "secret word".into(), ..Form::default() }, |ui, s| {
+        region(ui, |ui| s.rect = ui.add(TextField::new("Password", &mut s.text).password()).rect);
+    });
+    s.click(s.state.rect.center());
+    s.key(Key::End);
+    hold(&mut s, option, Key::Left);
+    s.type_text("X");
+    assert_eq!(s.state.text, "secret worXd", "Option+Left still moves one letter of a password");
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn a_read_only_field_still_moves_by_words_with_option_on_macos() {
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one two".into(), ..Form::default() }, |ui, s| {
+        region(ui, |ui| {
+            ui.add(TextField::new("Name", &mut s.text).width(300.0).read_only());
+        });
+    });
+    s.click(vec2(300.0, 65.0));
+    hold(&mut s, option, Key::Left);
+    s.type_text("Z");
+    assert_eq!(s.state.text, "one two");
+    hold(&mut s, Modifiers { shift: true, alt: true, ..Modifiers::default() }, Key::Left);
+    s.frame([Event::Modifiers(COMMAND), Event::Key(Key::Char('c'))]);
+    assert!(
+        copied(&s, "one "),
+        "Option+Shift still selects a word of a read-only field: {:?}",
+        s.out.commands
+    );
+}
