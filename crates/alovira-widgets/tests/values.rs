@@ -9,8 +9,9 @@ use alovira_core::input::{Event, Key, Modifiers};
 use alovira_core::paint::Op;
 use alovira_core::{Id, Rect, Ui, Vec2, rect, vec2};
 use alovira_widgets::{
-    Carousel, Chart, CodeField, Column, DataGrid, DragValue, GridCell, GridEvent, Markdown,
-    Nesting, NumberField, Progress, Scroll, Slider, TextField, Wheel, Widgets, Window,
+    Carousel, Chart, CodeField, Column, DataGrid, DragValue, FileDrop, GridCell, GridEvent,
+    Markdown, Nesting, NumberField, Progress, Scroll, Segmented, Slider, TextField, Toggle, Wheel,
+    Widgets, Window,
 };
 use common::Sim;
 
@@ -400,6 +401,28 @@ fn counts_beyond_all_reason_end_no_program() {
     assert!((1..10).contains(&s.state.2), "{} rows", s.state.2);
     s.click(s.rect("Pages").center());
     s.key(Key::Left);
+}
+
+#[test]
+fn sizes_beyond_all_reason_end_no_program() {
+    for size in [f32::NAN, 1e6, 1e9, f32::MAX, f32::INFINITY] {
+        let mut s = Sim::new((0, false, size), |ui, (choice, on, size)| {
+            ui.add(Segmented::new(choice, &["One", "Two"]).scale(*size));
+            ui.add(Toggle::new("Wifi", on).scale(*size));
+        });
+        s.click(vec2(20.0, 20.0));
+        s.drag(vec2(20.0, 20.0), vec2(90.0, 20.0));
+        s.frame([Event::PointerLeft]);
+        s.rests();
+    }
+    // Its frame has as many dashes as fit, but not hundreds of millions.
+    for size in [1e6, 1e9, f32::INFINITY] {
+        let mut s = Sim::new(size, |ui, size| {
+            FileDrop::new("Files").height(*size).show(ui, &mut Vec::new());
+        });
+        s.idle(2);
+        assert!(s.out.draws.draws.len() < 10_000, "{size}: {}", s.out.draws.draws.len());
+    }
 }
 
 /// Where a window was may come from a file that is broken.

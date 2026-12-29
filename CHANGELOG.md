@@ -54,6 +54,8 @@ Fixed:
 - On Linux with X11, a hidden window in which something moves no longer draws as fast as the processor can.
 - A speed of `DragValue`, and a step of `Slider`, `RangeSlider`, `Stepper` and `NumberField`, that is endless or no
   number leaves the value as it is. Before, the value could become `NaN`.
+- `Segmented` and `Toggle` with a scale beyond all reason, and `FileDrop` with such a height, no longer end or stop
+  the program.
 
 ## 0.10.0
 
