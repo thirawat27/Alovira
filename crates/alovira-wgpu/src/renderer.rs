@@ -423,6 +423,12 @@ mod tests {
     use super::*;
 
     /// An emoji comes back, however often other emoji fill the atlas.
+    /// A small target whose pixels can be read back.
+    fn window_like(device: &wgpu::Device, format: wgpu::TextureFormat) -> wgpu::Texture {
+        let usage = wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC;
+        setup::make_texture(device, "target", (64, 64), 1, format, usage)
+    }
+
     #[test]
     fn emoji_come_back_after_their_atlas_was_full() {
         use alovira_core::paint::{Limits, Painter};
@@ -435,17 +441,7 @@ mod tests {
             return;
         };
         let format = wgpu::TextureFormat::Rgba8Unorm;
-        let target = gpu.device.create_texture(&wgpu::TextureDescriptor {
-            label: None,
-            size: wgpu::Extent3d { width: 64, height: 64, depth_or_array_layers: 1 },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format,
-            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
-            view_formats: &[],
-            texture_binding_view_dimension: None,
-        });
+        let target = window_like(&gpu.device, format);
         let view = Viewport::new(vec2(64.0, 64.0), 1.0);
         let mut renderer = Renderer::new(&gpu.device, &gpu.queue, format);
         // Room for one emoji at a time.
@@ -653,17 +649,7 @@ mod tests {
             return;
         };
         let format = wgpu::TextureFormat::Rgba8Unorm;
-        let target = gpu.device.create_texture(&wgpu::TextureDescriptor {
-            label: None,
-            size: wgpu::Extent3d { width: 64, height: 64, depth_or_array_layers: 1 },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format,
-            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
-            view_formats: &[],
-            texture_binding_view_dimension: None,
-        });
+        let target = window_like(&gpu.device, format);
         let view = Viewport::new(vec2(64.0, 64.0), 1.0);
         let new = || Renderer::new(&gpu.device, &gpu.queue, format);
         let (mut first, mut second, mut without) = (new(), new(), new());
