@@ -1,5 +1,6 @@
 //! Floating windows and fixed panels of glass.
 
+mod resize;
 mod snap;
 
 use std::hash::Hash;
@@ -7,10 +8,11 @@ use std::hash::Hash;
 use alovira_core::access::{AccessNode, Role};
 use alovira_core::spring::{Spring, SpringVec2};
 use alovira_core::{
-    Corners, Cursor, Icon, Id, Insets, Material, Motion, Order, Placed, Rect, Response, Sense, Ui,
-    Vec2, rect, vec2,
+    Corners, Icon, Id, Insets, Material, Motion, Order, Placed, Rect, Response, Sense, Ui, Vec2,
+    rect, vec2,
 };
 
+use self::resize::resize;
 use self::snap::{note_place, snap, targets};
 use crate::press::press;
 use crate::scroll::fitted;
@@ -316,56 +318,6 @@ impl State {
         let left = strip.min.x + Window::PADDING;
         rect(left, strip.max.y, self.width - 2.0 * Window::PADDING, room.max(0.0))
     }
-}
-
-/// Lets the user pull the sides and corners. Returns whether one of them is held.
-fn resize(ui: &mut Ui, id: Id, s: &mut State, least: Vec2, screen: Rect) -> bool {
-    const REACH: f32 = 5.0;
-    const CORNER: f32 = 16.0;
-    let r = Rect::from_min_size(s.min, vec2(s.width, s.open_height(screen)));
-    let (a, b) = (r.min, r.max);
-    let side = |x0, y0, x1, y1| Rect::from_min_max(vec2(x0, y0), vec2(x1, y1));
-    // Which edges move: -1 is the left or upper one, 1 the right or lower one.
-    let grips = [
-        (vec2(-1.0, 0.0), side(a.x - REACH, a.y, a.x + REACH, b.y), Cursor::ResizeHorizontal),
-        (vec2(1.0, 0.0), side(b.x - REACH, a.y, b.x + REACH, b.y), Cursor::ResizeHorizontal),
-        (vec2(0.0, 1.0), side(a.x, b.y - REACH, b.x, b.y + REACH), Cursor::ResizeVertical),
-        (
-            vec2(-1.0, 1.0),
-            Rect::from_center_size(vec2(a.x + 5.0, b.y - 5.0), Vec2::splat(CORNER)),
-            Cursor::ResizeAntiDiagonal,
-        ),
-        (
-            vec2(1.0, 1.0),
-            Rect::from_center_size(vec2(b.x - 5.0, b.y - 5.0), Vec2::splat(CORNER)),
-            Cursor::ResizeDiagonal,
-        ),
-    ];
-    let mut pulled = false;
-    for (i, (way, place, cursor)) in grips.into_iter().enumerate() {
-        let grip = ui.interact(id.with(("grip", i)), place, Sense::Drag);
-        if grip.hovered || grip.held {
-            ui.ctx.set_cursor(cursor);
-        }
-        let Some(p) = grip.pointer.filter(|_| grip.held) else { continue };
-        pulled = true;
-        let edge = vec2(if way.x < 0.0 { a.x } else { b.x }, b.y);
-        if grip.pressed {
-            s.grab = p - edge;
-        }
-        let to = (p - s.grab).max(screen.min).min(screen.max);
-        if way.x > 0.0 {
-            s.width = (to.x - a.x).max(least.x);
-        } else if way.x < 0.0 {
-            s.width = (b.x - to.x).max(least.x);
-            s.min.x = b.x - s.width;
-        }
-        if way.y > 0.0 {
-            s.height = (to.y - a.y).max(least.y);
-            s.fixed = true;
-        }
-    }
-    pulled
 }
 
 pub(crate) fn corner_button(ui: &mut Ui, id: Id, center: Vec2, icon: Icon, name: &str) -> Response {
