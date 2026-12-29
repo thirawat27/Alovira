@@ -131,6 +131,7 @@ impl Embedded {
                 self.owns_press.take().unwrap_or(false)
             }
             Event::SecondaryClick | Event::Scroll(_) => self.is_over(),
+            Event::Pinch(p) => self.ctx.is_widget_at(p.center),
             Event::Key(_) | Event::Text(_) | Event::Compose(..) | Event::Paste(_) => {
                 self.ctx.wants_keyboard()
             }
