@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use alovira_core::access::{AccessNode, Role};
-use alovira_core::{Corners, Icon, Id, Rect, Response, Sense, Surface, TextLayout, Ui, vec2};
+use alovira_core::{Corners, Icon, Id, Part, Rect, Response, Sense, Surface, TextLayout, Ui, vec2};
 
 use super::item::MenuItem;
 use super::{popup, presence};
@@ -165,7 +165,7 @@ impl<'a> MenuButton<'a> {
         }
         // The bubble takes the place of the button.
         let fade = 1.0 - before;
-        let corners = ui.ctx.theme.corners(Corners::Capsule, p.rect.size());
+        let corners = ui.ctx.theme.corners_of(Part::Button, Corners::Capsule, p.rect.size());
         let surface = draw_body(ui, id, &p, corners, fade);
         let from_left = label.is_some() && self.min_width > 0.0;
         let wide = (!from_left).then_some(content + arrows);
@@ -186,7 +186,7 @@ fn draw_body(ui: &mut Ui, id: Id, p: &Press, corners: Corners, presence: f32) ->
         ui.painter().fill(p.rect, corners, fill);
         return ui.surface;
     }
-    let mut g = glass(p.rect, corners, ui.ctx.theme.regular);
+    let mut g = glass(p.rect, corners, ui.ctx.theme.material_of(Part::Button));
     p.apply(&mut g);
     g.presence = presence;
     ui.glass(id, g, true)
