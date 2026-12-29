@@ -78,8 +78,9 @@ impl<'a> MenuButton<'a> {
         self
     }
 
-    /// Draws the icon, the label and the arrows on a button that can only be seen as far as `presence`.
-    /// They are in the middle if they are all `wide` together, and begin at the left otherwise.
+    /// Draws the icon, the label and the arrows on a button that can only be seen as far as
+    /// `presence`. They are in the middle if they are all `wide` together, and begin at the left
+    /// otherwise.
     fn draw_label(
         &self,
         ui: &mut Ui,

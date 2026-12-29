@@ -193,10 +193,10 @@ impl Pane<'_> {
         }
     }
 
-    /// Radius of its softest look at the backdrop, which decides how many blur levels are needed, and
-    /// how far beyond the glass they have to be right. It moves the backdrop by `moved`, and `half`
-    /// is half of its smallest side. The numbers are those of `glass.wgsl`: they have to change
-    /// together.
+    /// Radius of its softest look at the backdrop, which decides how many blur levels are needed,
+    /// and how far beyond the glass they have to be right. It moves the backdrop by `moved`, and
+    /// `half` is half of its smallest side. The numbers are those of `glass.wgsl`: they have to
+    /// change together.
     fn softest(&self, gpu: &GpuGlass, moved: f32, half: f32) -> f32 {
         let (blur, spill, dark_edge) = (gpu.view[1], gpu.light[0], gpu.rim[3]);
         let k = self.k;

@@ -88,8 +88,8 @@ impl Renderer {
         let mut next = 0;
         while next < count {
             let pass = next;
-            // Glass that does not look again needs no pass of the graphics card for itself, and each
-            // of those takes the processor longer than all that is drawn in it.
+            // Glass that does not look again needs no pass of the graphics card for itself, and
+            // each of those takes the processor longer than all that is drawn in it.
             next = (pass + 1..count).find(looks).unwrap_or(count);
             if let (Some(b), Some(c)) = (scene.backdrop(pass), plan.captures.get(pass))
                 && !c.areas.is_empty()

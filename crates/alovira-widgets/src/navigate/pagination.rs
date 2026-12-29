@@ -27,8 +27,8 @@ pub(super) fn numbers(page: usize, count: usize, most: usize) -> Vec<Option<usiz
     [Some(0), None].into_iter().chain(near).chain([None, Some(count - 1)]).collect()
 }
 
-/// Shows the place of a page or of an arrow, without what is on it. One that `leads` nowhere cannot be
-/// clicked, and that of the page the user is `on` is filled. Returns whether it was clicked.
+/// Shows the place of a page or of an arrow, without what is on it. One that `leads` nowhere cannot
+/// be clicked, and that of the page the user is `on` is filled. Returns whether it was clicked.
 fn page_button(ui: &mut Ui, id: Id, place: Rect, name: &str, (leads, on): (bool, bool)) -> bool {
     let r = ui.interact(id, place, Sense::Click);
     if leads {

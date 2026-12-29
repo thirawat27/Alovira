@@ -27,8 +27,8 @@ pub(crate) fn with<T>(mut value: T, change: impl FnOnce(&mut T)) -> T {
     value
 }
 
-/// Remembers the size of something that comes later than what depends on it. The frame runs again when
-/// it had another one the last time.
+/// Remembers the size of something that comes later than what depends on it. The frame runs again
+/// when it had another one the last time.
 pub(crate) fn note_size(ui: &mut Ui, id: Id, before: Vec2, now: Vec2) {
     if now.distance(before) > 0.25 {
         ui.ctx.set(id, now);

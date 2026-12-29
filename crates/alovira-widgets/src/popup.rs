@@ -209,8 +209,8 @@ impl State {
         Some(s)
     }
 
-    /// Shows the content in the glass, as far as both have formed. `full` is the place of the bubble
-    /// once it is open.
+    /// Shows the content in the glass, as far as both have formed. `full` is the place of the
+    /// bubble once it is open.
     fn show_content<R>(
         &mut self,
         ui: &mut Ui,

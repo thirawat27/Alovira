@@ -7,8 +7,8 @@ use super::column::{Column, Places};
 use super::{DataGrid, Sort, State};
 use crate::util::{offer_hand, semibold};
 
-/// Lets the user drag the end of a title, which is at this place, to change the width of its column.
-/// A double click gives the column its usual width again.
+/// Lets the user drag the end of a title, which is at this place, to change the width of its
+/// column. A double click gives the column its usual width again.
 fn use_edge(ui: &mut Ui, id: Id, s: &mut State, column: usize, title: Rect) {
     /// As wide as a pointer needs it.
     const WIDTH: f32 = 10.0;

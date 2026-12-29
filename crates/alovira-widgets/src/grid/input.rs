@@ -158,7 +158,8 @@ impl DataGrid<'_> {
         self.write(ui, s, (*at)?, table, entered)
     }
 
-    /// Writes what was pasted into a selected cell, or opens it for what is being typed or for Enter.
+    /// Writes what was pasted into a selected cell, or opens it for what is being typed or for
+    /// Enter.
     fn write(
         &self,
         ui: &mut Ui,

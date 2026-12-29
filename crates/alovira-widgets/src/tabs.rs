@@ -190,8 +190,8 @@ impl<'a, S: AsRef<str>> TabBar<'a, S> {
     }
 }
 
-/// What the drop is made of, and what bends the labels in it. Both bend less the more the theme veils
-/// what is below glass.
+/// What the drop is made of, and what bends the labels in it. Both bend less the more the theme
+/// veils what is below glass.
 fn drop_glass(theme: &Theme, veil: f32) -> (Material, Material) {
     let lens = with(theme.blob, |m| {
         m.refraction *= 1.0 - 0.55 * veil;

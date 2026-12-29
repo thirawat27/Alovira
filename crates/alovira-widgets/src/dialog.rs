@@ -163,8 +163,8 @@ fn pull_down(ui: &mut Ui, id: Id, body: Rect, height: f32, open: &mut bool) -> b
     grip.held
 }
 
-/// Where the content of a sheet goes that is `down` points below its place, and its glass. Pulled up,
-/// that stretches instead of leaving the edge.
+/// Where the content of a sheet goes that is `down` points below its place, and its glass. Pulled
+/// up, that stretches instead of leaving the edge.
 fn sheet_place(screen: Rect, size: Vec2, down: f32) -> (Rect, Rect) {
     let top = screen.max.y - size.y - MARGIN + down;
     let place = Rect::from_min_size(vec2(screen.center().x - size.x * 0.5, top), size);

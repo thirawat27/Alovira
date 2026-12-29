@@ -354,8 +354,8 @@ impl<'a> DataGrid<'a> {
         opens.then_some(GridEvent::Turned(row))
     }
 
-    /// Shows the rows that can be seen, and the field of a cell that is edited. What a screen reader
-    /// asks for goes to the selection and the event. Returns what was written into the cell.
+    /// Shows the rows that can be seen, and the field of a cell that is edited. What a screen
+    /// reader asks for goes to the selection and the event. Returns what was written into the cell.
     fn show_rows(
         &mut self,
         ui: &mut Ui,

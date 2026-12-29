@@ -197,8 +197,8 @@ impl<'a> Window<'a> {
         result.inner
     }
 
-    /// Moves and folds the window, which has this `height`, by its title bar. Returns what happened to
-    /// the bar, and where it is now.
+    /// Moves and folds the window, which has this `height`, by its title bar. Returns what happened
+    /// to the bar, and where it is now.
     fn use_bar(&self, ui: &mut Ui, id: Id, s: &mut State, height: f32) -> (Response, Rect) {
         let (screen, ppp) = (ui.ctx.screen(), ui.ctx.pixels_per_point());
         let size = vec2(s.width, Self::TITLE);

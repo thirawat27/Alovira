@@ -133,7 +133,8 @@ impl<T: Number> Widget for RangeSlider<'_, T> {
     }
 }
 
-/// Moves the thumbs on toward the numbers `now`, one of which may have `changed`. They have a size at
+/// Moves the thumbs on toward the numbers `now`, one of which may have `changed`. They have a size
+/// at
 /// `rest` and one while they are `lifted`.
 fn step_thumbs(
     ui: &mut Ui,

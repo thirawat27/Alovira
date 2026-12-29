@@ -146,8 +146,8 @@ fn merge(old: Vec<Row>, live: &[Id]) -> Vec<Row> {
 }
 
 impl Ui<'_> {
-    /// Goes on behind a list that began at `origin` and takes the length `at`. Its rows reach to `end`.
-    /// Returns to where the list itself does.
+    /// Goes on behind a list that began at `origin` and takes the length `at`. Its rows reach to
+    /// `end`. Returns to where the list itself does.
     fn close_list(&mut self, origin: Vec2, at: f32, mut end: Vec2) -> Vec2 {
         let along = |v: f32| self.direction.vec2(v, 0.0);
         // Without the gap after the last one, and closed as far as those that go have closed.

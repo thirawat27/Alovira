@@ -188,7 +188,8 @@ pub(crate) fn flow(ui: &mut Ui, count: usize, mut f: impl FnMut(&mut Ui, usize))
             at = vec2(0.0, at.y + height + gap);
             height = 0.0;
         }
-        // All of the room, wherever it is now, or it would shrink instead of going to the next line.
+        // All of the room, wherever it is now, or it would shrink instead of going to the next
+        // line.
         let area = Rect::from_min_size(start + at, vec2(room, ui.available_height()));
         let placed = ui.at(id.with(i), area, |ui| ui.row(|ui| f(ui, i)));
         let size = placed.inner.rect.size();

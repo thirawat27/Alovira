@@ -65,8 +65,8 @@ impl Translator {
                 self.modifiers = modifiers(m.state());
                 push(Event::Modifiers(self.modifiers));
             }
-            // The system makes them up for keys that were held when the window got the focus, such as
-            // the Enter that started the program.
+            // The system makes them up for keys that were held when the window got the focus, such
+            // as the Enter that started the program.
             WindowEvent::KeyboardInput { is_synthetic: true, .. } => {}
             WindowEvent::KeyboardInput { event, .. } => return self.key(event, push),
             WindowEvent::Ime(Ime::Preedit(text, caret)) => {
