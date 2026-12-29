@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use alovira_core::access::{AccessNode, Role};
 use alovira_core::{
-    Color, Corners, Icon, Id, Rect, Response, Surface, TextLayout, Ui, Vec2, rect, vec2,
+    Color, Corners, FieldForm, Icon, Id, Rect, Response, Surface, TextLayout, Ui, Vec2, rect, vec2,
 };
 
 use super::{ERROR_GAP, Form, State, TextField, lay_out_marked};
@@ -33,6 +33,13 @@ pub(crate) fn field_surface(
     hover: f32,
     reacts: bool,
 ) -> Surface {
+    if ui.ctx.theme.fields == FieldForm::Line {
+        let s = ui.surface;
+        ui.painter().fill(area, Corners::Sharp, s.fill().fade(0.5 * hover));
+        let line = rect(area.min.x, area.max.y - 1.0, area.width(), 1.0);
+        ui.painter().fill(line, Corners::Sharp, s.text().fade(0.55 + 0.45 * hover));
+        return s;
+    }
     if ui.surface.glass {
         let fill = ui.surface.fill().fade(1.0 + 0.4 * hover);
         ui.painter().fill(area, corners, fill);
@@ -117,9 +124,15 @@ impl TextField<'_> {
         } else {
             ui.ctx.theme.danger.alpha(0.55 + 0.35 * f)
         };
+        let lines = ui.ctx.theme.fields == FieldForm::Line;
         let mut painter = ui.painter();
         if ring.a > 0.0055 {
-            painter.stroke(area.expand(2.0), outer(corners), 2.0, ring);
+            if lines {
+                let line = rect(area.min.x, area.max.y - 2.0, area.width(), 2.0);
+                painter.fill(line, Corners::Sharp, ring);
+            } else {
+                painter.stroke(area.expand(2.0), outer(corners), 2.0, ring);
+            }
         }
         if let Some(icon) = self.icon {
             let center = vec2(area.min.x + 22.0, form.icon_y);
