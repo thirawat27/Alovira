@@ -64,18 +64,26 @@ pub(crate) fn image(ui: &mut Ui, image: ImageId, size: Vec2, corners: Corners) -
 const ROW: f32 = 38.0;
 const PITCH: f32 = 40.0;
 
+/// The same with the density of the theme.
+fn rows_of(ui: &Ui) -> (f32, f32) {
+    let row = ui.ctx.theme.dense(ROW);
+    (row, row + PITCH - ROW)
+}
+
 /// Draws the light behind a row, which slides there from another one. Fast, it is pulled long.
 fn slide_light(ui: &mut Ui, id: Id, area: Rect, (from, to): (usize, usize)) {
-    let mut y = ui.ctx.try_get::<Spring>(id).unwrap_or(Spring::new(PITCH * from as f32));
+    let (row, pitch) = rows_of(ui);
+    let mut y = ui.ctx.try_get::<Spring>(id).unwrap_or(Spring::new(pitch * from as f32));
     let motion = ui.ctx.motion(Motion::new(0.34, 0.78));
-    if y.step_within(PITCH * to as f32, motion, ui.ctx.dt(), 0.01) {
+    if y.step_within(pitch * to as f32, motion, ui.ctx.dt(), 0.01) {
         ui.ctx.request_repaint();
     }
     ui.ctx.set(id, y);
-    let pull = (0.9 * (y.velocity / PITCH).abs()).min(9.0);
-    let light = rect(area.min.x, area.min.y + y.value, area.width(), ROW);
+    let pull = (0.9 * (y.velocity / pitch).abs()).min(9.0);
+    let light = rect(area.min.x, area.min.y + y.value, area.width(), row);
     let fill = ui.surface.strong_fill();
-    ui.painter().fill(light.expand2(vec2(-0.2 * pull, 0.35 * pull)), Corners::Capsule, fill);
+    let corners = ui.ctx.theme.pill(light.size());
+    ui.painter().fill(light.expand2(vec2(-0.2 * pull, 0.35 * pull)), corners, fill);
 }
 
 /// Draws an entry of a side bar, which is `on` while its page is shown, with its name or only with
@@ -88,17 +96,18 @@ fn draw_entry(ui: &mut Ui, r: &Response, (icon, label): (Icon, &str), on: bool, 
     let chosen = fade(ui.ctx, r.id.with("chosen"), on);
     let style = if on { semibold(size) } else { medium(size) };
     let (row, c) = (r.rect, r.rect.center().y);
+    let corners = ui.ctx.theme.pill(row.size());
     let layout = named.then(|| one_line(ui, label, &style, row.width() - 42.0 - 12.0));
     let middle = if named { row.min.x + 22.0 } else { row.center().x };
     let mut painter = ui.painter();
-    painter.fill(row, Corners::Capsule, s.fill().fade(0.7 * hover));
+    painter.fill(row, corners, s.fill().fade(0.7 * hover));
     painter.icon(vec2(middle, c), 18.0, icon, s.text().lerp(accent, chosen));
     if let Some(layout) = layout {
         painter.text(vec2(row.min.x + 42.0, c - layout.size.y * 0.5), &layout, s.text());
     } else {
         tooltip(ui, r, label);
     }
-    ui.focus_ring(r.id, row.shrink(3.5), Corners::Capsule);
+    ui.focus_ring(r.id, row.shrink(3.5), corners);
     ui.describe(|| AccessNode::new(r.id, Role::Tab, row, label).selected(on));
 }
 
@@ -120,9 +129,10 @@ pub(crate) fn nav_entries<S: AsRef<str>>(
     named: bool,
 ) -> Response {
     let id = ui.name(("navigation", rows.len()));
-    let height = (PITCH * rows.len() as f32 - 2.0).max(0.0);
+    let (row, pitch) = rows_of(ui);
+    let height = (pitch * rows.len() as f32 - 2.0).max(0.0);
     let area = ui.allocate(vec2(ui.available_width(), height));
-    let place = |i: usize| rect(area.min.x, area.min.y + PITCH * i as f32, area.width(), ROW);
+    let place = |i: usize| rect(area.min.x, area.min.y + pitch * i as f32, area.width(), row);
     let before = *selected;
     let responses: Vec<Response> =
         (0..rows.len()).map(|i| ui.interact(id.with(i), place(i), Sense::Press)).collect();
