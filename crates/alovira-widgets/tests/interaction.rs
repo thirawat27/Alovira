@@ -4911,3 +4911,70 @@ fn option_stops_at_hyphens_decimals_and_email_pieces_on_macos() {
     s.type_text("X");
     assert_eq!(s.state.text, "\"helloX\" there", "Option+Right stops after the quoted word");
 }
+
+/// Option and a double click keep Thai, Japanese and Lao words whole.
+#[cfg(target_os = "macos")]
+#[test]
+fn option_keeps_thai_japanese_and_lao_words_whole_on_macos() {
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+
+    let mut s = Sim::new(Form { text: "สวัสดี ครับ".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, option, Key::Right);
+    s.type_text("X");
+    assert_eq!(s.state.text, "สวัสดีX ครับ", "Option+Right keeps สวัสดี as one word");
+    s.key(Key::End);
+    hold(&mut s, option, Key::Left);
+    s.type_text("Y");
+    assert_eq!(s.state.text, "สวัสดีX Yครับ", "Option+Left goes to the start of ครับ");
+
+    let mut s = Sim::new(Form { text: "สวัสดี ครับ".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, option, Key::Delete);
+    assert_eq!(s.state.text, " ครับ", "Option+Delete removes สวัสดี as one word");
+
+    let mut s = Sim::new(Form { text: "สวัสดีครับ".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, option, Key::Right);
+    s.type_text("X");
+    assert_eq!(s.state.text, "สวัสดีXครับ", "Option+Right stops between สวัสดี and ครับ");
+
+    let mut s = Sim::new(Form { text: "สวัสดี ครับ".into(), ..Form::default() }, field);
+    twice(&mut s, vec2(70.0, 65.0));
+    s.frame([Event::Modifiers(COMMAND), Event::Key(Key::Char('c'))]);
+    assert!(
+        copied(&s, "สวัสดี"),
+        "a double click selects the Thai word under the pointer: {:?}",
+        s.out.commands
+    );
+
+    let mut s = Sim::new(Form { text: "こんにちは世界".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, option, Key::Right);
+    s.type_text("X");
+    assert_eq!(s.state.text, "こんにちはX世界", "Option+Right keeps こんにちは as one word");
+
+    let mut s = Sim::new(Form { text: "こんにちは世界".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, option, Key::Delete);
+    assert_eq!(s.state.text, "世界", "Option+Delete removes こんにちは as one word");
+
+    let mut s = Sim::new(Form { text: "漢字かな交じり文".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, option, Key::Right);
+    s.type_text("X");
+    assert_eq!(s.state.text, "漢字Xかな交じり文", "Option+Right stops after 漢字");
+
+    let mut s = Sim::new(Form { text: "ສະບາຍດີ".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, option, Key::Right);
+    s.type_text("X");
+    assert_eq!(s.state.text, "ສະບາຍດີX", "Option+Right keeps a Lao word whole");
+}
