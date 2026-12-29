@@ -78,16 +78,16 @@ fn show_block(ui: &mut Ui, block: &Block) -> Option<String> {
         Block::Heading(level, text) => {
             let scale = [1.7, 1.4, 1.2, 1.05][(*level - 1).min(3)];
             let style = TextStyle::new((size * scale).round()).weight(Weight::Bold);
-            text.clone().style(style).show_in(ui, Role::Heading).1
+            text.show_in(ui, Role::Heading, Some(style)).1
         }
-        Block::Paragraph(text) => text.clone().show(ui),
+        Block::Paragraph(text) => text.show_in(ui, Role::Label, None).1,
         Block::Item(depth, bullet, text) => {
             let left = 22.0 * (*depth as f32 + 1.0);
             let row = ui.layout_text("x", &ui.ctx.theme.body(), None).size.y;
             moved_in(
                 ui,
                 left,
-                |ui| text.clone().show(ui),
+                |ui| text.show_in(ui, Role::Label, None).1,
                 |ui, r| {
                     show_bullet(ui, bullet, rect(r.min.x + left - 22.0, r.min.y, 22.0, row));
                 },
@@ -198,7 +198,7 @@ fn show_table(ui: &mut Ui, rows: &[Vec<RichText>]) -> Option<String> {
         for (n, cell) in row.iter().enumerate() {
             let x = start.x + each * n as f32;
             let area = rect(x, y + 6.0, (each - 12.0).max(20.0), ui.available_height());
-            let show = |ui: &mut Ui| cell.clone().style(style).show(ui);
+            let show = |ui: &mut Ui| cell.show_in(ui, Role::Label, Some(style)).1;
             let id = ui.name(("cell", i, n));
             let placed = ui.at(id, area, show);
             height = height.max(placed.rect.height());

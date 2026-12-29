@@ -108,7 +108,7 @@ impl RichText {
     /// Shows it. Returns the address of a link that was clicked. With `ui.add` it opens in the
     /// browser instead.
     pub fn show(self, ui: &mut Ui) -> Option<String> {
-        self.show_in(ui, Role::Label).1
+        self.show_in(ui, Role::Label, self.style).1
     }
 
     /// How the parts look on a surface. The pointer may be on a link.
@@ -134,13 +134,19 @@ impl RichText {
         spans.collect()
     }
 
-    pub(crate) fn show_in(self, ui: &mut Ui, role: Role) -> (Response, Option<String>) {
+    /// Shows it in a style, or in the usual one. Returns also the address of a link that was clicked.
+    pub(crate) fn show_in(
+        &self,
+        ui: &mut Ui,
+        role: Role,
+        style: Option<TextStyle>,
+    ) -> (Response, Option<String>) {
         let id = ui.name(("rich", &*self.text));
         let (s, accent) = (ui.surface, ui.ctx.theme.accent);
         // Which link the pointer was on in the last frame. Its line follows from that.
         let hovered: Option<usize> = ui.ctx.take(id);
         let spans = self.spans(s, accent, hovered);
-        let style = self.style.unwrap_or(ui.ctx.theme.body());
+        let style = style.unwrap_or(ui.ctx.theme.body());
         let width = (!ui.is_horizontal()).then(|| ui.available_width().max(10.0));
         let layout = ui.layout_marked(&self.text, &spans, &style, width);
         let place = ui.allocate(layout.size);
@@ -202,7 +208,7 @@ impl From<&StyledText> for RichText {
 impl Widget for RichText {
     /// Links open in the browser.
     fn show(self, ui: &mut Ui) -> Response {
-        let (r, clicked) = self.show_in(ui, Role::Label);
+        let (r, clicked) = self.show_in(ui, Role::Label, self.style);
         if let Some(address) = clicked {
             ui.ctx.open_url(address);
         }
