@@ -258,13 +258,17 @@ impl Encoded {
         let first = self.starts.len() - range.len();
         for (i, (a, b)) in olds[range].iter().zip(draws).enumerate() {
             if a.masks != b.masks {
-                let (from, to) = (self.starts[first + i], self.start_of(first + i + 1));
-                let masks = [b.masks.0, b.masks.1];
-                let shapes = &mut self.shapes[from.shapes as usize..to.shapes as usize];
-                shapes.iter_mut().for_each(|s| s.masks = masks);
-                let glasses = &mut self.glasses[from.glasses as usize..to.glasses as usize];
-                glasses.iter_mut().for_each(|g| g.set_masks(masks));
+                self.set_masks(first + i, [b.masks.0, b.masks.1]);
             }
         }
+    }
+
+    /// Lets a drawing that is encoded already look at other masks.
+    fn set_masks(&mut self, index: usize, masks: [u32; 2]) {
+        let (from, to) = (self.starts[index], self.start_of(index + 1));
+        let shapes = &mut self.shapes[from.shapes as usize..to.shapes as usize];
+        shapes.iter_mut().for_each(|s| s.masks = masks);
+        let glasses = &mut self.glasses[from.glasses as usize..to.glasses as usize];
+        glasses.iter_mut().for_each(|g| g.set_masks(masks));
     }
 }
