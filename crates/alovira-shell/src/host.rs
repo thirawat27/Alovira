@@ -9,6 +9,7 @@ mod shown;
 mod spare;
 mod window;
 
+#[cfg(feature = "dialogs")]
 use std::path::PathBuf;
 use std::thread::JoinHandle;
 use std::time::Instant;
