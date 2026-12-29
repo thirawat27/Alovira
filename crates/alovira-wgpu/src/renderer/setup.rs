@@ -116,12 +116,15 @@ pub(super) struct Pipelines {
     pub measure: wgpu::ComputePipeline,
 }
 
-impl Pipelines {
-    pub fn new(
-        device: &wgpu::Device,
-        (scene, target): (wgpu::TextureFormat, wgpu::TextureFormat),
-        layouts: &Layouts,
-    ) -> Self {
+struct Shaders {
+    shape: wgpu::ShaderModule,
+    glass: wgpu::ShaderModule,
+    screen: wgpu::ShaderModule,
+    measure: wgpu::ShaderModule,
+}
+
+impl Shaders {
+    fn new(device: &wgpu::Device) -> Self {
         const COMMON: &str = include_str!("../shaders/common.wgsl");
         const FINISH: &str = include_str!("../shaders/finish.wgsl");
         let module = |label, parts: &[&str]| {
@@ -130,13 +133,25 @@ impl Pipelines {
                 source: wgpu::ShaderSource::Wgsl(parts.concat().into()),
             })
         };
-        let shape_code = module("alovira shape", &[COMMON, include_str!("../shaders/shape.wgsl")]);
-        let glass_code =
-            module("alovira glass", &[COMMON, include_str!("../shaders/glass.wgsl"), FINISH]);
-        let screen_code =
-            module("alovira screen", &[COMMON, include_str!("../shaders/screen.wgsl")]);
-        let measure_code = module("alovira measure", &[include_str!("../shaders/measure.wgsl")]);
+        Self {
+            shape: module("alovira shape", &[COMMON, include_str!("../shaders/shape.wgsl")]),
+            glass: module(
+                "alovira glass",
+                &[COMMON, include_str!("../shaders/glass.wgsl"), FINISH],
+            ),
+            screen: module("alovira screen", &[COMMON, include_str!("../shaders/screen.wgsl")]),
+            measure: module("alovira measure", &[include_str!("../shaders/measure.wgsl")]),
+        }
+    }
+}
 
+impl Pipelines {
+    pub fn new(
+        device: &wgpu::Device,
+        (scene, target): (wgpu::TextureFormat, wgpu::TextureFormat),
+        layouts: &Layouts,
+    ) -> Self {
+        let code = Shaders::new(device);
         let pipeline_layout = |groups: &[Option<&wgpu::BindGroupLayout>]| {
             device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                 label: Some("alovira"),
@@ -155,15 +170,15 @@ impl Pipelines {
             output: (format, blend),
         };
         let glass =
-            |label, entry| on_glass(label, &glass_code, ("glass_vertex", entry), scene, over);
+            |label, entry| on_glass(label, &code.glass, ("glass_vertex", entry), scene, over);
         let screen = |label, entry, format| {
-            on_glass(label, &screen_code, ("screen_vertex", entry), format, None)
+            on_glass(label, &code.screen, ("screen_vertex", entry), format, None)
         };
         let recipes = [
             Recipe {
                 label: "alovira shape",
                 layout: &shape_group,
-                code: &shape_code,
+                code: &code.shape,
                 entries: ("shape_vertex", "shape_fragment"),
                 output: (scene, over),
             },
@@ -178,7 +193,7 @@ impl Pipelines {
         let measure = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
             label: Some("alovira measure"),
             layout: Some(&pipeline_layout(&[Some(&layouts.measure)])),
-            module: &measure_code,
+            module: &code.measure,
             entry_point: Some("measure"),
             compilation_options: Default::default(),
             cache: None,
