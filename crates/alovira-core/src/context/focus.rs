@@ -100,7 +100,7 @@ impl Context {
     }
 
     /// Leaves the Tab key to a widget while that has the focus, which gets it in
-    /// [`Input::keys`](crate::input::Input::keys) from the next frame on. Call it in every frame.
+    /// [`Input::take_key`](crate::input::Input::take_key) from the next frame on. Call it in every frame.
     /// The user must still be able to leave the widget with the keyboard, for example by pressing
     /// Escape first.
     pub fn keep_tab(&mut self, id: Id) {
