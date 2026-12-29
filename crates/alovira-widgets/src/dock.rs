@@ -163,34 +163,12 @@ impl DockArea {
         }
         ui.ctx.set_cursor(if target.is_some() { Cursor::Grab } else { Cursor::Forbidden });
         if let Some((_, _, place)) = target {
-            let mut r: SpringRect =
-                ui.ctx.try_get(mark).unwrap_or(SpringRect::new(place.scale(0.9)));
-            let motion = ui.ctx.motion(Motion::new(0.24, 0.9));
-            if r.step(place, motion, motion, ui.ctx.dt()) {
-                ui.ctx.request_repaint();
-            }
-            ui.ctx.set(mark, r);
-            let (accent, r) = (ui.ctx.theme.accent, r.value().shrink(3.0));
-            let corners = ui.ctx.theme.corners(12.0, r.size());
-            let mut painter = ui.painter();
-            painter.fill(r, corners, accent.alpha(0.18));
-            painter.stroke(r, corners, 2.0, accent.alpha(0.7));
+            draw_target(ui, mark, place);
         } else {
             ui.ctx.take::<SpringRect>(mark);
         }
 
-        let text = ui.layout_text(&title, &medium(13.0), None);
-        let pill = Rect::from_min_size(pointer + vec2(10.0, 8.0), text.size + vec2(24.0, 14.0));
-        let surface = on_glass(&ui.ctx.theme);
-        ui.layer(Order::Tooltip, id.with("carried"), pill, surface, |ui| {
-            let g = glass(
-                pill,
-                ui.ctx.theme.corners(Corners::Capsule, pill.size()),
-                ui.ctx.theme.regular,
-            );
-            let s = ui.glass(id.with("plate"), g, true);
-            ui.painter().text_centered(pill, &text, s.text(), 1.0);
-        });
+        draw_carried(ui, id, &title, pointer);
     }
 
     /// Where a tab goes that is dropped at a point in a pane, and the space it gets.
@@ -362,6 +340,34 @@ fn halves(r: Rect, stacked: bool, part: f32, gap: f32) -> [Rect; 2] {
             Rect::from_min_max(vec2(x + gap, r.min.y), r.max),
         ]
     }
+}
+
+/// Marks the space that a dragged tab would get, and glides there from another one.
+fn draw_target(ui: &mut Ui, id: Id, place: Rect) {
+    let mut r: SpringRect = ui.ctx.try_get(id).unwrap_or(SpringRect::new(place.scale(0.9)));
+    let motion = ui.ctx.motion(Motion::new(0.24, 0.9));
+    if r.step(place, motion, motion, ui.ctx.dt()) {
+        ui.ctx.request_repaint();
+    }
+    ui.ctx.set(id, r);
+    let (accent, r) = (ui.ctx.theme.accent, r.value().shrink(3.0));
+    let corners = ui.ctx.theme.corners(12.0, r.size());
+    let mut painter = ui.painter();
+    painter.fill(r, corners, accent.alpha(0.18));
+    painter.stroke(r, corners, 2.0, accent.alpha(0.7));
+}
+
+/// Draws the title of a dragged tab beside the pointer.
+fn draw_carried(ui: &mut Ui, id: Id, title: &str, pointer: Vec2) {
+    let text = ui.layout_text(title, &medium(13.0), None);
+    let pill = Rect::from_min_size(pointer + vec2(10.0, 8.0), text.size + vec2(24.0, 14.0));
+    let surface = on_glass(&ui.ctx.theme);
+    ui.layer(Order::Tooltip, id.with("carried"), pill, surface, |ui| {
+        let corners = ui.ctx.theme.corners(Corners::Capsule, pill.size());
+        let g = glass(pill, corners, ui.ctx.theme.regular);
+        let s = ui.glass(id.with("plate"), g, true);
+        ui.painter().text_centered(pill, &text, s.text(), 1.0);
+    });
 }
 
 /// Divides an area in two and lets the user drag the line between them.
