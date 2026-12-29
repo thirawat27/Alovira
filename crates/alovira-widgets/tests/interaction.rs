@@ -4539,3 +4539,102 @@ fn option_shift_right_twice_selects_two_words_on_macos() {
         s.out.commands
     );
 }
+
+/// Option treats an apostrophe, an underscore, and camel case as part of the word, as on macOS.
+#[cfg(target_os = "macos")]
+#[test]
+fn option_keeps_apostrophes_underscores_and_camel_case_in_one_word_on_macos() {
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+
+    let mut s = Sim::new(Form { text: "don't stop".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, option, Key::Right);
+    s.type_text("X");
+    assert_eq!(s.state.text, "don'tX stop", "Option+Right keeps don't as one word");
+
+    let mut s = Sim::new(Form { text: "don't stop".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::Home);
+    for _ in 0..5 {
+        s.key(Key::Right);
+    }
+    hold(&mut s, option, Key::Backspace);
+    assert_eq!(s.state.text, " stop", "Option+Backspace removes don't as one word");
+
+    let mut s = Sim::new(Form { text: "foo_bar baz".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, option, Key::Right);
+    s.type_text("X");
+    assert_eq!(s.state.text, "foo_barX baz", "Option+Right keeps an underscore inside the word");
+
+    let mut s = Sim::new(Form { text: "camelCase word".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, option, Key::Right);
+    s.type_text("X");
+    assert_eq!(s.state.text, "camelCaseX word", "Option+Right keeps camel case as one word");
+}
+
+/// Option+Right crosses two spaces to the end of the next word.
+#[cfg(target_os = "macos")]
+#[test]
+fn option_right_crosses_two_spaces_on_macos() {
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one  two".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::Home);
+    s.key(Key::Right);
+    s.key(Key::Right);
+    s.key(Key::Right);
+    hold(&mut s, option, Key::Right);
+    s.type_text("X");
+    assert_eq!(
+        s.state.text, "one  twoX",
+        "Option+Right crosses two spaces to the end of the next word"
+    );
+}
+
+/// Option stops at the pieces of a URL, as on macOS.
+#[cfg(target_os = "macos")]
+#[test]
+fn option_stops_at_the_pieces_of_a_url_on_macos() {
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "http://a.b".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, option, Key::Right);
+    s.type_text("X");
+    assert_eq!(
+        s.state.text, "httpX://a.b",
+        "Option+Right from the start of a URL stops after http"
+    );
+
+    let mut s = Sim::new(Form { text: "http://a.b".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::End);
+    hold(&mut s, option, Key::Left);
+    s.type_text("X");
+    assert_eq!(s.state.text, "http://Xa.b", "Option+Left from the end of a URL stops before a");
+}
+
+/// Option+Shift+Left from the end of a word selects that word.
+#[cfg(target_os = "macos")]
+#[test]
+fn option_shift_left_from_the_end_of_a_word_selects_it_on_macos() {
+    let option_shift = Modifiers { shift: true, alt: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one two three".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::Home);
+    for _ in 0..7 {
+        s.key(Key::Right);
+    }
+    hold(&mut s, option_shift, Key::Left);
+    s.frame([Event::Modifiers(COMMAND), Event::Key(Key::Char('c'))]);
+    assert!(
+        copied(&s, "two"),
+        "Option+Shift+Left from the end of two selects that word: {:?}",
+        s.out.commands
+    );
+}
