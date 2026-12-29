@@ -134,15 +134,7 @@ impl Images {
         }
         // Images are multiplied with their alpha, so transparent pixels do not leave a dark or
         // colored edge when the image is scaled.
-        let (mut size, mut pixels) = (size, Cow::Borrowed(rgba));
-        if !is_opaque(rgba) {
-            for p in pixels.to_mut().as_chunks_mut::<4>().0 {
-                let a = u32::from(p[3]);
-                for c in &mut p[..3] {
-                    *c = ((u32::from(*c) * a + 127) / 255) as u8;
-                }
-            }
-        }
+        let (mut size, mut pixels) = (size, multiplied(rgba));
         while size.0.max(size.1) > most {
             let (smaller, data) = halved(size, &pixels);
             (size, pixels) = (smaller, data.into());
@@ -229,6 +221,20 @@ impl Images {
 fn rows(texture: &wgpu::Texture) -> (u32, u32) {
     let row = texture.width() * 4;
     (row, row.next_multiple_of(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT))
+}
+
+/// Pixels whose colors are multiplied with their alpha.
+fn multiplied(rgba: &[u8]) -> Cow<'_, [u8]> {
+    let mut pixels = Cow::Borrowed(rgba);
+    if !is_opaque(rgba) {
+        for p in pixels.to_mut().as_chunks_mut::<4>().0 {
+            let a = u32::from(p[3]);
+            for c in &mut p[..3] {
+                *c = ((u32::from(*c) * a + 127) / 255) as u8;
+            }
+        }
+    }
+    pixels
 }
 
 /// Whether no pixel lets anything through. Goes block by block, which the compiler turns into
