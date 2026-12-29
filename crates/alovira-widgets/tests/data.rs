@@ -1303,6 +1303,43 @@ fn option_delete_removes_the_next_word_of_queries_and_cells_on_macos() {
     assert_eq!(s.state.text, " York", "Option+Delete removes the first word of the suggestion");
 }
 
+/// Option+Backspace removes the last word of a cell, a combo box query and a suggestion.
+#[cfg(target_os = "macos")]
+#[test]
+fn option_backspace_removes_the_last_word_of_queries_and_cells_on_macos() {
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+    let mut s = sheet(5, true);
+    s.click(first(1));
+    s.key(Key::Enter);
+    s.idle(3);
+    s.key(Key::End);
+    s.frame([Event::Modifiers(option), Event::Key(Key::Backspace)]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.key(Key::Enter);
+    assert_eq!(s.state.rows[1][0], "Row ", "Option+Backspace removes the last word of the cell");
+
+    let mut s = cities();
+    s.click_on("City");
+    s.write("New York");
+    s.key(Key::End);
+    s.frame([Event::Modifiers(option), Event::Key(Key::Backspace)]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    let query = s.find("Search").and_then(|n| n.value.clone());
+    assert_eq!(
+        query.as_deref(),
+        Some("New "),
+        "Option+Backspace removes the last word of the combo query"
+    );
+    s.key(Key::Escape);
+
+    s.click_on("Town");
+    s.write("New York");
+    s.key(Key::End);
+    s.frame([Event::Modifiers(option), Event::Key(Key::Backspace)]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    assert_eq!(s.state.text, "New ", "Option+Backspace removes the last word of the suggestion");
+}
+
 // ---- Ranges ----
 
 struct Ranges {

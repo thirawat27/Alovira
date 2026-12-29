@@ -500,3 +500,19 @@ fn option_delete_removes_the_next_word_of_marked_text_on_macos() {
         "Option+Delete removes the first word of marked text"
     );
 }
+
+/// Option+Backspace removes the last word of marked text.
+#[cfg(target_os = "macos")]
+#[test]
+fn option_backspace_removes_the_last_word_of_marked_text_on_macos() {
+    let mut sim = note(StyledText::new("one two"));
+    sim.key(Key::End);
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+    sim.frame([Event::Modifiers(option), Event::Key(Key::Backspace)]);
+    sim.frame([Event::Modifiers(Modifiers::default())]);
+    assert_eq!(
+        sim.state.text.text(),
+        "one ",
+        "Option+Backspace removes the last word of marked text"
+    );
+}

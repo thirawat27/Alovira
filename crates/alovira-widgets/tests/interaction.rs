@@ -4181,3 +4181,190 @@ fn option_left_after_a_triple_click_goes_to_the_last_word_on_macos() {
         "Option+Left after a triple click goes to the start of the last word"
     );
 }
+
+/// Command+Shift+Z puts back a word that Option+Backspace removed and Command+Z took back.
+#[cfg(target_os = "macos")]
+#[test]
+fn redo_puts_back_an_option_backspace_on_macos() {
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one two three".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::End);
+    hold(&mut s, option, Key::Backspace);
+    hold(&mut s, COMMAND, Key::Char('z'));
+    hold(&mut s, Modifiers { shift: true, ..COMMAND }, Key::Char('z'));
+    assert_eq!(s.state.text, "one two ", "Command+Shift+Z puts the Option+Backspace back");
+}
+
+/// Option+Backspace removes a whole selection.
+#[cfg(target_os = "macos")]
+#[test]
+fn option_backspace_removes_a_whole_selection_on_macos() {
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one two three".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.frame([Event::Modifiers(COMMAND), Event::Key(Key::Char('a'))]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    hold(&mut s, option, Key::Backspace);
+    assert_eq!(s.state.text, "", "Option+Backspace removes the whole selection");
+}
+
+/// Option+Delete at the end of the text removes a trailing line break.
+#[cfg(target_os = "macos")]
+#[test]
+fn option_delete_removes_a_trailing_line_break_on_macos() {
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one two\n".into(), ..Form::default() }, many_lines);
+    s.click(vec2(120.0, 70.0));
+    s.key(Key::Home);
+    s.key(Key::End);
+    hold(&mut s, option, Key::Delete);
+    assert_eq!(s.state.text, "one two", "Option+Delete removes the trailing line break");
+}
+
+/// Option moves and deletes by words around an emoji.
+#[cfg(target_os = "macos")]
+#[test]
+fn option_moves_and_deletes_by_words_around_an_emoji_on_macos() {
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "hello 😀 world".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, option, Key::Right);
+    s.type_text("X");
+    assert_eq!(s.state.text, "helloX 😀 world", "Option+Right stops at the end of the first word");
+    s.key(Key::End);
+    hold(&mut s, option, Key::Left);
+    s.type_text("Y");
+    assert_eq!(s.state.text, "helloX 😀 Yworld", "Option+Left goes to the start of the last word");
+
+    let mut s = Sim::new(Form { text: "hello 😀 world".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, option, Key::Delete);
+    assert_eq!(s.state.text, " 😀 world", "Option+Delete removes the first word before the emoji");
+}
+
+/// Option+Right still moves by words of mixed Thai and Latin text.
+#[cfg(target_os = "macos")]
+#[test]
+fn option_right_moves_by_words_of_mixed_thai_and_latin_on_macos() {
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one ที่นี่ two".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, option, Key::Right);
+    s.type_text("X");
+    assert_eq!(s.state.text, "oneX ที่นี่ two", "Option+Right stops at the end of the Latin word");
+}
+
+/// Option+Shift+Up selects to the start of the paragraph.
+#[cfg(target_os = "macos")]
+#[test]
+fn option_shift_up_selects_to_the_start_of_the_paragraph_on_macos() {
+    let option_shift = Modifiers { shift: true, alt: true, ..Modifiers::default() };
+    let mut s =
+        Sim::new(Form { text: "one two\nthree four".into(), ..Form::default() }, many_lines);
+    s.click(vec2(120.0, 70.0));
+    s.key(Key::Down);
+    s.key(Key::End);
+    hold(&mut s, option_shift, Key::Up);
+    s.frame([Event::Modifiers(COMMAND), Event::Key(Key::Char('c'))]);
+    assert!(
+        copied(&s, "three four"),
+        "Option+Shift+Up selects to the start of the paragraph: {:?}",
+        s.out.commands
+    );
+}
+
+/// Option+Backspace removes the last word of a palette query, and Command with Option goes to the start.
+#[cfg(target_os = "macos")]
+#[test]
+fn option_backspace_and_command_option_edit_a_palette_query_on_macos() {
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+    let command_option = Modifiers { command: true, alt: true, ..Modifiers::default() };
+    let mut sim = finder();
+    sim.state.open = true;
+    sim.idle(30);
+    sim.type_text("one two");
+    sim.idle(2);
+    sim.key(Key::End);
+    sim.frame([Event::Modifiers(option), Event::Key(Key::Backspace)]);
+    sim.frame([Event::Modifiers(Modifiers::default())]);
+    sim.idle(2);
+    sim.frame([Event::Modifiers(COMMAND), Event::Key(Key::Char('a'))]);
+    sim.frame([Event::Modifiers(COMMAND), Event::Key(Key::Char('c'))]);
+    assert!(
+        sim.out.commands.iter().any(|c| matches!(c, Command::Copy(t) if t == "one ")),
+        "Option+Backspace removes the last word of the palette query: {:?}",
+        sim.out.commands
+    );
+
+    let mut sim = finder();
+    sim.state.open = true;
+    sim.idle(30);
+    sim.type_text("one two");
+    sim.idle(2);
+    sim.key(Key::End);
+    sim.frame([Event::Modifiers(command_option), Event::Key(Key::Left)]);
+    sim.frame([Event::Modifiers(Modifiers::default())]);
+    sim.idle(2);
+    sim.type_text("X");
+    sim.idle(2);
+    sim.frame([Event::Modifiers(COMMAND), Event::Key(Key::Char('a'))]);
+    sim.frame([Event::Modifiers(COMMAND), Event::Key(Key::Char('c'))]);
+    assert!(
+        sim.out.commands.iter().any(|c| matches!(c, Command::Copy(t) if t == "Xone two")),
+        "Command+Option+Left goes to the start of the palette query: {:?}",
+        sim.out.commands
+    );
+}
+
+/// Option+Backspace leaves a disabled field.
+#[cfg(target_os = "macos")]
+#[test]
+fn option_backspace_leaves_a_disabled_field_on_macos() {
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one two".into(), ..Form::default() }, |ui, s| {
+        region(ui, |ui| {
+            ui.enabled(false, |ui| {
+                ui.add(TextField::new("Name", &mut s.text).width(300.0));
+            });
+        });
+    });
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::End);
+    hold(&mut s, option, Key::Backspace);
+    assert_eq!(s.state.text, "one two", "Option+Backspace leaves a disabled field");
+}
+
+/// Option+Up leaves a field while an input method is composing.
+#[cfg(target_os = "macos")]
+#[test]
+fn option_up_leaves_a_composing_field_on_macos() {
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "ab".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.frame([Event::Compose("にほ".into(), Some(6))]);
+    hold(&mut s, option, Key::Up);
+    s.frame([Event::Compose(String::new(), None)]);
+    s.idle(2);
+    assert_eq!(s.state.text, "ab", "Option+Up leaves the field while the input method composes");
+}
+
+/// Option+Shift+Right from the start selects the first word.
+#[cfg(target_os = "macos")]
+#[test]
+fn option_shift_right_from_the_start_selects_the_first_word_on_macos() {
+    let option_shift = Modifiers { shift: true, alt: true, ..Modifiers::default() };
+    let mut s = Sim::new(Form { text: "one two three".into(), ..Form::default() }, field);
+    s.click(vec2(300.0, 65.0));
+    s.key(Key::Home);
+    hold(&mut s, option_shift, Key::Right);
+    s.frame([Event::Modifiers(COMMAND), Event::Key(Key::Char('c'))]);
+    assert!(
+        copied(&s, "one"),
+        "Option+Shift+Right from the start selects the first word: {:?}",
+        s.out.commands
+    );
+}

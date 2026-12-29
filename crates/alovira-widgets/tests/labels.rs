@@ -515,6 +515,44 @@ fn option_delete_removes_the_next_word_of_a_tag_on_macos() {
     assert_eq!(s.state.tags, ["red", "world"], "Option+Delete removes the next word of the tag");
 }
 
+/// Option+Shift+Right selects a word of the tag being typed.
+#[cfg(target_os = "macos")]
+#[test]
+fn option_shift_right_selects_a_word_of_a_tag_on_macos() {
+    let option_shift = Modifiers { shift: true, alt: true, ..Modifiers::default() };
+    let mut s = sim(tags);
+    s.state.tags = vec!["red".into()];
+    click_on(&mut s, "Add");
+    s.frame([Event::Text("hello world".into())]);
+    s.idle(2);
+    s.key(Key::Home);
+    s.frame([Event::Modifiers(option_shift), Event::Key(Key::Right)]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.frame([Event::Text("X".into())]);
+    s.idle(2);
+    s.key(Key::Enter);
+    assert_eq!(s.state.tags, ["red", "X world"], "Option+Shift+Right selects a word of the tag");
+}
+
+/// Option+Backspace still removes a focused chip, as Backspace does.
+#[cfg(target_os = "macos")]
+#[test]
+fn option_backspace_removes_a_chip_on_macos() {
+    let option = Modifiers { alt: true, ..Modifiers::default() };
+    let mut s = sim(|ui, s| {
+        within(ui, s, |ui, s| {
+            s.removed += u32::from(ui.add(Chip::new("Tag").removable()).changed);
+        });
+    });
+    let id = s.find("Tag").expect("the chip").id;
+    s.ctx.access_request(id, AccessRequest::Focus);
+    s.idle(3);
+    s.frame([Event::Modifiers(option), Event::Key(Key::Backspace)]);
+    s.frame([Event::Modifiers(Modifiers::default())]);
+    s.idle(2);
+    assert_eq!(s.state.removed, 1, "Option+Backspace removes the chip");
+}
+
 #[test]
 fn tags_wrap_and_stay_inside() {
     let mut s = sim(tags);
