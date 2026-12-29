@@ -11,7 +11,7 @@ use alovira_core::{
 };
 
 pub(crate) use self::split::split_button;
-use crate::press::{brighter, press};
+use crate::press::{Press, brighter, press};
 use crate::tooltip::tooltip;
 use crate::util::{
     Text, fade, glass, medium, offer_hand, one_line, room, semibold, with, wrap_width,
@@ -161,6 +161,39 @@ impl<'a> Button<'a> {
     }
 }
 
+impl Button<'_> {
+    /// Draws what lies below the label. Returns the color for that.
+    fn draw_body(&self, ui: &mut Ui, id: Id, p: &Press, corners: Corners) -> Color {
+        let accent = ui.ctx.theme.accent;
+        let color = match self.kind {
+            Kind::Prominent => Some(accent),
+            Kind::Tinted(c) => Some(c),
+            _ if self.selected => Some(accent),
+            _ => None,
+        };
+        if self.kind == Kind::Plain && !self.selected {
+            let fill = ui.surface.fill().fade(0.8 * p.hover + 0.8 * p.amount);
+            ui.painter().fill(p.rect, corners, fill);
+            return accent;
+        }
+        if ui.surface.glass {
+            let fill = color.unwrap_or(ui.surface.fill());
+            let light = 0.05 * p.hover + 0.08 * p.amount.max(0.0);
+            let mut painter = ui.painter();
+            painter.fill(p.rect, corners, fill);
+            painter.fill(p.rect, corners, Color::WHITE.alpha(light));
+            return color.map_or(ui.surface.text(), Color::contrasting);
+        }
+        let theme = &ui.ctx.theme;
+        let m = if self.kind == Kind::Clear { theme.clear } else { theme.regular };
+        let m = color.map_or(m, |c| tinted_glass(m, c));
+        let mut g = glass(p.rect, corners, m);
+        p.apply(&mut g);
+        let surface = ui.glass(id, g, true);
+        color.map_or(surface.text(), Color::contrasting)
+    }
+}
+
 impl Size {
     /// Height, size of the letters and of the icon, and the space at the sides. `base` is the
     /// height of a usual one.
@@ -200,33 +233,7 @@ impl Widget for Button<'_> {
         let p = press(ui, &r, if ui.is_enabled() { 1.0 } else { 0.0 });
 
         let corners = self.corners.unwrap_or(ui.ctx.theme.corners(Corners::Capsule, p.rect.size()));
-        let accent = ui.ctx.theme.accent;
-        let color = match self.kind {
-            Kind::Prominent => Some(accent),
-            Kind::Tinted(c) => Some(c),
-            _ if self.selected => Some(accent),
-            _ => None,
-        };
-        let ink = if self.kind == Kind::Plain && !self.selected {
-            let fill = ui.surface.fill().fade(0.8 * p.hover + 0.8 * p.amount);
-            ui.painter().fill(p.rect, corners, fill);
-            accent
-        } else if ui.surface.glass {
-            let fill = color.unwrap_or(ui.surface.fill());
-            let light = 0.05 * p.hover + 0.08 * p.amount.max(0.0);
-            let mut painter = ui.painter();
-            painter.fill(p.rect, corners, fill);
-            painter.fill(p.rect, corners, Color::WHITE.alpha(light));
-            color.map_or(ui.surface.text(), Color::contrasting)
-        } else {
-            let theme = &ui.ctx.theme;
-            let m = if self.kind == Kind::Clear { theme.clear } else { theme.regular };
-            let m = color.map_or(m, |c| tinted_glass(m, c));
-            let mut g = glass(p.rect, corners, m);
-            p.apply(&mut g);
-            let surface = ui.glass(id, g, true);
-            color.map_or(surface.text(), Color::contrasting)
-        };
+        let ink = self.draw_body(ui, id, &p, corners);
 
         let center = p.rect.center();
         let mut x = center.x - content * p.scale * 0.5;
