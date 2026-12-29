@@ -210,6 +210,16 @@ struct Moved {
     list: Id,
 }
 
+/// The gap into which the item that came `from` there belongs, while its `copy` is close enough to
+/// the list. Returns also how far that reaches.
+fn find_gap(ui: &Ui, rects: &[Rect], from: usize, copy: Rect) -> (Option<usize>, Rect) {
+    let all = rects.iter().fold(rects[0], |a, r| a.union(*r));
+    let reach = all.expand2(vec2(48.0, 28.0 + rects[from].height() + ui.spacing));
+    let near = ui.ctx.input.pointer.is_some_and(|p| reach.contains(p));
+    let above = |(i, r): &(usize, &Rect)| *i != from && r.center().y < copy.center().y;
+    (near.then(|| rects.iter().enumerate().filter(above).count()), reach)
+}
+
 /// Shows a list whose items can be dragged into another order. The response tells whether that
 /// happened.
 pub(crate) fn reorder<T: Hash>(
@@ -229,19 +239,11 @@ pub(crate) fn reorder<T: Hash>(
 
     // Which gap is open, from where everything was in the last frame.
     let rects: Vec<Rect> = ui.ctx.get(id);
-    let mut target = dragged;
-    let mut reach = Rect::ZERO;
-    if let Some(from) = dragged
-        && rects.len() == items.len()
-        && let Some(copy) = lifted(ui, item_id(&items[from]))
-    {
-        let all = rects.iter().fold(rects[0], |a, r| a.union(*r));
-        reach = all.expand2(vec2(48.0, 28.0 + rects[from].height() + spacing));
-        if ui.ctx.input.pointer.is_some_and(|p| reach.contains(p)) {
-            let above = |(i, r): &(usize, &Rect)| *i != from && r.center().y < copy.center().y;
-            target = Some(rects.iter().enumerate().filter(above).count());
-        }
-    }
+    let known = dragged.filter(|_| rects.len() == items.len());
+    let copy = known.and_then(|from| Some((from, lifted(ui, item_id(&items[from]))?)));
+    let (found, reach) =
+        copy.map_or((None, Rect::ZERO), |(from, copy)| find_gap(ui, &rects, from, copy));
+    let target = found.or(dragged);
     let started = dragged.is_some() && ui.ctx.try_get::<usize>(id) != dragged;
     let ended = dragged.is_none() && ui.ctx.try_get::<usize>(id).is_some();
 
