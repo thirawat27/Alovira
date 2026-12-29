@@ -1,7 +1,7 @@
 # Libraries
 
 Alovira wants one version of each library, the newest. This page lists those that still come in two or more,
-what holds the old one, and what would end that. It was checked against `Cargo.lock` on 2026-12-29.
+what holds the old one, and what would end that. It was checked against `Cargo.lock` on 2026-12-30.
 
 To check again, list what comes twice, and then ask who wants one of them:
 
@@ -21,6 +21,16 @@ Android.
 | --- | --- | --- |
 | `accesskit_unix`, through `accesskit_winit` | `nexaccess-unix`, through `nexaccess-winit` | It reaches screen readers through zbus 6. `nexaccess-winit` is a fork of `accesskit_winit` with the same methods. On macOS it brings `nexaccess-macos`, which is on `objc2` 0.6. |
 | `ksni` 0.3, through `tray-icon` | `ksni` 0.4 directly | `tray-icon` 0.29 has not moved yet. It is still used on Windows and macOS. |
+
+## What came with 0.12
+
+| Library | For what | When it is built |
+| --- | --- | --- |
+| `icu_segmenter` | Finds words in Thai, Lao, Khmer and Burmese | Always |
+| `toml` | Themes in files | With the feature `theme-files` |
+| `hayro` | Reads and draws PDF files, without a program or library of the system | With the feature `pdf` |
+| `miniz_oxide` | Packs the pictures of printed pages | With the feature `print` |
+| `ureq` | Gets the map | Only in the showcase |
 
 ## What is left
 
