@@ -9,7 +9,7 @@ use std::hash::Hash;
 use alovira_core::access::{AccessNode, Role};
 use alovira_core::spring::SpringVec2;
 use alovira_core::{
-    Corners, Icon, Id, Material, Motion, Order, Rect, Response, Sense, Ui, Vec2, rect, vec2,
+    Icon, Id, Material, Motion, Order, Rect, Response, Sense, Ui, Vec2, rect, vec2,
 };
 
 pub use self::panel::Panel;
@@ -331,10 +331,11 @@ pub(crate) fn corner_button(ui: &mut Ui, id: Id, center: Vec2, icon: Icon, name:
     offer_hand(ui, &r);
     let p = press(ui, &r, 1.0);
     let s = ui.surface;
+    let corners = ui.ctx.theme.pill(place.size());
     let mut painter = ui.painter();
-    painter.fill(p.rect, Corners::Capsule, s.fill().fade(1.0 + p.hover));
+    painter.fill(p.rect, corners, s.fill().fade(1.0 + p.hover));
     painter.icon(p.rect.center(), 13.0 * p.scale, icon, s.text());
-    ui.focus_ring(id, place, Corners::Capsule);
+    ui.focus_ring(id, place, corners);
     ui.describe(|| AccessNode::new(id, Role::Button, place, name));
     r
 }
