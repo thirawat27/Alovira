@@ -3,7 +3,7 @@
 use std::f32::consts::TAU;
 
 use alovira_core::access::{AccessNode, Role};
-use alovira_core::{Color, Corners, Motion, Rect, Response, Sense, Ui, Vec2, Widget, vec2};
+use alovira_core::{Color, Motion, Rect, Response, Sense, Ui, Vec2, Widget, vec2};
 
 use crate::util::{Text, one_line, semibold};
 
@@ -58,14 +58,15 @@ impl Widget for Progress<'_> {
         let v = ui.ctx.animate(id.with("value"), self.value, Motion::new(0.5, 1.0));
         let tint = self.tint.unwrap_or(ui.ctx.theme.accent);
         let track = self.track.unwrap_or(ui.surface.strong_fill());
+        let corners = ui.ctx.theme.pill(r.rect.size());
         let mut painter = ui.painter();
-        painter.fill(r.rect, Corners::Capsule, track);
+        painter.fill(r.rect, corners, track);
         if v > 0.0005 {
             let w = r.rect.width() * v;
             // A short bar shrinks to a dot instead of squeezing its round ends.
             let h = self.height.min(w.max(self.height * 0.5));
             let at = vec2(r.rect.min.x, r.rect.center().y - h * 0.5);
-            painter.fill(Rect::from_min_size(at, vec2(w.max(h), h)), Corners::Capsule, tint);
+            painter.fill(Rect::from_min_size(at, vec2(w.max(h), h)), corners, tint);
         }
         ui.describe(|| {
             let node = AccessNode::new(id, Role::Progress, r.rect, self.name);
