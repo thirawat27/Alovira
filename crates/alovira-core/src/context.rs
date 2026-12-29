@@ -359,13 +359,7 @@ impl Context {
 
         FrameOutput {
             draws,
-            look: Look {
-                clear: self.clear,
-                light_angle: self.light.value,
-                glass_tint: self.theme.glass_tint,
-                reduce_transparency: self.theme.reduce_transparency,
-                increase_contrast: self.theme.increase_contrast,
-            },
+            look: self.look(),
             commands: std::mem::take(&mut self.commands),
             repaint: self.repaint,
             cursor: self.cursor,
@@ -385,6 +379,16 @@ impl Context {
         // finger is gone.
         if self.active.take().is_some() | self.drag.take().is_some() | self.has_finger() {
             self.request_repaint();
+        }
+    }
+
+    fn look(&self) -> Look {
+        Look {
+            clear: self.clear,
+            light_angle: self.light.value,
+            glass_tint: self.theme.glass_tint,
+            reduce_transparency: self.theme.reduce_transparency,
+            increase_contrast: self.theme.increase_contrast,
         }
     }
 
