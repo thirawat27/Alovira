@@ -3,7 +3,7 @@
 use std::hash::Hash;
 
 use super::{Direction, Ui};
-use crate::geometry::{Rect, Vec2, vec2};
+use crate::geometry::{Rect, Vec2};
 use crate::id::{Id, IdMap};
 use crate::paint::{Draw, Limits, Mask, Op};
 use crate::spring::{Motion, Spring, SpringVec2};
@@ -155,10 +155,7 @@ impl Ui<'_> {
 
         let (grow, glide) = (self.ctx.motion(GROW), self.ctx.motion(MOVE));
         let (origin, align, direction) = (self.cursor, self.align, self.direction);
-        let along = |v: f32| match direction {
-            Direction::Down => vec2(0.0, v),
-            Direction::Right => vec2(v, 0.0),
-        };
+        let along = |v: f32| direction.vec2(v, 0.0);
         let mut items = items.into_iter();
         let (mut at, mut end, mut moving) = (0.0, origin, false);
         rows.retain_mut(|row| {
@@ -204,11 +201,7 @@ impl Ui<'_> {
                 row.drawn_at = min;
                 end = end.max(origin + along(at) + row.size);
             }
-            let length = match direction {
-                Direction::Down => row.size.y,
-                Direction::Right => row.size.x,
-            };
-            at += (length + self.spacing) * row.grown.value.clamp(0.0, 1.0);
+            at += (direction.along(row.size) + self.spacing) * row.grown.value.clamp(0.0, 1.0);
             true
         });
         if moving {
@@ -266,6 +259,7 @@ mod tests {
     use super::*;
     use crate::color::Color;
     use crate::context::{Context, FrameOutput, Repaint, Sense, Viewport};
+    use crate::geometry::vec2;
     use crate::input::Event;
     use crate::text::TextEngine;
 

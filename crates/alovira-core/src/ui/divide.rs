@@ -65,15 +65,14 @@ impl Ui<'_> {
         let id = self.name(if across { "columns" } else { "rows" });
         let (area, gap) = (self.part(id), self.spacing);
         let gaps = gap * lengths.len().saturating_sub(1) as f32;
-        let whole = if across { area.width() } else { area.height() };
+        let whole = way.along(area.size());
         let mut fixed = gaps;
         let mut fitting = 0.0;
         for (i, l) in lengths.iter().enumerate() {
             match l {
                 Length::Fixed(v) => fixed += v.max(0.0),
                 Length::Fit => {
-                    let size = self.remembered(id.with(i)).unwrap_or_default();
-                    fitting += if across { size.x } else { size.y };
+                    fitting += way.along(self.remembered(id.with(i)).unwrap_or_default());
                 }
                 Length::Fill(_) => {}
             }
@@ -84,7 +83,8 @@ impl Ui<'_> {
         // What the columns that fit their content may still take. Each only depends on the ones
         // before it, so all of them come to rest.
         let mut room = (whole - fixed).max(0.0);
-        let mut start = if across { area.min.x } else { area.min.y };
+        let (from, side) = (way.along(area.min), way.across(area.min));
+        let mut start = from;
         let mut most = 0.0f32;
         for (i, l) in lengths.iter().enumerate() {
             let length = match l {
@@ -93,25 +93,21 @@ impl Ui<'_> {
                 Length::Fill(_) => 0.0,
                 Length::Fit => room,
             };
-            let cell = if across {
-                Rect::from_min_max(vec2(start, area.min.y), vec2(start + length, area.max.y))
-            } else {
-                Rect::from_min_max(vec2(area.min.x, start), vec2(area.max.x, start + length))
-            };
+            let end = way.vec2(start + length, way.across(area.max));
+            let cell = Rect::from_min_max(way.vec2(start, side), end);
             let id = id.with(i);
             let ((), size) = self.nested(id, cell, Direction::Down, 0.0, |ui| f(ui, i));
-            most = most.max(if across { size.y } else { size.x });
+            most = most.max(way.across(size));
             let taken = if *l == Length::Fit {
                 self.remember(id, size);
-                let size = if across { size.x } else { size.y };
-                room = (room - size).max(0.0);
-                size
+                let taken = way.along(size);
+                room = (room - taken).max(0.0);
+                taken
             } else {
                 length
             };
             start += taken + gap;
         }
-        let from = if across { area.min.x } else { area.min.y };
         let taken = if lengths.is_empty() { 0.0 } else { start - gap - from };
         let size = if across { vec2(taken, most) } else { vec2(area.width().max(most), taken) };
         self.take_part(id, size)

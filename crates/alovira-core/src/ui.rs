@@ -55,6 +55,32 @@ enum Direction {
     Right,
 }
 
+impl Direction {
+    /// The part of a size or a place that goes this way.
+    fn along(self, v: Vec2) -> f32 {
+        match self {
+            Self::Down => v.y,
+            Self::Right => v.x,
+        }
+    }
+
+    /// The part that goes across it.
+    fn across(self, v: Vec2) -> f32 {
+        match self {
+            Self::Down => v.x,
+            Self::Right => v.y,
+        }
+    }
+
+    /// A size or a place, from its parts along this way and across it.
+    fn vec2(self, along: f32, across: f32) -> Vec2 {
+        match self {
+            Self::Down => vec2(across, along),
+            Self::Right => vec2(along, across),
+        }
+    }
+}
+
 /// Result of a layout: what the code returned and the area it took.
 #[derive(Clone, Copy, Debug)]
 #[non_exhaustive]
