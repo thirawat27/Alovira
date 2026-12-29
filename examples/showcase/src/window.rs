@@ -205,7 +205,10 @@ pub fn run(losses: u32, minimizes: bool) -> Result<(), Box<dyn std::error::Error
     if on_x11 {
         let kept = std::fs::read_to_string(&file)?;
         std::fs::remove_file(&file)?;
-        assert_eq!(kept.trim(), KEPT, "where the window was in the end");
+        // The size is whole pixels, which is not a whole number of points on every screen.
+        let round = |word: &str| word.parse().map_or(word.into(), |n: f32| n.round().to_string());
+        let kept: Vec<String> = kept.split_whitespace().map(round).collect();
+        assert_eq!(kept.join(" "), KEPT, "where the window was in the end");
     }
     println!("closed");
     Ok(())
