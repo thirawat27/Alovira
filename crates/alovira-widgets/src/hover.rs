@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use alovira_core::{Id, Motion, Order, Rect, Response, Sense, Ui, vec2};
+use alovira_core::{Id, Motion, Order, Part, Rect, Response, Sense, Ui, vec2};
 
 use crate::popup::full_place;
 use crate::scroll::fitted;
@@ -94,8 +94,8 @@ pub(crate) fn hover_card<R>(
     let placed = ui.layer(Order::Popup, id, place, surface, |ui| {
         let shape = scale_about(place, target.rect.center(), mix(0.94, 1.0, t));
         ui.interact(id.with("body"), shape, Sense::Hover);
-        let corners = ui.ctx.theme.corners(20.0, shape.size());
-        let mut g = glass(shape, corners, ui.ctx.theme.thick);
+        let corners = ui.ctx.theme.corners_of(Part::Menu, 20.0, shape.size());
+        let mut g = glass(shape, corners, ui.ctx.theme.material_of(Part::Menu));
         g.presence = k;
         ui.surface = ui.glass(id.with("glass"), g, false);
         let area = (place.shrink(PADDING), PADDING);
