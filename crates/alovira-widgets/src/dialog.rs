@@ -163,6 +163,22 @@ fn pull_down(ui: &mut Ui, id: Id, body: Rect, height: f32, open: &mut bool) -> b
     grip.held
 }
 
+/// Where the content of a sheet goes that is `down` points below its place, and its glass. Pulled up,
+/// that stretches instead of leaving the edge.
+fn sheet_place(screen: Rect, size: Vec2, down: f32) -> (Rect, Rect) {
+    let top = screen.max.y - size.y - MARGIN + down;
+    let place = Rect::from_min_size(vec2(screen.center().x - size.x * 0.5, top), size);
+    let end = vec2(place.max.x, place.max.y - down.min(0.0));
+    (place, Rect::from_min_max(place.min, end))
+}
+
+/// Draws the mark that shows where a sheet is held.
+fn draw_grip(ui: &mut Ui, body: Rect) {
+    let center = vec2(body.center().x, body.min.y + 12.0);
+    let ink = ui.surface.tertiary();
+    ui.painter().fill(Rect::from_center_size(center, vec2(40.0, 5.0)), Corners::Capsule, ink);
+}
+
 /// Shows a panel that rises from the bottom of the window. It can be pulled down to close it.
 pub(crate) fn sheet<R>(
     ui: &mut Ui,
@@ -195,11 +211,7 @@ pub(crate) fn sheet<R>(
         return None;
     }
     let k = (1.0 - y).clamp(0.0, 1.0);
-    let top = screen.max.y - size.y - MARGIN + y * travel;
-    let place = Rect::from_min_size(vec2(screen.center().x - size.x * 0.5, top), size);
-    // Pulled up, it stretches instead of leaving the edge.
-    let body =
-        Rect::from_min_max(place.min, vec2(place.max.x, place.max.y - (y * travel).min(0.0)));
+    let (place, body) = sheet_place(screen, size, y * travel);
     let surface = on_glass(&ui.ctx.theme);
     let usable = *open;
     let result = ui.layer(Order::Dialog, id, screen, surface, |ui| {
@@ -214,10 +226,7 @@ pub(crate) fn sheet<R>(
         let corners = corners.concentric(2.0);
         g.presence = k.max(0.4);
         ui.surface = ui.glass(id, g, false);
-        let mark =
-            Rect::from_center_size(vec2(body.center().x, body.min.y + 12.0), vec2(40.0, 5.0));
-        let ink = ui.surface.tertiary();
-        ui.painter().fill(mark, Corners::Capsule, ink);
+        draw_grip(ui, body);
         let panel = place.inset(Insets { top: HANDLE, ..Insets::default() });
         let area = (place.inset(PADDING), PADDING.bottom);
         let content = |ui: &mut Ui| fitted(ui, id.with("content"), panel, area, content).0;
