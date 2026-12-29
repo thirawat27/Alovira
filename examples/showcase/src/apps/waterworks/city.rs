@@ -38,15 +38,17 @@ impl City {
         ui.heading("City");
         let height = ui.available_height();
         let real = ui.ctx.waker.is_some();
-        let zoom = self.view.zoom;
         let tiles = self.tiles.get_or_insert_with(|| {
             if real {
                 let server = Server::new();
                 MapTiles::new(move |t| server.tile(t))
             } else {
+                // The valley has nothing to see from so far away.
+                self.view = MapView::new(CITY.0, CITY.1);
                 MapTiles::new(tile).deepest_zoom(17)
             }
         });
+        let zoom = self.view.zoom;
         let map = Map::new("City", &mut self.view, tiles).height(height);
         let map = if real {
             let rights = "https://www.openstreetmap.org/copyright";

@@ -131,12 +131,12 @@ pub(super) fn moving_tasks(s: &mut Studio<'_>) -> Result {
 
 pub(super) fn popups(s: &mut Studio<'_>) -> Result {
     s.open("Settings", 2)?;
-    s.send([Event::PointerMoved(vec2(590.0, 400.0)), Event::Scroll(vec2(0.0, -560.0))]);
+    s.send([Event::PointerMoved(vec2(590.0, 400.0)), Event::Scroll(vec2(0.0, -670.0))]);
     s.save_after(60, "still-rhythm")?;
     s.click_on("Reduce motion")?;
     s.save_after(3, "still-rhythm-closing")?;
     s.click_on("Reduce motion")?;
-    s.send([Event::Scroll(vec2(0.0, 900.0))]);
+    s.send([Event::Scroll(vec2(0.0, 1000.0))]);
     s.h.settle(&mut s.app, 1.0);
     s.click_on("Accent color")?;
     s.save_after(60, "still-color")?;
@@ -335,9 +335,6 @@ pub(super) fn waterworks(s: &mut Studio<'_>) -> Result {
     s.pull(from.min + vec2(from.width() * 0.7, -28.0), from.min + vec2(-160.0, 30.0));
     s.save_after(30, "still-tile")?;
     s.send([Event::PointerUp]);
-    water(s, 2)?;
-    s.save("still-map-country")?;
-    s.click_on("Bangkok")?;
     water(s, 2)?;
     s.click_on("Water tower")?;
     s.save_after(60, "still-map")?;
