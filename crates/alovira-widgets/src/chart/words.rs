@@ -3,11 +3,34 @@
 
 use std::sync::Arc;
 
-use alovira_core::{Color, Corners, Order, Rect, TextLayout, Ui, rect, vec2};
+use alovira_core::{Color, Corners, Order, Rect, Surface, TextLayout, Ui, Vec2, rect, vec2};
 
 use super::axis::{Axis, number};
 use super::{Chart, Series};
 use crate::util::{glass, keep_inside, medium, on_glass, semibold};
+
+/// Draws a title and lines from `at` on. The names begin `names` points from there.
+fn draw_tip(
+    ui: &mut Ui,
+    (mut at, s): (Vec2, Surface),
+    title: Option<&Arc<TextLayout>>,
+    lines: &[TipLine],
+    names: f32,
+) {
+    let mut painter = ui.painter();
+    if let Some(t) = title {
+        painter.text(at, t, s.secondary());
+        at.y += t.size.y + 4.0;
+    }
+    for TipLine { color, value, name } in lines {
+        let middle = at.y + 9.5;
+        painter.fill(rect(at.x, middle - 4.0, 8.0, 8.0), 2.5, *color);
+        painter.text(vec2(at.x + 14.0, middle - value.size.y * 0.5), value, s.text());
+        let x = at.x + names;
+        painter.text(vec2(x, middle - name.size.y * 0.5), name, s.secondary());
+        at.y += 19.0;
+    }
+}
 
 /// What the tip says about one series.
 struct TipLine {
@@ -94,20 +117,8 @@ impl Chart<'_> {
             let thick = ui.ctx.theme.thick;
             let corners = ui.ctx.theme.corners(Corners::Smooth(13.0), place.size());
             let s = ui.glass(id.with("tip glass"), glass(place, corners, thick), false);
-            let mut at = place.min + vec2(12.0, 8.0);
-            let mut painter = ui.painter();
-            if let Some(t) = &title {
-                painter.text(at, t, s.secondary());
-                at.y += head;
-            }
-            for TipLine { color, value, name } in &lines {
-                let middle = at.y + 9.5;
-                painter.fill(rect(at.x, middle - 4.0, 8.0, 8.0), 2.5, *color);
-                painter.text(vec2(at.x + 14.0, middle - value.size.y * 0.5), value, s.text());
-                let x = at.x + 14.0 + numbers + gap;
-                painter.text(vec2(x, middle - name.size.y * 0.5), name, s.secondary());
-                at.y += 19.0;
-            }
+            let names = 14.0 + numbers + gap;
+            draw_tip(ui, (place.min + vec2(12.0, 8.0), s), title.as_ref(), &lines, names);
         });
     }
 
