@@ -173,7 +173,7 @@ fn blocks_are_hidden() {
     assert!(s.seen("    let a").is_none());
     assert!(s.seen("}").expect("the end").y - line.y < 1.0, "it moved up");
     // The caret passes the hidden lines, and its keys show them again.
-    s.click(s.seen("fn main").expect("there") + vec2(4.0, 6.0));
+    s.click(s.seen("fn main").expect("there") + vec2(1.0, 6.0));
     s.key(Key::Down);
     s.write("x");
     assert!(s.state.code.contains("2;\nx}"), "{}", s.state.code);
