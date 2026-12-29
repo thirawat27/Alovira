@@ -106,7 +106,7 @@ pub use float::{Bubble, TitleBar};
 pub use fold::Accordion;
 pub use gallery::Gallery;
 pub use gantt::Gantt;
-pub use grid::{Column, DataGrid, GridCell, GridEvent, Nesting, Sort};
+pub use grid::{Column, DataGrid, GridCell, GridEvent, GridRange, Nesting, Sort};
 pub use island::{Island, Stage};
 pub use lists::{Checklist, LogLevel, LogView, Poll};
 pub use markdown::Markdown;

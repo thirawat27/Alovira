@@ -2,8 +2,11 @@
 
 mod column;
 mod editor;
+mod filter;
 mod input;
+mod range;
 mod rows;
+mod summary;
 mod titles;
 
 use std::hash::Hash;
@@ -13,8 +16,9 @@ use alovira_core::input::Key;
 use alovira_core::{Id, Rect, Response, Sense, Ui, rect, vec2};
 
 pub use self::column::Column;
-use self::column::Places;
+use self::column::{Places, Slide};
 use self::editor::Edit;
+pub use self::range::GridRange;
 use self::rows::Origin;
 use crate::scroll::Scroll;
 use crate::util::{Text, asked};
@@ -80,8 +84,14 @@ pub enum GridEvent {
     Turned(usize),
     /// A text was written into a cell. The program stores it.
     Edited(GridCell, String),
+    /// Several cells were pasted or emptied, in a grid with [`DataGrid::range`]. The program stores
+    /// the texts. They are all in rows that there are, and in columns that can be edited.
+    Changed(Vec<(GridCell, String)>),
+    /// A filter was written, see [`DataGrid::filters`]. The program chooses the rows that fit.
+    Filtered,
 }
 
+type Summary<'a> = Box<dyn Fn(usize) -> Text<'a> + 'a>;
 type Draw<'a> = Box<dyn FnMut(&mut Ui, GridCell) -> bool + 'a>;
 
 /// A table that only asks for the rows that are visible, so it can have any number of them.
@@ -139,6 +149,10 @@ pub struct DataGrid<'a> {
     draw: Option<Draw<'a>>,
     nested: Option<Box<dyn Fn(usize) -> Nesting + 'a>>,
     keys: Option<Box<dyn Fn(usize) -> Id + 'a>>,
+    frozen: usize,
+    range: Option<&'a mut Option<GridRange>>,
+    filters: Option<&'a mut Vec<String>>,
+    summary: Option<Summary<'a>>,
 }
 
 #[derive(Clone, Default)]
@@ -154,6 +168,13 @@ struct State {
     sort: Option<Sort>,
     /// Keys that wait for the next frame, because the rows change through the one before them.
     keys: Vec<Key>,
+    /// The other end of several cells that are selected.
+    to: Option<GridCell>,
+    /// The cell where the pointer began to pull over others.
+    start: Option<GridCell>,
+    pulls: bool,
+    /// The cell to select after something was pasted.
+    moved: Option<GridCell>,
 }
 
 /// What the visible rows have in common.
@@ -163,13 +184,24 @@ struct Shown<'s> {
     origin: Origin,
     /// The cell that is selected.
     at: Option<GridCell>,
+    /// All cells that are, if they are more than one.
+    range: Option<GridRange>,
 }
 
 /// What the keys and the pointer work on.
 struct Table<'f, 't> {
     rows: usize,
     places: Places,
+    slide: Slide,
     text: &'f dyn Fn(GridCell) -> Text<'t>,
+}
+
+impl Table<'_, '_> {
+    /// The column at a distance from the left of the view, which is scrolled by `shown`.
+    fn column_at(&self, x: f32, shown: f32) -> usize {
+        let stays = x < self.slide.end && shown > 0.0;
+        self.places.at(if stays { x } else { x + shown })
+    }
 }
 
 impl<'a> DataGrid<'a> {
@@ -193,6 +225,10 @@ impl<'a> DataGrid<'a> {
             draw: None,
             nested: None,
             keys: None,
+            frozen: 0,
+            range: None,
+            filters: None,
+            summary: None,
         }
     }
 
@@ -219,6 +255,79 @@ impl<'a> DataGrid<'a> {
     /// with a double click. Delete empties it.
     pub fn by_cell(mut self) -> Self {
         self.by_cell = true;
+        self
+    }
+
+    /// Lets the user select several cells, or rows without [`DataGrid::by_cell`], by pulling over
+    /// them, with a click or an arrow key while Shift is held, or all of them with Ctrl+A. It goes
+    /// with [`DataGrid::selected`], and is `None` for a single cell.
+    ///
+    /// Ctrl+C copies them as a table that spreadsheets take, and one that was copied there can be
+    /// pasted. That and the Delete key come as [`GridEvent::Changed`].
+    ///
+    /// ```
+    /// use alovira_core::Ui;
+    /// use alovira_widgets::{Column, DataGrid, GridCell, GridEvent, GridRange};
+    ///
+    /// #[derive(Default)]
+    /// struct Sheet {
+    ///     rows: Vec<[String; 3]>,
+    ///     at: Option<GridCell>,
+    ///     range: Option<GridRange>,
+    /// }
+    ///
+    /// fn sheet(ui: &mut Ui, s: &mut Sheet) {
+    ///     let columns = ["A", "B", "C"].map(|name| Column::new(name).editable());
+    ///     let grid = DataGrid::new("Sheet", &columns).by_cell();
+    ///     let grid = grid.selected(&mut s.at).range(&mut s.range);
+    ///     let event = grid.show(ui, s.rows.len(), |c| s.rows[c.row][c.column].as_str().into());
+    ///     let changes = match event {
+    ///         Some(GridEvent::Edited(cell, text)) => vec![(cell, text)],
+    ///         Some(GridEvent::Changed(changes)) => changes,
+    ///         _ => vec![],
+    ///     };
+    ///     for (cell, text) in changes {
+    ///         s.rows[cell.row][cell.column] = text;
+    ///     }
+    /// }
+    /// ```
+    pub fn range(mut self, range: &'a mut Option<GridRange>) -> Self {
+        self.range = Some(range);
+        self
+    }
+
+    /// Keeps the first columns in sight when the rest is scrolled sideways. In a grid that is too
+    /// narrow for that they are scrolled as well.
+    pub fn frozen(mut self, columns: usize) -> Self {
+        self.frozen = columns;
+        self
+    }
+
+    /// Shows a field below the title of every [`Column::filterable`], and keeps what is written
+    /// into them, one for each column. The program shows the rows that [`DataGrid::fits`], again
+    /// after each [`GridEvent::Filtered`].
+    ///
+    /// ```
+    /// use alovira_core::Ui;
+    /// use alovira_widgets::{Column, DataGrid};
+    ///
+    /// fn cities(ui: &mut Ui, cities: &[[&str; 2]], filters: &mut Vec<String>) {
+    ///     let fits = |c: &&[&str; 2]| DataGrid::fits(filters, |column| c[column].into());
+    ///     let rows: Vec<_> = cities.iter().filter(fits).collect();
+    ///     let columns = ["City", "People"].map(|name| Column::new(name).filterable());
+    ///     let grid = DataGrid::new("Cities", &columns).filters(filters);
+    ///     grid.show(ui, rows.len(), |c| rows[c.row][c.column].into());
+    /// }
+    /// ```
+    pub fn filters(mut self, filters: &'a mut Vec<String>) -> Self {
+        self.filters = Some(filters);
+        self
+    }
+
+    /// Shows a row at the bottom that stays there, such as one with sums. `text` tells what is in
+    /// each column of it.
+    pub fn summary(mut self, text: impl Fn(usize) -> Text<'a> + 'a) -> Self {
+        self.summary = Some(Box::new(text));
         self
     }
 
@@ -364,15 +473,17 @@ impl<'a> DataGrid<'a> {
         s: &mut State,
         (scroll, body): (&Scroll, &Response),
         table: &Table,
-        (at, event): (&mut Option<GridCell>, &mut Option<GridEvent>),
+        (at_cell, event): (&mut Option<GridCell>, &mut Option<GridEvent>),
     ) -> Option<GridEvent> {
         scroll.clone().show_rows(ui, self.row_height, table.rows, |ui, visible| {
-            let origin = Origin { row: visible.start, at: vec2(ui.area().min.x, ui.cursor().y) };
+            let at = vec2(ui.area().min.x, ui.cursor().y);
+            let origin = Origin { row: visible.start, at, left: body.rect.min.x.max(at.x) };
+            let range = self.chosen(s, *at_cell);
             ui.reserve(vec2(table.places.width(), 0.0));
             for row in visible {
                 let row_id = id.with(("row", row));
-                *event = self.answer(ui, row_id, row, at).or(event.take());
-                self.show_row(ui, row_id, row, &Shown { body, origin, at: *at }, table);
+                *event = self.answer(ui, row_id, row, at_cell).or(event.take());
+                self.show_row(ui, row_id, row, &Shown { body, origin, at: *at_cell, range }, table);
             }
             self.show_editor(ui, id, s, origin, table)
         })
@@ -400,6 +511,9 @@ impl<'a> DataGrid<'a> {
         if let Some(selected) = self.selected.as_deref_mut() {
             *selected = at;
         }
+        if let Some(range) = self.range.as_deref_mut() {
+            *range = at.zip(s.to).map(|(from, to)| GridRange::new(from, to));
+        }
         if let Some(kept) = self.widths.as_deref_mut() {
             kept.clone_from(&s.widths);
         }
@@ -416,7 +530,11 @@ impl<'a> DataGrid<'a> {
         let mut s: State = ui.ctx.take(id).unwrap_or_default();
         self.load_widths(&mut s);
         let head = rect(area.min.x, area.min.y, area.width(), Self::HEAD);
-        let body = Rect::from_min_max(vec2(area.min.x, head.max.y), area.max);
+        let fields = if self.has_filters() { 36.0 } else { 0.0 };
+        let fields = rect(area.min.x, head.max.y, area.width(), fields);
+        let foot = if self.summary.is_some() { self.row_height } else { 0.0 };
+        let foot = rect(area.min.x, area.max.y - foot, area.width(), foot);
+        let body = Rect::from_min_max(vec2(area.min.x, fields.max.y), vec2(area.max.x, foot.min.y));
         let scroll = Scroll::both().id("rows").width(body.width()).height(body.height());
         ui.describe(|| AccessNode::new(id, Role::Group, area, &*self.name));
 
@@ -425,18 +543,25 @@ impl<'a> DataGrid<'a> {
         let waiting = s.sort.take();
         let sorted = self.use_titles(ui, id, &mut s, head, &places, shown.x);
         let places = Places::new(self.columns, &s.widths, area.width());
-        let table = Table { rows, places, text };
+        let filtered = self.show_filters(ui, id, fields, &places, shown.x);
+        let slide = self.slide(&places, area.width());
+        let table = Table { rows, places, slide, text };
 
         // What lies in the cells is registered later, and gets its clicks.
         let r = ui.interact(id, body, Sense::Click);
         let before = self.selected.as_deref().copied().flatten();
         let known = before.filter(|c| c.row < rows && c.column < self.columns.len());
         let mut at = self.selected_now(ui, id, &mut s, rows, before).unwrap_or(known);
-        let mut event = self.select(ui, &mut s, &r, shown, &table, &mut at);
-        if at != before
-            && let Some(c) = at
+        let range = self.range.as_deref().copied().flatten().filter(|r| Some(r.from) == at);
+        let kept = range.map(|r| r.to).filter(|c| c.row < rows && c.column < self.columns.len());
+        s.to = kept;
+        let mut event = self.select(ui, &mut s, &r, (&scroll, shown), &table, &mut at);
+        // What is pulled scrolls by itself.
+        if (at, s.to) != (before, kept)
+            && !s.pulls
+            && let Some(c) = s.to.or(at)
         {
-            self.reveal(ui, &scroll, c, &table.places, body.size());
+            self.reveal(ui, &scroll, c, &table, body.size());
         }
 
         ui.advance_to(body.min, body.min);
@@ -446,6 +571,8 @@ impl<'a> DataGrid<'a> {
         }
         let shown = scroll.shown(ui);
         self.draw_titles(ui, id, head, &table.places, shown.x);
+        self.draw_summary(ui, id, foot, &table, shown.x);
+        self.draw_edge(ui, area, &table, shown.x);
         ui.focus_ring(id, area.shrink(3.5), 8.5);
         self.keep(&s, at);
         let sorted = sorted.or(waiting);
@@ -455,9 +582,10 @@ impl<'a> DataGrid<'a> {
             ui.ctx.request_repaint();
         }
         let event = edited.or(sorted.map(GridEvent::Sorted)).or(event);
+        let event = event.or(filtered.then_some(GridEvent::Filtered));
         // The rows were shown before the program does what it is told, and what is before the grid
         // was shown with the old selection.
-        if event.is_some() || at != known || !s.keys.is_empty() {
+        if event.is_some() || (at, s.to) != (known, kept) || !s.keys.is_empty() {
             ui.ctx.request_repaint();
         }
         ui.ctx.set(id, s);
