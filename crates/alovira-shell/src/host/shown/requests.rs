@@ -7,7 +7,7 @@ use winit::event::WindowEvent;
 
 #[cfg(feature = "dialogs")]
 use super::super::Message;
-use super::super::window::level;
+use super::super::window::{appear, level};
 use super::{Common, Shown};
 use crate::Program;
 use crate::events::open_url;
@@ -50,7 +50,10 @@ impl Shown {
             Command::Paste => self.paste(c),
             Command::OpenUrl(url) => open_url(&url),
             Command::Close => self.closing = true,
-            Command::HideWindow => open.window.set_visible(false),
+            Command::HideWindow => {
+                open.maximized |= open.window.is_maximized();
+                open.window.set_visible(false);
+            }
             Command::ShowWindow => self.come_forward(),
             Command::DragWindow => {
                 if open.window.drag_window().is_ok() {
@@ -62,7 +65,10 @@ impl Shown {
             Command::ToggleMaximized => {
                 open.window.set_maximized(!open.window.is_maximized());
             }
-            Command::KeepOnTop(on) => open.window.set_window_level(level(on)),
+            Command::KeepOnTop(on) => {
+                self.options.on_top = on;
+                open.window.set_window_level(level(on));
+            }
             Command::ClickThrough(on) => {
                 // Systems without this leave the window as it is.
                 _ = open.window.set_cursor_hittest(!on);
@@ -96,8 +102,8 @@ impl Shown {
 
     /// Shows the window above all others.
     pub fn come_forward(&mut self) {
-        let Some(open) = &self.open else { return };
-        open.window.set_visible(true);
+        let Some(open) = &mut self.open else { return };
+        appear(&open.window, self.options.on_top, std::mem::take(&mut open.maximized));
         open.window.set_minimized(false);
         open.window.focus_window();
         self.pace.need();

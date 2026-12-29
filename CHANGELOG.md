@@ -45,6 +45,9 @@ Fixed:
 - On Linux and Windows, a key that is already down when a window gets the focus does nothing in it.
   Before, Backspace could delete a letter and Enter could confirm.
 - On Linux and Windows, Alt with a letter no longer writes the letter into a field.
+- On Linux with X11, `App::position`, `App::top_center`, `App::always_on_top` and the place and the maximized window
+  of `App::remember` work. Before, window managers ignored them. Without a place, the window opens in the middle.
+- On Linux with X11, a window that was hidden is still maximized and above all others when it is shown again.
 
 ## 0.10.0
 

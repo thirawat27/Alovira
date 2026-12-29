@@ -64,7 +64,9 @@ impl Kept {
 
     /// Notes how the window is now.
     pub fn look(&mut self, window: &Window) {
-        if window.is_minimized() == Some(true) || window.fullscreen().is_some() {
+        // Under X11, a hidden window does not know that it was maximized.
+        let hidden = window.is_visible() == Some(false);
+        if hidden || window.is_minimized() == Some(true) || window.fullscreen().is_some() {
             return;
         }
         if window.is_maximized() {

@@ -47,6 +47,8 @@ struct Open {
     /// The edge below the pointer, when the system has none to pull.
     edge: Option<ResizeDirection>,
     last_frame: Option<Instant>,
+    /// It fills the screen when it appears again.
+    maximized: bool,
 }
 
 /// What all windows have in common.
@@ -235,6 +237,7 @@ impl Open {
             through: false,
             edge: None,
             last_frame: None,
+            maximized: false,
         }
     }
 

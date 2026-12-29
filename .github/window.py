@@ -1,4 +1,5 @@
 """Checks a real window: it opens, opens a second one, rests while it is minimized, comes back and closes.
+On Linux it also opens maximized and where it was the last time, and is hidden and shown again.
 On macOS its menus are used, and it is quit from one and with Cmd+Q. It refuses the first time.
 
 window.py PROGRAM [--lose-card] [--stay]

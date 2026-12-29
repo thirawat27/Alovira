@@ -1,5 +1,6 @@
 //! A window that uses itself, for `.github/window.py`, which watches it.
 
+use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
 use alovira::context::{Command, Performance};
@@ -17,12 +18,19 @@ const AWAY: Duration = Duration::from_secs(1);
 const SECOND: &str = "second";
 /// Slow graphics cards are not ready with the first frames.
 const FRAMES: u64 = 10;
+/// How much else the window does under X11.
+const STEPS: usize = 5;
+/// How the window was the last time, as `App::remember` keeps it. It has to end like that too.
+const KEPT: &str = "600 400 maximized 200 100";
 
 struct Check {
     /// How often the graphics card is still going to be lost.
     losses: u32,
     /// Whether to minimize the window.
     minimizes: bool,
+    /// What else the window does, and whether it has to be maximized before that. A hidden one may
+    /// have any size.
+    steps: VecDeque<(Option<bool>, Command)>,
     image: Option<ImageId>,
     /// When the window opened or came back.
     since: Instant,
@@ -105,6 +113,16 @@ impl Program for Check {
         {
             return;
         }
+        // The first step comes before the window is minimized, and the others after it is back.
+        if (self.back || !self.minimized && self.steps.len() == STEPS)
+            && let Some((maximized, step)) = self.steps.pop_front()
+        {
+            let size = ui.ctx.screen().size();
+            let right = maximized.is_none_or(|m| m == (size.x > 700.0));
+            assert!(right, "{size:?} before {step:?}");
+            self.since = now;
+            return ui.ctx.command(step);
+        }
         let passes = ui.ctx.performance.passes;
         if (self.back || !self.minimizes) && cfg!(target_os = "macos") {
             println!("waits to be quit with {passes} passes");
@@ -151,9 +169,20 @@ impl Check {
 /// `losses` is how often the graphics card is lost.
 pub fn run(losses: u32, minimizes: bool) -> Result<(), Box<dyn std::error::Error>> {
     let now = Instant::now();
+    // Window managers of X11 forget what was asked of a window before it appeared. Under Wayland,
+    // where the window stays, no program knows its place.
+    let on_x11 = cfg!(target_os = "linux") && minimizes;
+    let steps: [_; STEPS] = [
+        (Some(true), Command::ToggleMaximized),
+        (Some(false), Command::ToggleMaximized),
+        (Some(true), Command::HideWindow),
+        (None, Command::ShowWindow),
+        (Some(true), Command::KeepOnTop(false)),
+    ];
     let check = Check {
         losses,
         minimizes,
+        steps: steps.into_iter().filter(|_| on_x11).collect(),
         image: None,
         since: now,
         last: now,
@@ -166,7 +195,18 @@ pub fn run(losses: u32, minimizes: bool) -> Result<(), Box<dyn std::error::Error
         second_closed: false,
     };
     let menus = MenuBar::new("Check").item("ping", "Ping & Pong").shortcut('p');
-    App::new(TITLE).size(600.0, 400.0).menu_bar(menus).run_program(check)?;
+    let mut app = App::new(TITLE).size(600.0, 400.0).menu_bar(menus);
+    let file = std::env::temp_dir().join(format!("alovira-window-{}.txt", std::process::id()));
+    if on_x11 {
+        std::fs::write(&file, KEPT)?;
+        app = app.remember(&file);
+    }
+    app.run_program(check)?;
+    if on_x11 {
+        let kept = std::fs::read_to_string(&file)?;
+        std::fs::remove_file(&file)?;
+        assert_eq!(kept.trim(), KEPT, "where the window was in the end");
+    }
     println!("closed");
     Ok(())
 }
