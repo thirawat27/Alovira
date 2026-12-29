@@ -102,7 +102,7 @@ pub fn house_theme() -> Theme {
     // Cards are square, and menus stay made of glass.
     theme.parts = Parts::USUAL
         .with(Part::Card, PartLook::USUAL.round(0.0))
-        .with(Part::Menu, PartLook::made_of(Finish::GLASS));
+        .with(Part::Menu, PartLook::USUAL.made_of(Finish::GLASS));
     theme
 }
 
