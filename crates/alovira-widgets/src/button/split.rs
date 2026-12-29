@@ -2,7 +2,7 @@
 
 use alovira_core::access::{AccessNode, Role};
 use alovira_core::{
-    Color, Corners, Glass, Icon, Id, Motion, Outline, Rect, Response, Sense, Spring, Ui, Vec2, vec2,
+    Color, Glass, Icon, Id, Motion, Outline, Rect, Response, Sense, Spring, Ui, Vec2, vec2,
 };
 
 use crate::press::{brighter, press, pressed_light};
@@ -75,10 +75,16 @@ fn draw_glass(
 ) -> Color {
     let lead = drops.iter().fold(0.0f32, |a, d| a.max(d.c));
     let tail = drops.iter().fold(1.0f32, |a, d| a.min(d.c));
-    let mut shapes = vec![(Outline::new(p.rect, Corners::Capsule), Color::TRANSPARENT)];
+    let mut shapes =
+        vec![(Outline::new(p.rect, ui.ctx.theme.pill(p.rect.size())), Color::TRANSPARENT)];
     let mut glow = p.glow;
-    for (d, (_, color)) in drops.iter().zip(items) {
-        shapes.push((Outline::new(d.press.rect, Corners::Capsule), color.alpha(0.62 * d.c)));
+    // Without glass nothing melts, and drops in the button would be seen in it.
+    let flat = ui.ctx.theme.is_flat();
+    for (d, (_, color)) in drops.iter().zip(items).filter(|d| !flat || d.0.t > 0.02) {
+        shapes.push((
+            Outline::new(d.press.rect, ui.ctx.theme.pill(d.press.rect.size())),
+            color.alpha(0.62 * d.c),
+        ));
         glow = brighter(glow, d.press.glow);
     }
     let mut g = Glass::group(shapes, ui.ctx.theme.regular);
@@ -137,10 +143,10 @@ pub(crate) fn split_button(ui: &mut Ui, icon: Icon, items: &[(Icon, Color)]) -> 
     let turn = ui.ctx.animate(id.with("turn"), if open { 1.0 } else { 0.0 }, Motion::BOUNCY);
     draw_split_icon(ui, icon, &p, turn, ink);
     draw_icons(ui, &drops, items);
-    ui.focus_ring(id, p.rect, Corners::Capsule);
+    ui.focus_ring(id, p.rect, ui.ctx.theme.pill(p.rect.size()));
     if was_open {
         for (i, d) in drops.iter().enumerate() {
-            ui.focus_ring(id.with(i), d.press.rect, Corners::Capsule);
+            ui.focus_ring(id.with(i), d.press.rect, ui.ctx.theme.pill(d.press.rect.size()));
         }
     }
     clicked
