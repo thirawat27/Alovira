@@ -66,10 +66,7 @@ pub(crate) fn draw_caret(ui: &mut Ui, caret: Rect, inner: Rect, since: f64, stea
 
 /// Corners of the outline around a field.
 pub(super) fn outer(c: Corners) -> Corners {
-    match c {
-        Corners::Smooth(r) => Corners::Smooth(r + 2.0),
-        other => other,
-    }
+    c.concentric(-2.0)
 }
 
 impl TextField<'_> {
