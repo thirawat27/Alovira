@@ -83,7 +83,7 @@ without `alovira-shell`, so turn them on in `alovira`.
 | [`alovira-shell`](https://crates.io/crates/alovira-shell) | Opens the window, draws into the one of another program, or runs without one |
 | [`alovira-icons`](https://crates.io/crates/alovira-icons) | More than 2,500 icons |
 
-All of them have the same version, and are made to be used together. The [manual](https://github.com/thirawat27/Alovira#readme) shows
+All of them have the same version, and are made to be used together. The [guide](https://github.com/thirawat27/Alovira/blob/main/docs/guide/README.md) shows
 everything with examples, and the [changelog](https://github.com/thirawat27/Alovira/blob/main/CHANGELOG.md) tells what is new.
 
 Rust 1.92 or newer. Licensed under [Apache-2.0](https://github.com/thirawat27/Alovira/blob/main/LICENSE).
