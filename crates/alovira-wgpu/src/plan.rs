@@ -146,6 +146,47 @@ impl Planner {
         rows(a, TILE, self.size.0)
     }
 
+    /// The highest numbers in an area: of what was drawn there, and of the shadows.
+    fn top(&self, a: Area) -> (u8, u8) {
+        // Large items cover most cells, so whole rows are looked at and filled at once.
+        let most = |cells: &[u8]| cells.iter().fold(0, |most: u8, c| most.max(*c));
+        self.cells_in(a).fold((0, 0), |(d, s), row| {
+            (d.max(most(&self.drawn[row.clone()])), s.max(most(&self.shadows[row])))
+        })
+    }
+
+    /// The first pass in which a shape lies above everything that was drawn before it.
+    fn shape_pass(&mut self, bounds: Area) -> u8 {
+        let (drawn, shadow) = self.top(bounds);
+        let pass = drawn.saturating_sub(1).max(shadow);
+        for row in self.cells_in(bounds) {
+            self.drawn[row].fill(pass + 1);
+        }
+        pass
+    }
+
+    /// The first pass in which glass can see everything that was drawn before it. There is none for
+    /// glass that cannot be seen itself.
+    fn glass_pass(&mut self, g: &Reads, bounds: Area) -> Option<u8> {
+        let (shade, body) = (g.shadow.intersect(bounds), g.body.intersect(bounds));
+        // Of glass beyond the edge, only the shadow is seen.
+        let body = if body.is_empty() { shade } else { body };
+        if body.is_empty() {
+            return None;
+        }
+        let (drawn, shadow) = self.top(body);
+        // The shadow falls onto what was drawn before, like any other shape.
+        let below = self.top(shade).0.saturating_sub(1);
+        let pass = drawn.max(shadow).max(below).clamp(1, MAX_PASSES as u8 - 1);
+        for row in self.cells_in(shade) {
+            self.shadows[row].iter_mut().for_each(|s| *s = pass.max(*s));
+        }
+        for row in self.cells_in(body) {
+            self.drawn[row].fill(pass + 1);
+        }
+        Some(pass)
+    }
+
     fn assign_passes(&mut self, items: &[Item]) -> Vec<Vec<u32>> {
         let mut passes: Vec<Vec<u32>> = Vec::new();
         let count = ((self.size.0 / CELL) * (self.size.1 / CELL)) as usize;
@@ -154,48 +195,16 @@ impl Planner {
             cells.resize(count, 0);
         }
         let screen = self.screen();
-        // Large items cover most cells, so whole rows are looked at and filled at once.
-        let most = |cells: &[u8]| cells.iter().fold(0, |most: u8, c| most.max(*c));
-        let top = |p: &Self, a: Area| {
-            p.cells_in(a).fold((0, 0), |(d, s), row| {
-                (d.max(most(&p.drawn[row.clone()])), s.max(most(&p.shadows[row])))
-            })
-        };
         for (index, item) in items.iter().enumerate() {
             let bounds = item.bounds.intersect(screen);
             if bounds.is_empty() {
                 continue;
             }
-            let pass = match item.glass {
-                None => {
-                    let (drawn, shadow) = top(self, bounds);
-                    let pass = drawn.saturating_sub(1).max(shadow);
-                    for row in self.cells_in(bounds) {
-                        self.drawn[row].fill(pass + 1);
-                    }
-                    pass
-                }
-                Some(g) => {
-                    let shade = g.shadow.intersect(bounds);
-                    let body = g.body.intersect(bounds);
-                    // Of glass beyond the edge, only the shadow is seen.
-                    let body = if body.is_empty() { shade } else { body };
-                    if body.is_empty() {
-                        continue;
-                    }
-                    let (drawn, shadow) = top(self, body);
-                    // The shadow falls onto what was drawn before, like any other shape.
-                    let below = top(self, shade).0.saturating_sub(1);
-                    let pass = drawn.max(shadow).max(below).clamp(1, MAX_PASSES as u8 - 1);
-                    for row in self.cells_in(shade) {
-                        self.shadows[row].iter_mut().for_each(|s| *s = pass.max(*s));
-                    }
-                    for row in self.cells_in(body) {
-                        self.drawn[row].fill(pass + 1);
-                    }
-                    pass
-                }
-            } as usize;
+            let pass = match &item.glass {
+                None => Some(self.shape_pass(bounds)),
+                Some(g) => self.glass_pass(g, bounds),
+            };
+            let Some(pass) = pass.map(usize::from) else { continue };
             if passes.len() <= pass {
                 passes.resize_with(pass + 1, Vec::new);
             }
