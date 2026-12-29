@@ -284,17 +284,7 @@ impl Renderer {
         self.last_scale = scale;
         self.encode(output, text, scale, thrift);
 
-        let Some(scene) = &mut self.scene else { return false };
-        let size = (scene.size.0 as i32, scene.size.1 as i32);
-        let mut plan = self.planner.plan(size, &self.encoded.items);
-        // A pass that has glass for the first time needs its backdrop, and that is empty.
-        let created =
-            scene.keep_backdrops(&self.device, &self.layouts.picture, &plan, &self.encoded);
-        if created && plan.redraw.first() != Some(&scene.whole()) {
-            self.planner.invalidate();
-            plan = self.planner.plan(size, &self.encoded.items);
-        }
-
+        let Some((size, plan)) = self.plan() else { return false };
         let changed = !plan.redraw.is_empty();
         let frame = GpuFrame {
             scene: [size.0 as f32, size.1 as f32],
@@ -337,6 +327,21 @@ impl Renderer {
                 *s = Some(Scene::new(&self.device, layout, window, self.see_through));
             }
         }
+    }
+
+    /// Finds out what to draw again. Returns it with the size of the scene.
+    fn plan(&mut self) -> Option<((i32, i32), Plan)> {
+        let scene = self.scene.as_mut()?;
+        let size = (scene.size.0 as i32, scene.size.1 as i32);
+        let mut plan = self.planner.plan(size, &self.encoded.items);
+        // A pass that has glass for the first time needs its backdrop, and that is empty.
+        let created =
+            scene.keep_backdrops(&self.device, &self.layouts.picture, &plan, &self.encoded);
+        if created && plan.redraw.first() != Some(&scene.whole()) {
+            self.planner.invalidate();
+            plan = self.planner.plan(size, &self.encoded.items);
+        }
+        Some((size, plan))
     }
 
     /// Encodes the frame, and makes room for its letters.
