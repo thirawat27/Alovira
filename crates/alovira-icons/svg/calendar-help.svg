@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Calendar, help</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path fill="#000" stroke="none" d="M12.7 18A5.3 5.3 0 1 0 23.3 18A5.3 5.3 0 1 0 12.7 18Z"/></mask>
+  <g mask="url(#a)">
+    <path d="M4.6 4.18L15.52 4.18Q17.62 4.18 17.62 6.28L17.62 15.1Q17.62 17.2 15.52 17.2L4.6 17.2Q2.5 17.2 2.5 15.1L2.5 6.28Q2.5 4.18 4.6 4.18ZM2.5 8.38L17.62 8.38M6.7 2.5L6.7 5.44M13.42 2.5L13.42 5.44"/>
+  </g>
+  <path stroke-width="1.7" d="M16 16.2A2 2 0 1 1 18.8 18Q18 18.4 18 19.2"/>
+  <path stroke-width="1.8" d="M18 21.5H18.1"/>
+</svg>

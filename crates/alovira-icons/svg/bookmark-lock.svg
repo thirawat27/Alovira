@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Bookmark, locked</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path fill="#000" stroke="none" d="M12.7 18A5.3 5.3 0 1 0 23.3 18A5.3 5.3 0 1 0 12.7 18Z"/></mask>
+  <g mask="url(#a)">
+    <path d="M3.76 2.5L11.32 2.5Q12.58 2.5 12.58 3.76L12.58 15.77C12.58 16.37 12.25 16.54 11.77 16.18L8.35 13.6Q7.54 13 6.73 13.6L3.31 16.18C2.83 16.54 2.5 16.37 2.5 15.77L2.5 3.76Q2.5 2.5 3.76 2.5Z"/>
+  </g>
+  <path fill="currentColor" stroke="none" d="M15.7 17.4H20.3Q21.4 17.4 21.4 18.5V20.9Q21.4 22 20.3 22H15.7Q14.6 22 14.6 20.9V18.5Q14.6 17.4 15.7 17.4Z"/>
+  <path stroke-width="1.5" d="M16.1 17.6V16.2A1.9 1.9 0 0 1 19.9 16.2V17.6"/>
+</svg>

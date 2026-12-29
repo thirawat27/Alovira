@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Gift, settings</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path fill="#000" stroke="none" d="M12.7 18A5.3 5.3 0 1 0 23.3 18A5.3 5.3 0 1 0 12.7 18Z"/></mask>
+  <g mask="url(#a)">
+    <path d="M3.34 6.28L15.94 6.28Q16.78 6.28 16.78 7.12L16.78 9.22Q16.78 10.06 15.94 10.06L3.34 10.06Q2.5 10.06 2.5 9.22L2.5 7.12Q2.5 6.28 3.34 6.28ZM3.76 10.06L15.52 10.06L15.52 15.52Q15.52 16.78 14.26 16.78L5.02 16.78Q3.76 16.78 3.76 15.52ZM9.64 6.28L9.64 16.78M3.34 10.06L15.94 10.06M9.64 6.28Q8.8 2.5 6.53 2.5A1.85 1.85 0 0 0 6.53 6.28L12.75 6.28A1.85 1.85 0 0 0 12.75 2.5Q10.48 2.5 9.64 6.28"/>
+  </g>
+  <path stroke-width="1.5" d="M16 18A2 2 0 1 0 20 18A2 2 0 1 0 16 18Z"/>
+  <path stroke-width="1.6" d="M18 14.5V15.3M18 20.7V21.5M14.97 16.25L15.66 16.65M20.34 19.35L21.03 19.75M14.97 19.75L15.66 19.35M20.34 16.65L21.03 16.25"/>
+</svg>

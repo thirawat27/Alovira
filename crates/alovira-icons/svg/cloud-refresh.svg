@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Cloud, refresh</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path fill="#000" stroke="none" d="M12.7 18A5.3 5.3 0 1 0 23.3 18A5.3 5.3 0 1 0 12.7 18Z"/></mask>
+  <g mask="url(#a)">
+    <path d="M6.45 13.14A3.78 3.78 0 0 1 6.11 5.58A5.04 5.04 0 0 1 15.69 6.5A3.36 3.36 0 0 1 15.52 13.14Z"/>
+  </g>
+  <path stroke-width="1.5" d="M21.2 18A3.2 3.2 0 1 1 20.1 15.6L21 16.4M21.1 14.2V16.5H18.8"/>
+</svg>

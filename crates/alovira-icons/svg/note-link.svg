@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Note, link</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path fill="#000" stroke="none" d="M12.7 18A5.3 5.3 0 1 0 23.3 18A5.3 5.3 0 1 0 12.7 18Z"/></mask>
+  <g mask="url(#a)">
+    <path d="M4.35 2.5L14.93 2.5Q16.78 2.5 16.78 4.35L16.78 14.93Q16.78 16.78 14.93 16.78L4.35 16.78Q2.5 16.78 2.5 14.93L2.5 4.35Q2.5 2.5 4.35 2.5ZM5.86 6.7L13 6.7M5.86 10.06L8.38 10.06"/>
+  </g>
+  <path stroke-width="1.5" d="M17.3 16.3L18.2 15.4A1.7 1.7 0 0 1 20.6 17.8L19.7 18.7M18.7 19.7L17.8 20.6A1.7 1.7 0 0 1 15.4 18.2L16.3 17.3M17 19L19 17"/>
+</svg>

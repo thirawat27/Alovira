@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Print, settings</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path fill="#000" stroke="none" d="M12.7 18A5.3 5.3 0 1 0 23.3 18A5.3 5.3 0 1 0 12.7 18Z"/></mask>
+  <g mask="url(#a)">
+    <path d="M5.86 6.7L5.86 2.5L14.26 2.5L14.26 6.7M5.86 14.26L4.18 14.26Q2.5 14.26 2.5 12.58L2.5 8.38Q2.5 6.7 4.18 6.7L15.94 6.7Q17.62 6.7 17.62 8.38L17.62 12.58Q17.62 14.26 15.94 14.26L14.26 14.26M5.86 11.32L14.26 11.32L14.26 16.78L5.86 16.78ZM14.51 9.05L14.6 9.05"/>
+  </g>
+  <path stroke-width="1.5" d="M16 18A2 2 0 1 0 20 18A2 2 0 1 0 16 18Z"/>
+  <path stroke-width="1.6" d="M18 14.5V15.3M18 20.7V21.5M14.97 16.25L15.66 16.65M20.34 19.35L21.03 19.75M14.97 19.75L15.66 19.35M20.34 16.65L21.03 16.25"/>
+</svg>

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Person, locked</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path fill="#000" stroke="none" d="M12.7 18A5.3 5.3 0 1 0 23.3 18A5.3 5.3 0 1 0 12.7 18Z"/></mask>
+  <g mask="url(#a)">
+    <path fill="currentColor" stroke="none" d="M5.86 5.86A3.36 3.36 0 1 0 12.58 5.86A3.36 3.36 0 1 0 5.86 5.86ZM2.5 15.69C2.5 12.83 5.44 10.9 9.22 10.9S15.94 12.83 15.94 15.69Q15.94 17.03 14.6 17.03L3.84 17.03Q2.5 17.03 2.5 15.69Z"/>
+  </g>
+  <path fill="currentColor" stroke="none" d="M15.7 17.4H20.3Q21.4 17.4 21.4 18.5V20.9Q21.4 22 20.3 22H15.7Q14.6 22 14.6 20.9V18.5Q14.6 17.4 15.7 17.4Z"/>
+  <path stroke-width="1.5" d="M16.1 17.6V16.2A1.9 1.9 0 0 1 19.9 16.2V17.6"/>
+</svg>

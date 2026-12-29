@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Cloud, smart</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path fill="#000" stroke="none" d="M12.7 18A5.3 5.3 0 1 0 23.3 18A5.3 5.3 0 1 0 12.7 18Z"/></mask>
+  <g mask="url(#a)">
+    <path d="M6.45 13.14A3.78 3.78 0 0 1 6.11 5.58A5.04 5.04 0 0 1 15.69 6.5A3.36 3.36 0 0 1 15.52 13.14Z"/>
+  </g>
+  <path fill="currentColor" stroke="none" d="M18 13.7Q18.5 17.5 22.3 18Q18.5 18.5 18 22.3Q17.5 18.5 13.7 18Q17.5 17.5 18 13.7Z"/>
+</svg>
