@@ -152,6 +152,18 @@ pub struct Words {
     pub closed: &'static str,
     /// Hint of a field that hides the rows of a table that do not fit.
     pub filter: &'static str,
+    /// Below a field that must not be empty.
+    pub needed: &'static str,
+    /// Below a field with too few letters. `{}` is the least number of them.
+    pub too_short: &'static str,
+    /// Below a field with too many letters. `{}` is the largest number of them.
+    pub too_long: &'static str,
+    /// Below a field for an email address with something else in it.
+    pub no_email: &'static str,
+    /// Below a field for a number. Each `{}` is a limit.
+    pub out_of_range: &'static str,
+    /// Gives something its usual value again.
+    pub reset: &'static str,
     /// Goes to the next place that was found.
     pub find_next: &'static str,
     /// Goes to the place that was found before.
@@ -235,6 +247,12 @@ impl Words {
         lowest: "Low",
         closed: "Close",
         filter: "Filter",
+        needed: "This is needed",
+        too_short: "At least {} characters",
+        too_long: "At most {} characters",
+        no_email: "This is no email address",
+        out_of_range: "A number from {} to {}",
+        reset: "Reset",
         find_next: "Next match",
         find_previous: "Previous match",
         match_case: "Match case",
@@ -311,6 +329,12 @@ impl Words {
         lowest: "ต่ำสุด",
         closed: "ปิด",
         filter: "กรอง",
+        needed: "ต้องกรอกช่องนี้",
+        too_short: "ต้องมีอย่างน้อย {} ตัวอักษร",
+        too_long: "ต้องไม่เกิน {} ตัวอักษร",
+        no_email: "อีเมลนี้ไม่ถูกต้อง",
+        out_of_range: "ต้องเป็นตัวเลขตั้งแต่ {} ถึง {}",
+        reset: "คืนค่าเดิม",
         find_next: "จุดถัดไป",
         find_previous: "จุดก่อนหน้า",
         match_case: "แยกตัวพิมพ์เล็กใหญ่",
