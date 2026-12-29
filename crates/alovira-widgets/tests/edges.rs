@@ -11,9 +11,9 @@ use alovira_core::paint::Op;
 use alovira_core::{Color, Context, Icon, Id, Rect, Ui, rect, vec2};
 use alovira_widgets::{
     Bubble, Button, Chart, Column, ComboBox, CommandPalette, DataGrid, Date, DatePicker,
-    DateRangePicker, Dock, DockArea, DragValue, GridCell, GridEvent, Island, PaletteItem,
-    RangeSlider, Rating, ResponseExt, Scroll, Slider, Sort, Split, Stage, TextField, Toggle, Wheel,
-    Widgets, Window, run,
+    DateRangePicker, Dock, DockArea, DragValue, GridCell, GridEvent, Island, NumberField,
+    PaletteItem, RangeSlider, Rating, ResponseExt, Scroll, Slider, Sort, Split, Stage, Stepper,
+    TextField, Toggle, Wheel, Widgets, Window, run,
 };
 use common::{Sim, VIEWPORT};
 
@@ -764,6 +764,34 @@ fn what_is_no_number_is_replaced_once() {
     });
     s.idle(10);
     assert_eq!(s.state, (1.0, 2.0, (0.0, 3.0), 4.0, 4));
+}
+
+/// A program may compute how far a number moves, and divide by nothing.
+#[test]
+fn a_speed_or_a_step_that_is_no_number_keeps_the_number() {
+    for odd in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+        let mut s = Sim::new(([3.0; 4], (2.0, 3.0), odd), |ui, (v, both, odd)| {
+            ui.add(DragValue::new("a", &mut v[0]).range(0.0..=5.0).speed(*odd));
+            ui.add(Slider::new("b", &mut v[1], 0.0..=5.0).step(*odd));
+            ui.add(Stepper::new("c", &mut v[2], 0.0..=5.0).step(*odd));
+            ui.add(NumberField::new("d", &mut v[3]).range(0.0..=5.0).step(*odd));
+            ui.add(RangeSlider::new("e", both, 0.0..=5.0).step(*odd));
+        });
+        for name in ["a", "b", "c", "d", "e from", "e to"] {
+            let at = s.rect(name).center();
+            s.click(at);
+            s.key(Key::Right);
+            s.key(Key::Left);
+            s.drag(at, at + vec2(20.0, 0.0));
+            let (v, (low, high), _) = s.state;
+            let all = [v[0], v[1], v[2], v[3], low, high];
+            assert!(all.iter().all(|v| (0.0..=5.0).contains(v)), "{odd} in {name}: {all:?}");
+        }
+        s.frame([Event::PointerLeft]);
+        // Only the caret may still blink.
+        s.idle(180);
+        assert_ne!(s.out.repaint, Repaint::Now);
+    }
 }
 
 #[test]

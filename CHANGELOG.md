@@ -52,6 +52,8 @@ Fixed:
 - `Markdown` reads code within marked words, such as ``**`**kwargs`**``, and a table right below a line of text. A
   point of a list whose text begins on the next line no longer starts with a space.
 - On Linux with X11, a hidden window in which something moves no longer draws as fast as the processor can.
+- A speed of `DragValue`, and a step of `Slider`, `RangeSlider`, `Stepper` and `NumberField`, that is endless or no
+  number leaves the value as it is. Before, the value could become `NaN`.
 
 ## 0.10.0
 

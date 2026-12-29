@@ -85,6 +85,12 @@ impl Asked {
     }
 }
 
+/// A step that leads from one number to another. No steps of an endless size are no number, which
+/// would take the place of the value.
+pub(crate) fn usable_step<T: Number>(step: T) -> Option<f64> {
+    Some(step.to_f64()).filter(|s| *s > 0.0 && s.is_finite())
+}
+
 /// How many steps up the arrow keys ask for. Take them for a widget that has the focus.
 pub(crate) fn arrows(ui: &mut Ui) -> f64 {
     steps(ui, [Key::Right, Key::Left]) + steps(ui, [Key::Up, Key::Down])
@@ -165,7 +171,7 @@ impl<'a, T: Number> Slider<'a, T> {
 
     /// Only allows values this far apart.
     pub fn step(mut self, step: T) -> Self {
-        self.step = Some(step.to_f64()).filter(|s| *s > 0.0);
+        self.step = usable_step(step);
         self
     }
 
@@ -431,7 +437,7 @@ impl<T: Number> Widget for RangeSlider<'_, T> {
         let (rest, lifted) = (vec2(30.0, 24.0) * k, vec2(42.0, 34.6) * k);
         let mut all = ui.allocate_response(id, vec2(width, height), Sense::Hover);
         let area = all.rect;
-        let step = self.step.map(T::to_f64).filter(|s| *s > 0.0);
+        let step = self.step.and_then(usable_step);
         let step = step.or(T::WHOLE.then_some(1.0));
         let scale = Scale::new(limits(&self.range), step, (width, rest.x));
         let before = *self.value;
@@ -544,7 +550,7 @@ impl<'a, T: Number> Stepper<'a, T> {
 
     /// How far a click moves the number.
     pub fn step(mut self, step: T) -> Self {
-        self.step = Some(step.to_f64()).filter(|s| *s > 0.0).unwrap_or(1.0);
+        self.step = usable_step(step).unwrap_or(1.0);
         self
     }
 }
@@ -680,7 +686,10 @@ impl<'a, T: Number> DragValue<'a, T> {
 
     /// Change per point of movement.
     pub fn speed(mut self, speed: f64) -> Self {
-        self.speed = speed;
+        // No movement times an endless speed is no number, which would take the place of the value.
+        if speed.is_finite() {
+            self.speed = speed;
+        }
         self
     }
 
