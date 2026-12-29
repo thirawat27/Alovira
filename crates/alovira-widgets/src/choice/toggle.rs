@@ -5,7 +5,7 @@ use std::sync::Arc;
 use alovira_core::access::{AccessNode, Role};
 use alovira_core::input::Key;
 use alovira_core::{
-    Color, Corners, Motion, Rect, Response, Sense, TextLayout, Ui, Vec2, Widget, rect, vec2,
+    Color, Motion, Rect, Response, Sense, TextLayout, Ui, Vec2, Widget, rect, vec2,
 };
 
 use super::{TAP, pulled};
@@ -70,13 +70,14 @@ impl Toggle<'_> {
     ) {
         let y = row.center().y;
         let thumb = t.rect(track.min.x, y, ui.ctx.pixels_per_point());
+        let corners = ui.ctx.theme.pill(track.size());
         let (s, tint) = (ui.surface, self.tint.unwrap_or(ui.ctx.theme.success));
         let mut painter = ui.painter();
         if let Some(l) = label {
             painter.text(vec2(row.min.x, y - l.size.y * 0.5), l, s.text());
         }
-        painter.fill(track, Corners::Capsule, s.strong_fill());
-        painter.fill(track, Corners::Capsule, tint.fade(part));
+        painter.fill(track, corners, s.strong_fill());
+        painter.fill(track, corners, tint.fade(part));
         let g = thumb_glass(ui, t, thumb, self.scale, s.thumb());
         ui.painter().glass(g);
     }
@@ -115,7 +116,8 @@ impl Toggle<'_> {
 }
 
 impl Widget for Toggle<'_> {
-    fn show(self, ui: &mut Ui) -> Response {
+    fn show(mut self, ui: &mut Ui) -> Response {
+        self.scale *= ui.ctx.theme.dense(100.0) / 100.0;
         let k = self.scale;
         let id = ui.name(("switch", &*self.label));
         let (width, height) = (60.0 * k, 27.0 * k);
@@ -144,7 +146,8 @@ impl Widget for Toggle<'_> {
 
         let part = ((t.position() - ends.0) / (ends.1 - ends.0)).clamp(0.0, 1.0);
         self.draw(ui, (r.rect, track), label.as_ref(), &t, part);
-        ui.focus_ring(id, track, Corners::Capsule);
+        let corners = ui.ctx.theme.pill(track.size());
+        ui.focus_ring(id, track, corners);
         t.save(ui.ctx, id);
         let on = *self.on;
         ui.describe(|| AccessNode::new(id, Role::Switch, r.rect, self.label).toggled(on));
