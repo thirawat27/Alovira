@@ -3,7 +3,7 @@
 use std::hash::Hash;
 
 use alovira_core::access::{AccessNode, Role};
-use alovira_core::input::Key;
+use alovira_core::input::{Input, Key};
 use alovira_core::{Context, Corners, Icon, Id, Rect, Response, Sense, Ui, Vec2, rect, vec2};
 
 use crate::palette::scroll_to_row;
@@ -178,6 +178,26 @@ fn open<K: Clone>(ctx: &mut Context, row: &Row<K>) -> Option<K> {
     None
 }
 
+/// The row that the keys go to. A page has some rows.
+fn step(input: &mut Input, mut at: Option<usize>, last: usize, page: usize) -> Option<usize> {
+    type Step = fn(usize, usize) -> usize;
+    let keys: [(Key, Step, usize); 6] = [
+        (Key::Up, usize::saturating_sub, 1),
+        (Key::Down, usize::saturating_add, 1),
+        (Key::PageUp, usize::saturating_sub, page),
+        (Key::PageDown, usize::saturating_add, page),
+        (Key::Home, usize::saturating_sub, last),
+        (Key::End, usize::saturating_add, last),
+    ];
+    for (key, step, by) in keys {
+        while input.take_key(key) {
+            // The first key only selects the first row.
+            at = Some(at.map_or(0, |i| step(i, by).min(last)));
+        }
+    }
+    at
+}
+
 /// Moves the selection with the keys. Returns the key of a leaf that Enter opened.
 fn use_keys<K: Clone + PartialEq>(
     ui: &mut Ui,
@@ -194,23 +214,8 @@ fn use_keys<K: Clone + PartialEq>(
     }
     let last = rows.len() - 1;
     let page = ((height / Tree::ROW) as usize).max(1);
-    let mut at = before;
     let input = &mut ui.ctx.input;
-    type Step = fn(usize, usize) -> usize;
-    let keys: [(Key, Step, usize); 6] = [
-        (Key::Up, usize::saturating_sub, 1),
-        (Key::Down, usize::saturating_add, 1),
-        (Key::PageUp, usize::saturating_sub, page),
-        (Key::PageDown, usize::saturating_add, page),
-        (Key::Home, usize::saturating_sub, last),
-        (Key::End, usize::saturating_add, last),
-    ];
-    for (key, step, by) in keys {
-        while input.take_key(key) {
-            // The first key only selects the first row.
-            at = Some(at.map_or(0, |i| step(i, by).min(last)));
-        }
-    }
+    let mut at = step(input, before, last, page);
     let (left, right) = (input.take_key(Key::Left), input.take_key(Key::Right));
     let entered = entered || input.take_key(Key::Enter);
     let mut result = None;
