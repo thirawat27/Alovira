@@ -164,6 +164,8 @@ pub struct Words {
     pub out_of_range: &'static str,
     /// Gives something its usual value again.
     pub reset: &'static str,
+    /// A page of a document. Its number follows.
+    pub page: &'static str,
     /// Goes to the next place that was found.
     pub find_next: &'static str,
     /// Goes to the place that was found before.
@@ -253,6 +255,7 @@ impl Words {
         no_email: "This is no email address",
         out_of_range: "A number from {} to {}",
         reset: "Reset",
+        page: "Page",
         find_next: "Next match",
         find_previous: "Previous match",
         match_case: "Match case",
@@ -335,6 +338,7 @@ impl Words {
         no_email: "อีเมลนี้ไม่ถูกต้อง",
         out_of_range: "ต้องเป็นตัวเลขตั้งแต่ {} ถึง {}",
         reset: "คืนค่าเดิม",
+        page: "หน้า",
         find_next: "จุดถัดไป",
         find_previous: "จุดก่อนหน้า",
         match_case: "แยกตัวพิมพ์เล็กใหญ่",
