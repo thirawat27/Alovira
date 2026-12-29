@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Can, filled</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" stroke-width="1.8" d="M7 7H17M7 17H17"/></mask>
+  <g mask="url(#a)">
+    <path fill="currentColor" stroke="none" d="M7 5.8L8.3 3.5H15.7L17 5.8V18.2L15.7 20.5H8.3L7 18.2Z"/>
+    <path d="M7 5.8L8.3 3.5H15.7L17 5.8V18.2L15.7 20.5H8.3L7 18.2Z"/>
+  </g>
+</svg>

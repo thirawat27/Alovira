@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Bubble tea, filled</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" stroke-width="1.8" d="M9.8 17.7H9.9M12 15H12.1M14.1 17.7H14.2"/></mask>
+  <g mask="url(#a)">
+    <path fill="currentColor" stroke="none" d="M6 8H18L16.5 19Q16.3 21 14.5 21H9.5Q7.7 21 7.5 19Z"/>
+    <path d="M6 8H18L16.5 19Q16.3 21 14.5 21H9.5Q7.7 21 7.5 19Z"/>
+  </g>
+  <path d="M4.3 8H19.7M12 8L14 2.8"/>
+</svg>

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Protractor, filled</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" stroke-width="1.8" d="M12 17.5V14.5M12 8.7V10.5M7 12.3L8.2 13.5M17 12.3L15.8 13.5"/></mask>
+  <g mask="url(#a)">
+    <path fill="currentColor" stroke="none" d="M3 17.5A9 9 0 0 1 21 17.5Z"/>
+    <path d="M3 17.5A9 9 0 0 1 21 17.5Z"/>
+  </g>
+</svg>

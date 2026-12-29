@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Vacuum cleaner, filled</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" stroke-width="1.8" d="M8 15.3H8.1"/></mask>
+  <g mask="url(#a)">
+    <path fill="currentColor" stroke="none" d="M3 15.3A5 5 0 0 1 13 15.3V19.5H3Z"/>
+    <path d="M3 15.3A5 5 0 0 1 13 15.3V19.5H3Z"/>
+  </g>
+  <path d="M12 12.3Q13 4 16.3 4T19 8V19.5M16.3 19.5H21"/>
+</svg>

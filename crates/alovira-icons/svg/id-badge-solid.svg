@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Badge, filled</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" stroke-width="1.8" d="M10.1 12A1.9 1.9 0 1 0 13.9 12A1.9 1.9 0 1 0 10.1 12ZM8.8 17.8Q12 15.2 15.2 17.8"/></mask>
+  <g mask="url(#a)">
+    <path fill="currentColor" stroke="none" d="M7.5 6H16.5Q19 6 19 8.5V18.5Q19 21 16.5 21H7.5Q5 21 5 18.5V8.5Q5 6 7.5 6Z"/>
+    <path d="M7.5 6H16.5Q19 6 19 8.5V18.5Q19 21 16.5 21H7.5Q5 21 5 18.5V8.5Q5 6 7.5 6Z"/>
+  </g>
+  <path d="M12 2.8V6"/>
+</svg>

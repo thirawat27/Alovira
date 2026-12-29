@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Engine, filled</title>
+  <path fill="currentColor" stroke="none" d="M8 7.5H14.5L17.5 10.5H20.7V17H17.5L15 19.5H8.5L5.8 16.7V10Z"/>
+  <path d="M8 7.5H14.5L17.5 10.5H20.7V17H17.5L15 19.5H8.5L5.8 16.7V10Z"/>
+  <path d="M8.5 4H14M11.2 4V7.5M3 10.5V16M3 13.2H5.8"/>
+</svg>

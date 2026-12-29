@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Keypad, filled</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" stroke-width="1.8" d="M9 7.5H9.1M12 7.5H12.1M14.9 7.5H15M9 12H9.1M12 12H12.1M14.9 12H15M9 16.5H9.1M12 16.5H12.1M14.9 16.5H15"/></mask>
+  <g mask="url(#a)">
+    <path fill="currentColor" stroke="none" d="M7.5 3H16.5Q19 3 19 5.5V18.5Q19 21 16.5 21H7.5Q5 21 5 18.5V5.5Q5 3 7.5 3Z"/>
+    <path d="M7.5 3H16.5Q19 3 19 5.5V18.5Q19 21 16.5 21H7.5Q5 21 5 18.5V5.5Q5 3 7.5 3Z"/>
+  </g>
+</svg>

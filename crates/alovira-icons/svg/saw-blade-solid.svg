@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Saw blade, filled</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" stroke-width="1.8" d="M9.8 12A2.2 2.2 0 1 0 14.2 12A2.2 2.2 0 1 0 9.8 12Z"/></mask>
+  <g mask="url(#a)">
+    <path fill="currentColor" stroke="none" d="M12 2.8L13.81 5.24L16.6 4.03L16.95 7.05L19.97 7.4L18.76 10.19L21.2 12L18.76 13.81L19.97 16.6L16.95 16.95L16.6 19.97L13.81 18.76L12 21.2L10.19 18.76L7.4 19.97L7.05 16.95L4.03 16.6L5.24 13.81L2.8 12L5.24 10.19L4.03 7.4L7.05 7.05L7.4 4.03L10.19 5.24Z"/>
+    <path d="M12 2.8L13.81 5.24L16.6 4.03L16.95 7.05L19.97 7.4L18.76 10.19L21.2 12L18.76 13.81L19.97 16.6L16.95 16.95L16.6 19.97L13.81 18.76L12 21.2L10.19 18.76L7.4 19.97L7.05 16.95L4.03 16.6L5.24 13.81L2.8 12L5.24 10.19L4.03 7.4L7.05 7.05L7.4 4.03L10.19 5.24Z"/>
+  </g>
+</svg>

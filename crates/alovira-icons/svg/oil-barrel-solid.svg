@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Oil, filled</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" stroke-width="1.8" d="M5.5 8H18.5M5.5 16H18.5M12 10.8V13.2"/></mask>
+  <g mask="url(#a)">
+    <path fill="currentColor" stroke="none" d="M7.5 3.5H16.5Q18.5 3.5 18.5 5.5V18.5Q18.5 20.5 16.5 20.5H7.5Q5.5 20.5 5.5 18.5V5.5Q5.5 3.5 7.5 3.5Z"/>
+    <path d="M7.5 3.5H16.5Q18.5 3.5 18.5 5.5V18.5Q18.5 20.5 16.5 20.5H7.5Q5.5 20.5 5.5 18.5V5.5Q5.5 3.5 7.5 3.5Z"/>
+  </g>
+</svg>

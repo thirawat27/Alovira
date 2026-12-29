@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Tractor, filled</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" stroke-width="1.8" d="M7 16H7.1"/></mask>
+  <g mask="url(#a)">
+    <path fill="currentColor" stroke="none" d="M2.7 16A4.3 4.3 0 1 0 11.3 16A4.3 4.3 0 1 0 2.7 16ZM15.8 18A2.4 2.4 0 1 0 20.6 18A2.4 2.4 0 1 0 15.8 18Z"/>
+    <path d="M2.7 16A4.3 4.3 0 1 0 11.3 16A4.3 4.3 0 1 0 2.7 16ZM15.8 18A2.4 2.4 0 1 0 20.6 18A2.4 2.4 0 1 0 15.8 18Z"/>
+  </g>
+  <path d="M5.5 11.7V4.5H12.5L14.5 10.5H20.5V15M11.5 17H15.5M17.5 10.5V7"/>
+</svg>

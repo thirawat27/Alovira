@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Igloo, filled</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" stroke-width="1.8" d="M9 19V16.7A3 3 0 0 1 15 16.7V19M4.2 13H8.5M15.5 13H19.8M12 8.5V12"/></mask>
+  <g mask="url(#a)">
+    <path fill="currentColor" stroke="none" d="M3 19A9 10.5 0 0 1 21 19Z"/>
+    <path d="M3 19A9 10.5 0 0 1 21 19Z"/>
+  </g>
+</svg>

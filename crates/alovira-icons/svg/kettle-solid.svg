@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Kettle, filled</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" stroke-width="1.8" d="M9.5 16.5H14.5"/></mask>
+  <g mask="url(#a)">
+    <path fill="currentColor" stroke="none" d="M8 8.5H16Q18.5 12 18.5 18Q18.5 20.5 16.5 20.5H7.5Q5.5 20.5 5.5 18Q5.5 12 8 8.5Z"/>
+    <path d="M8 8.5H16Q18.5 12 18.5 18Q18.5 20.5 16.5 20.5H7.5Q5.5 20.5 5.5 18Q5.5 12 8 8.5Z"/>
+  </g>
+  <path d="M7.3 8.5Q7.3 3.5 12 3.5T16.7 8.5M17.8 12L20.8 9.8"/>
+</svg>

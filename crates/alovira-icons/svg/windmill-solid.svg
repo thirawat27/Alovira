@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Windmill, filled</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" stroke-width="1.8" d="M12 17.3V20.7"/></mask>
+  <g mask="url(#a)">
+    <path fill="currentColor" stroke="none" d="M9.7 12.5H14.3L16 20.7H8Z"/>
+    <path d="M9.7 12.5H14.3L16 20.7H8Z"/>
+  </g>
+  <path d="M12 9L6 3.5M12 9L18 3.5M12 9L6 14.5M12 9L18 14.5"/>
+</svg>

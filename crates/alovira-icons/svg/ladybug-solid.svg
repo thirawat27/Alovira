@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Ladybug, filled</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" stroke-width="1.8" d="M12 6.5V20.5M8.7 11.5H8.8M15.2 11.5H15.3M9 15.8H9.1M14.9 15.8H15"/></mask>
+  <g mask="url(#a)">
+    <path fill="currentColor" stroke="none" d="M5 13.5A7 7 0 1 0 19 13.5A7 7 0 1 0 5 13.5Z"/>
+    <path d="M5 13.5A7 7 0 1 0 19 13.5A7 7 0 1 0 5 13.5Z"/>
+  </g>
+  <path d="M9.5 6.7Q9 4.5 7.5 3.5M14.5 6.7Q15 4.5 16.5 3.5"/>
+</svg>

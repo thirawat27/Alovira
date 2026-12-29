@@ -2,6 +2,10 @@
 
 use alovira_core::{Icon, Layer};
 
+/// Abacus.
+pub const ABACUS: Icon = Icon::line("Abacus", "M5.5 3.5H18.5Q20.5 3.5 20.5 5.5V18.5Q20.5 20.5 18.5 20.5H5.5Q3.5 20.5 3.5 18.5V5.5Q3.5 3.5 5.5 3.5ZM3.5 8.5H20.5M3.5 15.5H20.5M8 6.5V10.5M11.5 6.5V10.5M12.5 13.5V17.5M16 13.5V17.5");
+/// Abacus, filled.
+pub const ABACUS_SOLID: Icon = Icon::layers("Abacus, filled", &[Layer::solid("M5.5 3.5H18.5Q20.5 3.5 20.5 5.5V18.5Q20.5 20.5 18.5 20.5H5.5Q3.5 20.5 3.5 18.5V5.5Q3.5 3.5 5.5 3.5Z"), Layer::line("M5.5 3.5H18.5Q20.5 3.5 20.5 5.5V18.5Q20.5 20.5 18.5 20.5H5.5Q3.5 20.5 3.5 18.5V5.5Q3.5 3.5 5.5 3.5Z"), Layer::line("M3.5 8.5H20.5M3.5 15.5H20.5M8 6.5V10.5M11.5 6.5V10.5M12.5 13.5V17.5M16 13.5V17.5").width(1.8).cut()]);
 /// Accessibility.
 pub const ACCESSIBILITY: Icon = Icon::line("Accessibility", "M10 4.8A2 2 0 1 0 14 4.8A2 2 0 1 0 10 4.8ZM5.5 9.5H18.5M12 9.5V14.5M12 14.5L8.5 21M12 14.5L15.5 21");
 /// Air conditioner.
@@ -16,6 +20,10 @@ pub const AIRPLANE_OFF: Icon = Icon::layers("Airplane mode, off", &[Layer::solid
 pub const ALARM: Icon = Icon::line("Alarm", "M4.5 13A7.5 7.5 0 1 0 19.5 13A7.5 7.5 0 1 0 4.5 13ZM12 9V13L14.5 14.5M3 6.5L6 3.5M21 6.5L18 3.5");
 /// Alarm, filled.
 pub const ALARM_SOLID: Icon = Icon::layers("Alarm, filled", &[Layer::solid("M4.5 13A7.5 7.5 0 1 0 19.5 13A7.5 7.5 0 1 0 4.5 13Z"), Layer::line("M4.5 13A7.5 7.5 0 1 0 19.5 13A7.5 7.5 0 1 0 4.5 13Z"), Layer::line("M12 9V13L14.5 14.5").width(1.8).cut(), Layer::line("M3 6.5L6 3.5M21 6.5L18 3.5")]);
+/// Alien.
+pub const ALIEN: Icon = Icon::line("Alien", "M12 3C16.5 3 19.5 6 19.5 10C19.5 15 15 21 12 21S4.5 15 4.5 10C4.5 6 7.5 3 12 3ZM8 11Q8.3 13.5 10.3 13.8M16 11Q15.7 13.5 13.7 13.8M11 17.3H13");
+/// Alien, filled.
+pub const ALIEN_SOLID: Icon = Icon::layers("Alien, filled", &[Layer::solid("M12 3C16.5 3 19.5 6 19.5 10C19.5 15 15 21 12 21S4.5 15 4.5 10C4.5 6 7.5 3 12 3Z"), Layer::line("M12 3C16.5 3 19.5 6 19.5 10C19.5 15 15 21 12 21S4.5 15 4.5 10C4.5 6 7.5 3 12 3Z"), Layer::line("M8 11Q8.3 13.5 10.3 13.8M16 11Q15.7 13.5 13.7 13.8M11 17.3H13").width(1.8).cut()]);
 /// Align in the middle.
 pub const ALIGN_CENTER: Icon = Icon::line("Align in the middle", "M4 5.5H20M7 10H17M4 14.5H20M7 19H17");
 /// Justify.
@@ -32,16 +40,26 @@ pub const AMBULANCE: Icon = Icon::layers("Ambulance", &[Layer::line("M3 7.5Q3 6 
 pub const AMBULANCE_SOLID: Icon = Icon::layers("Ambulance, filled", &[Layer::solid("M3 7.5Q3 6 4.5 6H14.7Q15.8 6 16.5 6.8L20 11.2Q21 12.3 21 13.6V15.7Q21 17.2 19.5 17.2H4.5Q3 17.2 3 15.7Z"), Layer::line("M3 7.5Q3 6 4.5 6H14.7Q15.8 6 16.5 6.8L20 11.2Q21 12.3 21 13.6V15.7Q21 17.2 19.5 17.2H4.5Q3 17.2 3 15.7Z"), Layer::line("M9 8.3V13.3M6.5 10.8H11.5M15 9.3V12H20").width(1.8).cut(), Layer::solid("M3.3 17.2A4.2 4.2 0 1 0 11.7 17.2A4.2 4.2 0 1 0 3.3 17.2Z").cut(), Layer::solid("M12.3 17.2A4.2 4.2 0 1 0 20.7 17.2A4.2 4.2 0 1 0 12.3 17.2Z").cut(), Layer::line("M5.5 17.2A2 2 0 1 0 9.5 17.2A2 2 0 1 0 5.5 17.2ZM14.5 17.2A2 2 0 1 0 18.5 17.2A2 2 0 1 0 14.5 17.2ZM8.5 3.2H10.5")]);
 /// Anchor.
 pub const ANCHOR: Icon = Icon::line("Anchor", "M10 5A2 2 0 1 0 14 5A2 2 0 1 0 10 5ZM12 7V21M8.5 10.5H15.5M4 13.5Q4.5 21 12 21T20 13.5");
+/// Angel.
+pub const ANGEL: Icon = Icon::line("Angel", "M4.8 14A7.2 7.2 0 1 0 19.2 14A7.2 7.2 0 1 0 4.8 14ZM9.5 12.7H9.6M14.4 12.7H14.5M9 16Q12 18.3 15 16M7.7 3.6A4.3 1.2 0 1 0 16.3 3.6A4.3 1.2 0 1 0 7.7 3.6Z");
+/// Angel, filled.
+pub const ANGEL_SOLID: Icon = Icon::layers("Angel, filled", &[Layer::solid("M4.8 14A7.2 7.2 0 1 0 19.2 14A7.2 7.2 0 1 0 4.8 14Z"), Layer::line("M4.8 14A7.2 7.2 0 1 0 19.2 14A7.2 7.2 0 1 0 4.8 14Z"), Layer::line("M9.5 12.7H9.6M14.4 12.7H14.5M9 16Q12 18.3 15 16").width(1.8).cut(), Layer::line("M7.7 3.6A4.3 1.2 0 1 0 16.3 3.6A4.3 1.2 0 1 0 7.7 3.6Z")]);
 /// Angry.
 pub const ANGRY: Icon = Icon::line("Angry", "M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12ZM8.5 16.3Q12 13.3 15.5 16.3M7.8 8.5L10.2 10M16.2 8.5L13.8 10");
 /// Angry, filled.
 pub const ANGRY_SOLID: Icon = Icon::layers("Angry, filled", &[Layer::solid("M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12Z"), Layer::line("M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12Z"), Layer::line("M8.5 16.3Q12 13.3 15.5 16.3M7.8 8.5L10.2 10M16.2 8.5L13.8 10").width(1.8).cut()]);
+/// Anvil.
+pub const ANVIL: Icon = Icon::line("Anvil", "M7.5 6H20.7V9Q16 9.5 15 13Q15 15 17.5 16V19.5H7V16Q10 15 10 12.5Q5 12 3 7.5H7.5Z");
+/// Anvil, filled.
+pub const ANVIL_SOLID: Icon = Icon::layers("Anvil, filled", &[Layer::solid("M7.5 6H20.7V9Q16 9.5 15 13Q15 15 17.5 16V19.5H7V16Q10 15 10 12.5Q5 12 3 7.5H7.5Z"), Layer::line("M7.5 6H20.7V9Q16 9.5 15 13Q15 15 17.5 16V19.5H7V16Q10 15 10 12.5Q5 12 3 7.5H7.5Z")]);
 /// Fruit.
 pub const APPLE: Icon = Icon::line("Fruit", "M12 7.5Q9 5.5 6.5 7Q3.5 9 4.5 14Q6 20.5 9.5 20.5Q11 20.5 12 19.8Q13 20.5 14.5 20.5Q18 20.5 19.5 14Q20.5 9 17.5 7Q15 5.5 12 7.5ZM12 7.5Q12 4.5 14.5 3");
 /// Fruit, filled.
 pub const APPLE_SOLID: Icon = Icon::layers("Fruit, filled", &[Layer::solid("M12 7.5Q9 5.5 6.5 7Q3.5 9 4.5 14Q6 20.5 9.5 20.5Q11 20.5 12 19.8Q13 20.5 14.5 20.5Q18 20.5 19.5 14Q20.5 9 17.5 7Q15 5.5 12 7.5Z"), Layer::line("M12 7.5Q9 5.5 6.5 7Q3.5 9 4.5 14Q6 20.5 9.5 20.5Q11 20.5 12 19.8Q13 20.5 14.5 20.5Q18 20.5 19.5 14Q20.5 9 17.5 7Q15 5.5 12 7.5Z"), Layer::line("M12 7.5Q12 4.5 14.5 3")]);
 /// Apps.
 pub const APPS: Icon = Icon::solid("Apps", "M3.5 5.5A2 2 0 1 0 7.5 5.5A2 2 0 1 0 3.5 5.5ZM10 5.5A2 2 0 1 0 14 5.5A2 2 0 1 0 10 5.5ZM16.5 5.5A2 2 0 1 0 20.5 5.5A2 2 0 1 0 16.5 5.5ZM3.5 12A2 2 0 1 0 7.5 12A2 2 0 1 0 3.5 12ZM10 12A2 2 0 1 0 14 12A2 2 0 1 0 10 12ZM16.5 12A2 2 0 1 0 20.5 12A2 2 0 1 0 16.5 12ZM3.5 18.5A2 2 0 1 0 7.5 18.5A2 2 0 1 0 3.5 18.5ZM10 18.5A2 2 0 1 0 14 18.5A2 2 0 1 0 10 18.5ZM16.5 18.5A2 2 0 1 0 20.5 18.5A2 2 0 1 0 16.5 18.5Z");
+/// Archery.
+pub const ARCHERY: Icon = Icon::line("Archery", "M6.5 3.5Q18.5 5.5 20.5 17.5M6.5 3.5L20.5 17.5M4 20L20.3 3.7M16.3 3.7H20.3V7.7M4 16.5V20H7.5");
 /// Archive.
 pub const ARCHIVE: Icon = Icon::line("Archive", "M4.5 4H19.5Q21 4 21 5.5V7.5Q21 9 19.5 9H4.5Q3 9 3 7.5V5.5Q3 4 4.5 4ZM4.5 9V18Q4.5 20 6.5 20H17.5Q19.5 20 19.5 18V9ZM4.5 9H19.5M10 13H14");
 /// Archive, filled.
@@ -80,6 +98,10 @@ pub const ARROWS_HORIZONTAL: Icon = Icon::line("Left and right", "M3.5 12H20.5M7
 pub const ARROWS_VERTICAL: Icon = Icon::line("Up and down", "M12 3.5V20.5M8 7.5L12 3.5L16 7.5M8 16.5L12 20.5L16 16.5");
 /// Asterisk.
 pub const ASTERISK: Icon = Icon::line("Asterisk", "M12 4V20M5 8L19 16M19 8L5 16");
+/// Astronaut.
+pub const ASTRONAUT: Icon = Icon::line("Astronaut", "M4.7 10.3A7.3 7.3 0 1 0 19.3 10.3A7.3 7.3 0 1 0 4.7 10.3ZM10.6 7.5H13.4Q16.2 7.5 16.2 10.3V10.3Q16.2 13.1 13.4 13.1H10.6Q7.8 13.1 7.8 10.3V10.3Q7.8 7.5 10.6 7.5ZM6 17.5Q4.5 19 4.5 21H19.5Q19.5 19 18 17.5");
+/// Astronaut, filled.
+pub const ASTRONAUT_SOLID: Icon = Icon::layers("Astronaut, filled", &[Layer::solid("M4.7 10.3A7.3 7.3 0 1 0 19.3 10.3A7.3 7.3 0 1 0 4.7 10.3Z"), Layer::line("M4.7 10.3A7.3 7.3 0 1 0 19.3 10.3A7.3 7.3 0 1 0 4.7 10.3Z"), Layer::line("M10.6 7.5H13.4Q16.2 7.5 16.2 10.3V10.3Q16.2 13.1 13.4 13.1H10.6Q7.8 13.1 7.8 10.3V10.3Q7.8 7.5 10.6 7.5Z").width(1.8).cut(), Layer::line("M6 17.5Q4.5 19 4.5 21H19.5Q19.5 19 18 17.5")]);
 /// At.
 pub const AT: Icon = Icon::line("At", "M8.2 12A3.8 3.8 0 1 0 15.8 12A3.8 3.8 0 1 0 8.2 12ZM15.8 8.2V13Q15.8 15.8 18.3 15.8Q21 15.8 21 12A9 9 0 1 0 17 19.5");
 /// Science.
@@ -116,6 +138,10 @@ pub const BACKSPACE: Icon = Icon::line("Delete backwards", "M9.2 5L19.5 5Q21.5 5
 pub const BACKSPACE_SOLID: Icon = Icon::layers("Delete backwards, filled", &[Layer::solid("M9.2 5L19.5 5Q21.5 5 21.5 7L21.5 17Q21.5 19 19.5 19L9.2 19Q8 19 7.24 18.07L3.06 12.93Q2.3 12 3.06 11.07L7.24 5.93Q8 5 9.2 5Z"), Layer::line("M9.2 5L19.5 5Q21.5 5 21.5 7L21.5 17Q21.5 19 19.5 19L9.2 19Q8 19 7.24 18.07L3.06 12.93Q2.3 12 3.06 11.07L7.24 5.93Q8 5 9.2 5Z"), Layer::line("M11.5 9.5L16.5 14.5M16.5 9.5L11.5 14.5").width(1.8).cut()]);
 /// Backward.
 pub const BACKWARD: Icon = Icon::solid("Backward", "M19.8 5.4L13.4 10.2Q11 12 13.4 13.8L19.8 18.6C21.22 19.66 22.2 19.17 22.2 17.4L22.2 6.6C22.2 4.83 21.22 4.34 19.8 5.4ZM10 5.4L3.6 10.2Q1.2 12 3.6 13.8L10 18.6C11.42 19.66 12.4 19.17 12.4 17.4L12.4 6.6C12.4 4.83 11.42 4.34 10 5.4Z");
+/// Bacteria.
+pub const BACTERIA: Icon = Icon::line("Bacteria", "M12 3.5H12Q16 3.5 16 7.5V16.5Q16 20.5 12 20.5H12Q8 20.5 8 16.5V7.5Q8 3.5 12 3.5ZM11 8.5H11.1M13 12.3H13.1M11 16H11.1M8 7.5H4.8M8 12H4M8 16.5H4.8M16 7.5H19.2M16 12H20M16 16.5H19.2");
+/// Bacteria, filled.
+pub const BACTERIA_SOLID: Icon = Icon::layers("Bacteria, filled", &[Layer::solid("M12 3.5H12Q16 3.5 16 7.5V16.5Q16 20.5 12 20.5H12Q8 20.5 8 16.5V7.5Q8 3.5 12 3.5Z"), Layer::line("M12 3.5H12Q16 3.5 16 7.5V16.5Q16 20.5 12 20.5H12Q8 20.5 8 16.5V7.5Q8 3.5 12 3.5Z"), Layer::line("M11 8.5H11.1M13 12.3H13.1M11 16H11.1").width(1.8).cut(), Layer::line("M8 7.5H4.8M8 12H4M8 16.5H4.8M16 7.5H19.2M16 12H20M16 16.5H19.2")]);
 /// Shopping bag.
 pub const BAG: Icon = Icon::line("Shopping bag", "M6.4 8L17.6 8Q18.5 8 18.58 8.9L19.5 19Q19.5 20.8 17.7 20.8L6.3 20.8Q4.5 20.8 4.5 19L5.42 8.9Q5.5 8 6.4 8ZM8.5 11V7A3.5 3.5 0 0 1 15.5 7V11");
 /// Shopping bag, filled.
@@ -128,6 +154,10 @@ pub const BALANCE: Icon = Icon::line("Balance", "M12 4V20M8 20H16M5 7H19M5 7L2.5
 pub const BALLOON: Icon = Icon::line("Balloon", "M12 16.5Q6 13 6 8.5A6 6 0 0 1 18 8.5Q18 13 12 16.5ZM12 16.5Q14 18.7 12 21.3");
 /// Balloon, filled.
 pub const BALLOON_SOLID: Icon = Icon::layers("Balloon, filled", &[Layer::solid("M12 16.5Q6 13 6 8.5A6 6 0 0 1 18 8.5Q18 13 12 16.5Z"), Layer::line("M12 16.5Q6 13 6 8.5A6 6 0 0 1 18 8.5Q18 13 12 16.5Z"), Layer::line("M12 16.5Q14 18.7 12 21.3")]);
+/// Vote.
+pub const BALLOT_BOX: Icon = Icon::line("Vote", "M5 12.5H19Q20.5 12.5 20.5 14V19Q20.5 20.5 19 20.5H5Q3.5 20.5 3.5 19V14Q3.5 12.5 5 12.5ZM9 16.5H15M7.5 12.5V5Q7.5 3.5 9 3.5H15Q16.5 3.5 16.5 5V12.5M10 8L11.5 9.5L14.2 6.5");
+/// Vote, filled.
+pub const BALLOT_BOX_SOLID: Icon = Icon::layers("Vote, filled", &[Layer::solid("M5 12.5H19Q20.5 12.5 20.5 14V19Q20.5 20.5 19 20.5H5Q3.5 20.5 3.5 19V14Q3.5 12.5 5 12.5Z"), Layer::line("M5 12.5H19Q20.5 12.5 20.5 14V19Q20.5 20.5 19 20.5H5Q3.5 20.5 3.5 19V14Q3.5 12.5 5 12.5Z"), Layer::line("M9 16.5H15").width(1.8).cut(), Layer::line("M7.5 12.5V5Q7.5 3.5 9 3.5H15Q16.5 3.5 16.5 5V12.5M10 8L11.5 9.5L14.2 6.5")]);
 /// Forbidden.
 pub const BAN: Icon = Icon::line("Forbidden", "M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12ZM5.7 5.7L18.3 18.3");
 /// Banana.
@@ -150,6 +180,10 @@ pub const BANKNOTE_SOLID: Icon = Icon::layers("Cash, filled", &[Layer::solid("M4
 pub const BAR_CHART: Icon = Icon::line("Bar chart", "M4 20H20M7 16V11.5M12 16V4.5M17 16V8");
 /// Barcode.
 pub const BARCODE: Icon = Icon::line("Barcode", "M4 5V19M8 5V19M11.5 5V19M16 5V19M20 5V19");
+/// Barn.
+pub const BARN: Icon = Icon::line("Barn", "M12 3.5L18.5 7L20.5 12V20.5H3.5V12L5.5 7ZM8 20.5V13H16V20.5M8 13L16 20.5M16 13L8 20.5");
+/// Barn, filled.
+pub const BARN_SOLID: Icon = Icon::layers("Barn, filled", &[Layer::solid("M12 3.5L18.5 7L20.5 12V20.5H3.5V12L5.5 7Z"), Layer::line("M12 3.5L18.5 7L20.5 12V20.5H3.5V12L5.5 7Z"), Layer::line("M8 20.5V13H16V20.5M8 13L16 20.5M16 13L8 20.5").width(1.8).cut()]);
 /// Baseball.
 pub const BASEBALL: Icon = Icon::line("Baseball", "M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12ZM6 5.4Q9.6 12 6 18.6M18 5.4Q14.4 12 18 18.6");
 /// Baseball, filled.
@@ -162,6 +196,10 @@ pub const BASKET_SOLID: Icon = Icon::layers("Basket, filled", &[Layer::solid("M3
 pub const BASKETBALL: Icon = Icon::line("Basketball", "M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12ZM3 12H21M12 3V21M5.8 5.8Q9.5 12 5.8 18.2M18.2 5.8Q14.5 12 18.2 18.2");
 /// Basketball, filled.
 pub const BASKETBALL_SOLID: Icon = Icon::layers("Basketball, filled", &[Layer::solid("M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12Z"), Layer::line("M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12Z"), Layer::line("M3 12H21M12 3V21M5.8 5.8Q9.5 12 5.8 18.2M18.2 5.8Q14.5 12 18.2 18.2").width(1.8).cut()]);
+/// Bat.
+pub const BAT: Icon = Icon::line("Bat", "M12 8.5L10 6V9Q6.5 5.5 2.8 7Q5 9 4.5 13.5Q7 12 8.5 14Q10.5 14 12 18.5Q13.5 14 15.5 14Q17 12 19.5 13.5Q19 9 21.2 7Q17.5 5.5 14 9V6Z");
+/// Bat, filled.
+pub const BAT_SOLID: Icon = Icon::layers("Bat, filled", &[Layer::solid("M12 8.5L10 6V9Q6.5 5.5 2.8 7Q5 9 4.5 13.5Q7 12 8.5 14Q10.5 14 12 18.5Q13.5 14 15.5 14Q17 12 19.5 13.5Q19 9 21.2 7Q17.5 5.5 14 9V6Z"), Layer::line("M12 8.5L10 6V9Q6.5 5.5 2.8 7Q5 9 4.5 13.5Q7 12 8.5 14Q10.5 14 12 18.5Q13.5 14 15.5 14Q17 12 19.5 13.5Q19 9 21.2 7Q17.5 5.5 14 9V6Z")]);
 /// Bath.
 pub const BATH: Icon = Icon::line("Bath", "M3.7 12L20.3 12Q21 12 21 12.7L21 14.5Q21 19 16.5 19L7.5 19Q3 19 3 14.5L3 12.7Q3 12 3.7 12ZM6 12V6A2.5 2.5 0 0 1 11 6M7 19V21M17 19V21");
 /// Bath, filled.
@@ -180,6 +218,14 @@ pub const BATTERY_LOW: Icon = Icon::line("Battery low", "M5 7H16.5Q19 7 19 9.5V1
 pub const BATTERY_OFF: Icon = Icon::layers("Battery, off", &[Layer::line("M5 7H16.5Q19 7 19 9.5V14.5Q19 17 16.5 17H5Q2.5 17 2.5 14.5V9.5Q2.5 7 5 7ZM21.8 10.5V13.5"), Layer::line("M4 4L20 20").width(4.5).cut(), Layer::line("M4 4L20 20")]);
 /// Battery, filled.
 pub const BATTERY_SOLID: Icon = Icon::layers("Battery, filled", &[Layer::solid("M5 7H16.5Q19 7 19 9.5V14.5Q19 17 16.5 17H5Q2.5 17 2.5 14.5V9.5Q2.5 7 5 7Z"), Layer::line("M5 7H16.5Q19 7 19 9.5V14.5Q19 17 16.5 17H5Q2.5 17 2.5 14.5V9.5Q2.5 7 5 7Z"), Layer::line("M21.8 10.5V13.5")]);
+/// Beach.
+pub const BEACH: Icon = Icon::line("Beach", "M3.5 12.2A8.2 8.2 0 0 1 18.8 6.6ZM11.5 9.7L15 20.5M4.5 20.5H20.5");
+/// Beach, filled.
+pub const BEACH_SOLID: Icon = Icon::layers("Beach, filled", &[Layer::solid("M3.5 12.2A8.2 8.2 0 0 1 18.8 6.6Z"), Layer::line("M3.5 12.2A8.2 8.2 0 0 1 18.8 6.6Z"), Layer::line("M11.5 9.7L15 20.5M4.5 20.5H20.5")]);
+/// Beaker.
+pub const BEAKER: Icon = Icon::line("Beaker", "M7 3.5V18.5Q7 20.5 9 20.5H16Q18 20.5 18 18.5V3.5ZM18 8.5H14M18 12H14M18 15.5H14M4.8 3.5H20");
+/// Beaker, filled.
+pub const BEAKER_SOLID: Icon = Icon::layers("Beaker, filled", &[Layer::solid("M7 3.5V18.5Q7 20.5 9 20.5H16Q18 20.5 18 18.5V3.5Z"), Layer::line("M7 3.5V18.5Q7 20.5 9 20.5H16Q18 20.5 18 18.5V3.5Z"), Layer::line("M18 8.5H14M18 12H14M18 15.5H14").width(1.8).cut(), Layer::line("M4.8 3.5H20")]);
 /// Bear.
 pub const BEAR: Icon = Icon::line("Bear", "M8.3 5.9C7.7 4.4 5.9 3.7 4.5 4.5C2.9 5.4 2.6 7.6 4.3 9.1C3.7 10.3 3.4 11.6 3.4 12.9C3.4 17.4 7.2 20.3 12 20.3C16.8 20.3 20.6 17.4 20.6 12.9C20.6 11.6 20.3 10.3 19.7 9.1C21.4 7.6 21.1 5.4 19.5 4.5C18.1 3.7 16.3 4.4 15.7 5.9C14.6 5.4 13.3 5.2 12 5.2C10.7 5.2 9.4 5.4 8.3 5.9ZM8.3 11H8.4M15.6 11H15.7M10.8 13.7H13.2L12 14.9ZM9.6 16.9Q12 18 14.4 16.9");
 /// Bear, filled.
@@ -190,6 +236,10 @@ pub const BED: Icon = Icon::line("Bed", "M3 5V19M3 16H21M21 19V13Q21 10.5 18.5 1
 pub const BEE: Icon = Icon::line("Bee", "M5.2 14.4A6.8 4.9 0 1 0 18.8 14.4A6.8 4.9 0 1 0 5.2 14.4ZM10 9.9V18.9M14 9.9V18.9M11.4 9.3C8.3 8.8 7 3.7 9.5 3.5C11.3 3.4 12 6.5 12 9.3C12 6.5 12.7 3.4 14.5 3.5C17 3.7 15.7 8.8 12.6 9.3");
 /// Bee, filled.
 pub const BEE_SOLID: Icon = Icon::layers("Bee, filled", &[Layer::solid("M5.2 14.4A6.8 4.9 0 1 0 18.8 14.4A6.8 4.9 0 1 0 5.2 14.4Z"), Layer::line("M5.2 14.4A6.8 4.9 0 1 0 18.8 14.4A6.8 4.9 0 1 0 5.2 14.4Z"), Layer::line("M10 9.9V18.9M14 9.9V18.9").width(1.8).cut(), Layer::line("M11.4 9.3C8.3 8.8 7 3.7 9.5 3.5C11.3 3.4 12 6.5 12 9.3C12 6.5 12.7 3.4 14.5 3.5C17 3.7 15.7 8.8 12.6 9.3")]);
+/// Beehive.
+pub const BEEHIVE: Icon = Icon::line("Beehive", "M12 3.5Q16 3.5 16.5 7Q19 8 18.5 11Q21 12.5 20 15.5Q20 20 17 20H7Q4 20 4 15.5Q3 12.5 5.5 11Q5 8 7.5 7Q8 3.5 12 3.5ZM7.5 7.3H16.5M5.5 11.3H18.5M10 20V17A2 2 0 0 1 14 17V20");
+/// Beehive, filled.
+pub const BEEHIVE_SOLID: Icon = Icon::layers("Beehive, filled", &[Layer::solid("M12 3.5Q16 3.5 16.5 7Q19 8 18.5 11Q21 12.5 20 15.5Q20 20 17 20H7Q4 20 4 15.5Q3 12.5 5.5 11Q5 8 7.5 7Q8 3.5 12 3.5Z"), Layer::line("M12 3.5Q16 3.5 16.5 7Q19 8 18.5 11Q21 12.5 20 15.5Q20 20 17 20H7Q4 20 4 15.5Q3 12.5 5.5 11Q5 8 7.5 7Q8 3.5 12 3.5Z"), Layer::line("M7.5 7.3H16.5M5.5 11.3H18.5M10 20V17A2 2 0 0 1 14 17V20").width(1.8).cut()]);
 /// Beer.
 pub const BEER: Icon = Icon::line("Beer", "M5 7.5Q4.5 4.3 8 4.3Q10 2.5 12.5 4.2Q16.3 4 16 7.5V18.5Q16 20.5 14 20.5H7Q5 20.5 5 18.5ZM8.8 11V17M12.3 11V17M5 7.5H16M16 10H18Q20 10 20 12V15Q20 17 18 17H16");
 /// Beer, filled.
@@ -260,10 +310,36 @@ pub const BIG_ARROW_RIGHT_SOLID: Icon = Icon::layers("Big arrow right, filled", 
 pub const BIG_ARROW_UP: Icon = Icon::line("Big arrow up", "M11 4.3Q12 3.3 13 4.3L20 11.3Q21 12.5 19.5 12.5L15.7 12.5L15.7 19Q15.7 20.5 14.2 20.5L9.8 20.5Q8.3 20.5 8.3 19L8.3 12.5L4.5 12.5Q3 12.5 4 11.3Z");
 /// Big arrow up, filled.
 pub const BIG_ARROW_UP_SOLID: Icon = Icon::layers("Big arrow up, filled", &[Layer::solid("M11 4.3Q12 3.3 13 4.3L20 11.3Q21 12.5 19.5 12.5L15.7 12.5L15.7 19Q15.7 20.5 14.2 20.5L9.8 20.5Q8.3 20.5 8.3 19L8.3 12.5L4.5 12.5Q3 12.5 4 11.3Z"), Layer::line("M11 4.3Q12 3.3 13 4.3L20 11.3Q21 12.5 19.5 12.5L15.7 12.5L15.7 19Q15.7 20.5 14.2 20.5L9.8 20.5Q8.3 20.5 8.3 19L8.3 12.5L4.5 12.5Q3 12.5 4 11.3Z")]);
+/// Big wave.
+pub const BIG_WAVE: Icon = Icon::line("Big wave", "M3 20.3H21M3 16.5Q3 5 12.5 4Q18.5 4 20.5 9Q15.5 7.5 14 10.7Q13 14.5 18.5 16.3");
+/// Billiards.
+pub const BILLIARD_BALL: Icon = Icon::line("Billiards", "M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12ZM10.3 9.6A1.7 1.7 0 1 0 13.7 9.6A1.7 1.7 0 1 0 10.3 9.6ZM9.8 14.1A2.2 2.2 0 1 0 14.2 14.1A2.2 2.2 0 1 0 9.8 14.1Z");
+/// Billiards, filled.
+pub const BILLIARD_BALL_SOLID: Icon = Icon::layers("Billiards, filled", &[Layer::solid("M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12Z"), Layer::line("M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12Z"), Layer::line("M10.3 9.6A1.7 1.7 0 1 0 13.7 9.6A1.7 1.7 0 1 0 10.3 9.6ZM9.8 14.1A2.2 2.2 0 1 0 14.2 14.1A2.2 2.2 0 1 0 9.8 14.1Z").width(1.8).cut()]);
 /// Bird.
 pub const BIRD: Icon = Icon::line("Bird", "M20.8 8.2L18.6 7.4C18 5.5 16.4 4.2 14.5 4.2C12 4.2 10.1 6.2 10.1 8.7V9.6C7.8 10.2 5.6 9.7 3.4 8.2C3.4 14.2 7 18.2 12.2 18.2C16 18.2 18.7 15.2 18.7 11.5V10ZM14.6 8.3H14.7M10.5 18.2V21M14 18V21");
+/// Bird house.
+pub const BIRD_HOUSE: Icon = Icon::line("Bird house", "M12 3.2L18.5 9V17Q18.5 18 17.5 18H6.5Q5.5 18 5.5 17V9ZM10 10.5A2 2 0 1 0 14 10.5A2 2 0 1 0 10 10.5ZM12 14.9H12.1M12 18V21.3");
+/// Bird house, filled.
+pub const BIRD_HOUSE_SOLID: Icon = Icon::layers("Bird house, filled", &[Layer::solid("M12 3.2L18.5 9V17Q18.5 18 17.5 18H6.5Q5.5 18 5.5 17V9Z"), Layer::line("M12 3.2L18.5 9V17Q18.5 18 17.5 18H6.5Q5.5 18 5.5 17V9Z"), Layer::line("M10 10.5A2 2 0 1 0 14 10.5A2 2 0 1 0 10 10.5ZM12 14.9H12.1").width(1.8).cut(), Layer::line("M12 18V21.3")]);
 /// Bird, filled.
 pub const BIRD_SOLID: Icon = Icon::layers("Bird, filled", &[Layer::solid("M20.8 8.2L18.6 7.4C18 5.5 16.4 4.2 14.5 4.2C12 4.2 10.1 6.2 10.1 8.7V9.6C7.8 10.2 5.6 9.7 3.4 8.2C3.4 14.2 7 18.2 12.2 18.2C16 18.2 18.7 15.2 18.7 11.5V10Z"), Layer::line("M20.8 8.2L18.6 7.4C18 5.5 16.4 4.2 14.5 4.2C12 4.2 10.1 6.2 10.1 8.7V9.6C7.8 10.2 5.6 9.7 3.4 8.2C3.4 14.2 7 18.2 12.2 18.2C16 18.2 18.7 15.2 18.7 11.5V10Z"), Layer::line("M14.6 8.3H14.7").width(1.8).cut(), Layer::line("M10.5 18.2V21M14 18V21")]);
+/// Bitcoin.
+pub const BITCOIN: Icon = Icon::line("Bitcoin", "M6.5 5.5H13.5A3.2 3.2 0 0 1 13.5 12H8.5M13.5 12H14.5A3.25 3.25 0 0 1 14.5 18.5H6.5M8.5 5.5V18.5M10.5 3V5.5M13.7 3V5.5M10.5 18.5V21M13.7 18.5V21");
+/// Blender.
+pub const BLENDER: Icon = Icon::line("Blender", "M7 3.5H17L15.5 13.5H8.5ZM7.7 8H12M8.5 13.5L7 18V20.5H17V18L15.5 13.5");
+/// Blender, filled.
+pub const BLENDER_SOLID: Icon = Icon::layers("Blender, filled", &[Layer::solid("M7 3.5H17L15.5 13.5H8.5Z"), Layer::line("M7 3.5H17L15.5 13.5H8.5Z"), Layer::line("M7.7 8H12").width(1.8).cut(), Layer::line("M8.5 13.5L7 18V20.5H17V18L15.5 13.5")]);
+/// Blinds.
+pub const BLINDS: Icon = Icon::line("Blinds", "M3.5 4H20.5M5 8.2H19M5 12.2H19M5 16.2H19M12 16.2V20.5M10.7 20.5H13.3");
+/// Blockchain.
+pub const BLOCKCHAIN: Icon = Icon::line("Blockchain", "M4.2 3.5H7.8Q9 3.5 9 4.7V8.3Q9 9.5 7.8 9.5H4.2Q3 9.5 3 8.3V4.7Q3 3.5 4.2 3.5ZM16.2 3.5H19.8Q21 3.5 21 4.7V8.3Q21 9.5 19.8 9.5H16.2Q15 9.5 15 8.3V4.7Q15 3.5 16.2 3.5ZM10.2 14.5H13.8Q15 14.5 15 15.7V19.3Q15 20.5 13.8 20.5H10.2Q9 20.5 9 19.3V15.7Q9 14.5 10.2 14.5ZM9 6.5H15M6 9.5V13L9 16.5M18 9.5V13L15 16.5");
+/// Blockchain, filled.
+pub const BLOCKCHAIN_SOLID: Icon = Icon::layers("Blockchain, filled", &[Layer::solid("M4.2 3.5H7.8Q9 3.5 9 4.7V8.3Q9 9.5 7.8 9.5H4.2Q3 9.5 3 8.3V4.7Q3 3.5 4.2 3.5ZM16.2 3.5H19.8Q21 3.5 21 4.7V8.3Q21 9.5 19.8 9.5H16.2Q15 9.5 15 8.3V4.7Q15 3.5 16.2 3.5ZM10.2 14.5H13.8Q15 14.5 15 15.7V19.3Q15 20.5 13.8 20.5H10.2Q9 20.5 9 19.3V15.7Q9 14.5 10.2 14.5Z"), Layer::line("M4.2 3.5H7.8Q9 3.5 9 4.7V8.3Q9 9.5 7.8 9.5H4.2Q3 9.5 3 8.3V4.7Q3 3.5 4.2 3.5ZM16.2 3.5H19.8Q21 3.5 21 4.7V8.3Q21 9.5 19.8 9.5H16.2Q15 9.5 15 8.3V4.7Q15 3.5 16.2 3.5ZM10.2 14.5H13.8Q15 14.5 15 15.7V19.3Q15 20.5 13.8 20.5H10.2Q9 20.5 9 19.3V15.7Q9 14.5 10.2 14.5Z"), Layer::line("M9 6.5H15M6 9.5V13L9 16.5M18 9.5V13L15 16.5")]);
+/// Blocks.
+pub const BLOCKS: Icon = Icon::line("Blocks", "M9.2 3.5H14.8Q16 3.5 16 4.7V9.3Q16 10.5 14.8 10.5H9.2Q8 10.5 8 9.3V4.7Q8 3.5 9.2 3.5ZM4.2 13.7H9.4Q10.6 13.7 10.6 14.9V19.5Q10.6 20.7 9.4 20.7H4.2Q3 20.7 3 19.5V14.9Q3 13.7 4.2 13.7ZM14.6 13.7H19.8Q21 13.7 21 14.9V19.5Q21 20.7 19.8 20.7H14.6Q13.4 20.7 13.4 19.5V14.9Q13.4 13.7 14.6 13.7Z");
+/// Blocks, filled.
+pub const BLOCKS_SOLID: Icon = Icon::layers("Blocks, filled", &[Layer::solid("M9.2 3.5H14.8Q16 3.5 16 4.7V9.3Q16 10.5 14.8 10.5H9.2Q8 10.5 8 9.3V4.7Q8 3.5 9.2 3.5ZM4.2 13.7H9.4Q10.6 13.7 10.6 14.9V19.5Q10.6 20.7 9.4 20.7H4.2Q3 20.7 3 19.5V14.9Q3 13.7 4.2 13.7ZM14.6 13.7H19.8Q21 13.7 21 14.9V19.5Q21 20.7 19.8 20.7H14.6Q13.4 20.7 13.4 19.5V14.9Q13.4 13.7 14.6 13.7Z"), Layer::line("M9.2 3.5H14.8Q16 3.5 16 4.7V9.3Q16 10.5 14.8 10.5H9.2Q8 10.5 8 9.3V4.7Q8 3.5 9.2 3.5ZM4.2 13.7H9.4Q10.6 13.7 10.6 14.9V19.5Q10.6 20.7 9.4 20.7H4.2Q3 20.7 3 19.5V14.9Q3 13.7 4.2 13.7ZM14.6 13.7H19.8Q21 13.7 21 14.9V19.5Q21 20.7 19.8 20.7H14.6Q13.4 20.7 13.4 19.5V14.9Q13.4 13.7 14.6 13.7Z")]);
 /// Blood.
 pub const BLOOD: Icon = Icon::line("Blood", "M10.54 4.47C8.48 7.19 5.7 11.39 5.7 14.43C5.7 17.91 8.52 20.73 12 20.73C15.48 20.73 18.3 17.91 18.3 14.43C18.3 11.39 15.52 7.19 13.46 4.47Q12 2.64 10.54 4.47ZM12 11.3V16.7M9.3 14H14.7");
 /// Blood, filled.
@@ -394,14 +470,26 @@ pub const BOOKMARK_USER: Icon = Icon::layers("Bookmark, person", &[Layer::line("
 pub const BOOKSHELF: Icon = Icon::line("Bookshelf", "M6 3.5H18Q20 3.5 20 5.5V18.5Q20 20.5 18 20.5H6Q4 20.5 4 18.5V5.5Q4 3.5 6 3.5ZM4 12H20M8.4 7V12M12 7V12M12.4 15.3V20.5M15.9 15.3V20.5");
 /// Bookshelf, filled.
 pub const BOOKSHELF_SOLID: Icon = Icon::layers("Bookshelf, filled", &[Layer::solid("M6 3.5H18Q20 3.5 20 5.5V18.5Q20 20.5 18 20.5H6Q4 20.5 4 18.5V5.5Q4 3.5 6 3.5Z"), Layer::line("M6 3.5H18Q20 3.5 20 5.5V18.5Q20 20.5 18 20.5H6Q4 20.5 4 18.5V5.5Q4 3.5 6 3.5Z"), Layer::line("M4 12H20M8.4 7V12M12 7V12M12.4 15.3V20.5M15.9 15.3V20.5").width(1.8).cut()]);
+/// Boot.
+pub const BOOT: Icon = Icon::line("Boot", "M7 3.5H14V11.5L18.5 13.5Q20.5 14.5 20.5 17V20.3H7ZM7 16.7H20.3M14 7H11");
+/// Boot, filled.
+pub const BOOT_SOLID: Icon = Icon::layers("Boot, filled", &[Layer::solid("M7 3.5H14V11.5L18.5 13.5Q20.5 14.5 20.5 17V20.3H7Z"), Layer::line("M7 3.5H14V11.5L18.5 13.5Q20.5 14.5 20.5 17V20.3H7Z"), Layer::line("M7 16.7H20.3M14 7H11").width(1.8).cut()]);
 /// Bottle.
 pub const BOTTLE: Icon = Icon::line("Bottle", "M10.8 3L13.2 3Q14 3 14 3.8L14 6.7Q14 7.5 14.46 8.15L16.04 10.35Q16.5 11 16.5 11.8L16.5 19.5Q16.5 21 15 21L9 21Q7.5 21 7.5 19.5L7.5 11.8Q7.5 11 7.96 10.35L9.54 8.15Q10 7.5 10 6.7L10 3.8Q10 3 10.8 3ZM7.5 14H16.5");
 /// Bottle, filled.
 pub const BOTTLE_SOLID: Icon = Icon::layers("Bottle, filled", &[Layer::solid("M10.8 3L13.2 3Q14 3 14 3.8L14 6.7Q14 7.5 14.46 8.15L16.04 10.35Q16.5 11 16.5 11.8L16.5 19.5Q16.5 21 15 21L9 21Q7.5 21 7.5 19.5L7.5 11.8Q7.5 11 7.96 10.35L9.54 8.15Q10 7.5 10 6.7L10 3.8Q10 3 10.8 3Z"), Layer::line("M10.8 3L13.2 3Q14 3 14 3.8L14 6.7Q14 7.5 14.46 8.15L16.04 10.35Q16.5 11 16.5 11.8L16.5 19.5Q16.5 21 15 21L9 21Q7.5 21 7.5 19.5L7.5 11.8Q7.5 11 7.96 10.35L9.54 8.15Q10 7.5 10 6.7L10 3.8Q10 3 10.8 3Z"), Layer::line("M7.5 14H16.5").width(1.8).cut()]);
+/// Bow tie.
+pub const BOW_TIE: Icon = Icon::line("Bow tie", "M12 10.5L4.7 6.2Q3 5.5 3 7V17Q3 18.5 4.7 17.8L12 13.5L19.3 17.8Q21 18.5 21 17V7Q21 5.5 19.3 6.2ZM12 10.5V13.5M6 10.5L8 11.3M18 10.5L16 11.3");
+/// Bow tie, filled.
+pub const BOW_TIE_SOLID: Icon = Icon::layers("Bow tie, filled", &[Layer::solid("M12 10.5L4.7 6.2Q3 5.5 3 7V17Q3 18.5 4.7 17.8L12 13.5L19.3 17.8Q21 18.5 21 17V7Q21 5.5 19.3 6.2Z"), Layer::line("M12 10.5L4.7 6.2Q3 5.5 3 7V17Q3 18.5 4.7 17.8L12 13.5L19.3 17.8Q21 18.5 21 17V7Q21 5.5 19.3 6.2Z"), Layer::line("M12 10.5V13.5M6 10.5L8 11.3M18 10.5L16 11.3").width(1.8).cut()]);
 /// Bowling.
 pub const BOWLING: Icon = Icon::line("Bowling", "M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12ZM12.7 7.5H12.8M16.3 8.7H16.4M13.2 11.3H13.3");
 /// Bowling, filled.
 pub const BOWLING_SOLID: Icon = Icon::layers("Bowling, filled", &[Layer::solid("M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12Z"), Layer::line("M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12Z"), Layer::line("M12.7 7.5H12.8M16.3 8.7H16.4M13.2 11.3H13.3").width(1.8).cut()]);
+/// Boxing.
+pub const BOXING_GLOVE: Icon = Icon::line("Boxing", "M6 9Q6 3.5 11.8 3.5T18.5 9V12Q18.5 14 17 15.5V17.3H8V15.5Q6 14 6 12ZM6 11H10Q12.3 11 12.3 8.7M8 20.7H17");
+/// Boxing, filled.
+pub const BOXING_GLOVE_SOLID: Icon = Icon::layers("Boxing, filled", &[Layer::solid("M6 9Q6 3.5 11.8 3.5T18.5 9V12Q18.5 14 17 15.5V17.3H8V15.5Q6 14 6 12Z"), Layer::line("M6 9Q6 3.5 11.8 3.5T18.5 9V12Q18.5 14 17 15.5V17.3H8V15.5Q6 14 6 12Z"), Layer::line("M6 11H10Q12.3 11 12.3 8.7").width(1.8).cut(), Layer::line("M8 20.7H17")]);
 /// Braces.
 pub const BRACES: Icon = Icon::line("Braces", "M9 3.5Q6 3.5 6 6.5V9.5Q6 12 3.5 12Q6 12 6 14.5V17.5Q6 20.5 9 20.5M15 3.5Q18 3.5 18 6.5V9.5Q18 12 20.5 12Q18 12 18 14.5V17.5Q18 20.5 15 20.5");
 /// Brackets.
@@ -414,6 +502,8 @@ pub const BRAIN_SOLID: Icon = Icon::layers("Brain, filled", &[Layer::solid("M12 
 pub const BREAD: Icon = Icon::line("Bread", "M7 4.5H17C19.2 4.5 20.7 5.9 20.7 7.8C20.7 9.3 19.9 10.4 18.7 10.9V18Q18.7 19.5 17.2 19.5H6.8Q5.3 19.5 5.3 18V10.9C4.1 10.4 3.3 9.3 3.3 7.8C3.3 5.9 4.8 4.5 7 4.5ZM9.8 10.3V14.3M14.2 10.3V14.3");
 /// Bread, filled.
 pub const BREAD_SOLID: Icon = Icon::layers("Bread, filled", &[Layer::solid("M7 4.5H17C19.2 4.5 20.7 5.9 20.7 7.8C20.7 9.3 19.9 10.4 18.7 10.9V18Q18.7 19.5 17.2 19.5H6.8Q5.3 19.5 5.3 18V10.9C4.1 10.4 3.3 9.3 3.3 7.8C3.3 5.9 4.8 4.5 7 4.5Z"), Layer::line("M7 4.5H17C19.2 4.5 20.7 5.9 20.7 7.8C20.7 9.3 19.9 10.4 18.7 10.9V18Q18.7 19.5 17.2 19.5H6.8Q5.3 19.5 5.3 18V10.9C4.1 10.4 3.3 9.3 3.3 7.8C3.3 5.9 4.8 4.5 7 4.5Z"), Layer::line("M9.8 10.3V14.3M14.2 10.3V14.3").width(1.8).cut()]);
+/// Breadcrumb.
+pub const BREADCRUMB: Icon = Icon::line("Breadcrumb", "M3 12H6M9.5 8L13.5 12L9.5 16M17 12H21");
 /// Bridge.
 pub const BRIDGE: Icon = Icon::line("Bridge", "M3 16.5H21M7 20V6M17 20V6M7 7Q12 16.5 17 7M3 12.5Q6.3 11.5 7 7M21 12.5Q17.7 11.5 17 7");
 /// Work.
@@ -462,6 +552,8 @@ pub const BRIEFCASE_STAR: Icon = Icon::layers("Work, with a star", &[Layer::line
 pub const BRIEFCASE_UPLOAD: Icon = Icon::layers("Work, upload", &[Layer::line("M4.18 5.44L15.94 5.44Q17.62 5.44 17.62 7.12L17.62 14.26Q17.62 15.94 15.94 15.94L4.18 15.94Q2.5 15.94 2.5 14.26L2.5 7.12Q2.5 5.44 4.18 5.44ZM7.12 5.44L7.12 3.76Q7.12 2.5 8.38 2.5L11.74 2.5Q13 2.5 13 3.76L13 5.44M2.5 10.06L17.62 10.06"), Layer::solid("M12.7 18A5.3 5.3 0 1 0 23.3 18A5.3 5.3 0 1 0 12.7 18Z").cut(), Layer::line("M18 21.3V15.1M15.2 17.6L18 14.8L20.8 17.6")]);
 /// Work, person.
 pub const BRIEFCASE_USER: Icon = Icon::layers("Work, person", &[Layer::line("M4.18 5.44L15.94 5.44Q17.62 5.44 17.62 7.12L17.62 14.26Q17.62 15.94 15.94 15.94L4.18 15.94Q2.5 15.94 2.5 14.26L2.5 7.12Q2.5 5.44 4.18 5.44ZM7.12 5.44L7.12 3.76Q7.12 2.5 8.38 2.5L11.74 2.5Q13 2.5 13 3.76L13 5.44M2.5 10.06L17.62 10.06"), Layer::solid("M12.7 18A5.3 5.3 0 1 0 23.3 18A5.3 5.3 0 1 0 12.7 18Z").cut(), Layer::solid("M16.2 15.9A1.8 1.8 0 1 0 19.8 15.9A1.8 1.8 0 1 0 16.2 15.9ZM14.7 21.1Q14.9 18.6 18 18.6T21.3 21.1Q21.3 22 20.4 22H15.6Q14.7 22 14.7 21.1Z")]);
+/// Bring forward.
+pub const BRING_FORWARD: Icon = Icon::layers("Bring forward", &[Layer::line("M18.5 9Q20.5 9 20.5 11V18.5Q20.5 20.5 18.5 20.5H11Q9 20.5 9 18.5"), Layer::line("M5.2 3H13.3Q15.5 3 15.5 5.2V13.3Q15.5 15.5 13.3 15.5H5.2Q3 15.5 3 13.3V5.2Q3 3 5.2 3Z").width(3.4).cut(), Layer::solid("M5.2 3H13.3Q15.5 3 15.5 5.2V13.3Q15.5 15.5 13.3 15.5H5.2Q3 15.5 3 13.3V5.2Q3 3 5.2 3Z").cut(), Layer::solid("M5.2 3H13.3Q15.5 3 15.5 5.2V13.3Q15.5 15.5 13.3 15.5H5.2Q3 15.5 3 13.3V5.2Q3 3 5.2 3Z")]);
 /// Broadcast.
 pub const BROADCAST: Icon = Icon::line("Broadcast", "M10.3 12A1.7 1.7 0 1 0 13.7 12A1.7 1.7 0 1 0 10.3 12ZM8.2 15.8A5.4 5.4 0 0 1 8.2 8.2M15.8 8.2A5.4 5.4 0 0 1 15.8 15.8M5.3 18.7A9.5 9.5 0 0 1 5.3 5.3M18.7 5.3A9.5 9.5 0 0 1 18.7 18.7");
 /// Broadcast, filled.
@@ -474,6 +566,14 @@ pub const BROOM_SOLID: Icon = Icon::layers("Broom, filled", &[Layer::solid("M9.3
 pub const BRUSH: Icon = Icon::line("Brush", "M19.38 4.1Q13.68 6.69 9.9 11.5Q9.3 12.3 10.01 13.01L11.29 14.29Q12 15 12.78 14.37Q17.51 10.43 19.93 4.63C20.12 4.16 19.85 3.9 19.38 4.1ZM7.5 13.56Q5 13.95 5 17Q5 18.59 3.86 19.55C3.55 19.76 3.62 20.06 3.99 20.11Q10.22 20.85 10.75 16.8Q10.8 16 10.23 15.43L8.87 14.07Q8.3 13.5 7.5 13.56Z");
 /// Brush, filled.
 pub const BRUSH_SOLID: Icon = Icon::layers("Brush, filled", &[Layer::solid("M19.38 4.1Q13.68 6.69 9.9 11.5Q9.3 12.3 10.01 13.01L11.29 14.29Q12 15 12.78 14.37Q17.51 10.43 19.93 4.63C20.12 4.16 19.85 3.9 19.38 4.1ZM7.5 13.56Q5 13.95 5 17Q5 18.59 3.86 19.55C3.55 19.76 3.62 20.06 3.99 20.11Q10.22 20.85 10.75 16.8Q10.8 16 10.23 15.43L8.87 14.07Q8.3 13.5 7.5 13.56Z"), Layer::line("M19.38 4.1Q13.68 6.69 9.9 11.5Q9.3 12.3 10.01 13.01L11.29 14.29Q12 15 12.78 14.37Q17.51 10.43 19.93 4.63C20.12 4.16 19.85 3.9 19.38 4.1ZM7.5 13.56Q5 13.95 5 17Q5 18.59 3.86 19.55C3.55 19.76 3.62 20.06 3.99 20.11Q10.22 20.85 10.75 16.8Q10.8 16 10.23 15.43L8.87 14.07Q8.3 13.5 7.5 13.56Z")]);
+/// Bubble chart.
+pub const BUBBLE_CHART: Icon = Icon::line("Bubble chart", "M7.7 14A2 2 0 1 0 11.7 14A2 2 0 1 0 7.7 14ZM13.3 8A3.2 3.2 0 1 0 19.7 8A3.2 3.2 0 1 0 13.3 8ZM4 3.5V18Q4 20 6 20H20.5");
+/// Bubble chart, filled.
+pub const BUBBLE_CHART_SOLID: Icon = Icon::layers("Bubble chart, filled", &[Layer::solid("M7.7 14A2 2 0 1 0 11.7 14A2 2 0 1 0 7.7 14ZM13.3 8A3.2 3.2 0 1 0 19.7 8A3.2 3.2 0 1 0 13.3 8Z"), Layer::line("M7.7 14A2 2 0 1 0 11.7 14A2 2 0 1 0 7.7 14ZM13.3 8A3.2 3.2 0 1 0 19.7 8A3.2 3.2 0 1 0 13.3 8Z"), Layer::line("M4 3.5V18Q4 20 6 20H20.5")]);
+/// Bubble tea.
+pub const BUBBLE_TEA: Icon = Icon::line("Bubble tea", "M6 8H18L16.5 19Q16.3 21 14.5 21H9.5Q7.7 21 7.5 19ZM9.8 17.7H9.9M12 15H12.1M14.1 17.7H14.2M4.3 8H19.7M12 8L14 2.8");
+/// Bubble tea, filled.
+pub const BUBBLE_TEA_SOLID: Icon = Icon::layers("Bubble tea, filled", &[Layer::solid("M6 8H18L16.5 19Q16.3 21 14.5 21H9.5Q7.7 21 7.5 19Z"), Layer::line("M6 8H18L16.5 19Q16.3 21 14.5 21H9.5Q7.7 21 7.5 19Z"), Layer::line("M9.8 17.7H9.9M12 15H12.1M14.1 17.7H14.2").width(1.8).cut(), Layer::line("M4.3 8H19.7M12 8L14 2.8")]);
 /// Bucket.
 pub const BUCKET: Icon = Icon::line("Bucket", "M5 8.5H19L17.4 19.2Q17.2 20.7 15.7 20.7H8.3Q6.8 20.7 6.6 19.2ZM5 8.5Q5 3.4 12 3.4T19 8.5");
 /// Bucket, filled.
@@ -486,6 +586,12 @@ pub const BUG_SOLID: Icon = Icon::layers("Bug, filled", &[Layer::solid("M8 8.5H1
 pub const BUILDING: Icon = Icon::line("Building", "M7.3 3H16.7Q18.5 3 18.5 4.8V19.2Q18.5 21 16.7 21H7.3Q5.5 21 5.5 19.2V4.8Q5.5 3 7.3 3ZM9.5 7.3H9.6M14.5 7.3H14.6M9.5 11.3H9.6M14.5 11.3H14.6M10 20.5V16H14V20.5");
 /// Building, filled.
 pub const BUILDING_SOLID: Icon = Icon::layers("Building, filled", &[Layer::solid("M7.3 3H16.7Q18.5 3 18.5 4.8V19.2Q18.5 21 16.7 21H7.3Q5.5 21 5.5 19.2V4.8Q5.5 3 7.3 3Z"), Layer::line("M7.3 3H16.7Q18.5 3 18.5 4.8V19.2Q18.5 21 16.7 21H7.3Q5.5 21 5.5 19.2V4.8Q5.5 3 7.3 3Z"), Layer::line("M9.5 7.3H9.6M14.5 7.3H14.6M9.5 11.3H9.6M14.5 11.3H14.6M10 20.5V16H14V20.5").width(1.8).cut()]);
+/// Fast train.
+pub const BULLET_TRAIN: Icon = Icon::line("Fast train", "M3 6H10Q17 6 20.7 13.5Q21.5 16.7 18.5 16.7H3ZM3 12.7H12M6 9.3H9M13.5 9.5H15.3M3 20.3H21");
+/// Fast train, filled.
+pub const BULLET_TRAIN_SOLID: Icon = Icon::layers("Fast train, filled", &[Layer::solid("M3 6H10Q17 6 20.7 13.5Q21.5 16.7 18.5 16.7H3Z"), Layer::line("M3 6H10Q17 6 20.7 13.5Q21.5 16.7 18.5 16.7H3Z"), Layer::line("M3 12.7H12M6 9.3H9M13.5 9.5H15.3").width(1.8).cut(), Layer::line("M3 20.3H21")]);
+/// Bunk bed.
+pub const BUNK_BED: Icon = Icon::line("Bunk bed", "M4 3.5V20.5M20 3.5V20.5M4 9.5H20M4 17.5H20M7.3 6.3H11.5M7.3 14.3H11.5");
 /// Burger.
 pub const BURGER: Icon = Icon::line("Burger", "M4 10.5C4 6.8 7.5 4 12 4C16.5 4 20 6.8 20 10.5Q20 11 19.5 11H4.5Q4 11 4 10.5ZM4 17.3H20V17.8Q20 20.3 17.5 20.3H6.5Q4 20.3 4 17.8ZM3.3 14.2H20.7");
 /// Burger, filled.
@@ -576,10 +682,18 @@ pub const CAMERA: Icon = Icon::line("Camera", "M8.5 5.5L9.7 3.8H14.3L15.5 5.5H19
 pub const CAMERA_OFF: Icon = Icon::layers("Camera, off", &[Layer::line("M8.5 5.5L9.7 3.8H14.3L15.5 5.5H19Q21.5 5.5 21.5 8V17Q21.5 19.5 19 19.5H5Q2.5 19.5 2.5 17V8Q2.5 5.5 5 5.5ZM8 12.5A4 4 0 1 0 16 12.5A4 4 0 1 0 8 12.5Z"), Layer::line("M4 4L20 20").width(4.5).cut(), Layer::line("M4 4L20 20")]);
 /// Camera, filled.
 pub const CAMERA_SOLID: Icon = Icon::layers("Camera, filled", &[Layer::solid("M8.5 5.5L9.7 3.8H14.3L15.5 5.5H19Q21.5 5.5 21.5 8V17Q21.5 19.5 19 19.5H5Q2.5 19.5 2.5 17V8Q2.5 5.5 5 5.5Z"), Layer::line("M8.5 5.5L9.7 3.8H14.3L15.5 5.5H19Q21.5 5.5 21.5 8V17Q21.5 19.5 19 19.5H5Q2.5 19.5 2.5 17V8Q2.5 5.5 5 5.5Z"), Layer::line("M8 12.5A4 4 0 1 0 16 12.5A4 4 0 1 0 8 12.5Z").width(1.8).cut()]);
+/// Camper.
+pub const CAMPER: Icon = Icon::layers("Camper", &[Layer::line("M5.5 5H15Q21 5 21 12V16.5H3V7.5Q3 5 5.5 5ZM6.9 8.2H10.7Q11.3 8.2 11.3 8.8V11.2Q11.3 11.8 10.7 11.8H6.9Q6.3 11.8 6.3 11.2V8.8Q6.3 8.2 6.9 8.2ZM14.5 16.5V8.7H17.5V16.5"), Layer::solid("M6 18.5A2.3 2.3 0 1 0 10.6 18.5A2.3 2.3 0 1 0 6 18.5Z")]);
+/// Camper, filled.
+pub const CAMPER_SOLID: Icon = Icon::layers("Camper, filled", &[Layer::solid("M5.5 5H15Q21 5 21 12V16.5H3V7.5Q3 5 5.5 5Z"), Layer::line("M5.5 5H15Q21 5 21 12V16.5H3V7.5Q3 5 5.5 5Z"), Layer::line("M6.9 8.2H10.7Q11.3 8.2 11.3 8.8V11.2Q11.3 11.8 10.7 11.8H6.9Q6.3 11.8 6.3 11.2V8.8Q6.3 8.2 6.9 8.2ZM14.5 16.5V8.7H17.5V16.5").width(1.8).cut(), Layer::solid("M6 18.5A2.3 2.3 0 1 0 10.6 18.5A2.3 2.3 0 1 0 6 18.5Z")]);
 /// Campfire.
 pub const CAMPFIRE: Icon = Icon::line("Campfire", "M12 3.2C12.5 6 16.7 7.4 16.7 11.2C16.7 13.7 14.6 15.3 12 15.3C9.4 15.3 7.3 13.7 7.3 11.2C7.3 9.6 8.3 8.4 9.2 7.7C10 8.5 11.7 6.7 12 3.2ZM4.5 17.4L19.5 21M19.5 17.4L4.5 21");
 /// Campfire, filled.
 pub const CAMPFIRE_SOLID: Icon = Icon::layers("Campfire, filled", &[Layer::solid("M12 3.2C12.5 6 16.7 7.4 16.7 11.2C16.7 13.7 14.6 15.3 12 15.3C9.4 15.3 7.3 13.7 7.3 11.2C7.3 9.6 8.3 8.4 9.2 7.7C10 8.5 11.7 6.7 12 3.2Z"), Layer::line("M12 3.2C12.5 6 16.7 7.4 16.7 11.2C16.7 13.7 14.6 15.3 12 15.3C9.4 15.3 7.3 13.7 7.3 11.2C7.3 9.6 8.3 8.4 9.2 7.7C10 8.5 11.7 6.7 12 3.2Z"), Layer::line("M4.5 17.4L19.5 21M19.5 17.4L4.5 21")]);
+/// Can.
+pub const CAN: Icon = Icon::line("Can", "M7 5.8L8.3 3.5H15.7L17 5.8V18.2L15.7 20.5H8.3L7 18.2ZM7 7H17M7 17H17");
+/// Can, filled.
+pub const CAN_SOLID: Icon = Icon::layers("Can, filled", &[Layer::solid("M7 5.8L8.3 3.5H15.7L17 5.8V18.2L15.7 20.5H8.3L7 18.2Z"), Layer::line("M7 5.8L8.3 3.5H15.7L17 5.8V18.2L15.7 20.5H8.3L7 18.2Z"), Layer::line("M7 7H17M7 17H17").width(1.8).cut()]);
 /// Candle.
 pub const CANDLE: Icon = Icon::line("Candle", "M9.8 12H14.2Q15.7 12 15.7 13.5V19.3Q15.7 20.8 14.2 20.8H9.8Q8.3 20.8 8.3 19.3V13.5Q8.3 12 9.8 12ZM12 12V9.7M12 3C10.5 4.9 9.8 5.8 9.8 7A2.2 2.2 0 0 0 14.2 7C14.2 5.8 13.5 4.9 12 3Z");
 /// Candle, filled.
@@ -588,6 +702,10 @@ pub const CANDLE_SOLID: Icon = Icon::layers("Candle, filled", &[Layer::solid("M9
 pub const CANDLES: Icon = Icon::line("Prices", "M6 7H8Q9 7 9 8V13Q9 14 8 14H6Q5 14 5 13V8Q5 7 6 7ZM7 3.5V7M7 14V18M16 9H18Q19 9 19 10V15Q19 16 18 16H16Q15 16 15 15V10Q15 9 16 9ZM17 5.5V9M17 16V20.5");
 /// Prices, filled.
 pub const CANDLES_SOLID: Icon = Icon::layers("Prices, filled", &[Layer::solid("M6 7H8Q9 7 9 8V13Q9 14 8 14H6Q5 14 5 13V8Q5 7 6 7ZM16 9H18Q19 9 19 10V15Q19 16 18 16H16Q15 16 15 15V10Q15 9 16 9Z"), Layer::line("M6 7H8Q9 7 9 8V13Q9 14 8 14H6Q5 14 5 13V8Q5 7 6 7ZM16 9H18Q19 9 19 10V15Q19 16 18 16H16Q15 16 15 15V10Q15 9 16 9Z"), Layer::line("M7 3.5V7M7 14V18M17 5.5V9M17 16V20.5")]);
+/// Candlestick chart.
+pub const CANDLESTICK_CHART: Icon = Icon::line("Candlestick chart", "M5.5 8H8.5Q9.5 8 9.5 9V14Q9.5 15 8.5 15H5.5Q4.5 15 4.5 14V9Q4.5 8 5.5 8ZM15.5 6H18.5Q19.5 6 19.5 7V13Q19.5 14 18.5 14H15.5Q14.5 14 14.5 13V7Q14.5 6 15.5 6ZM7 4V8M7 15V19.5M17 3V6M17 14V18");
+/// Candlestick chart, filled.
+pub const CANDLESTICK_CHART_SOLID: Icon = Icon::layers("Candlestick chart, filled", &[Layer::solid("M5.5 8H8.5Q9.5 8 9.5 9V14Q9.5 15 8.5 15H5.5Q4.5 15 4.5 14V9Q4.5 8 5.5 8ZM15.5 6H18.5Q19.5 6 19.5 7V13Q19.5 14 18.5 14H15.5Q14.5 14 14.5 13V7Q14.5 6 15.5 6Z"), Layer::line("M5.5 8H8.5Q9.5 8 9.5 9V14Q9.5 15 8.5 15H5.5Q4.5 15 4.5 14V9Q4.5 8 5.5 8ZM15.5 6H18.5Q19.5 6 19.5 7V13Q19.5 14 18.5 14H15.5Q14.5 14 14.5 13V7Q14.5 6 15.5 6Z"), Layer::line("M7 4V8M7 15V19.5M17 3V6M17 14V18")]);
 /// Candy.
 pub const CANDY: Icon = Icon::line("Candy", "M7.8 12A4.2 4.2 0 1 0 16.2 12A4.2 4.2 0 1 0 7.8 12ZM8.1 10.6L3.7 7.5V16.5L8.1 13.4M15.9 10.6L20.3 7.5V16.5L15.9 13.4");
 /// Candy, filled.
@@ -602,10 +720,18 @@ pub const CAPS_LOCK: Icon = Icon::line("Capital letters", "M12.85 3.85L20.15 11.
 pub const CAPS_LOCK_SOLID: Icon = Icon::layers("Capital letters, filled", &[Layer::solid("M12.85 3.85L20.15 11.15C20.58 11.58 20.41 12 19.8 12L17.2 12Q16 12 16 13.2L16 16.3Q16 17.5 14.8 17.5L9.2 17.5Q8 17.5 8 16.3L8 13.2Q8 12 6.8 12L4.2 12C3.59 12 3.42 11.58 3.85 11.15L11.15 3.85Q12 3 12.85 3.85Z"), Layer::line("M12.85 3.85L20.15 11.15C20.58 11.58 20.41 12 19.8 12L17.2 12Q16 12 16 13.2L16 16.3Q16 17.5 14.8 17.5L9.2 17.5Q8 17.5 8 16.3L8 13.2Q8 12 6.8 12L4.2 12C3.59 12 3.42 11.58 3.85 11.15L11.15 3.85Q12 3 12.85 3.85Z"), Layer::line("M8 21H16")]);
 /// Car.
 pub const CAR: Icon = Icon::line("Car", "M3 13.5Q3 12 4.2 11.3L4.96 10.95Q5.5 10.7 5.72 10.14L7 6.8Q7.6 5.5 9 5.5L15 5.5Q16.4 5.5 17 6.8L18.28 10.14Q18.5 10.7 19.04 10.95L19.8 11.3Q21 12 21 13.5L21 16.4Q21 17 20.4 17L3.6 17Q3 17 3 16.4L3 13.5ZM7 14H7.1M17 14H17.1M6 10.7H18M5.5 17V19.5M18.5 17V19.5");
+/// Car battery.
+pub const CAR_BATTERY: Icon = Icon::line("Car battery", "M5 7H19Q21 7 21 9V17.5Q21 19.5 19 19.5H5Q3 19.5 3 17.5V9Q3 7 5 7ZM6.5 13H10M14 13H17.5M15.75 11.25V14.75M5.8 4H9.2M7.5 4V7M14.8 4H18.2M16.5 4V7");
+/// Car battery, filled.
+pub const CAR_BATTERY_SOLID: Icon = Icon::layers("Car battery, filled", &[Layer::solid("M5 7H19Q21 7 21 9V17.5Q21 19.5 19 19.5H5Q3 19.5 3 17.5V9Q3 7 5 7Z"), Layer::line("M5 7H19Q21 7 21 9V17.5Q21 19.5 19 19.5H5Q3 19.5 3 17.5V9Q3 7 5 7Z"), Layer::line("M6.5 13H10M14 13H17.5M15.75 11.25V14.75").width(1.8).cut(), Layer::line("M5.8 4H9.2M7.5 4V7M14.8 4H18.2M16.5 4V7")]);
 /// Car, off.
 pub const CAR_OFF: Icon = Icon::layers("Car, off", &[Layer::line("M3 13.5Q3 12 4.2 11.3L4.96 10.95Q5.5 10.7 5.72 10.14L7 6.8Q7.6 5.5 9 5.5L15 5.5Q16.4 5.5 17 6.8L18.28 10.14Q18.5 10.7 19.04 10.95L19.8 11.3Q21 12 21 13.5L21 16.4Q21 17 20.4 17L3.6 17Q3 17 3 16.4L3 13.5ZM7 14H7.1M17 14H17.1M6 10.7H18M5.5 17V19.5M18.5 17V19.5"), Layer::line("M4 4L20 20").width(4.5).cut(), Layer::line("M4 4L20 20")]);
 /// Car, filled.
 pub const CAR_SOLID: Icon = Icon::layers("Car, filled", &[Layer::solid("M3 13.5Q3 12 4.2 11.3L4.96 10.95Q5.5 10.7 5.72 10.14L7 6.8Q7.6 5.5 9 5.5L15 5.5Q16.4 5.5 17 6.8L18.28 10.14Q18.5 10.7 19.04 10.95L19.8 11.3Q21 12 21 13.5L21 16.4Q21 17 20.4 17L3.6 17Q3 17 3 16.4L3 13.5Z"), Layer::line("M3 13.5Q3 12 4.2 11.3L4.96 10.95Q5.5 10.7 5.72 10.14L7 6.8Q7.6 5.5 9 5.5L15 5.5Q16.4 5.5 17 6.8L18.28 10.14Q18.5 10.7 19.04 10.95L19.8 11.3Q21 12 21 13.5L21 16.4Q21 17 20.4 17L3.6 17Q3 17 3 16.4L3 13.5Z"), Layer::line("M7 14H7.1M17 14H17.1M6 10.7H18").width(1.8).cut(), Layer::line("M5.5 17V19.5M18.5 17V19.5")]);
+/// Carousel.
+pub const CAROUSEL: Icon = Icon::line("Carousel", "M9 4.5H15Q17 4.5 17 6.5V17.5Q17 19.5 15 19.5H9Q7 19.5 7 17.5V6.5Q7 4.5 9 4.5ZM3.3 7.5V16.5M20.7 7.5V16.5");
+/// Carousel, filled.
+pub const CAROUSEL_SOLID: Icon = Icon::layers("Carousel, filled", &[Layer::solid("M9 4.5H15Q17 4.5 17 6.5V17.5Q17 19.5 15 19.5H9Q7 19.5 7 17.5V6.5Q7 4.5 9 4.5Z"), Layer::line("M9 4.5H15Q17 4.5 17 6.5V17.5Q17 19.5 15 19.5H9Q7 19.5 7 17.5V6.5Q7 4.5 9 4.5Z"), Layer::line("M3.3 7.5V16.5M20.7 7.5V16.5")]);
 /// Carrot.
 pub const CARROT: Icon = Icon::line("Carrot", "M14.2 6.6C16.6 7.2 17 8 17.6 9.8C18.3 12 16 14 12.3 16.7L4.6 20.4Q3.3 20.8 3.6 19.4L7.3 11.7C10 8 12 5.9 14.2 6.6ZM10 10.6L12 12.6M7.7 14.5L9.4 16.2M16.6 7.4V3.4M16.6 7.4H20.6M16.6 7.4L20 4");
 /// Carrot, filled.
@@ -652,6 +778,10 @@ pub const CART_SPARKLE: Icon = Icon::layers("Cart, smart", &[Layer::line("M2.5 2
 pub const CART_UPLOAD: Icon = Icon::layers("Cart, upload", &[Layer::line("M2.5 2.5L3.84 2.5Q4.63 2.5 4.79 3.29L6.29 10.56Q6.45 11.35 7.24 11.35L14.11 11.35Q14.9 11.35 15.14 10.56L16.38 5.87Q16.56 5.19 15.85 5.19L5.19 5.19M6.53 14.75C6.53 15.23 6.92 15.61 7.4 15.61C7.88 15.61 8.27 15.23 8.27 14.75C8.27 14.26 7.88 13.88 7.4 13.88C6.92 13.88 6.53 14.26 6.53 14.75ZM13.01 14.75C13.01 15.23 13.39 15.61 13.88 15.61C14.36 15.61 14.75 15.23 14.75 14.75C14.75 14.26 14.36 13.88 13.88 13.88C13.39 13.88 13.01 14.26 13.01 14.75Z"), Layer::solid("M12.7 18A5.3 5.3 0 1 0 23.3 18A5.3 5.3 0 1 0 12.7 18Z").cut(), Layer::line("M18 21.3V15.1M15.2 17.6L18 14.8L20.8 17.6")]);
 /// Cart, person.
 pub const CART_USER: Icon = Icon::layers("Cart, person", &[Layer::line("M2.5 2.5L3.84 2.5Q4.63 2.5 4.79 3.29L6.29 10.56Q6.45 11.35 7.24 11.35L14.11 11.35Q14.9 11.35 15.14 10.56L16.38 5.87Q16.56 5.19 15.85 5.19L5.19 5.19M6.53 14.75C6.53 15.23 6.92 15.61 7.4 15.61C7.88 15.61 8.27 15.23 8.27 14.75C8.27 14.26 7.88 13.88 7.4 13.88C6.92 13.88 6.53 14.26 6.53 14.75ZM13.01 14.75C13.01 15.23 13.39 15.61 13.88 15.61C14.36 15.61 14.75 15.23 14.75 14.75C14.75 14.26 14.36 13.88 13.88 13.88C13.39 13.88 13.01 14.26 13.01 14.75Z"), Layer::solid("M12.7 18A5.3 5.3 0 1 0 23.3 18A5.3 5.3 0 1 0 12.7 18Z").cut(), Layer::solid("M16.2 15.9A1.8 1.8 0 1 0 19.8 15.9A1.8 1.8 0 1 0 16.2 15.9ZM14.7 21.1Q14.9 18.6 18 18.6T21.3 21.1Q21.3 22 20.4 22H15.6Q14.7 22 14.7 21.1Z")]);
+/// Cash register.
+pub const CASH_REGISTER: Icon = Icon::line("Cash register", "M5 11H19L21 17V19Q21 21 19 21H5Q3 21 3 19V17ZM10 17.7H14M8.5 14.2H8.6M12 14.2H12.1M15.5 14.2H15.6M6 3H12Q13 3 13 4V6.2Q13 7.2 12 7.2H6Q5 7.2 5 6.2V4Q5 3 6 3ZM9 7.2V11");
+/// Cash register, filled.
+pub const CASH_REGISTER_SOLID: Icon = Icon::layers("Cash register, filled", &[Layer::solid("M5 11H19L21 17V19Q21 21 19 21H5Q3 21 3 19V17Z"), Layer::line("M5 11H19L21 17V19Q21 21 19 21H5Q3 21 3 19V17Z"), Layer::line("M10 17.7H14M8.5 14.2H8.6M12 14.2H12.1M15.5 14.2H15.6").width(1.8).cut(), Layer::line("M6 3H12Q13 3 13 4V6.2Q13 7.2 12 7.2H6Q5 7.2 5 6.2V4Q5 3 6 3ZM9 7.2V11")]);
 /// Cassette.
 pub const CASSETTE: Icon = Icon::line("Cassette", "M4.7 5.5H19.3Q21.5 5.5 21.5 7.7V16.3Q21.5 18.5 19.3 18.5H4.7Q2.5 18.5 2.5 16.3V7.7Q2.5 5.5 4.7 5.5ZM6.2 11A1.8 1.8 0 1 0 9.8 11A1.8 1.8 0 1 0 6.2 11ZM14.2 11A1.8 1.8 0 1 0 17.8 11A1.8 1.8 0 1 0 14.2 11ZM8 15.3H16");
 /// Cassette, filled.
@@ -666,6 +796,10 @@ pub const CASTLE_SOLID: Icon = Icon::layers("Castle, filled", &[Layer::solid("M4
 pub const CAT: Icon = Icon::line("Cat", "M6 4.67L8.2 6.13Q9.2 6.8 10.38 6.6Q12 6.4 13.62 6.6Q14.8 6.8 15.8 6.13L18 4.67C18.62 4.25 19 4.45 19 5.2L19 13C19 16.87 15.87 20 12 20C8.13 20 5 16.87 5 13L5 5.2C5 4.45 5.38 4.25 6 4.67ZM9 12H9.1M15 12H15.1M11.3 15.7H12.7");
 /// Cat, filled.
 pub const CAT_SOLID: Icon = Icon::layers("Cat, filled", &[Layer::solid("M6 4.67L8.2 6.13Q9.2 6.8 10.38 6.6Q12 6.4 13.62 6.6Q14.8 6.8 15.8 6.13L18 4.67C18.62 4.25 19 4.45 19 5.2L19 13C19 16.87 15.87 20 12 20C8.13 20 5 16.87 5 13L5 5.2C5 4.45 5.38 4.25 6 4.67Z"), Layer::line("M6 4.67L8.2 6.13Q9.2 6.8 10.38 6.6Q12 6.4 13.62 6.6Q14.8 6.8 15.8 6.13L18 4.67C18.62 4.25 19 4.45 19 5.2L19 13C19 16.87 15.87 20 12 20C8.13 20 5 16.87 5 13L5 5.2C5 4.45 5.38 4.25 6 4.67Z"), Layer::line("M9 12H9.1M15 12H15.1M11.3 15.7H12.7").width(1.8).cut()]);
+/// Ceiling lamp.
+pub const CEILING_LAMP: Icon = Icon::line("Ceiling lamp", "M4.5 15A7.5 7.5 0 0 1 19.5 15ZM12 7.5V3M10 18.3A2.1 2.1 0 0 0 14 18.3");
+/// Ceiling lamp, filled.
+pub const CEILING_LAMP_SOLID: Icon = Icon::layers("Ceiling lamp, filled", &[Layer::solid("M4.5 15A7.5 7.5 0 0 1 19.5 15Z"), Layer::line("M4.5 15A7.5 7.5 0 0 1 19.5 15Z"), Layer::line("M12 7.5V3M10 18.3A2.1 2.1 0 0 0 14 18.3")]);
 /// Cent.
 pub const CENT: Icon = Icon::line("Cent", "M16.7 8A6 6 0 1 0 16.7 16M12 3.3V20.7");
 /// Chair.
@@ -780,6 +914,14 @@ pub const CHEVRONS_UP: Icon = Icon::line("To the top", "M6 12L12 6L18 12M6 18.5L
 pub const CHILI: Icon = Icon::line("Chili", "M16.6 7.3C18.9 8 19.8 9.8 19.3 12.4C18.3 17.2 12.3 20.5 4.2 20.3Q3 20.2 4 19.6C8.2 17.5 9.7 14.5 10.4 11.5C11.1 8.4 13.5 6.4 16.6 7.3ZM16.4 7.1Q16.5 4.3 19.2 3.4");
 /// Chili, filled.
 pub const CHILI_SOLID: Icon = Icon::layers("Chili, filled", &[Layer::solid("M16.6 7.3C18.9 8 19.8 9.8 19.3 12.4C18.3 17.2 12.3 20.5 4.2 20.3Q3 20.2 4 19.6C8.2 17.5 9.7 14.5 10.4 11.5C11.1 8.4 13.5 6.4 16.6 7.3Z"), Layer::line("M16.6 7.3C18.9 8 19.8 9.8 19.3 12.4C18.3 17.2 12.3 20.5 4.2 20.3Q3 20.2 4 19.6C8.2 17.5 9.7 14.5 10.4 11.5C11.1 8.4 13.5 6.4 16.6 7.3Z"), Layer::line("M16.4 7.1Q16.5 4.3 19.2 3.4")]);
+/// Chocolate.
+pub const CHOCOLATE: Icon = Icon::line("Chocolate", "M7 3.5H17Q19 3.5 19 5.5V18.5Q19 20.5 17 20.5H7Q5 20.5 5 18.5V5.5Q5 3.5 7 3.5ZM5 9.2H19M5 14.8H19M12 3.5V20.5");
+/// Chocolate, filled.
+pub const CHOCOLATE_SOLID: Icon = Icon::layers("Chocolate, filled", &[Layer::solid("M7 3.5H17Q19 3.5 19 5.5V18.5Q19 20.5 17 20.5H7Q5 20.5 5 18.5V5.5Q5 3.5 7 3.5Z"), Layer::line("M7 3.5H17Q19 3.5 19 5.5V18.5Q19 20.5 17 20.5H7Q5 20.5 5 18.5V5.5Q5 3.5 7 3.5Z"), Layer::line("M5 9.2H19M5 14.8H19M12 3.5V20.5").width(1.8).cut()]);
+/// Church.
+pub const CHURCH: Icon = Icon::line("Church", "M12 7.5L18.5 12V20.7H5.5V12ZM10 20.7V17Q10 15 12 15T14 17V20.7M12 7.5V2.8M9.8 4.8H14.2");
+/// Church, filled.
+pub const CHURCH_SOLID: Icon = Icon::layers("Church, filled", &[Layer::solid("M12 7.5L18.5 12V20.7H5.5V12Z"), Layer::line("M12 7.5L18.5 12V20.7H5.5V12Z"), Layer::line("M10 20.7V17Q10 15 12 15T14 17V20.7").width(1.8).cut(), Layer::line("M12 7.5V2.8M9.8 4.8H14.2")]);
 /// Cigarette.
 pub const CIGARETTE: Icon = Icon::line("Cigarette", "M4 14.5H16.3Q17.3 14.5 17.3 15.5V17.5Q17.3 18.5 16.3 18.5H4Q3 18.5 3 17.5V15.5Q3 14.5 4 14.5ZM12.7 14.5V18.5M20.7 14.5V18.5M16.7 11.3Q16.7 8.8 18.7 8.8T20.7 6.8V5.5");
 /// Cigarette, off.
@@ -1012,6 +1154,10 @@ pub const CIRCLE_WON_SOLID: Icon = Icon::layers("Won in a full circle", &[Layer:
 pub const CIRCLE_YEN: Icon = Icon::layers("Yen in a circle", &[Layer::line("M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12Z"), Layer::line("M8.4 7.5L12 12L15.6 7.5M12 12L12 16.8M9.3 12.3L14.7 12.3M9.3 14.52L14.7 14.52")]);
 /// Yen in a full circle.
 pub const CIRCLE_YEN_SOLID: Icon = Icon::layers("Yen in a full circle", &[Layer::solid("M2.05 12A9.95 9.95 0 1 0 21.95 12A9.95 9.95 0 1 0 2.05 12Z"), Layer::line("M8.4 7.5L12 12L15.6 7.5M12 12L12 16.8M9.3 12.3L14.7 12.3M9.3 14.52L14.7 14.52").cut()]);
+/// Circus.
+pub const CIRCUS_TENT: Icon = Icon::line("Circus", "M4.5 11.5L12 6L19.5 11.5V20.5H4.5ZM4.5 11.5Q6.4 13.7 8.2 11.5T12 11.5T15.8 11.5T19.5 11.5M9.8 20.5Q12 18.5 12 15Q12 18.5 14.2 20.5M12 6V2.8L14.8 3.8L12 4.8");
+/// Circus, filled.
+pub const CIRCUS_TENT_SOLID: Icon = Icon::layers("Circus, filled", &[Layer::solid("M4.5 11.5L12 6L19.5 11.5V20.5H4.5Z"), Layer::line("M4.5 11.5L12 6L19.5 11.5V20.5H4.5Z"), Layer::line("M4.5 11.5Q6.4 13.7 8.2 11.5T12 11.5T15.8 11.5T19.5 11.5M9.8 20.5Q12 18.5 12 15Q12 18.5 14.2 20.5").width(1.8).cut(), Layer::line("M12 6V2.8L14.8 3.8L12 4.8")]);
 /// Citrus.
 pub const CITRUS: Icon = Icon::line("Citrus", "M3 7.8H21A9 9 0 0 1 3 7.8ZM12 10.8V13.3M9.3 10.2L7.6 11.9M14.7 10.2L16.4 11.9");
 /// Citrus, filled.
@@ -1024,6 +1170,8 @@ pub const CITY_SOLID: Icon = Icon::layers("City, filled", &[Layer::solid("M5.5 3
 pub const CLAPPERBOARD: Icon = Icon::line("Scene", "M3.5 10H20.5V18.5Q20.5 20.5 18.5 20.5H5.5Q3.5 20.5 3.5 18.5ZM3.5 10L3 6.7L19.3 3.2L20 6.3L3.5 10M8.5 5.8L11 8.2M13.5 4.7L16 7.1");
 /// Scene, filled.
 pub const CLAPPERBOARD_SOLID: Icon = Icon::layers("Scene, filled", &[Layer::solid("M3.5 10H20.5V18.5Q20.5 20.5 18.5 20.5H5.5Q3.5 20.5 3.5 18.5Z"), Layer::line("M3.5 10H20.5V18.5Q20.5 20.5 18.5 20.5H5.5Q3.5 20.5 3.5 18.5Z"), Layer::line("M3.5 10L3 6.7L19.3 3.2L20 6.3L3.5 10M8.5 5.8L11 8.2M13.5 4.7L16 7.1")]);
+/// Clear formatting.
+pub const CLEAR_FORMAT: Icon = Icon::line("Clear formatting", "M5 4.5H17.5M11.5 4.5L9 19.5M6.5 19.5H10.5M15 14.5L20.5 20M20.5 14.5L15 20");
 /// Clipboard.
 pub const CLIPBOARD: Icon = Icon::line("Clipboard", "M15.5 5H16.8Q19 5 19 7.2V18.3Q19 20.5 16.8 20.5H7.2Q5 20.5 5 18.3V7.2Q5 5 7.2 5H8.5M10 3H14Q15.5 3 15.5 4.5V5.5Q15.5 7 14 7H10Q8.5 7 8.5 5.5V4.5Q8.5 3 10 3Z");
 /// Clipboard, problem.
@@ -1076,6 +1224,10 @@ pub const CLOCK: Icon = Icon::line("Time", "M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12
 pub const CLOCK_SOLID: Icon = Icon::layers("Time, filled", &[Layer::solid("M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12Z"), Layer::line("M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12Z"), Layer::line("M12 7V12L15.5 14").width(1.8).cut()]);
 /// Close.
 pub const CLOSE: Icon = Icon::line("Close", "M6.5 6.5L17.5 17.5M17.5 6.5L6.5 17.5");
+/// Clothes button.
+pub const CLOTHES_BUTTON: Icon = Icon::line("Clothes button", "M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12ZM9.7 9.7H9.8M14.2 9.7H14.3M9.7 14.2H9.8M14.2 14.2H14.3");
+/// Clothes button, filled.
+pub const CLOTHES_BUTTON_SOLID: Icon = Icon::layers("Clothes button, filled", &[Layer::solid("M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12Z"), Layer::line("M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12Z"), Layer::line("M9.7 9.7H9.8M14.2 9.7H14.3M9.7 14.2H9.8M14.2 14.2H14.3").width(1.8).cut()]);
 /// Cloud.
 pub const CLOUD: Icon = Icon::line("Cloud", "M7 18.5A4.5 4.5 0 0 1 6.6 9.5A6 6 0 0 1 18 10.6A4 4 0 0 1 17.8 18.5Z");
 /// Cloud, problem.
@@ -1112,6 +1264,10 @@ pub const CLOUD_LINK: Icon = Icon::layers("Cloud, link", &[Layer::line("M6.45 13
 pub const CLOUD_LOCK: Icon = Icon::layers("Cloud, locked", &[Layer::line("M6.45 13.14A3.78 3.78 0 0 1 6.11 5.58A5.04 5.04 0 0 1 15.69 6.5A3.36 3.36 0 0 1 15.52 13.14Z"), Layer::solid("M12.7 18A5.3 5.3 0 1 0 23.3 18A5.3 5.3 0 1 0 12.7 18Z").cut(), Layer::solid("M15.7 17.4H20.3Q21.4 17.4 21.4 18.5V20.9Q21.4 22 20.3 22H15.7Q14.6 22 14.6 20.9V18.5Q14.6 17.4 15.7 17.4Z"), Layer::line("M16.1 17.6V16.2A1.9 1.9 0 0 1 19.9 16.2V17.6").width(1.5)]);
 /// Cloud, remove.
 pub const CLOUD_MINUS: Icon = Icon::layers("Cloud, remove", &[Layer::line("M6.45 13.14A3.78 3.78 0 0 1 6.11 5.58A5.04 5.04 0 0 1 15.69 6.5A3.36 3.36 0 0 1 15.52 13.14Z"), Layer::solid("M12.7 18A5.3 5.3 0 1 0 23.3 18A5.3 5.3 0 1 0 12.7 18Z").cut(), Layer::line("M14.9 18H21.1")]);
+/// Cloudy night.
+pub const CLOUD_MOON: Icon = Icon::line("Cloudy night", "M6.5 20H14.5A3.5 3.5 0 0 0 14.8 13A4.8 4.8 0 0 0 5.6 13.2A3.5 3.5 0 0 0 6.5 20ZM11 6.5Q11.8 4.2 14.3 3.5A5 5 0 0 0 20.8 9.8Q20.3 11.8 18.8 13");
+/// Cloudy night, filled.
+pub const CLOUD_MOON_SOLID: Icon = Icon::layers("Cloudy night, filled", &[Layer::solid("M6.5 20H14.5A3.5 3.5 0 0 0 14.8 13A4.8 4.8 0 0 0 5.6 13.2A3.5 3.5 0 0 0 6.5 20Z"), Layer::line("M6.5 20H14.5A3.5 3.5 0 0 0 14.8 13A4.8 4.8 0 0 0 5.6 13.2A3.5 3.5 0 0 0 6.5 20Z"), Layer::line("M11 6.5Q11.8 4.2 14.3 3.5A5 5 0 0 0 20.8 9.8Q20.3 11.8 18.8 13")]);
 /// Cloud, off.
 pub const CLOUD_OFF: Icon = Icon::layers("Cloud, off", &[Layer::line("M7 18.5A4.5 4.5 0 0 1 6.6 9.5A6 6 0 0 1 18 10.6A4 4 0 0 1 17.8 18.5Z"), Layer::line("M4 4L20 20").width(4.5).cut(), Layer::line("M4 4L20 20")]);
 /// Cloud, add.
@@ -1172,10 +1328,18 @@ pub const COINS: Icon = Icon::line("Coins", "M3.3 9A5.7 5.7 0 1 0 14.7 9A5.7 5.7
 pub const COINS_SOLID: Icon = Icon::layers("Coins, filled", &[Layer::solid("M3.3 9A5.7 5.7 0 1 0 14.7 9A5.7 5.7 0 1 0 3.3 9Z"), Layer::line("M3.3 9A5.7 5.7 0 1 0 14.7 9A5.7 5.7 0 1 0 3.3 9Z"), Layer::line("M9 7V11").width(1.8).cut(), Layer::line("M16.9 9.8A5.5 5.5 0 1 1 9.8 16.9")]);
 /// Collapse.
 pub const COLLAPSE: Icon = Icon::line("Collapse", "M20 10H14V4M14 10L20.5 3.5M4 14H10V20M10 14L3.5 20.5");
+/// Add a column.
+pub const COLUMN_PLUS: Icon = Icon::line("Add a column", "M5.5 3.5H9Q11 3.5 11 5.5V18.5Q11 20.5 9 20.5H5.5Q3.5 20.5 3.5 18.5V5.5Q3.5 3.5 5.5 3.5ZM3.5 12H11M14.5 12H21M17.75 8.75V15.25");
+/// Add a column, filled.
+pub const COLUMN_PLUS_SOLID: Icon = Icon::layers("Add a column, filled", &[Layer::solid("M5.5 3.5H9Q11 3.5 11 5.5V18.5Q11 20.5 9 20.5H5.5Q3.5 20.5 3.5 18.5V5.5Q3.5 3.5 5.5 3.5Z"), Layer::line("M5.5 3.5H9Q11 3.5 11 5.5V18.5Q11 20.5 9 20.5H5.5Q3.5 20.5 3.5 18.5V5.5Q3.5 3.5 5.5 3.5Z"), Layer::line("M3.5 12H11").width(1.8).cut(), Layer::line("M14.5 12H21M17.75 8.75V15.25")]);
 /// Columns.
 pub const COLUMNS: Icon = Icon::line("Columns", "M5.5 4H18.5Q21 4 21 6.5V17.5Q21 20 18.5 20H5.5Q3 20 3 17.5V6.5Q3 4 5.5 4ZM12 4V20");
 /// Columns, filled.
 pub const COLUMNS_SOLID: Icon = Icon::layers("Columns, filled", &[Layer::solid("M5.5 4H18.5Q21 4 21 6.5V17.5Q21 20 18.5 20H5.5Q3 20 3 17.5V6.5Q3 4 5.5 4Z"), Layer::line("M5.5 4H18.5Q21 4 21 6.5V17.5Q21 20 18.5 20H5.5Q3 20 3 17.5V6.5Q3 4 5.5 4Z"), Layer::line("M12 4V20").width(1.8).cut()]);
+/// Comb.
+pub const COMB: Icon = Icon::line("Comb", "M4.5 5.5H19.5Q21 5.5 21 7V8.5Q21 10 19.5 10H4.5Q3 10 3 8.5V7Q3 5.5 4.5 5.5ZM4 10V18.5M8 10V17M12 10V17M16 10V17M20 10V18.5");
+/// Comb, filled.
+pub const COMB_SOLID: Icon = Icon::layers("Comb, filled", &[Layer::solid("M4.5 5.5H19.5Q21 5.5 21 7V8.5Q21 10 19.5 10H4.5Q3 10 3 8.5V7Q3 5.5 4.5 5.5Z"), Layer::line("M4.5 5.5H19.5Q21 5.5 21 7V8.5Q21 10 19.5 10H4.5Q3 10 3 8.5V7Q3 5.5 4.5 5.5Z"), Layer::line("M4 10V18.5M8 10V17M12 10V17M16 10V17M20 10V18.5")]);
 /// Comet.
 pub const COMET: Icon = Icon::line("Comet", "M3.4 16A4.6 4.6 0 1 0 12.6 16A4.6 4.6 0 1 0 3.4 16ZM12.5 11.5L20.5 3.5M8 8L12.5 3.5M16 16L20.5 11.5");
 /// Comet, filled.
@@ -1194,12 +1358,30 @@ pub const CONE_SOLID: Icon = Icon::layers("Cone, filled", &[Layer::solid("M11 4.
 pub const CONFUSED: Icon = Icon::line("Confused", "M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12ZM9 9.7H9.1M14.9 9.7H15M9 15.8Q12 14.2 15 14.8");
 /// Confused, filled.
 pub const CONFUSED_SOLID: Icon = Icon::layers("Confused, filled", &[Layer::solid("M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12Z"), Layer::line("M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12Z"), Layer::line("M9 9.7H9.1M14.9 9.7H15M9 15.8Q12 14.2 15 14.8").width(1.8).cut()]);
+/// Contactless.
+pub const CONTACTLESS: Icon = Icon::line("Contactless", "M4.5 9.5Q6 12 4.5 14.5M8.7 7.5Q11.3 12 8.7 16.5M13 5.5Q16.8 12 13 18.5M17.3 3.5Q22.3 12 17.3 20.5");
+/// Container.
+pub const CONTAINER: Icon = Icon::line("Container", "M4 6H20Q21.5 6 21.5 7.5V16.5Q21.5 18 20 18H4Q2.5 18 2.5 16.5V7.5Q2.5 6 4 6ZM6.5 9.7V14.3M10.2 9.7V14.3M13.8 9.7V14.3M17.5 9.7V14.3");
+/// Container, filled.
+pub const CONTAINER_SOLID: Icon = Icon::layers("Container, filled", &[Layer::solid("M4 6H20Q21.5 6 21.5 7.5V16.5Q21.5 18 20 18H4Q2.5 18 2.5 16.5V7.5Q2.5 6 4 6Z"), Layer::line("M4 6H20Q21.5 6 21.5 7.5V16.5Q21.5 18 20 18H4Q2.5 18 2.5 16.5V7.5Q2.5 6 4 6Z"), Layer::line("M6.5 9.7V14.3M10.2 9.7V14.3M13.8 9.7V14.3M17.5 9.7V14.3").width(1.8).cut()]);
+/// Contract.
+pub const CONTRACT: Icon = Icon::line("Contract", "M7 3H17Q19 3 19 5V19Q19 21 17 21H7Q5 21 5 19V5Q5 3 7 3ZM8.5 7.5H15.5M8.5 11H15.5M8.5 17Q9.5 14 10.7 16.5T13 16.5H15.5");
+/// Contract, filled.
+pub const CONTRACT_SOLID: Icon = Icon::layers("Contract, filled", &[Layer::solid("M7 3H17Q19 3 19 5V19Q19 21 17 21H7Q5 21 5 19V5Q5 3 7 3Z"), Layer::line("M7 3H17Q19 3 19 5V19Q19 21 17 21H7Q5 21 5 19V5Q5 3 7 3Z"), Layer::line("M8.5 7.5H15.5M8.5 11H15.5M8.5 17Q9.5 14 10.7 16.5T13 16.5H15.5").width(1.8).cut()]);
 /// Contrast.
 pub const CONTRAST: Icon = Icon::layers("Contrast", &[Layer::solid("M12 3A9 9 0 0 1 12 21Z"), Layer::line("M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12ZM12 3V21")]);
+/// Conveyor.
+pub const CONVEYOR: Icon = Icon::line("Conveyor", "M9 3.5H15Q16 3.5 16 4.5V10.5Q16 11.5 15 11.5H9Q8 11.5 8 10.5V4.5Q8 3.5 9 3.5ZM12 3.5V6.5M5.5 15H18.5Q21.2 15 21.2 17.7V17.8Q21.2 20.5 18.5 20.5H5.5Q2.8 20.5 2.8 17.8V17.7Q2.8 15 5.5 15ZM7 17.7H7.1M12 17.7H12.1M16.9 17.7H17");
+/// Conveyor, filled.
+pub const CONVEYOR_SOLID: Icon = Icon::layers("Conveyor, filled", &[Layer::solid("M9 3.5H15Q16 3.5 16 4.5V10.5Q16 11.5 15 11.5H9Q8 11.5 8 10.5V4.5Q8 3.5 9 3.5Z"), Layer::line("M9 3.5H15Q16 3.5 16 4.5V10.5Q16 11.5 15 11.5H9Q8 11.5 8 10.5V4.5Q8 3.5 9 3.5Z"), Layer::line("M12 3.5V6.5").width(1.8).cut(), Layer::line("M5.5 15H18.5Q21.2 15 21.2 17.7V17.8Q21.2 20.5 18.5 20.5H5.5Q2.8 20.5 2.8 17.8V17.7Q2.8 15 5.5 15ZM7 17.7H7.1M12 17.7H12.1M16.9 17.7H17")]);
 /// Cookie.
 pub const COOKIE: Icon = Icon::line("Cookie", "M12 3.2A8.8 8.8 0 1 0 20.8 12Q18.5 12.3 17.4 10.4Q15 10.6 14.3 8.2Q11.8 7 12 3.2ZM8.3 9.8H8.4M8.8 15.3H8.9M14.4 15.6H14.5M11.9 12.1H12");
 /// Cookie, filled.
 pub const COOKIE_SOLID: Icon = Icon::layers("Cookie, filled", &[Layer::solid("M12 3.2A8.8 8.8 0 1 0 20.8 12Q18.5 12.3 17.4 10.4Q15 10.6 14.3 8.2Q11.8 7 12 3.2Z"), Layer::line("M12 3.2A8.8 8.8 0 1 0 20.8 12Q18.5 12.3 17.4 10.4Q15 10.6 14.3 8.2Q11.8 7 12 3.2Z"), Layer::line("M8.3 9.8H8.4M8.8 15.3H8.9M14.4 15.6H14.5M11.9 12.1H12").width(1.8).cut()]);
+/// Cool.
+pub const COOL: Icon = Icon::layers("Cool", &[Layer::line("M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12ZM10 9H14M8.8 15.5Q12 17.8 15.2 15.5"), Layer::solid("M6.3 8.2H11.2V9.7Q11.2 12 9 12T6.3 9.7ZM12.8 8.2H17.7V9.7Q17.7 12 15 12T12.8 9.7Z")]);
+/// Cool, filled.
+pub const COOL_SOLID: Icon = Icon::layers("Cool, filled", &[Layer::solid("M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12Z"), Layer::line("M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12Z"), Layer::line("M10 9H14M8.8 15.5Q12 17.8 15.2 15.5").width(1.8).cut(), Layer::solid("M6.3 8.2H11.2V9.7Q11.2 12 9 12T6.3 9.7ZM12.8 8.2H17.7V9.7Q17.7 12 15 12T12.8 9.7Z").cut()]);
 /// Copy.
 pub const COPY: Icon = Icon::line("Copy", "M10.5 8.5H18Q20.5 8.5 20.5 11V18Q20.5 20.5 18 20.5H11Q8.5 20.5 8.5 18V11Q8.5 8.5 11 8.5M5.5 15.5Q3.5 15.5 3.5 13.5V6Q3.5 3.5 6 3.5H13.5Q15.5 3.5 15.5 5.5");
 /// Copy, filled.
@@ -1208,8 +1390,22 @@ pub const COPY_SOLID: Icon = Icon::layers("Copy, filled", &[Layer::solid("M10.5 
 pub const COPYRIGHT: Icon = Icon::line("Copyright", "M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12ZM15 9.3A4.1 4.1 0 1 0 15 14.7");
 /// Copyright, filled.
 pub const COPYRIGHT_SOLID: Icon = Icon::layers("Copyright, filled", &[Layer::solid("M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12Z"), Layer::line("M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12Z"), Layer::line("M15 9.3A4.1 4.1 0 1 0 15 14.7").width(1.8).cut()]);
+/// Corn.
+pub const CORN: Icon = Icon::line("Corn", "M12 3Q16 5.5 16 11.5Q16 17 12 20Q8 17 8 11.5Q8 5.5 12 3ZM10.6 8.3H10.7M13.3 8.3H13.4M10.6 12H10.7M13.3 12H13.4M4.5 10.5Q4 18.5 12 21Q20 18.5 19.5 10.5");
+/// Corn, filled.
+pub const CORN_SOLID: Icon = Icon::layers("Corn, filled", &[Layer::solid("M12 3Q16 5.5 16 11.5Q16 17 12 20Q8 17 8 11.5Q8 5.5 12 3Z"), Layer::line("M12 3Q16 5.5 16 11.5Q16 17 12 20Q8 17 8 11.5Q8 5.5 12 3Z"), Layer::line("M10.6 8.3H10.7M13.3 8.3H13.4M10.6 12H10.7M13.3 12H13.4").width(1.8).cut(), Layer::line("M4.5 10.5Q4 18.5 12 21Q20 18.5 19.5 10.5")]);
 /// Corner radius.
 pub const CORNER_RADIUS: Icon = Icon::line("Corner radius", "M4 20V12Q4 4 12 4H20M9 20H9.1M14.5 20H14.6M20 20H20.1M20 14.5H20.1M20 9H20.1");
+/// Cow.
+pub const COW: Icon = Icon::line("Cow", "M8 6H16L17.5 12V17Q17.5 21 12 21T6.5 17V12ZM6.5 15.3H17.5M10 18.2H10.1M13.9 18.2H14M9.9 11H10M14 11H14.1M8 6Q5 6 5 3M16 6Q19 6 19 3M6.5 9.8L3 11M17.5 9.8L21 11");
+/// Cow, filled.
+pub const COW_SOLID: Icon = Icon::layers("Cow, filled", &[Layer::solid("M8 6H16L17.5 12V17Q17.5 21 12 21T6.5 17V12Z"), Layer::line("M8 6H16L17.5 12V17Q17.5 21 12 21T6.5 17V12Z"), Layer::line("M6.5 15.3H17.5M10 18.2H10.1M13.9 18.2H14M9.9 11H10M14 11H14.1").width(1.8).cut(), Layer::line("M8 6Q5 6 5 3M16 6Q19 6 19 3M6.5 9.8L3 11M17.5 9.8L21 11")]);
+/// Crab.
+pub const CRAB: Icon = Icon::line("Crab", "M6.2 14.5A5.8 4.2 0 1 0 17.8 14.5A5.8 4.2 0 1 0 6.2 14.5ZM10 14H10.1M13.9 14H14M7.3 12L5.7 9.3M3.7 4.2A2.8 2.8 0 1 0 7 4.6L5.2 6.7M16.7 12L18.3 9.3M20.3 4.2A2.8 2.8 0 1 1 17 4.6L18.8 6.7M7 17.5L4 20M17 17.5L20 20");
+/// Crab, filled.
+pub const CRAB_SOLID: Icon = Icon::layers("Crab, filled", &[Layer::solid("M6.2 14.5A5.8 4.2 0 1 0 17.8 14.5A5.8 4.2 0 1 0 6.2 14.5Z"), Layer::line("M6.2 14.5A5.8 4.2 0 1 0 17.8 14.5A5.8 4.2 0 1 0 6.2 14.5Z"), Layer::line("M10 14H10.1M13.9 14H14").width(1.8).cut(), Layer::line("M7.3 12L5.7 9.3M3.7 4.2A2.8 2.8 0 1 0 7 4.6L5.2 6.7M16.7 12L18.3 9.3M20.3 4.2A2.8 2.8 0 1 1 17 4.6L18.8 6.7M7 17.5L4 20M17 17.5L20 20")]);
+/// Crane.
+pub const CRANE: Icon = Icon::line("Crane", "M7 21V3.5L3.3 8H20.7M7 3.5L17.5 8V12M3.5 21H10.5M15.9 12H19.1Q19.7 12 19.7 12.6V15.2Q19.7 15.8 19.1 15.8H15.9Q15.3 15.8 15.3 15.2V12.6Q15.3 12 15.9 12Z");
 /// Card.
 pub const CREDIT_CARD: Icon = Icon::line("Card", "M5 5H19Q21.5 5 21.5 7.5V16.5Q21.5 19 19 19H5Q2.5 19 2.5 16.5V7.5Q2.5 5 5 5ZM2.5 9.7H21.5M6 15H9");
 /// Card, problem.
@@ -1276,12 +1472,20 @@ pub const CUPCAKE_SOLID: Icon = Icon::layers("Cupcake, filled", &[Layer::solid("
 pub const CURSOR: Icon = Icon::line("Pointer", "M5.49 4.09L19.01 9.41C19.78 9.72 19.8 10.32 19.05 10.67L14.75 12.63Q13.3 13.3 12.63 14.75L10.67 19.05C10.34 19.77 9.73 19.74 9.47 18.99L4.53 5.01C4.24 4.18 4.67 3.77 5.49 4.09Z");
 /// Pointer, filled.
 pub const CURSOR_SOLID: Icon = Icon::layers("Pointer, filled", &[Layer::solid("M5.49 4.09L19.01 9.41C19.78 9.72 19.8 10.32 19.05 10.67L14.75 12.63Q13.3 13.3 12.63 14.75L10.67 19.05C10.34 19.77 9.73 19.74 9.47 18.99L4.53 5.01C4.24 4.18 4.67 3.77 5.49 4.09Z"), Layer::line("M5.49 4.09L19.01 9.41C19.78 9.72 19.8 10.32 19.05 10.67L14.75 12.63Q13.3 13.3 12.63 14.75L10.67 19.05C10.34 19.77 9.73 19.74 9.47 18.99L4.53 5.01C4.24 4.18 4.67 3.77 5.49 4.09Z")]);
+/// Curtain.
+pub const CURTAIN: Icon = Icon::line("Curtain", "M4.5 5H11.2Q11 12.5 6.5 14.5V20.5H4.5ZM19.5 5H12.8Q13 12.5 17.5 14.5V20.5H19.5ZM3 3.7H21");
+/// Curtain, filled.
+pub const CURTAIN_SOLID: Icon = Icon::layers("Curtain, filled", &[Layer::solid("M4.5 5H11.2Q11 12.5 6.5 14.5V20.5H4.5ZM19.5 5H12.8Q13 12.5 17.5 14.5V20.5H19.5Z"), Layer::line("M4.5 5H11.2Q11 12.5 6.5 14.5V20.5H4.5ZM19.5 5H12.8Q13 12.5 17.5 14.5V20.5H19.5Z"), Layer::line("M3 3.7H21")]);
 /// Curve.
 pub const CURVE: Icon = Icon::line("Curve", "M10.6 3.6H13.4Q14.4 3.6 14.4 4.6V7.4Q14.4 8.4 13.4 8.4H10.6Q9.6 8.4 9.6 7.4V4.6Q9.6 3.6 10.6 3.6ZM3.8 15.8H6.6Q7.6 15.8 7.6 16.8V19.6Q7.6 20.6 6.6 20.6H3.8Q2.8 20.6 2.8 19.6V16.8Q2.8 15.8 3.8 15.8ZM17.4 15.8H20.2Q21.2 15.8 21.2 16.8V19.6Q21.2 20.6 20.2 20.6H17.4Q16.4 20.6 16.4 19.6V16.8Q16.4 15.8 17.4 15.8ZM9.6 6H4.3M14.4 6H19.7M5.2 15.8C5.2 11.3 6.8 8.3 9.6 7.4M18.8 15.8C18.8 11.3 17.2 8.3 14.4 7.4");
 /// Curve, filled.
 pub const CURVE_SOLID: Icon = Icon::layers("Curve, filled", &[Layer::solid("M10.6 3.6H13.4Q14.4 3.6 14.4 4.6V7.4Q14.4 8.4 13.4 8.4H10.6Q9.6 8.4 9.6 7.4V4.6Q9.6 3.6 10.6 3.6ZM3.8 15.8H6.6Q7.6 15.8 7.6 16.8V19.6Q7.6 20.6 6.6 20.6H3.8Q2.8 20.6 2.8 19.6V16.8Q2.8 15.8 3.8 15.8ZM17.4 15.8H20.2Q21.2 15.8 21.2 16.8V19.6Q21.2 20.6 20.2 20.6H17.4Q16.4 20.6 16.4 19.6V16.8Q16.4 15.8 17.4 15.8Z"), Layer::line("M10.6 3.6H13.4Q14.4 3.6 14.4 4.6V7.4Q14.4 8.4 13.4 8.4H10.6Q9.6 8.4 9.6 7.4V4.6Q9.6 3.6 10.6 3.6ZM3.8 15.8H6.6Q7.6 15.8 7.6 16.8V19.6Q7.6 20.6 6.6 20.6H3.8Q2.8 20.6 2.8 19.6V16.8Q2.8 15.8 3.8 15.8ZM17.4 15.8H20.2Q21.2 15.8 21.2 16.8V19.6Q21.2 20.6 20.2 20.6H17.4Q16.4 20.6 16.4 19.6V16.8Q16.4 15.8 17.4 15.8Z"), Layer::line("M9.6 6H4.3M14.4 6H19.7M5.2 15.8C5.2 11.3 6.8 8.3 9.6 7.4M18.8 15.8C18.8 11.3 17.2 8.3 14.4 7.4")]);
 /// Cut.
 pub const CUT: Icon = Icon::line("Cut", "M3.5 6.5A3 3 0 1 0 9.5 6.5A3 3 0 1 0 3.5 6.5ZM3.5 17.5A3 3 0 1 0 9.5 17.5A3 3 0 1 0 3.5 17.5ZM8.9 8.4L20 17.5M8.9 15.6L20 6.5");
+/// Cutting board.
+pub const CUTTING_BOARD: Icon = Icon::line("Cutting board", "M5.5 6.5H15Q17 6.5 17 8.5V10.3H19.8Q21.3 10.3 21.3 12T19.8 13.7H17V15.5Q17 17.5 15 17.5H5.5Q3 17.5 3 15V9Q3 6.5 5.5 6.5ZM7 10V14M10.5 10V14");
+/// Cutting board, filled.
+pub const CUTTING_BOARD_SOLID: Icon = Icon::layers("Cutting board, filled", &[Layer::solid("M5.5 6.5H15Q17 6.5 17 8.5V10.3H19.8Q21.3 10.3 21.3 12T19.8 13.7H17V15.5Q17 17.5 15 17.5H5.5Q3 17.5 3 15V9Q3 6.5 5.5 6.5Z"), Layer::line("M5.5 6.5H15Q17 6.5 17 8.5V10.3H19.8Q21.3 10.3 21.3 12T19.8 13.7H17V15.5Q17 17.5 15 17.5H5.5Q3 17.5 3 15V9Q3 6.5 5.5 6.5Z"), Layer::line("M7 10V14M10.5 10V14").width(1.8).cut()]);
 /// Cylinder.
 pub const CYLINDER: Icon = Icon::line("Cylinder", "M5 6.3C5 4.5 8 3.2 12 3.2C16 3.2 19 4.5 19 6.3V17.7C19 19.5 16 20.8 12 20.8C8 20.8 5 19.5 5 17.7ZM5 6.3C5 8.1 8 9.4 12 9.4C16 9.4 19 8.1 19 6.3");
 /// Cylinder, filled.
@@ -1494,6 +1698,8 @@ pub const DOLLAR: Icon = Icon::line("Dollar", "M12 2.8V21.2M16.5 8Q15.5 5 12 5Q7
 pub const DOMINO: Icon = Icon::line("Domino", "M9 2.8H15Q17.5 2.8 17.5 5.3V18.7Q17.5 21.2 15 21.2H9Q6.5 21.2 6.5 18.7V5.3Q6.5 2.8 9 2.8ZM6.5 12H17.5M12 7.4H12.1M9.8 15H9.9M14.1 18.2H14.2");
 /// Domino, filled.
 pub const DOMINO_SOLID: Icon = Icon::layers("Domino, filled", &[Layer::solid("M9 2.8H15Q17.5 2.8 17.5 5.3V18.7Q17.5 21.2 15 21.2H9Q6.5 21.2 6.5 18.7V5.3Q6.5 2.8 9 2.8Z"), Layer::line("M9 2.8H15Q17.5 2.8 17.5 5.3V18.7Q17.5 21.2 15 21.2H9Q6.5 21.2 6.5 18.7V5.3Q6.5 2.8 9 2.8Z"), Layer::line("M6.5 12H17.5M12 7.4H12.1M9.8 15H9.9M14.1 18.2H14.2").width(1.8).cut()]);
+/// Dong.
+pub const DONG: Icon = Icon::line("Dong", "M7.3 11.7A4 4 0 1 0 15.3 11.7A4 4 0 1 0 7.3 11.7ZM15.3 3.5V15.7M12.5 6H18.3M7.3 20H15.3");
 /// Donut.
 pub const DONUT: Icon = Icon::line("Donut", "M3.1 12A8.9 8.9 0 1 0 20.9 12A8.9 8.9 0 1 0 3.1 12ZM9.5 12A2.5 2.5 0 1 0 14.5 12A2.5 2.5 0 1 0 9.5 12ZM7.3 8.6L8.2 9.4M15.6 7.4L15 8.5M17.3 14.4L16 14M8.8 16.8L9.5 15.8");
 /// Ring chart.
@@ -1504,14 +1710,24 @@ pub const DONUT_SOLID: Icon = Icon::layers("Donut, filled", &[Layer::solid("M3.1
 pub const DOOR: Icon = Icon::line("Door", "M6.5 20.5V5.5Q6.5 3.5 8.5 3.5H15.5Q17.5 3.5 17.5 5.5V20.5ZM14 12.5H14.1M3.5 20.5H20.5");
 /// Door, filled.
 pub const DOOR_SOLID: Icon = Icon::layers("Door, filled", &[Layer::solid("M6.5 20.5V5.5Q6.5 3.5 8.5 3.5H15.5Q17.5 3.5 17.5 5.5V20.5Z"), Layer::line("M6.5 20.5V5.5Q6.5 3.5 8.5 3.5H15.5Q17.5 3.5 17.5 5.5V20.5Z"), Layer::line("M14 12.5H14.1").width(1.8).cut(), Layer::line("M3.5 20.5H20.5")]);
+/// Doorbell.
+pub const DOORBELL: Icon = Icon::line("Doorbell", "M10 2.8H14Q17 2.8 17 5.8V18.2Q17 21.2 14 21.2H10Q7 21.2 7 18.2V5.8Q7 2.8 10 2.8ZM9.8 14.7A2.2 2.2 0 1 0 14.2 14.7A2.2 2.2 0 1 0 9.8 14.7ZM12 7.5H12.1");
+/// Doorbell, filled.
+pub const DOORBELL_SOLID: Icon = Icon::layers("Doorbell, filled", &[Layer::solid("M10 2.8H14Q17 2.8 17 5.8V18.2Q17 21.2 14 21.2H10Q7 21.2 7 18.2V5.8Q7 2.8 10 2.8Z"), Layer::line("M10 2.8H14Q17 2.8 17 5.8V18.2Q17 21.2 14 21.2H10Q7 21.2 7 18.2V5.8Q7 2.8 10 2.8Z"), Layer::line("M9.8 14.7A2.2 2.2 0 1 0 14.2 14.7A2.2 2.2 0 1 0 9.8 14.7ZM12 7.5H12.1").width(1.8).cut()]);
 /// Download.
 pub const DOWNLOAD: Icon = Icon::line("Download", "M12 3.5V15M7.5 10.8L12 15.2L16.5 10.8M4.5 20H19.5");
+/// Pair of compasses.
+pub const DRAFTING_COMPASS: Icon = Icon::line("Pair of compasses", "M9.8 5.5A2.2 2.2 0 1 0 14.2 5.5A2.2 2.2 0 1 0 9.8 5.5ZM11 7.5L5.5 20.5M13 7.5L18.5 20.5M7.8 15Q12 17.5 16.2 15");
 /// Drag.
 pub const DRAG: Icon = Icon::line("Drag", "M9 6H9.1M9 12H9.1M9 18H9.1M15 6H15.1M15 12H15.1M15 18H15.1");
 /// Dress.
 pub const DRESS: Icon = Icon::line("Dress", "M8.3 3.3L10.3 5.8H13.7L15.7 3.3L16.5 8.3L14.6 11.5L18.8 19.3Q15.7 20.8 12 20.8T5.2 19.3L9.4 11.5L7.5 8.3ZM9.4 11.5H14.6");
 /// Dress, filled.
 pub const DRESS_SOLID: Icon = Icon::layers("Dress, filled", &[Layer::solid("M8.3 3.3L10.3 5.8H13.7L15.7 3.3L16.5 8.3L14.6 11.5L18.8 19.3Q15.7 20.8 12 20.8T5.2 19.3L9.4 11.5L7.5 8.3Z"), Layer::line("M8.3 3.3L10.3 5.8H13.7L15.7 3.3L16.5 8.3L14.6 11.5L18.8 19.3Q15.7 20.8 12 20.8T5.2 19.3L9.4 11.5L7.5 8.3Z"), Layer::line("M9.4 11.5H14.6").width(1.8).cut()]);
+/// Dresser.
+pub const DRESSER: Icon = Icon::line("Dresser", "M5.5 4H18.5Q20.5 4 20.5 6V17Q20.5 19 18.5 19H5.5Q3.5 19 3.5 17V6Q3.5 4 5.5 4ZM3.5 11.5H20.5M11 7.7H13M11 15.3H13M6.5 19V21M17.5 19V21");
+/// Dresser, filled.
+pub const DRESSER_SOLID: Icon = Icon::layers("Dresser, filled", &[Layer::solid("M5.5 4H18.5Q20.5 4 20.5 6V17Q20.5 19 18.5 19H5.5Q3.5 19 3.5 17V6Q3.5 4 5.5 4Z"), Layer::line("M5.5 4H18.5Q20.5 4 20.5 6V17Q20.5 19 18.5 19H5.5Q3.5 19 3.5 17V6Q3.5 4 5.5 4Z"), Layer::line("M3.5 11.5H20.5M11 7.7H13M11 15.3H13").width(1.8).cut(), Layer::line("M6.5 19V21M17.5 19V21")]);
 /// Drill.
 pub const DRILL: Icon = Icon::line("Drill", "M4 4.5H14Q16.3 4.5 16.3 6.8V8.7Q16.3 11 14 11H11.3L12.6 17H6.9L5.6 11H4ZM8 7.7H11.5M16.3 7.7H21M5.5 20.5H14.5");
 /// Drill, filled.
@@ -1526,10 +1742,16 @@ pub const DRONE: Icon = Icon::line("Drone", "M10.7 9H13.3Q15.3 9 15.3 11V13Q15.3
 pub const DRONE_SOLID: Icon = Icon::layers("Drone, filled", &[Layer::solid("M10.7 9H13.3Q15.3 9 15.3 11V13Q15.3 15 13.3 15H10.7Q8.7 15 8.7 13V11Q8.7 9 10.7 9Z"), Layer::line("M10.7 9H13.3Q15.3 9 15.3 11V13Q15.3 15 13.3 15H10.7Q8.7 15 8.7 13V11Q8.7 9 10.7 9Z"), Layer::line("M3 5.6A2.6 2.6 0 1 0 8.2 5.6A2.6 2.6 0 1 0 3 5.6ZM15.8 5.6A2.6 2.6 0 1 0 21 5.6A2.6 2.6 0 1 0 15.8 5.6ZM3 18.4A2.6 2.6 0 1 0 8.2 18.4A2.6 2.6 0 1 0 3 18.4ZM15.8 18.4A2.6 2.6 0 1 0 21 18.4A2.6 2.6 0 1 0 15.8 18.4ZM7.5 7.5L9.3 9.5M16.5 7.5L14.7 9.5M7.5 16.5L9.3 14.5M16.5 16.5L14.7 14.5")]);
 /// Drop.
 pub const DROP: Icon = Icon::solid("Drop", "M10.38 3.63C8.09 6.65 5 11.32 5 14.7C5 18.57 8.13 21.7 12 21.7C15.87 21.7 19 18.57 19 14.7C19 11.32 15.91 6.65 13.62 3.63Q12 1.6 10.38 3.63Z");
+/// Drop cap.
+pub const DROP_CAP: Icon = Icon::line("Drop cap", "M3.5 12L7 4L10.5 12M4.8 9.3H9.2M14.5 4.5H20.5M14.5 11H20.5M3.5 16H20.5M3.5 20.3H15");
 /// Drop, outline.
 pub const DROP_LINE: Icon = Icon::line("Drop, outline", "M10.54 4.47C8.48 7.19 5.7 11.39 5.7 14.43C5.7 17.91 8.52 20.73 12 20.73C15.48 20.73 18.3 17.91 18.3 14.43C18.3 11.39 15.52 7.19 13.46 4.47Q12 2.64 10.54 4.47Z");
 /// Drop, off.
 pub const DROP_OFF: Icon = Icon::layers("Drop, off", &[Layer::solid("M10.38 3.63C8.09 6.65 5 11.32 5 14.7C5 18.57 8.13 21.7 12 21.7C15.87 21.7 19 18.57 19 14.7C19 11.32 15.91 6.65 13.62 3.63Q12 1.6 10.38 3.63Z"), Layer::line("M4 4L20 20").width(4.5).cut(), Layer::line("M4 4L20 20")]);
+/// Dropdown.
+pub const DROPDOWN: Icon = Icon::line("Dropdown", "M5 6.5H19Q21.5 6.5 21.5 9V15Q21.5 17.5 19 17.5H5Q2.5 17.5 2.5 15V9Q2.5 6.5 5 6.5ZM6 12H11M14.5 11L16.5 13L18.5 11");
+/// Dropdown, filled.
+pub const DROPDOWN_SOLID: Icon = Icon::layers("Dropdown, filled", &[Layer::solid("M5 6.5H19Q21.5 6.5 21.5 9V15Q21.5 17.5 19 17.5H5Q2.5 17.5 2.5 15V9Q2.5 6.5 5 6.5Z"), Layer::line("M5 6.5H19Q21.5 6.5 21.5 9V15Q21.5 17.5 19 17.5H5Q2.5 17.5 2.5 15V9Q2.5 6.5 5 6.5Z"), Layer::line("M6 12H11M14.5 11L16.5 13L18.5 11").width(1.8).cut()]);
 /// Drops.
 pub const DROPS: Icon = Icon::line("Drops", "M9 7.5C7 10.5 4 12.8 4 15.6C4 18.5 6.2 20.5 9 20.5C11.8 20.5 14 18.5 14 15.6C14 12.8 11 10.5 9 7.5ZM17.2 3.2C16 5 14.3 6.3 14.3 8C14.3 9.7 15.6 10.9 17.2 10.9C18.8 10.9 20.1 9.7 20.1 8C20.1 6.3 18.4 5 17.2 3.2Z");
 /// Drops, filled.
@@ -1538,22 +1760,58 @@ pub const DROPS_SOLID: Icon = Icon::layers("Drops, filled", &[Layer::solid("M9 7
 pub const DRUM: Icon = Icon::line("Drum", "M3.5 9C3.5 6.9 7 5.5 12 5.5C17 5.5 20.5 6.9 20.5 9V16C20.5 18.3 17 19.8 12 19.8C7 19.8 3.5 18.3 3.5 16ZM3.5 9C3.5 11 7 12.5 12 12.5C17 12.5 20.5 11 20.5 9M8.2 12.3V19.3M15.8 12.3V19.3");
 /// Drum, filled.
 pub const DRUM_SOLID: Icon = Icon::layers("Drum, filled", &[Layer::solid("M3.5 9C3.5 6.9 7 5.5 12 5.5C17 5.5 20.5 6.9 20.5 9V16C20.5 18.3 17 19.8 12 19.8C7 19.8 3.5 18.3 3.5 16Z"), Layer::line("M3.5 9C3.5 6.9 7 5.5 12 5.5C17 5.5 20.5 6.9 20.5 9V16C20.5 18.3 17 19.8 12 19.8C7 19.8 3.5 18.3 3.5 16Z"), Layer::line("M3.5 9C3.5 11 7 12.5 12 12.5C17 12.5 20.5 11 20.5 9M8.2 12.3V19.3M15.8 12.3V19.3").width(1.8).cut()]);
+/// Duck.
+pub const DUCK: Icon = Icon::line("Duck", "M8.5 3.5A4 4 0 0 1 12.5 7.5Q12.5 9.5 11.3 11.3Q16 12.5 20.5 10Q21 20 12.5 20H9.5Q4 20 4 15.7Q4 13 6.2 11Q4.5 9.5 4.5 7.5A4 4 0 0 1 8.5 3.5ZM9 7.3H9.1M4.5 6.8L2.7 8.7L5 9.5");
+/// Duck, filled.
+pub const DUCK_SOLID: Icon = Icon::layers("Duck, filled", &[Layer::solid("M8.5 3.5A4 4 0 0 1 12.5 7.5Q12.5 9.5 11.3 11.3Q16 12.5 20.5 10Q21 20 12.5 20H9.5Q4 20 4 15.7Q4 13 6.2 11Q4.5 9.5 4.5 7.5A4 4 0 0 1 8.5 3.5Z"), Layer::line("M8.5 3.5A4 4 0 0 1 12.5 7.5Q12.5 9.5 11.3 11.3Q16 12.5 20.5 10Q21 20 12.5 20H9.5Q4 20 4 15.7Q4 13 6.2 11Q4.5 9.5 4.5 7.5A4 4 0 0 1 8.5 3.5Z"), Layer::line("M9 7.3H9.1").width(1.8).cut(), Layer::line("M4.5 6.8L2.7 8.7L5 9.5")]);
 /// Fitness.
 pub const DUMBBELL: Icon = Icon::line("Fitness", "M6.3 6H7.2Q8.5 6 8.5 7.3V16.7Q8.5 18 7.2 18H6.3Q5 18 5 16.7V7.3Q5 6 6.3 6ZM16.8 6H17.7Q19 6 19 7.3V16.7Q19 18 17.7 18H16.8Q15.5 18 15.5 16.7V7.3Q15.5 6 16.8 6ZM8.5 12H15.5M2.3 10V14M21.7 10V14");
 /// Fitness, filled.
 pub const DUMBBELL_SOLID: Icon = Icon::layers("Fitness, filled", &[Layer::solid("M6.3 6H7.2Q8.5 6 8.5 7.3V16.7Q8.5 18 7.2 18H6.3Q5 18 5 16.7V7.3Q5 6 6.3 6ZM16.8 6H17.7Q19 6 19 7.3V16.7Q19 18 17.7 18H16.8Q15.5 18 15.5 16.7V7.3Q15.5 6 16.8 6Z"), Layer::line("M6.3 6H7.2Q8.5 6 8.5 7.3V16.7Q8.5 18 7.2 18H6.3Q5 18 5 16.7V7.3Q5 6 6.3 6ZM16.8 6H17.7Q19 6 19 7.3V16.7Q19 18 17.7 18H16.8Q15.5 18 15.5 16.7V7.3Q15.5 6 16.8 6Z"), Layer::line("M8.5 12H15.5M2.3 10V14M21.7 10V14")]);
+/// Dumpling.
+pub const DUMPLING: Icon = Icon::line("Dumpling", "M3 14.7Q4.3 11 7 9.7Q8 7.5 9.7 8.3Q12 5.3 14.3 8.3Q16 7.5 17 9.7Q19.7 11 21 14.7Q21 18.5 17.5 18.5H6.5Q3 18.5 3 14.7ZM9.3 10L10 13M14.7 10L14 13");
+/// Dumpling, filled.
+pub const DUMPLING_SOLID: Icon = Icon::layers("Dumpling, filled", &[Layer::solid("M3 14.7Q4.3 11 7 9.7Q8 7.5 9.7 8.3Q12 5.3 14.3 8.3Q16 7.5 17 9.7Q19.7 11 21 14.7Q21 18.5 17.5 18.5H6.5Q3 18.5 3 14.7Z"), Layer::line("M3 14.7Q4.3 11 7 9.7Q8 7.5 9.7 8.3Q12 5.3 14.3 8.3Q16 7.5 17 9.7Q19.7 11 21 14.7Q21 18.5 17.5 18.5H6.5Q3 18.5 3 14.7Z"), Layer::line("M9.3 10L10 13M14.7 10L14 13").width(1.8).cut()]);
+/// Durian.
+pub const DURIAN: Icon = Icon::line("Durian", "M12 6.2L13.39 8.17L15.53 7.07L15.85 9.46L18.25 9.48L17.42 11.74L19.54 12.88L17.76 14.5L19.11 16.49L16.77 17.09L17.04 19.49L14.7 18.94L13.82 21.18L12 19.6L10.18 21.18L9.3 18.94L6.96 19.49L7.23 17.09L4.89 16.49L6.24 14.5L4.46 12.88L6.58 11.74L5.75 9.48L8.15 9.46L8.47 7.07L10.61 8.17ZM12 6V3");
+/// Durian, filled.
+pub const DURIAN_SOLID: Icon = Icon::layers("Durian, filled", &[Layer::solid("M12 6.2L13.39 8.17L15.53 7.07L15.85 9.46L18.25 9.48L17.42 11.74L19.54 12.88L17.76 14.5L19.11 16.49L16.77 17.09L17.04 19.49L14.7 18.94L13.82 21.18L12 19.6L10.18 21.18L9.3 18.94L6.96 19.49L7.23 17.09L4.89 16.49L6.24 14.5L4.46 12.88L6.58 11.74L5.75 9.48L8.15 9.46L8.47 7.07L10.61 8.17Z"), Layer::line("M12 6.2L13.39 8.17L15.53 7.07L15.85 9.46L18.25 9.48L17.42 11.74L19.54 12.88L17.76 14.5L19.11 16.49L16.77 17.09L17.04 19.49L14.7 18.94L13.82 21.18L12 19.6L10.18 21.18L9.3 18.94L6.96 19.49L7.23 17.09L4.89 16.49L6.24 14.5L4.46 12.88L6.58 11.74L5.75 9.48L8.15 9.46L8.47 7.07L10.61 8.17Z"), Layer::line("M12 6V3")]);
 /// Ear.
 pub const EAR: Icon = Icon::line("Ear", "M6.3 9.5A5.8 5.8 0 0 1 17.9 9.5C17.9 13.6 14.8 14 14.8 17.2A3.4 3.4 0 0 1 8.3 18.7M9.8 10A2.4 2.4 0 0 1 14.6 10C14.6 12 12 12.3 12 14.5");
+/// Heart monitor.
+pub const ECG_MONITOR: Icon = Icon::line("Heart monitor", "M5 4H19Q21.5 4 21.5 6.5V14.5Q21.5 17 19 17H5Q2.5 17 2.5 14.5V6.5Q2.5 4 5 4ZM5.5 10.5H8.5L10.5 7.5L13 13.5L14.8 10.5H18.5M8.5 20.5H15.5M12 17V20.5");
+/// Heart monitor, filled.
+pub const ECG_MONITOR_SOLID: Icon = Icon::layers("Heart monitor, filled", &[Layer::solid("M5 4H19Q21.5 4 21.5 6.5V14.5Q21.5 17 19 17H5Q2.5 17 2.5 14.5V6.5Q2.5 4 5 4Z"), Layer::line("M5 4H19Q21.5 4 21.5 6.5V14.5Q21.5 17 19 17H5Q2.5 17 2.5 14.5V6.5Q2.5 4 5 4Z"), Layer::line("M5.5 10.5H8.5L10.5 7.5L13 13.5L14.8 10.5H18.5").width(1.8).cut(), Layer::line("M8.5 20.5H15.5M12 17V20.5")]);
+/// Eclipse.
+pub const ECLIPSE: Icon = Icon::line("Eclipse", "M3 12A6.3 6.3 0 1 0 15.6 12A6.3 6.3 0 1 0 3 12ZM13.8 5.7A6.6 6.6 0 1 1 13.8 18.3");
+/// Eclipse, filled.
+pub const ECLIPSE_SOLID: Icon = Icon::layers("Eclipse, filled", &[Layer::solid("M3 12A6.3 6.3 0 1 0 15.6 12A6.3 6.3 0 1 0 3 12Z"), Layer::line("M3 12A6.3 6.3 0 1 0 15.6 12A6.3 6.3 0 1 0 3 12Z"), Layer::line("M13.8 5.7A6.6 6.6 0 1 1 13.8 18.3")]);
 /// Egg.
 pub const EGG: Icon = Icon::line("Egg", "M12 3.2C8.3 3.2 5.2 9 5.2 13.6C5.2 17.9 8 20.8 12 20.8C16 20.8 18.8 17.9 18.8 13.6C18.8 9 15.7 3.2 12 3.2ZM8.7 13.8Q8.7 16.9 11.2 17.6");
 /// Egg, filled.
 pub const EGG_SOLID: Icon = Icon::layers("Egg, filled", &[Layer::solid("M12 3.2C8.3 3.2 5.2 9 5.2 13.6C5.2 17.9 8 20.8 12 20.8C16 20.8 18.8 17.9 18.8 13.6C18.8 9 15.7 3.2 12 3.2Z"), Layer::line("M12 3.2C8.3 3.2 5.2 9 5.2 13.6C5.2 17.9 8 20.8 12 20.8C16 20.8 18.8 17.9 18.8 13.6C18.8 9 15.7 3.2 12 3.2Z"), Layer::line("M8.7 13.8Q8.7 16.9 11.2 17.6").width(1.8).cut()]);
+/// Eggplant.
+pub const EGGPLANT: Icon = Icon::line("Eggplant", "M13.3 7Q18 5.7 17.8 10.7Q17 20.5 8.5 20.5Q3.5 20.5 3.5 15.7Q3.7 11.7 8.5 10.9Q11.5 10.2 13.3 7ZM12 9.5Q13.5 12.5 17.5 11.7M16.3 7.7L20 4");
+/// Eggplant, filled.
+pub const EGGPLANT_SOLID: Icon = Icon::layers("Eggplant, filled", &[Layer::solid("M13.3 7Q18 5.7 17.8 10.7Q17 20.5 8.5 20.5Q3.5 20.5 3.5 15.7Q3.7 11.7 8.5 10.9Q11.5 10.2 13.3 7Z"), Layer::line("M13.3 7Q18 5.7 17.8 10.7Q17 20.5 8.5 20.5Q3.5 20.5 3.5 15.7Q3.7 11.7 8.5 10.9Q11.5 10.2 13.3 7Z"), Layer::line("M12 9.5Q13.5 12.5 17.5 11.7").width(1.8).cut(), Layer::line("M16.3 7.7L20 4")]);
 /// Eject.
 pub const EJECT: Icon = Icon::solid("Eject", "M13.85 4.86L19.95 12.64C21.02 14 20.53 15 18.8 15L5.2 15C3.47 15 2.98 14 4.05 12.64L10.15 4.86Q12 2.5 13.85 4.86ZM5.3 17.5H18.7Q20.2 17.5 20.2 19V19Q20.2 20.5 18.7 20.5H5.3Q3.8 20.5 3.8 19V19Q3.8 17.5 5.3 17.5Z");
+/// Elephant.
+pub const ELEPHANT: Icon = Icon::line("Elephant", "M8 5.5Q12 2.8 16 5.5V13.5Q14 15 14 18.5Q14 21 12 21T10 18.5Q10 15 8 13.5ZM10.2 10H10.3M13.7 10H13.8M8 5.5Q3 4.5 3 9.5Q3 14.5 8 13.5M16 5.5Q21 4.5 21 9.5Q21 14.5 16 13.5");
+/// Elephant, filled.
+pub const ELEPHANT_SOLID: Icon = Icon::layers("Elephant, filled", &[Layer::solid("M8 5.5Q12 2.8 16 5.5V13.5Q14 15 14 18.5Q14 21 12 21T10 18.5Q10 15 8 13.5Z"), Layer::line("M8 5.5Q12 2.8 16 5.5V13.5Q14 15 14 18.5Q14 21 12 21T10 18.5Q10 15 8 13.5Z"), Layer::line("M10.2 10H10.3M13.7 10H13.8").width(1.8).cut(), Layer::line("M8 5.5Q3 4.5 3 9.5Q3 14.5 8 13.5M16 5.5Q21 4.5 21 9.5Q21 14.5 16 13.5")]);
 /// Elevator.
 pub const ELEVATOR: Icon = Icon::line("Elevator", "M6.5 3.3H17.5Q20 3.3 20 5.8V18.2Q20 20.7 17.5 20.7H6.5Q4 20.7 4 18.2V5.8Q4 3.3 6.5 3.3ZM8.8 10L12 6.8L15.2 10M8.8 14L12 17.2L15.2 14");
 /// Elevator, filled.
 pub const ELEVATOR_SOLID: Icon = Icon::layers("Elevator, filled", &[Layer::solid("M6.5 3.3H17.5Q20 3.3 20 5.8V18.2Q20 20.7 17.5 20.7H6.5Q4 20.7 4 18.2V5.8Q4 3.3 6.5 3.3Z"), Layer::line("M6.5 3.3H17.5Q20 3.3 20 5.8V18.2Q20 20.7 17.5 20.7H6.5Q4 20.7 4 18.2V5.8Q4 3.3 6.5 3.3Z"), Layer::line("M8.8 10L12 6.8L15.2 10M8.8 14L12 17.2L15.2 14").width(1.8).cut()]);
+/// Ellipse.
+pub const ELLIPSE: Icon = Icon::line("Ellipse", "M2.5 12A9.5 6.3 0 1 0 21.5 12A9.5 6.3 0 1 0 2.5 12Z");
+/// Ellipse, filled.
+pub const ELLIPSE_SOLID: Icon = Icon::layers("Ellipse, filled", &[Layer::solid("M2.5 12A9.5 6.3 0 1 0 21.5 12A9.5 6.3 0 1 0 2.5 12Z"), Layer::line("M2.5 12A9.5 6.3 0 1 0 21.5 12A9.5 6.3 0 1 0 2.5 12Z")]);
+/// Engine.
+pub const ENGINE: Icon = Icon::line("Engine", "M8 7.5H14.5L17.5 10.5H20.7V17H17.5L15 19.5H8.5L5.8 16.7V10ZM8.5 4H14M11.2 4V7.5M3 10.5V16M3 13.2H5.8");
+/// Engine, filled.
+pub const ENGINE_SOLID: Icon = Icon::layers("Engine, filled", &[Layer::solid("M8 7.5H14.5L17.5 10.5H20.7V17H17.5L15 19.5H8.5L5.8 16.7V10Z"), Layer::line("M8 7.5H14.5L17.5 10.5H20.7V17H17.5L15 19.5H8.5L5.8 16.7V10Z"), Layer::line("M8.5 4H14M11.2 4V7.5M3 10.5V16M3 13.2H5.8")]);
 /// Enter.
 pub const ENTER: Icon = Icon::line("Enter", "M20 5V11Q20 14 17 14H4.5M9 9.5L4.5 14L9 18.5");
 /// Equal.
@@ -1564,6 +1822,10 @@ pub const ERASER: Icon = Icon::line("Eraser", "M9.3 19.5L4 14.2Q3 13.2 4 12.2L12
 pub const ERASER_OFF: Icon = Icon::layers("Eraser, off", &[Layer::line("M9.3 19.5L4 14.2Q3 13.2 4 12.2L12.2 4Q13.2 3 14.2 4L19.8 9.6Q20.8 10.6 19.8 11.6L12 19.5ZM8.2 8.2L15.8 15.8M9 19.5H20.5"), Layer::line("M4 4L20 20").width(4.5).cut(), Layer::line("M4 4L20 20")]);
 /// Eraser, filled.
 pub const ERASER_SOLID: Icon = Icon::layers("Eraser, filled", &[Layer::solid("M9.3 19.5L4 14.2Q3 13.2 4 12.2L12.2 4Q13.2 3 14.2 4L19.8 9.6Q20.8 10.6 19.8 11.6L12 19.5Z"), Layer::line("M9.3 19.5L4 14.2Q3 13.2 4 12.2L12.2 4Q13.2 3 14.2 4L19.8 9.6Q20.8 10.6 19.8 11.6L12 19.5Z"), Layer::line("M8.2 8.2L15.8 15.8").width(1.8).cut(), Layer::line("M9 19.5H20.5")]);
+/// Ethereum.
+pub const ETHEREUM: Icon = Icon::line("Ethereum", "M12 2.8L18.5 11.5L12 15.2L5.5 11.5ZM6.5 15.7L12 21.2L17.5 15.7");
+/// Ethereum, filled.
+pub const ETHEREUM_SOLID: Icon = Icon::layers("Ethereum, filled", &[Layer::solid("M12 2.8L18.5 11.5L12 15.2L5.5 11.5Z"), Layer::line("M12 2.8L18.5 11.5L12 15.2L5.5 11.5Z"), Layer::line("M6.5 15.7L12 21.2L17.5 15.7")]);
 /// Ethernet.
 pub const ETHERNET: Icon = Icon::line("Ethernet", "M6.5 3.5H17.5Q20.5 3.5 20.5 6.5V17.5Q20.5 20.5 17.5 20.5H6.5Q3.5 20.5 3.5 17.5V6.5Q3.5 3.5 6.5 3.5ZM8 16.3V11.7H10V8.7H14V11.7H16V16.3Z");
 /// Ethernet, filled.
@@ -1612,6 +1874,8 @@ pub const FEMALE: Icon = Icon::line("Female", "M6.5 8.7A5.5 5.5 0 1 0 17.5 8.7A5
 pub const FENCE: Icon = Icon::line("Fence", "M3.7 20.5Q3.2 20.5 3.2 20L3.2 7.5Q3.2 7 3.48 6.58L4.52 5.02Q4.8 4.6 5.08 5.02L6.12 6.58Q6.4 7 6.4 7.5L6.4 20Q6.4 20.5 5.9 20.5ZM10.9 20.5Q10.4 20.5 10.4 20L10.4 7.5Q10.4 7 10.68 6.58L11.72 5.02Q12 4.6 12.28 5.02L13.32 6.58Q13.6 7 13.6 7.5L13.6 20Q13.6 20.5 13.1 20.5ZM18.1 20.5Q17.6 20.5 17.6 20L17.6 7.5Q17.6 7 17.88 6.58L18.92 5.02Q19.2 4.6 19.48 5.02L20.52 6.58Q20.8 7 20.8 7.5L20.8 20Q20.8 20.5 20.3 20.5ZM6.4 11H10.4M13.6 11H17.6M6.4 16.5H10.4M13.6 16.5H17.6");
 /// Fence, filled.
 pub const FENCE_SOLID: Icon = Icon::layers("Fence, filled", &[Layer::solid("M3.7 20.5Q3.2 20.5 3.2 20L3.2 7.5Q3.2 7 3.48 6.58L4.52 5.02Q4.8 4.6 5.08 5.02L6.12 6.58Q6.4 7 6.4 7.5L6.4 20Q6.4 20.5 5.9 20.5ZM10.9 20.5Q10.4 20.5 10.4 20L10.4 7.5Q10.4 7 10.68 6.58L11.72 5.02Q12 4.6 12.28 5.02L13.32 6.58Q13.6 7 13.6 7.5L13.6 20Q13.6 20.5 13.1 20.5ZM18.1 20.5Q17.6 20.5 17.6 20L17.6 7.5Q17.6 7 17.88 6.58L18.92 5.02Q19.2 4.6 19.48 5.02L20.52 6.58Q20.8 7 20.8 7.5L20.8 20Q20.8 20.5 20.3 20.5Z"), Layer::line("M3.7 20.5Q3.2 20.5 3.2 20L3.2 7.5Q3.2 7 3.48 6.58L4.52 5.02Q4.8 4.6 5.08 5.02L6.12 6.58Q6.4 7 6.4 7.5L6.4 20Q6.4 20.5 5.9 20.5ZM10.9 20.5Q10.4 20.5 10.4 20L10.4 7.5Q10.4 7 10.68 6.58L11.72 5.02Q12 4.6 12.28 5.02L13.32 6.58Q13.6 7 13.6 7.5L13.6 20Q13.6 20.5 13.1 20.5ZM18.1 20.5Q17.6 20.5 17.6 20L17.6 7.5Q17.6 7 17.88 6.58L18.92 5.02Q19.2 4.6 19.48 5.02L20.52 6.58Q20.8 7 20.8 7.5L20.8 20Q20.8 20.5 20.3 20.5Z"), Layer::line("M6.4 11H10.4M13.6 11H17.6M6.4 16.5H10.4M13.6 16.5H17.6")]);
+/// Ferris wheel.
+pub const FERRIS_WHEEL: Icon = Icon::line("Ferris wheel", "M5 10.3A7 7 0 1 0 19 10.3A7 7 0 1 0 5 10.3ZM12 3.3V17.3M5 10.3H19M12 10.3L7.3 21M12 10.3L16.7 21M5.8 21H18.2");
 /// Filing cabinet.
 pub const FILING_CABINET: Icon = Icon::line("Filing cabinet", "M7.5 3.3H16.5Q19 3.3 19 5.8V18.2Q19 20.7 16.5 20.7H7.5Q5 20.7 5 18.2V5.8Q5 3.3 7.5 3.3ZM5 12H19M10.5 7.6H13.5M10.5 16.3H13.5");
 /// Filing cabinet, filled.
@@ -1630,18 +1894,34 @@ pub const FILTER_SOLID: Icon = Icon::layers("Filter, filled", &[Layer::solid("M5
 pub const FINGERPRINT: Icon = Icon::line("Fingerprint", "M6 18.5Q7.7 15 7.7 11.7A4.3 4.3 0 0 1 16.3 11.7Q16.3 15 15.3 18.5M12 11.7Q12 16.5 10.2 20.5M4 14.8V11.5A8 8 0 0 1 18 6.3M20 10.5Q20.3 14 19.4 17");
 /// Fingerprint, off.
 pub const FINGERPRINT_OFF: Icon = Icon::layers("Fingerprint, off", &[Layer::line("M6 18.5Q7.7 15 7.7 11.7A4.3 4.3 0 0 1 16.3 11.7Q16.3 15 15.3 18.5M12 11.7Q12 16.5 10.2 20.5M4 14.8V11.5A8 8 0 0 1 18 6.3M20 10.5Q20.3 14 19.4 17"), Layer::line("M4 4L20 20").width(4.5).cut(), Layer::line("M4 4L20 20")]);
+/// Finish.
+pub const FINISH_FLAG: Icon = Icon::line("Finish", "M5.5 4H20V14H5.5ZM10.3 4V14M15.2 4V14M5.5 9H20M5.5 3V21");
+/// Finish, filled.
+pub const FINISH_FLAG_SOLID: Icon = Icon::layers("Finish, filled", &[Layer::solid("M5.5 4H20V14H5.5Z"), Layer::line("M5.5 4H20V14H5.5Z"), Layer::line("M10.3 4V14M15.2 4V14M5.5 9H20").width(1.8).cut(), Layer::line("M5.5 3V21")]);
 /// Fire extinguisher.
 pub const FIRE_EXTINGUISHER: Icon = Icon::line("Fire extinguisher", "M11 9.5H13.5Q16 9.5 16 12V18.2Q16 20.7 13.5 20.7H11Q8.5 20.7 8.5 18.2V12Q8.5 9.5 11 9.5ZM8.5 13.7H16M12.2 9.5V6M8.5 3.7L12.2 6H16.5M12.2 6Q5 6 5 11.5V14");
 /// Fire extinguisher, filled.
 pub const FIRE_EXTINGUISHER_SOLID: Icon = Icon::layers("Fire extinguisher, filled", &[Layer::solid("M11 9.5H13.5Q16 9.5 16 12V18.2Q16 20.7 13.5 20.7H11Q8.5 20.7 8.5 18.2V12Q8.5 9.5 11 9.5Z"), Layer::line("M11 9.5H13.5Q16 9.5 16 12V18.2Q16 20.7 13.5 20.7H11Q8.5 20.7 8.5 18.2V12Q8.5 9.5 11 9.5Z"), Layer::line("M8.5 13.7H16").width(1.8).cut(), Layer::line("M12.2 9.5V6M8.5 3.7L12.2 6H16.5M12.2 6Q5 6 5 11.5V14")]);
+/// Firewall.
+pub const FIREWALL: Icon = Icon::line("Firewall", "M5 4.5H19Q21 4.5 21 6.5V17.5Q21 19.5 19 19.5H5Q3 19.5 3 17.5V6.5Q3 4.5 5 4.5ZM3 9.5H21M3 14.5H21M9 4.5V9.5M15 4.5V9.5M12 9.5V14.5M9 14.5V19.5M15 14.5V19.5");
+/// Firewall, filled.
+pub const FIREWALL_SOLID: Icon = Icon::layers("Firewall, filled", &[Layer::solid("M5 4.5H19Q21 4.5 21 6.5V17.5Q21 19.5 19 19.5H5Q3 19.5 3 17.5V6.5Q3 4.5 5 4.5Z"), Layer::line("M5 4.5H19Q21 4.5 21 6.5V17.5Q21 19.5 19 19.5H5Q3 19.5 3 17.5V6.5Q3 4.5 5 4.5Z"), Layer::line("M3 9.5H21M3 14.5H21M9 4.5V9.5M15 4.5V9.5M12 9.5V14.5M9 14.5V19.5M15 14.5V19.5").width(1.8).cut()]);
 /// First aid.
 pub const FIRST_AID: Icon = Icon::line("First aid", "M5 7H19Q21 7 21 9V18Q21 20 19 20H5Q3 20 3 18V9Q3 7 5 7ZM8.5 7V5Q8.5 3.5 10 3.5H14Q15.5 3.5 15.5 5V7M12 10.5V16.5M9 13.5H15");
 /// First aid, filled.
 pub const FIRST_AID_SOLID: Icon = Icon::layers("First aid, filled", &[Layer::solid("M5 7H19Q21 7 21 9V18Q21 20 19 20H5Q3 20 3 18V9Q3 7 5 7Z"), Layer::line("M5 7H19Q21 7 21 9V18Q21 20 19 20H5Q3 20 3 18V9Q3 7 5 7Z"), Layer::line("M12 10.5V16.5M9 13.5H15").width(1.8).cut(), Layer::line("M8.5 7V5Q8.5 3.5 10 3.5H14Q15.5 3.5 15.5 5V7")]);
 /// Fish.
 pub const FISH: Icon = Icon::line("Fish", "M3.67 11.26Q9.5 5.24 15.33 11.26Q16 12 16.74 11.33L20.06 8.37C20.46 8.01 20.8 8.16 20.8 8.7L20.8 15.3C20.8 15.84 20.46 15.99 20.06 15.63L16.74 12.67Q16 12 15.33 12.74Q9.5 18.76 3.67 12.74Q3 12 3.67 11.26ZM8 11.3H8.1");
+/// Fish bowl.
+pub const FISH_BOWL: Icon = Icon::line("Fish bowl", "M7.5 4H16.5V6Q20.5 9 20.5 13.5Q20.5 18 17 20.5H7Q3.5 18 3.5 13.5Q3.5 9 7.5 6ZM4.2 11H19.8M8.5 15.7Q11 13.5 13.5 15.7Q11 17.9 8.5 15.7ZM13.5 15.7L15.7 14.3V17.1Z");
+/// Fish bowl, filled.
+pub const FISH_BOWL_SOLID: Icon = Icon::layers("Fish bowl, filled", &[Layer::solid("M7.5 4H16.5V6Q20.5 9 20.5 13.5Q20.5 18 17 20.5H7Q3.5 18 3.5 13.5Q3.5 9 7.5 6Z"), Layer::line("M7.5 4H16.5V6Q20.5 9 20.5 13.5Q20.5 18 17 20.5H7Q3.5 18 3.5 13.5Q3.5 9 7.5 6Z"), Layer::line("M4.2 11H19.8M8.5 15.7Q11 13.5 13.5 15.7Q11 17.9 8.5 15.7ZM13.5 15.7L15.7 14.3V17.1Z").width(1.8).cut()]);
 /// Fish, filled.
 pub const FISH_SOLID: Icon = Icon::layers("Fish, filled", &[Layer::solid("M3.67 11.26Q9.5 5.24 15.33 11.26Q16 12 16.74 11.33L20.06 8.37C20.46 8.01 20.8 8.16 20.8 8.7L20.8 15.3C20.8 15.84 20.46 15.99 20.06 15.63L16.74 12.67Q16 12 15.33 12.74Q9.5 18.76 3.67 12.74Q3 12 3.67 11.26Z"), Layer::line("M3.67 11.26Q9.5 5.24 15.33 11.26Q16 12 16.74 11.33L20.06 8.37C20.46 8.01 20.8 8.16 20.8 8.7L20.8 15.3C20.8 15.84 20.46 15.99 20.06 15.63L16.74 12.67Q16 12 15.33 12.74Q9.5 18.76 3.67 12.74Q3 12 3.67 11.26Z"), Layer::line("M8 11.3H8.1").width(1.8).cut()]);
+/// Fishbone.
+pub const FISHBONE: Icon = Icon::line("Fishbone", "M15.5 8Q19.5 8.5 21 12Q19.5 15.5 15.5 16ZM15.5 12H4M3 8.5Q5.5 12 3 15.5M8 9V15M11.7 8V16");
+/// Fishbone, filled.
+pub const FISHBONE_SOLID: Icon = Icon::layers("Fishbone, filled", &[Layer::solid("M15.5 8Q19.5 8.5 21 12Q19.5 15.5 15.5 16Z"), Layer::line("M15.5 8Q19.5 8.5 21 12Q19.5 15.5 15.5 16Z"), Layer::line("M15.5 12H4M3 8.5Q5.5 12 3 15.5M8 9V15M11.7 8V16")]);
 /// Flag.
 pub const FLAG: Icon = Icon::line("Flag", "M5.5 21V4M5.5 4.5Q9 2.5 12 4.5T19 4.5V13.5Q15.5 15.5 12 13.5T5.5 13.5");
 /// Flag, off.
@@ -1734,12 +2014,26 @@ pub const FOLDERS_SOLID: Icon = Icon::layers("Folders, filled", &[Layer::solid("
 pub const FOOTBALL: Icon = Icon::line("Football", "M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12ZM12 8.2L15.7 10.8L14.3 15.2H9.7L8.3 10.8ZM12 8.2V3.5M15.7 10.8L20 9.5M14.3 15.2L17 18.8M9.7 15.2L7 18.8M8.3 10.8L4 9.5");
 /// Football, filled.
 pub const FOOTBALL_SOLID: Icon = Icon::layers("Football, filled", &[Layer::solid("M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12Z"), Layer::line("M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12Z"), Layer::line("M12 8.2L15.7 10.8L14.3 15.2H9.7L8.3 10.8ZM12 8.2V3.5M15.7 10.8L20 9.5M14.3 15.2L17 18.8M9.7 15.2L7 18.8M8.3 10.8L4 9.5").width(1.8).cut()]);
+/// Forklift.
+pub const FORKLIFT: Icon = Icon::layers("Forklift", &[Layer::line("M3 16.5V11.5H6V5H11.5L14 12.5V16.5ZM9.5 5V11.5H13.5M17.3 4V18.3H21"), Layer::solid("M3.7 18.5A2.3 2.3 0 1 0 8.3 18.5A2.3 2.3 0 1 0 3.7 18.5ZM10 18.5A2.3 2.3 0 1 0 14.6 18.5A2.3 2.3 0 1 0 10 18.5Z")]);
+/// Forklift, filled.
+pub const FORKLIFT_SOLID: Icon = Icon::layers("Forklift, filled", &[Layer::solid("M3 16.5V11.5H6V5H11.5L14 12.5V16.5Z"), Layer::line("M3 16.5V11.5H6V5H11.5L14 12.5V16.5Z"), Layer::line("M9.5 5V11.5H13.5").width(1.8).cut(), Layer::line("M17.3 4V18.3H21"), Layer::solid("M3.7 18.5A2.3 2.3 0 1 0 8.3 18.5A2.3 2.3 0 1 0 3.7 18.5ZM10 18.5A2.3 2.3 0 1 0 14.6 18.5A2.3 2.3 0 1 0 10 18.5Z")]);
+/// Form.
+pub const FORM: Icon = Icon::line("Form", "M4.7 7H19.3Q20.5 7 20.5 8.2V9.6Q20.5 10.8 19.3 10.8H4.7Q3.5 10.8 3.5 9.6V8.2Q3.5 7 4.7 7ZM4.7 17H19.3Q20.5 17 20.5 18.2V19.6Q20.5 20.8 19.3 20.8H4.7Q3.5 20.8 3.5 19.6V18.2Q3.5 17 4.7 17ZM4 3.6H9M4 13.8H9");
+/// Form, filled.
+pub const FORM_SOLID: Icon = Icon::layers("Form, filled", &[Layer::solid("M4.7 7H19.3Q20.5 7 20.5 8.2V9.6Q20.5 10.8 19.3 10.8H4.7Q3.5 10.8 3.5 9.6V8.2Q3.5 7 4.7 7ZM4.7 17H19.3Q20.5 17 20.5 18.2V19.6Q20.5 20.8 19.3 20.8H4.7Q3.5 20.8 3.5 19.6V18.2Q3.5 17 4.7 17Z"), Layer::line("M4.7 7H19.3Q20.5 7 20.5 8.2V9.6Q20.5 10.8 19.3 10.8H4.7Q3.5 10.8 3.5 9.6V8.2Q3.5 7 4.7 7ZM4.7 17H19.3Q20.5 17 20.5 18.2V19.6Q20.5 20.8 19.3 20.8H4.7Q3.5 20.8 3.5 19.6V18.2Q3.5 17 4.7 17Z"), Layer::line("M4 3.6H9M4 13.8H9")]);
 /// Forward.
 pub const FORWARD: Icon = Icon::solid("Forward", "M4.2 5.4L10.6 10.2Q13 12 10.6 13.8L4.2 18.6C2.78 19.66 1.8 19.17 1.8 17.4L1.8 6.6C1.8 4.83 2.78 4.34 4.2 5.4ZM14 5.4L20.4 10.2Q22.8 12 20.4 13.8L14 18.6C12.58 19.66 11.6 19.17 11.6 17.4L11.6 6.6C11.6 4.83 12.58 4.34 14 5.4Z");
 /// Forward the message.
 pub const FORWARD_MESSAGE: Icon = Icon::line("Forward the message", "M15 6L20 11L15 16M20 11H10Q4 11 4 18");
+/// Fox.
+pub const FOX: Icon = Icon::line("Fox", "M3.5 3.5L9 7H15L20.5 3.5V12L12 20.7L3.5 12ZM8.3 12H8.4M15.6 12H15.7M11.3 16.5H12.7");
+/// Fox, filled.
+pub const FOX_SOLID: Icon = Icon::layers("Fox, filled", &[Layer::solid("M3.5 3.5L9 7H15L20.5 3.5V12L12 20.7L3.5 12Z"), Layer::line("M3.5 3.5L9 7H15L20.5 3.5V12L12 20.7L3.5 12Z"), Layer::line("M8.3 12H8.4M15.6 12H15.7M11.3 16.5H12.7").width(1.8).cut()]);
 /// Frame.
 pub const FRAME: Icon = Icon::line("Frame", "M7 2.5V21.5M17 2.5V21.5M2.5 7H21.5M2.5 17H21.5");
+/// Franc.
+pub const FRANC: Icon = Icon::line("Franc", "M8.5 20V4H18M8.5 11.5H16M5 15.8H13");
 /// Fridge.
 pub const FRIDGE: Icon = Icon::line("Fridge", "M8 2.8H16Q18 2.8 18 4.8V19.2Q18 21.2 16 21.2H8Q6 21.2 6 19.2V4.8Q6 2.8 8 2.8ZM6 10H18M9.3 6V7.3M9.3 13V15.5");
 /// Fridge, filled.
@@ -1758,18 +2052,36 @@ pub const FUEL: Icon = Icon::line("Fuel", "M5 20.5V5.5Q5 3.5 7 3.5H12Q14 3.5 14 
 pub const FUEL_OFF: Icon = Icon::layers("Fuel, off", &[Layer::line("M5 20.5V5.5Q5 3.5 7 3.5H12Q14 3.5 14 5.5V20.5ZM8 7.8H11M3.5 20.5H15.5M14 12H15.5Q17 12 17 13.5V16.5A1.8 1.8 0 0 0 20.5 16.5V9L17.5 6"), Layer::line("M4 4L20 20").width(4.5).cut(), Layer::line("M4 4L20 20")]);
 /// Fuel, filled.
 pub const FUEL_SOLID: Icon = Icon::layers("Fuel, filled", &[Layer::solid("M5 20.5V5.5Q5 3.5 7 3.5H12Q14 3.5 14 5.5V20.5Z"), Layer::line("M5 20.5V5.5Q5 3.5 7 3.5H12Q14 3.5 14 5.5V20.5Z"), Layer::line("M8 7.8H11").width(1.8).cut(), Layer::line("M3.5 20.5H15.5M14 12H15.5Q17 12 17 13.5V16.5A1.8 1.8 0 0 0 20.5 16.5V9L17.5 6")]);
+/// Full moon.
+pub const FULL_MOON: Icon = Icon::line("Full moon", "M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12ZM7.2 9.5A1.8 1.8 0 1 0 10.8 9.5A1.8 1.8 0 1 0 7.2 9.5ZM12.5 14.5A2.2 2.2 0 1 0 16.9 14.5A2.2 2.2 0 1 0 12.5 14.5ZM15.3 7.8H15.4");
+/// Full moon, filled.
+pub const FULL_MOON_SOLID: Icon = Icon::layers("Full moon, filled", &[Layer::solid("M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12Z"), Layer::line("M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12Z"), Layer::line("M7.2 9.5A1.8 1.8 0 1 0 10.8 9.5A1.8 1.8 0 1 0 7.2 9.5ZM12.5 14.5A2.2 2.2 0 1 0 16.9 14.5A2.2 2.2 0 1 0 12.5 14.5ZM15.3 7.8H15.4").width(1.8).cut()]);
 /// Full screen.
 pub const FULL_SCREEN: Icon = Icon::line("Full screen", "M4 9V6Q4 4 6 4H9M15 4H18Q20 4 20 6V9M20 15V18Q20 20 18 20H15M9 20H6Q4 20 4 18V15");
 /// Leave full screen.
 pub const FULL_SCREEN_EXIT: Icon = Icon::line("Leave full screen", "M9 4V7Q9 9 7 9H4M20 9H17Q15 9 15 7V4M15 20V17Q15 15 17 15H20M4 15H7Q9 15 9 17V20");
 /// Function.
 pub const FUNCTION: Icon = Icon::line("Function", "M16.5 5Q12.8 3 12.2 7.5L10.8 16.5Q10.2 21 6.5 19M8 10.5H15.5");
+/// Funnel chart.
+pub const FUNNEL_CHART: Icon = Icon::line("Funnel chart", "M3.5 4H20.5L18.8 8H5.2ZM7 12H17L15.6 16H8.4ZM10.8 20H13.2");
+/// Funnel chart, filled.
+pub const FUNNEL_CHART_SOLID: Icon = Icon::layers("Funnel chart, filled", &[Layer::solid("M3.5 4H20.5L18.8 8H5.2ZM7 12H17L15.6 16H8.4Z"), Layer::line("M3.5 4H20.5L18.8 8H5.2ZM7 12H17L15.6 16H8.4Z"), Layer::line("M10.8 20H13.2")]);
 /// Game controller.
 pub const GAMEPAD: Icon = Icon::line("Game controller", "M7.5 7H16.5Q20.5 7 21.3 12.5T19 18.5Q17 19 15.5 15.5H8.5Q7 19 5 18.5T2.7 12.5Q3.5 7 7.5 7ZM8 9.7V12.7M6.5 11.2H9.5M15 10H15.1M17.3 12.3H17.4");
 /// Game controller, off.
 pub const GAMEPAD_OFF: Icon = Icon::layers("Game controller, off", &[Layer::line("M7.5 7H16.5Q20.5 7 21.3 12.5T19 18.5Q17 19 15.5 15.5H8.5Q7 19 5 18.5T2.7 12.5Q3.5 7 7.5 7ZM8 9.7V12.7M6.5 11.2H9.5M15 10H15.1M17.3 12.3H17.4"), Layer::line("M4 4L20 20").width(4.5).cut(), Layer::line("M4 4L20 20")]);
 /// Game controller, filled.
 pub const GAMEPAD_SOLID: Icon = Icon::layers("Game controller, filled", &[Layer::solid("M7.5 7H16.5Q20.5 7 21.3 12.5T19 18.5Q17 19 15.5 15.5H8.5Q7 19 5 18.5T2.7 12.5Q3.5 7 7.5 7Z"), Layer::line("M7.5 7H16.5Q20.5 7 21.3 12.5T19 18.5Q17 19 15.5 15.5H8.5Q7 19 5 18.5T2.7 12.5Q3.5 7 7.5 7Z"), Layer::line("M8 9.7V12.7M6.5 11.2H9.5M15 10H15.1M17.3 12.3H17.4").width(1.8).cut()]);
+/// Gantt chart.
+pub const GANTT_CHART: Icon = Icon::line("Gantt chart", "M3.5 4V20M7.5 6H13M10.5 12H18M14 18H20.5");
+/// Garage.
+pub const GARAGE: Icon = Icon::line("Garage", "M3.5 10L12 4L20.5 10V20H3.5ZM7.5 20V12.5H16.5V20M7.5 16.2H16.5");
+/// Garage, filled.
+pub const GARAGE_SOLID: Icon = Icon::layers("Garage, filled", &[Layer::solid("M3.5 10L12 4L20.5 10V20H3.5Z"), Layer::line("M3.5 10L12 4L20.5 10V20H3.5Z"), Layer::line("M7.5 20V12.5H16.5V20M7.5 16.2H16.5").width(1.8).cut()]);
+/// Gas.
+pub const GAS_TANK: Icon = Icon::line("Gas", "M10 8H14Q17.5 8 17.5 11.5V17.5Q17.5 21 14 21H10Q6.5 21 6.5 17.5V11.5Q6.5 8 10 8ZM10 14.5H14M9.5 8V5.5H14.5V8M12 5.5V3M9 3H15");
+/// Gas, filled.
+pub const GAS_TANK_SOLID: Icon = Icon::layers("Gas, filled", &[Layer::solid("M10 8H14Q17.5 8 17.5 11.5V17.5Q17.5 21 14 21H10Q6.5 21 6.5 17.5V11.5Q6.5 8 10 8Z"), Layer::line("M10 8H14Q17.5 8 17.5 11.5V17.5Q17.5 21 14 21H10Q6.5 21 6.5 17.5V11.5Q6.5 8 10 8Z"), Layer::line("M10 14.5H14").width(1.8).cut(), Layer::line("M9.5 8V5.5H14.5V8M12 5.5V3M9 3H15")]);
 /// Gauge.
 pub const GAUGE: Icon = Icon::line("Gauge", "M4.47 18.27C2.09 14.65 2.63 9.77 5.86 6.76C9.32 3.54 14.68 3.54 18.14 6.76C21.37 9.77 21.91 14.65 19.53 18.27Q19 19 18.1 19L5.9 19Q5 19 4.47 18.27ZM12 14.5L16 9.5");
 /// Gauge, filled.
@@ -1784,6 +2096,10 @@ pub const GEAR: Icon = Icon::line("Settings", "M10.5 3H13.5L14.1 5.7L16 6.5L18.4
 pub const GEAR_OFF: Icon = Icon::layers("Settings, off", &[Layer::line("M10.5 3H13.5L14.1 5.7L16 6.5L18.4 5L20.4 7.1L18.9 9.4L19.6 11.2L22 12V13.8L19.6 14.3L18.8 16.2L20.2 18.5L18.1 20.4L15.9 18.9L14 19.7L13.5 22H10.5L9.9 19.7L8 18.9L5.8 20.3L3.7 18.3L5.1 16.1L4.3 14.2L2 13.7V10.8L4.3 10.2L5.1 8.4L3.7 6.2L5.7 4.2L8 5.6L9.8 4.8ZM9 12.4A3 3 0 1 0 15 12.4A3 3 0 1 0 9 12.4Z"), Layer::line("M4 4L20 20").width(4.5).cut(), Layer::line("M4 4L20 20")]);
 /// Settings, filled.
 pub const GEAR_SOLID: Icon = Icon::layers("Settings, filled", &[Layer::solid("M10.5 3H13.5L14.1 5.7L16 6.5L18.4 5L20.4 7.1L18.9 9.4L19.6 11.2L22 12V13.8L19.6 14.3L18.8 16.2L20.2 18.5L18.1 20.4L15.9 18.9L14 19.7L13.5 22H10.5L9.9 19.7L8 18.9L5.8 20.3L3.7 18.3L5.1 16.1L4.3 14.2L2 13.7V10.8L4.3 10.2L5.1 8.4L3.7 6.2L5.7 4.2L8 5.6L9.8 4.8Z"), Layer::line("M10.5 3H13.5L14.1 5.7L16 6.5L18.4 5L20.4 7.1L18.9 9.4L19.6 11.2L22 12V13.8L19.6 14.3L18.8 16.2L20.2 18.5L18.1 20.4L15.9 18.9L14 19.7L13.5 22H10.5L9.9 19.7L8 18.9L5.8 20.3L3.7 18.3L5.1 16.1L4.3 14.2L2 13.7V10.8L4.3 10.2L5.1 8.4L3.7 6.2L5.7 4.2L8 5.6L9.8 4.8Z"), Layer::line("M9 12.4A3 3 0 1 0 15 12.4A3 3 0 1 0 9 12.4Z").width(1.8).cut()]);
+/// Gears.
+pub const GEARS: Icon = Icon::line("Gears", "M9 2.7L10.61 4.58L13.05 4.17L13.07 6.65L15.2 7.91L13.63 9.82L14.46 12.15L12.02 12.6L11.15 14.92L9 13.7L6.85 14.92L5.98 12.6L3.54 12.15L4.37 9.82L2.8 7.91L4.93 6.65L4.95 4.17L7.39 4.58ZM17.3 12.9L18.49 14.44L20.41 14.19L20.16 16.11L21.7 17.3L20.16 18.49L20.41 20.41L18.49 20.16L17.3 21.7L16.11 20.16L14.19 20.41L14.44 18.49L12.9 17.3L14.44 16.11L14.19 14.19L16.11 14.44ZM9 9H9.1M17.3 17.3H17.4");
+/// Gears, filled.
+pub const GEARS_SOLID: Icon = Icon::layers("Gears, filled", &[Layer::solid("M9 2.7L10.61 4.58L13.05 4.17L13.07 6.65L15.2 7.91L13.63 9.82L14.46 12.15L12.02 12.6L11.15 14.92L9 13.7L6.85 14.92L5.98 12.6L3.54 12.15L4.37 9.82L2.8 7.91L4.93 6.65L4.95 4.17L7.39 4.58ZM17.3 12.9L18.49 14.44L20.41 14.19L20.16 16.11L21.7 17.3L20.16 18.49L20.41 20.41L18.49 20.16L17.3 21.7L16.11 20.16L14.19 20.41L14.44 18.49L12.9 17.3L14.44 16.11L14.19 14.19L16.11 14.44Z"), Layer::line("M9 2.7L10.61 4.58L13.05 4.17L13.07 6.65L15.2 7.91L13.63 9.82L14.46 12.15L12.02 12.6L11.15 14.92L9 13.7L6.85 14.92L5.98 12.6L3.54 12.15L4.37 9.82L2.8 7.91L4.93 6.65L4.95 4.17L7.39 4.58ZM17.3 12.9L18.49 14.44L20.41 14.19L20.16 16.11L21.7 17.3L20.16 18.49L20.41 20.41L18.49 20.16L17.3 21.7L16.11 20.16L14.19 20.41L14.44 18.49L12.9 17.3L14.44 16.11L14.19 14.19L16.11 14.44Z"), Layer::line("M9 9H9.1M17.3 17.3H17.4").width(1.8).cut()]);
 /// Precious.
 pub const GEM: Icon = Icon::line("Precious", "M8.3 4L15.7 4Q17 4 17.85 4.98L20.95 8.52Q21.8 9.5 20.96 10.49L12.84 20.01Q12 21 11.16 20.01L3.04 10.49Q2.2 9.5 3.05 8.52L6.15 4.98Q7 4 8.3 4ZM3 9.5H21M8.8 9.5L12 19M15.2 9.5L12 19");
 /// Precious, filled.
@@ -1846,6 +2162,10 @@ pub const GIT_BRANCH_SOLID: Icon = Icon::layers("Branch, filled", &[Layer::solid
 pub const GIT_COMMIT: Icon = Icon::line("Commit", "M8.5 12A3.5 3.5 0 1 0 15.5 12A3.5 3.5 0 1 0 8.5 12ZM2.5 12H8.5M15.5 12H21.5");
 /// Commit, filled.
 pub const GIT_COMMIT_SOLID: Icon = Icon::layers("Commit, filled", &[Layer::solid("M8.5 12A3.5 3.5 0 1 0 15.5 12A3.5 3.5 0 1 0 8.5 12Z"), Layer::line("M8.5 12A3.5 3.5 0 1 0 15.5 12A3.5 3.5 0 1 0 8.5 12Z"), Layer::line("M2.5 12H8.5M15.5 12H21.5")]);
+/// Fork.
+pub const GIT_FORK: Icon = Icon::line("Fork", "M4.2 5.3A2.3 2.3 0 1 0 8.8 5.3A2.3 2.3 0 1 0 4.2 5.3ZM15.2 5.3A2.3 2.3 0 1 0 19.8 5.3A2.3 2.3 0 1 0 15.2 5.3ZM9.7 18.7A2.3 2.3 0 1 0 14.3 18.7A2.3 2.3 0 1 0 9.7 18.7ZM6.5 7.6V9.5Q6.5 12 9 12H15Q17.5 12 17.5 9.5V7.6M12 12V16.4");
+/// Fork, filled.
+pub const GIT_FORK_SOLID: Icon = Icon::layers("Fork, filled", &[Layer::solid("M4.2 5.3A2.3 2.3 0 1 0 8.8 5.3A2.3 2.3 0 1 0 4.2 5.3ZM15.2 5.3A2.3 2.3 0 1 0 19.8 5.3A2.3 2.3 0 1 0 15.2 5.3ZM9.7 18.7A2.3 2.3 0 1 0 14.3 18.7A2.3 2.3 0 1 0 9.7 18.7Z"), Layer::line("M4.2 5.3A2.3 2.3 0 1 0 8.8 5.3A2.3 2.3 0 1 0 4.2 5.3ZM15.2 5.3A2.3 2.3 0 1 0 19.8 5.3A2.3 2.3 0 1 0 15.2 5.3ZM9.7 18.7A2.3 2.3 0 1 0 14.3 18.7A2.3 2.3 0 1 0 9.7 18.7Z"), Layer::line("M6.5 7.6V9.5Q6.5 12 9 12H15Q17.5 12 17.5 9.5V7.6M12 12V16.4")]);
 /// Merge branches.
 pub const GIT_MERGE: Icon = Icon::line("Merge branches", "M4.1 5.5A2.4 2.4 0 1 0 8.9 5.5A2.4 2.4 0 1 0 4.1 5.5ZM4.1 18.5A2.4 2.4 0 1 0 8.9 18.5A2.4 2.4 0 1 0 4.1 18.5ZM15.1 14A2.4 2.4 0 1 0 19.9 14A2.4 2.4 0 1 0 15.1 14ZM6.5 8V16M6.5 8Q7 14 15 14");
 /// Merge branches, filled.
@@ -1908,10 +2228,16 @@ pub const GLOBE_STAR: Icon = Icon::layers("World, with a star", &[Layer::line("M
 pub const GLOBE_UPLOAD: Icon = Icon::layers("World, upload", &[Layer::line("M2.5 10.06A7.56 7.56 0 1 0 17.62 10.06A7.56 7.56 0 1 0 2.5 10.06ZM2.5 10.06L17.62 10.06M10.06 2.5Q6.7 5.86 6.7 10.06T10.06 17.62Q13.42 14.26 13.42 10.06T10.06 2.5Z"), Layer::solid("M12.7 18A5.3 5.3 0 1 0 23.3 18A5.3 5.3 0 1 0 12.7 18Z").cut(), Layer::line("M18 21.3V15.1M15.2 17.6L18 14.8L20.8 17.6")]);
 /// World, person.
 pub const GLOBE_USER: Icon = Icon::layers("World, person", &[Layer::line("M2.5 10.06A7.56 7.56 0 1 0 17.62 10.06A7.56 7.56 0 1 0 2.5 10.06ZM2.5 10.06L17.62 10.06M10.06 2.5Q6.7 5.86 6.7 10.06T10.06 17.62Q13.42 14.26 13.42 10.06T10.06 2.5Z"), Layer::solid("M12.7 18A5.3 5.3 0 1 0 23.3 18A5.3 5.3 0 1 0 12.7 18Z").cut(), Layer::solid("M16.2 15.9A1.8 1.8 0 1 0 19.8 15.9A1.8 1.8 0 1 0 16.2 15.9ZM14.7 21.1Q14.9 18.6 18 18.6T21.3 21.1Q21.3 22 20.4 22H15.6Q14.7 22 14.7 21.1Z")]);
+/// Goal.
+pub const GOAL_NET: Icon = Icon::line("Goal", "M3.5 20V5H20.5V20M3.5 10H20.5M3.5 15H20.5M9.2 5V20M14.8 5V20");
 /// Virtual reality.
 pub const GOGGLES: Icon = Icon::line("Virtual reality", "M5 7H19Q21 7 21 9V15Q21 17 19 17H16L13.5 14.5Q12 13.3 10.5 14.5L8 17H5Q3 17 3 15V9Q3 7 5 7Z");
 /// Virtual reality, filled.
 pub const GOGGLES_SOLID: Icon = Icon::layers("Virtual reality, filled", &[Layer::solid("M5 7H19Q21 7 21 9V15Q21 17 19 17H16L13.5 14.5Q12 13.3 10.5 14.5L8 17H5Q3 17 3 15V9Q3 7 5 7Z"), Layer::line("M5 7H19Q21 7 21 9V15Q21 17 19 17H16L13.5 14.5Q12 13.3 10.5 14.5L8 17H5Q3 17 3 15V9Q3 7 5 7Z")]);
+/// Gold.
+pub const GOLD_BARS: Icon = Icon::line("Gold", "M9.3 4.5H14.7L16.3 10H7.7ZM4.8 14H9.2L10.8 19.5H3.2ZM14.8 14H19.2L20.8 19.5H13.2Z");
+/// Gold, filled.
+pub const GOLD_BARS_SOLID: Icon = Icon::layers("Gold, filled", &[Layer::solid("M9.3 4.5H14.7L16.3 10H7.7ZM4.8 14H9.2L10.8 19.5H3.2ZM14.8 14H19.2L20.8 19.5H13.2Z"), Layer::line("M9.3 4.5H14.7L16.3 10H7.7ZM4.8 14H9.2L10.8 19.5H3.2ZM14.8 14H19.2L20.8 19.5H13.2Z")]);
 /// Golf.
 pub const GOLF: Icon = Icon::line("Golf", "M9 3.3L18 7L9 10.7ZM9 3.3V17.3M5.5 16.7Q3 17.4 3 18.5Q3 20.7 12 20.7T21 18.5Q21 17 15.5 16.5");
 /// Golf, filled.
@@ -1934,10 +2260,16 @@ pub const GREATER_THAN: Icon = Icon::line("Greater than", "M6 5L18 12L6 19");
 pub const GRID: Icon = Icon::solid("Grid", "M5 3.5H9Q10.8 3.5 10.8 5.3V9Q10.8 10.8 9 10.8H5.3Q3.5 10.8 3.5 9V5.3Q3.5 3.5 5 3.5ZM15 3.5H18.7Q20.5 3.5 20.5 5.3V9Q20.5 10.8 18.7 10.8H15Q13.2 10.8 13.2 9V5.3Q13.2 3.5 15 3.5ZM5.3 13.2H9Q10.8 13.2 10.8 15V18.7Q10.8 20.5 9 20.5H5.3Q3.5 20.5 3.5 18.7V15Q3.5 13.2 5.3 13.2ZM15 13.2H18.7Q20.5 13.2 20.5 15V18.7Q20.5 20.5 18.7 20.5H15Q13.2 20.5 13.2 18.7V15Q13.2 13.2 15 13.2Z");
 /// Grid, outline.
 pub const GRID_LINE: Icon = Icon::line("Grid, outline", "M5.7 4.35L9.3 4.35Q10.92 4.35 10.92 5.97L10.92 9.3Q10.92 10.92 9.3 10.92L5.97 10.92Q4.35 10.92 4.35 9.3L4.35 5.97Q4.35 4.35 5.7 4.35ZM14.7 4.35L18.03 4.35Q19.65 4.35 19.65 5.97L19.65 9.3Q19.65 10.92 18.03 10.92L14.7 10.92Q13.08 10.92 13.08 9.3L13.08 5.97Q13.08 4.35 14.7 4.35ZM5.97 13.08L9.3 13.08Q10.92 13.08 10.92 14.7L10.92 18.03Q10.92 19.65 9.3 19.65L5.97 19.65Q4.35 19.65 4.35 18.03L4.35 14.7Q4.35 13.08 5.97 13.08ZM14.7 13.08L18.03 13.08Q19.65 13.08 19.65 14.7L19.65 18.03Q19.65 19.65 18.03 19.65L14.7 19.65Q13.08 19.65 13.08 18.03L13.08 14.7Q13.08 13.08 14.7 13.08Z");
+/// Group.
+pub const GROUP: Icon = Icon::layers("Group", &[Layer::line("M7 4.5H17M7 19.5H17M4.5 7V17M19.5 7V17"), Layer::solid("M3.4 2.7H5.6Q6.3 2.7 6.3 3.4V5.6Q6.3 6.3 5.6 6.3H3.4Q2.7 6.3 2.7 5.6V3.4Q2.7 2.7 3.4 2.7ZM18.4 2.7H20.6Q21.3 2.7 21.3 3.4V5.6Q21.3 6.3 20.6 6.3H18.4Q17.7 6.3 17.7 5.6V3.4Q17.7 2.7 18.4 2.7ZM3.4 17.7H5.6Q6.3 17.7 6.3 18.4V20.6Q6.3 21.3 5.6 21.3H3.4Q2.7 21.3 2.7 20.6V18.4Q2.7 17.7 3.4 17.7ZM18.4 17.7H20.6Q21.3 17.7 21.3 18.4V20.6Q21.3 21.3 20.6 21.3H18.4Q17.7 21.3 17.7 20.6V18.4Q17.7 17.7 18.4 17.7Z")]);
 /// Guitar.
 pub const GUITAR: Icon = Icon::line("Guitar", "M12.64 11.23C14.4 12.71 14.17 14.08 12.83 15.05C13.69 16.68 13.45 18.05 12.49 19.2C10.95 21.04 8.23 20.85 6.09 19.05C3.94 17.25 3.28 14.61 4.83 12.77C5.79 11.62 7.1 11.15 8.85 11.71C9.57 10.22 10.88 9.76 12.64 11.23ZM8.88 15.64L8.95 15.71M12.64 11.23L18.04 4.8M16.82 3.77L19.27 5.83");
 /// Guitar, filled.
 pub const GUITAR_SOLID: Icon = Icon::layers("Guitar, filled", &[Layer::solid("M12.64 11.23C14.4 12.71 14.17 14.08 12.83 15.05C13.69 16.68 13.45 18.05 12.49 19.2C10.95 21.04 8.23 20.85 6.09 19.05C3.94 17.25 3.28 14.61 4.83 12.77C5.79 11.62 7.1 11.15 8.85 11.71C9.57 10.22 10.88 9.76 12.64 11.23Z"), Layer::line("M12.64 11.23C14.4 12.71 14.17 14.08 12.83 15.05C13.69 16.68 13.45 18.05 12.49 19.2C10.95 21.04 8.23 20.85 6.09 19.05C3.94 17.25 3.28 14.61 4.83 12.77C5.79 11.62 7.1 11.15 8.85 11.71C9.57 10.22 10.88 9.76 12.64 11.23Z"), Layer::line("M8.88 15.64L8.95 15.71").width(1.8).cut(), Layer::line("M12.64 11.23L18.04 4.8M16.82 3.77L19.27 5.83")]);
+/// Hair dryer.
+pub const HAIR_DRYER: Icon = Icon::line("Hair dryer", "M3.5 6L14 4.5A4.7 4.7 0 0 1 14 14L3.5 12.5ZM14 9.2H14.1M12 13.8V19Q12 20.8 14 20.8T16 19V13.6");
+/// Hair dryer, filled.
+pub const HAIR_DRYER_SOLID: Icon = Icon::layers("Hair dryer, filled", &[Layer::solid("M3.5 6L14 4.5A4.7 4.7 0 0 1 14 14L3.5 12.5Z"), Layer::line("M3.5 6L14 4.5A4.7 4.7 0 0 1 14 14L3.5 12.5Z"), Layer::line("M14 9.2H14.1").width(1.8).cut(), Layer::line("M12 13.8V19Q12 20.8 14 20.8T16 19V13.6")]);
 /// Build.
 pub const HAMMER: Icon = Icon::line("Build", "M8.84 7.07L12 4Q14.5 3 17 5.5L20.16 8.66Q20.8 9.3 20.15 9.93L18.15 11.87Q17.5 12.5 16.79 11.95L15.91 11.25Q15.2 10.7 14.56 11.34L14.34 11.56Q13.7 12.2 13 11.63L8.9 8.27Q8.2 7.7 8.84 7.07ZM10.7 10.2L13.2 12.7L6.2 19.8A1.8 1.8 0 0 1 3.7 17.3Z");
 /// Build, filled.
@@ -1948,6 +2280,10 @@ pub const HAND: Icon = Icon::line("Hand", "M7.5 12.5V6A1.5 1.5 0 0 1 10.5 6V4.5A
 pub const HAND_OFF: Icon = Icon::layers("Hand, off", &[Layer::line("M7.5 12.5V6A1.5 1.5 0 0 1 10.5 6V4.5A1.5 1.5 0 0 1 13.5 4.5V6A1.5 1.5 0 0 1 16.5 6V8A1.5 1.5 0 0 1 19.5 8V14Q19.5 21 13 21Q9.5 21 7.5 18L4.2 13.5A1.6 1.6 0 0 1 6.7 11.5ZM10.5 6V11M13.5 6V11M16.5 8V11"), Layer::line("M4 4L20 20").width(4.5).cut(), Layer::line("M4 4L20 20")]);
 /// Hand, filled.
 pub const HAND_SOLID: Icon = Icon::layers("Hand, filled", &[Layer::solid("M7.5 12.5V6A1.5 1.5 0 0 1 10.5 6V4.5A1.5 1.5 0 0 1 13.5 4.5V6A1.5 1.5 0 0 1 16.5 6V8A1.5 1.5 0 0 1 19.5 8V14Q19.5 21 13 21Q9.5 21 7.5 18L4.2 13.5A1.6 1.6 0 0 1 6.7 11.5Z"), Layer::line("M7.5 12.5V6A1.5 1.5 0 0 1 10.5 6V4.5A1.5 1.5 0 0 1 13.5 4.5V6A1.5 1.5 0 0 1 16.5 6V8A1.5 1.5 0 0 1 19.5 8V14Q19.5 21 13 21Q9.5 21 7.5 18L4.2 13.5A1.6 1.6 0 0 1 6.7 11.5Z"), Layer::line("M10.5 6V11M13.5 6V11M16.5 8V11").width(1.8).cut()]);
+/// Handcuffs.
+pub const HANDCUFFS: Icon = Icon::line("Handcuffs", "M3 15A4 4 0 1 0 11 15A4 4 0 1 0 3 15ZM13 15A4 4 0 1 0 21 15A4 4 0 1 0 13 15ZM8.5 11.3L10.5 6H13.5L15.5 11.3");
+/// Agreement.
+pub const HANDSHAKE: Icon = Icon::line("Agreement", "M2.8 7L6.5 6.2L9.5 7L12 6.5L17.5 6.2L21.2 7M2.8 14.5L5.2 14.8L10.5 19.7Q12 20.8 13.5 19.7L19 14.8L21.2 14.5M12 6.5L8 10.8Q9.5 13.3 12 11.7L14 10.5L18.8 15");
 /// Hanger.
 pub const HANGER: Icon = Icon::line("Hanger", "M9.8 6A2.2 2.2 0 1 1 12 8.2V10.3L20.5 16Q21.8 18 19.6 18H4.4Q2.2 18 3.5 16L12 10.3");
 /// Hard hat.
@@ -1976,6 +2312,10 @@ pub const HEART: Icon = Icon::solid("Favorite", "M10.07 20.18C4.88 16.2 2.4 12.7
 pub const HEART_BROKEN: Icon = Icon::line("Broken heart", "M10.26 19.36C5.59 15.78 3.36 12.68 3.36 9.3C3.36 6.6 5.43 4.62 7.86 4.62C8.91 4.62 9.84 4.93 10.61 5.5Q12 7.14 13.39 5.5C14.16 4.93 15.09 4.62 16.14 4.62C18.57 4.62 20.64 6.6 20.64 9.3C20.64 12.68 18.41 15.78 13.74 19.36Q12 20.64 10.26 19.36ZM12 6.3L9.8 10L13.8 12.6L11.5 16.5");
 /// Broken heart, filled.
 pub const HEART_BROKEN_SOLID: Icon = Icon::layers("Broken heart, filled", &[Layer::solid("M10.26 19.36C5.59 15.78 3.36 12.68 3.36 9.3C3.36 6.6 5.43 4.62 7.86 4.62C8.91 4.62 9.84 4.93 10.61 5.5Q12 7.14 13.39 5.5C14.16 4.93 15.09 4.62 16.14 4.62C18.57 4.62 20.64 6.6 20.64 9.3C20.64 12.68 18.41 15.78 13.74 19.36Q12 20.64 10.26 19.36Z"), Layer::line("M10.26 19.36C5.59 15.78 3.36 12.68 3.36 9.3C3.36 6.6 5.43 4.62 7.86 4.62C8.91 4.62 9.84 4.93 10.61 5.5Q12 7.14 13.39 5.5C14.16 4.93 15.09 4.62 16.14 4.62C18.57 4.62 20.64 6.6 20.64 9.3C20.64 12.68 18.41 15.78 13.74 19.36Q12 20.64 10.26 19.36Z"), Layer::line("M12 6.3L9.8 10L13.8 12.6L11.5 16.5").width(1.8).cut()]);
+/// In love.
+pub const HEART_EYES: Icon = Icon::layers("In love", &[Layer::line("M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12ZM8 14.7Q12 18.7 16 14.7"), Layer::solid("M8.4 12.3L6 9.8Q5.6 7.8 7.2 7.6Q8.1 7.6 8.4 8.4Q8.7 7.6 9.6 7.6Q11.2 7.8 10.8 9.8ZM15.6 12.3L13.2 9.8Q12.8 7.8 14.4 7.6Q15.3 7.6 15.6 8.4Q15.9 7.6 16.8 7.6Q18.4 7.8 18 9.8Z")]);
+/// In love, filled.
+pub const HEART_EYES_SOLID: Icon = Icon::layers("In love, filled", &[Layer::solid("M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12Z"), Layer::line("M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12Z"), Layer::line("M8 14.7Q12 18.7 16 14.7").width(1.8).cut(), Layer::solid("M8.4 12.3L6 9.8Q5.6 7.8 7.2 7.6Q8.1 7.6 8.4 8.4Q8.7 7.6 9.6 7.6Q11.2 7.8 10.8 9.8ZM15.6 12.3L13.2 9.8Q12.8 7.8 14.4 7.6Q15.3 7.6 15.6 8.4Q15.9 7.6 16.8 7.6Q18.4 7.8 18 9.8Z").cut()]);
 /// Favorite, outline.
 pub const HEART_LINE: Icon = Icon::line("Favorite, outline", "M10.26 19.36C5.59 15.78 3.36 12.68 3.36 9.3C3.36 6.6 5.43 4.62 7.86 4.62C8.91 4.62 9.84 4.93 10.61 5.5Q12 7.14 13.39 5.5C14.16 4.93 15.09 4.62 16.14 4.62C18.57 4.62 20.64 6.6 20.64 9.3C20.64 12.68 18.41 15.78 13.74 19.36Q12 20.64 10.26 19.36Z");
 /// Favorite, off.
@@ -1996,10 +2336,18 @@ pub const HELP_SOLID: Icon = Icon::layers("Help, filled", &[Layer::solid("M3 12A
 pub const HEXAGON: Icon = Icon::line("Hexagon", "M13.74 3.49L18.56 6.21Q20.3 7.2 20.3 9.2L20.3 14.8Q20.3 16.8 18.56 17.79L13.74 20.51Q12 21.5 10.26 20.51L5.44 17.79Q3.7 16.8 3.7 14.8L3.7 9.2Q3.7 7.2 5.44 6.21L10.26 3.49Q12 2.5 13.74 3.49Z");
 /// Hexagon, filled.
 pub const HEXAGON_SOLID: Icon = Icon::layers("Hexagon, filled", &[Layer::solid("M13.74 3.49L18.56 6.21Q20.3 7.2 20.3 9.2L20.3 14.8Q20.3 16.8 18.56 17.79L13.74 20.51Q12 21.5 10.26 20.51L5.44 17.79Q3.7 16.8 3.7 14.8L3.7 9.2Q3.7 7.2 5.44 6.21L10.26 3.49Q12 2.5 13.74 3.49Z"), Layer::line("M13.74 3.49L18.56 6.21Q20.3 7.2 20.3 9.2L20.3 14.8Q20.3 16.8 18.56 17.79L13.74 20.51Q12 21.5 10.26 20.51L5.44 17.79Q3.7 16.8 3.7 14.8L3.7 9.2Q3.7 7.2 5.44 6.21L10.26 3.49Q12 2.5 13.74 3.49Z")]);
+/// High heel.
+pub const HIGH_HEEL: Icon = Icon::line("High heel", "M4 6.5Q6.5 12 12 14.7Q15 16 19 16.3Q21 16.7 21 19H13.5Q8 18 5 12.5ZM5 12.5V19.5");
+/// High heel, filled.
+pub const HIGH_HEEL_SOLID: Icon = Icon::layers("High heel, filled", &[Layer::solid("M4 6.5Q6.5 12 12 14.7Q15 16 19 16.3Q21 16.7 21 19H13.5Q8 18 5 12.5Z"), Layer::line("M4 6.5Q6.5 12 12 14.7Q15 16 19 16.3Q21 16.7 21 19H13.5Q8 18 5 12.5Z"), Layer::line("M5 12.5V19.5")]);
 /// Highlighter.
 pub const HIGHLIGHTER: Icon = Icon::line("Highlighter", "M9 11L15.2 4.4Q16.2 3.4 17.2 4.4L19.6 6.8Q20.6 7.8 19.6 8.8L13 15ZM9 11L7.5 14.5L5 17.5H9.5L13 15M4 21H20");
 /// Highlighter, filled.
 pub const HIGHLIGHTER_SOLID: Icon = Icon::layers("Highlighter, filled", &[Layer::solid("M9 11L15.2 4.4Q16.2 3.4 17.2 4.4L19.6 6.8Q20.6 7.8 19.6 8.8L13 15Z"), Layer::line("M9 11L15.2 4.4Q16.2 3.4 17.2 4.4L19.6 6.8Q20.6 7.8 19.6 8.8L13 15Z"), Layer::line("M9 11L7.5 14.5L5 17.5H9.5L13 15M4 21H20")]);
+/// Histogram.
+pub const HISTOGRAM: Icon = Icon::line("Histogram", "M3.5 20V14.5H7.75V9H12V4.5H16.25V11H20.5V20Z");
+/// Histogram, filled.
+pub const HISTOGRAM_SOLID: Icon = Icon::layers("Histogram, filled", &[Layer::solid("M3.5 20V14.5H7.75V9H12V4.5H16.25V11H20.5V20Z"), Layer::line("M3.5 20V14.5H7.75V9H12V4.5H16.25V11H20.5V20Z")]);
 /// History.
 pub const HISTORY: Icon = Icon::line("History", "M3.8 12A8.2 8.2 0 1 0 6.5 5.9L4 8.3M4 3.8V8.3H8.5M12 7.5V12L15 14");
 /// Home.
@@ -2048,14 +2396,26 @@ pub const HOME_STAR: Icon = Icon::layers("Home, with a star", &[Layer::solid("M9
 pub const HOME_UPLOAD: Icon = Icon::layers("Home, upload", &[Layer::solid("M9.56 2.84Q10.4 2.16 11.24 2.84L17.62 8.21Q18.29 8.8 18.29 9.64L18.29 15.94Q18.29 17.62 16.61 17.62L13.25 17.62L13.25 13.08Q13.25 12.08 12.24 12.08L8.55 12.08Q7.54 12.08 7.54 13.08L7.54 17.62L4.18 17.62Q2.5 17.62 2.5 15.94L2.5 9.64Q2.5 8.8 3.17 8.21Z"), Layer::solid("M12.7 18A5.3 5.3 0 1 0 23.3 18A5.3 5.3 0 1 0 12.7 18Z").cut(), Layer::line("M18 21.3V15.1M15.2 17.6L18 14.8L20.8 17.6")]);
 /// Home, person.
 pub const HOME_USER: Icon = Icon::layers("Home, person", &[Layer::solid("M9.56 2.84Q10.4 2.16 11.24 2.84L17.62 8.21Q18.29 8.8 18.29 9.64L18.29 15.94Q18.29 17.62 16.61 17.62L13.25 17.62L13.25 13.08Q13.25 12.08 12.24 12.08L8.55 12.08Q7.54 12.08 7.54 13.08L7.54 17.62L4.18 17.62Q2.5 17.62 2.5 15.94L2.5 9.64Q2.5 8.8 3.17 8.21Z"), Layer::solid("M12.7 18A5.3 5.3 0 1 0 23.3 18A5.3 5.3 0 1 0 12.7 18Z").cut(), Layer::solid("M16.2 15.9A1.8 1.8 0 1 0 19.8 15.9A1.8 1.8 0 1 0 16.2 15.9ZM14.7 21.1Q14.9 18.6 18 18.6T21.3 21.1Q21.3 22 20.4 22H15.6Q14.7 22 14.7 21.1Z")]);
+/// Honey.
+pub const HONEY: Icon = Icon::line("Honey", "M8 8.7H16Q19 8.7 19 11.7V18Q19 21 16 21H8Q5 21 5 18V11.7Q5 8.7 8 8.7ZM12 11.5L14.8 13.1V16.4L12 18L9.2 16.4V13.1ZM7.3 3H16.7Q17.5 3 17.5 3.8V4.7Q17.5 5.5 16.7 5.5H7.3Q6.5 5.5 6.5 4.7V3.8Q6.5 3 7.3 3Z");
+/// Honey, filled.
+pub const HONEY_SOLID: Icon = Icon::layers("Honey, filled", &[Layer::solid("M8 8.7H16Q19 8.7 19 11.7V18Q19 21 16 21H8Q5 21 5 18V11.7Q5 8.7 8 8.7Z"), Layer::line("M8 8.7H16Q19 8.7 19 11.7V18Q19 21 16 21H8Q5 21 5 18V11.7Q5 8.7 8 8.7Z"), Layer::line("M12 11.5L14.8 13.1V16.4L12 18L9.2 16.4V13.1Z").width(1.8).cut(), Layer::line("M7.3 3H16.7Q17.5 3 17.5 3.8V4.7Q17.5 5.5 16.7 5.5H7.3Q6.5 5.5 6.5 4.7V3.8Q6.5 3 7.3 3Z")]);
+/// Hook.
+pub const HOOK: Icon = Icon::line("Hook", "M12 5A2 2 0 1 0 16 5A2 2 0 1 0 12 5ZM14 7V15.5A4.8 4.8 0 0 1 4.5 15.5V12L8 15");
 /// Hospital.
 pub const HOSPITAL: Icon = Icon::line("Hospital", "M6 4H18Q20 4 20 6V18.5Q20 20.5 18 20.5H6Q4 20.5 4 18.5V6Q4 4 6 4ZM12 8.5V16M8.3 12.3H15.7");
+/// Hospital bed.
+pub const HOSPITAL_BED: Icon = Icon::line("Hospital bed", "M3 6V20M3 16.5H21V20M21 16.5V13.5Q21 11.5 19 11.5H10V16.5M4.9 12.8A1.6 1.6 0 1 0 8.1 12.8A1.6 1.6 0 1 0 4.9 12.8ZM15 3.5V8.5M12.5 6H17.5");
 /// Hospital, filled.
 pub const HOSPITAL_SOLID: Icon = Icon::layers("Hospital, filled", &[Layer::solid("M6 4H18Q20 4 20 6V18.5Q20 20.5 18 20.5H6Q4 20.5 4 18.5V6Q4 4 6 4Z"), Layer::line("M6 4H18Q20 4 20 6V18.5Q20 20.5 18 20.5H6Q4 20.5 4 18.5V6Q4 4 6 4Z"), Layer::line("M12 8.5V16M8.3 12.3H15.7").width(1.8).cut()]);
 /// Hot-air balloon.
 pub const HOT_AIR_BALLOON: Icon = Icon::line("Hot-air balloon", "M12 3C7.9 3 5 5.8 5 9.4C5 12.3 7.3 14.2 9.3 16.3H14.7C16.7 14.2 19 12.3 19 9.4C19 5.8 16.1 3 12 3ZM11.3 3C8.8 5.5 8.8 12.3 10.9 16.3M12.7 3C15.2 5.5 15.2 12.3 13.1 16.3M9.9 19.2H14.1V20.9H9.9Z");
 /// Hot-air balloon, filled.
 pub const HOT_AIR_BALLOON_SOLID: Icon = Icon::layers("Hot-air balloon, filled", &[Layer::solid("M12 3C7.9 3 5 5.8 5 9.4C5 12.3 7.3 14.2 9.3 16.3H14.7C16.7 14.2 19 12.3 19 9.4C19 5.8 16.1 3 12 3Z"), Layer::line("M12 3C7.9 3 5 5.8 5 9.4C5 12.3 7.3 14.2 9.3 16.3H14.7C16.7 14.2 19 12.3 19 9.4C19 5.8 16.1 3 12 3Z"), Layer::line("M11.3 3C8.8 5.5 8.8 12.3 10.9 16.3M12.7 3C15.2 5.5 15.2 12.3 13.1 16.3").width(1.8).cut(), Layer::line("M9.9 19.2H14.1V20.9H9.9Z")]);
+/// Hot dog.
+pub const HOT_DOG: Icon = Icon::line("Hot dog", "M6.8 8H17.2Q21.2 8 21.2 12V12Q21.2 16 17.2 16H6.8Q2.8 16 2.8 12V12Q2.8 8 6.8 8ZM6.5 12Q7.8 10 9.2 12T12 12T14.7 12T17.5 12M5 5.3Q5.5 4.3 7 4.3H17Q18.5 4.3 19 5.3M5 18.7Q5.5 19.7 7 19.7H17Q18.5 19.7 19 18.7");
+/// Hot dog, filled.
+pub const HOT_DOG_SOLID: Icon = Icon::layers("Hot dog, filled", &[Layer::solid("M6.8 8H17.2Q21.2 8 21.2 12V12Q21.2 16 17.2 16H6.8Q2.8 16 2.8 12V12Q2.8 8 6.8 8Z"), Layer::line("M6.8 8H17.2Q21.2 8 21.2 12V12Q21.2 16 17.2 16H6.8Q2.8 16 2.8 12V12Q2.8 8 6.8 8Z"), Layer::line("M6.5 12Q7.8 10 9.2 12T12 12T14.7 12T17.5 12").width(1.8).cut(), Layer::line("M5 5.3Q5.5 4.3 7 4.3H17Q18.5 4.3 19 5.3M5 18.7Q5.5 19.7 7 19.7H17Q18.5 19.7 19 18.7")]);
 /// Waiting.
 pub const HOURGLASS: Icon = Icon::line("Waiting", "M6.5 3.5H17.5V6.5Q17.5 9 13.5 12Q17.5 15 17.5 17.5V20.5H6.5V17.5Q6.5 15 10.5 12Q6.5 9 6.5 6.5ZM5 3.5H19M5 20.5H19");
 /// Waiting, filled.
@@ -2064,14 +2424,30 @@ pub const HOURGLASS_SOLID: Icon = Icon::layers("Waiting, filled", &[Layer::solid
 pub const ICE_CREAM: Icon = Icon::line("Ice cream", "M7.49 11.1L11.51 20.2C11.77 20.79 12.23 20.79 12.49 20.2L16.51 11.1Q17 10 15.8 10L8.2 10Q7 10 7.49 11.1ZM6.54 9.3C6.89 6.59 9.2 4.5 12 4.5C14.8 4.5 17.11 6.59 17.46 9.3Q17.5 10 16.8 10L7.2 10Q6.5 10 6.54 9.3ZM7 10H17");
 /// Ice cream, filled.
 pub const ICE_CREAM_SOLID: Icon = Icon::layers("Ice cream, filled", &[Layer::solid("M7.49 11.1L11.51 20.2C11.77 20.79 12.23 20.79 12.49 20.2L16.51 11.1Q17 10 15.8 10L8.2 10Q7 10 7.49 11.1ZM6.54 9.3C6.89 6.59 9.2 4.5 12 4.5C14.8 4.5 17.11 6.59 17.46 9.3Q17.5 10 16.8 10L7.2 10Q6.5 10 6.54 9.3Z"), Layer::line("M7.49 11.1L11.51 20.2C11.77 20.79 12.23 20.79 12.49 20.2L16.51 11.1Q17 10 15.8 10L8.2 10Q7 10 7.49 11.1ZM6.54 9.3C6.89 6.59 9.2 4.5 12 4.5C14.8 4.5 17.11 6.59 17.46 9.3Q17.5 10 16.8 10L7.2 10Q6.5 10 6.54 9.3Z"), Layer::line("M7 10H17").width(1.8).cut()]);
+/// Ice skate.
+pub const ICE_SKATE: Icon = Icon::line("Ice skate", "M6.5 3.5H12.5V9.5L18 11.5Q19.5 12.2 19.5 14V15H6.5ZM12.5 6.5H9.7M12.5 9.5H10.2M8.5 15V19.3M16.5 15V19.3M4.5 19.3H18.3Q20.3 19.3 20.8 17.7");
+/// Ice skate, filled.
+pub const ICE_SKATE_SOLID: Icon = Icon::layers("Ice skate, filled", &[Layer::solid("M6.5 3.5H12.5V9.5L18 11.5Q19.5 12.2 19.5 14V15H6.5Z"), Layer::line("M6.5 3.5H12.5V9.5L18 11.5Q19.5 12.2 19.5 14V15H6.5Z"), Layer::line("M12.5 6.5H9.7M12.5 9.5H10.2").width(1.8).cut(), Layer::line("M8.5 15V19.3M16.5 15V19.3M4.5 19.3H18.3Q20.3 19.3 20.8 17.7")]);
+/// Badge.
+pub const ID_BADGE: Icon = Icon::line("Badge", "M7.5 6H16.5Q19 6 19 8.5V18.5Q19 21 16.5 21H7.5Q5 21 5 18.5V8.5Q5 6 7.5 6ZM10.1 12A1.9 1.9 0 1 0 13.9 12A1.9 1.9 0 1 0 10.1 12ZM8.8 17.8Q12 15.2 15.2 17.8M12 2.8V6");
+/// Badge, filled.
+pub const ID_BADGE_SOLID: Icon = Icon::layers("Badge, filled", &[Layer::solid("M7.5 6H16.5Q19 6 19 8.5V18.5Q19 21 16.5 21H7.5Q5 21 5 18.5V8.5Q5 6 7.5 6Z"), Layer::line("M7.5 6H16.5Q19 6 19 8.5V18.5Q19 21 16.5 21H7.5Q5 21 5 18.5V8.5Q5 6 7.5 6Z"), Layer::line("M10.1 12A1.9 1.9 0 1 0 13.9 12A1.9 1.9 0 1 0 10.1 12ZM8.8 17.8Q12 15.2 15.2 17.8").width(1.8).cut(), Layer::line("M12 2.8V6")]);
 /// Identity card.
 pub const ID_CARD: Icon = Icon::line("Identity card", "M5 5H19Q21.5 5 21.5 7.5V16.5Q21.5 19 19 19H5Q2.5 19 2.5 16.5V7.5Q2.5 5 5 5ZM6.2 10A1.8 1.8 0 1 0 9.8 10A1.8 1.8 0 1 0 6.2 10ZM5.3 15.5Q8 13 10.7 15.5M14.5 10H18M14.5 14H18");
 /// Identity card, filled.
 pub const ID_CARD_SOLID: Icon = Icon::layers("Identity card, filled", &[Layer::solid("M5 5H19Q21.5 5 21.5 7.5V16.5Q21.5 19 19 19H5Q2.5 19 2.5 16.5V7.5Q2.5 5 5 5Z"), Layer::line("M5 5H19Q21.5 5 21.5 7.5V16.5Q21.5 19 19 19H5Q2.5 19 2.5 16.5V7.5Q2.5 5 5 5Z"), Layer::line("M6.2 10A1.8 1.8 0 1 0 9.8 10A1.8 1.8 0 1 0 6.2 10ZM5.3 15.5Q8 13 10.7 15.5M14.5 10H18M14.5 14H18").width(1.8).cut()]);
+/// Igloo.
+pub const IGLOO: Icon = Icon::line("Igloo", "M3 19A9 10.5 0 0 1 21 19ZM9 19V16.7A3 3 0 0 1 15 16.7V19M4.2 13H8.5M15.5 13H19.8M12 8.5V12");
+/// Igloo, filled.
+pub const IGLOO_SOLID: Icon = Icon::layers("Igloo, filled", &[Layer::solid("M3 19A9 10.5 0 0 1 21 19Z"), Layer::line("M3 19A9 10.5 0 0 1 21 19Z"), Layer::line("M9 19V16.7A3 3 0 0 1 15 16.7V19M4.2 13H8.5M15.5 13H19.8M12 8.5V12").width(1.8).cut()]);
 /// Inbox.
 pub const INBOX: Icon = Icon::line("Inbox", "M3 13.5L5.8 6Q6.3 4.5 7.8 4.5H16.2Q17.7 4.5 18.2 6L21 13.5V17.5Q21 19.5 19 19.5H5Q3 19.5 3 17.5ZM3.5 13.5H8L9.5 16H14.5L16 13.5H20.5");
 /// Inbox, filled.
 pub const INBOX_SOLID: Icon = Icon::layers("Inbox, filled", &[Layer::solid("M3 13.5L5.8 6Q6.3 4.5 7.8 4.5H16.2Q17.7 4.5 18.2 6L21 13.5V17.5Q21 19.5 19 19.5H5Q3 19.5 3 17.5Z"), Layer::line("M3 13.5L5.8 6Q6.3 4.5 7.8 4.5H16.2Q17.7 4.5 18.2 6L21 13.5V17.5Q21 19.5 19 19.5H5Q3 19.5 3 17.5Z"), Layer::line("M3.5 13.5H8L9.5 16H14.5L16 13.5H20.5").width(1.8).cut()]);
+/// Private browsing.
+pub const INCOGNITO: Icon = Icon::line("Private browsing", "M7 10L8.5 4.3Q12 5.5 15.5 4.3L17 10ZM3 10H21M4.4 16.7A2.9 2.9 0 1 0 10.2 16.7A2.9 2.9 0 1 0 4.4 16.7ZM13.8 16.7A2.9 2.9 0 1 0 19.6 16.7A2.9 2.9 0 1 0 13.8 16.7ZM10.2 16.2Q12 15 13.8 16.2");
+/// Private browsing, filled.
+pub const INCOGNITO_SOLID: Icon = Icon::layers("Private browsing, filled", &[Layer::solid("M7 10L8.5 4.3Q12 5.5 15.5 4.3L17 10Z"), Layer::line("M7 10L8.5 4.3Q12 5.5 15.5 4.3L17 10Z"), Layer::line("M3 10H21M4.4 16.7A2.9 2.9 0 1 0 10.2 16.7A2.9 2.9 0 1 0 4.4 16.7ZM13.8 16.7A2.9 2.9 0 1 0 19.6 16.7A2.9 2.9 0 1 0 13.8 16.7ZM10.2 16.2Q12 15 13.8 16.2")]);
 /// Less indent.
 pub const INDENT_LESS: Icon = Icon::line("Less indent", "M4 5H20M11 9.7H20M11 14.3H20M4 19H20M7 9L4 12L7 15");
 /// More indent.
@@ -2082,12 +2458,26 @@ pub const INFINITY: Icon = Icon::line("Endless", "M12 12Q9 7.5 6.5 7.5A4.5 4.5 0
 pub const INFO: Icon = Icon::line("Information", "M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12ZM12 11V16.5M12 7.6H12.1");
 /// Information, filled.
 pub const INFO_SOLID: Icon = Icon::layers("Information, filled", &[Layer::solid("M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12Z"), Layer::line("M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12Z"), Layer::line("M12 11V16.5M12 7.6H12.1").width(1.8).cut()]);
+/// Common part of shapes.
+pub const INTERSECT: Icon = Icon::layers("Common part of shapes", &[Layer::line("M9 15H5.5Q3.5 15 3.5 13V5.5Q3.5 3.5 5.5 3.5H13Q15 3.5 15 5.5V9H18.5Q20.5 9 20.5 11V18.5Q20.5 20.5 18.5 20.5H11Q9 20.5 9 18.5Z"), Layer::solid("M9.6 9H14.4Q15 9 15 9.6V14.4Q15 15 14.4 15H9.6Q9 15 9 14.4V9.6Q9 9 9.6 9Z")]);
 /// Iron.
 pub const IRON: Icon = Icon::line("Iron", "M3.3 18.5C3.3 13.5 7 11 12 11H18.8L20.7 18.5ZM12 14.9H12.1M15.5 14.9H15.6M8.5 6.3H16.3Q17.3 6.3 17.6 7.3L18.7 11");
 /// Iron, filled.
 pub const IRON_SOLID: Icon = Icon::layers("Iron, filled", &[Layer::solid("M3.3 18.5C3.3 13.5 7 11 12 11H18.8L20.7 18.5Z"), Layer::line("M3.3 18.5C3.3 13.5 7 11 12 11H18.8L20.7 18.5Z"), Layer::line("M12 14.9H12.1M15.5 14.9H15.6").width(1.8).cut(), Layer::line("M8.5 6.3H16.3Q17.3 6.3 17.6 7.3L18.7 11")]);
 /// Italic.
 pub const ITALIC: Icon = Icon::line("Italic", "M10 4.5H18M6 19.5H14M14.5 4.5L9.5 19.5");
+/// Infusion.
+pub const IV_BAG: Icon = Icon::line("Infusion", "M7.5 3.5H16.5Q18 3.5 18 5V12Q18 15 15 15H9Q6 15 6 12V5Q6 3.5 7.5 3.5ZM12 6.8V11.6M9.6 9.2H14.4M12 15V17.5Q12 21 16 21H18");
+/// Infusion, filled.
+pub const IV_BAG_SOLID: Icon = Icon::layers("Infusion, filled", &[Layer::solid("M7.5 3.5H16.5Q18 3.5 18 5V12Q18 15 15 15H9Q6 15 6 12V5Q6 3.5 7.5 3.5Z"), Layer::line("M7.5 3.5H16.5Q18 3.5 18 5V12Q18 15 15 15H9Q6 15 6 12V5Q6 3.5 7.5 3.5Z"), Layer::line("M12 6.8V11.6M9.6 9.2H14.4").width(1.8).cut(), Layer::line("M12 15V17.5Q12 21 16 21H18")]);
+/// Jacket.
+pub const JACKET: Icon = Icon::line("Jacket", "M9 3.5L4.5 5.5L2.8 14L6 14.8V20.5H18V14.8L21.2 14L19.5 5.5L15 3.5L12 7ZM12 7V20.5M9 15.5H9.1M14.9 15.5H15");
+/// Jacket, filled.
+pub const JACKET_SOLID: Icon = Icon::layers("Jacket, filled", &[Layer::solid("M9 3.5L4.5 5.5L2.8 14L6 14.8V20.5H18V14.8L21.2 14L19.5 5.5L15 3.5L12 7Z"), Layer::line("M9 3.5L4.5 5.5L2.8 14L6 14.8V20.5H18V14.8L21.2 14L19.5 5.5L15 3.5L12 7Z"), Layer::line("M12 7V20.5M9 15.5H9.1M14.9 15.5H15").width(1.8).cut()]);
+/// Jellyfish.
+pub const JELLYFISH: Icon = Icon::line("Jellyfish", "M4 12.5A8 8.7 0 0 1 20 12.5Q18 14 16 12.8Q14 14 12 12.8Q10 14 8 12.8Q6 14 4 12.5ZM7.5 16.2Q6 18.5 7.5 21M12 16.2Q10.5 18.5 12 21M16.5 16.2Q15 18.5 16.5 21");
+/// Jellyfish, filled.
+pub const JELLYFISH_SOLID: Icon = Icon::layers("Jellyfish, filled", &[Layer::solid("M4 12.5A8 8.7 0 0 1 20 12.5Q18 14 16 12.8Q14 14 12 12.8Q10 14 8 12.8Q6 14 4 12.5Z"), Layer::line("M4 12.5A8 8.7 0 0 1 20 12.5Q18 14 16 12.8Q14 14 12 12.8Q10 14 8 12.8Q6 14 4 12.5Z"), Layer::line("M7.5 16.2Q6 18.5 7.5 21M12 16.2Q10.5 18.5 12 21M16.5 16.2Q15 18.5 16.5 21")]);
 /// Joystick.
 pub const JOYSTICK: Icon = Icon::line("Joystick", "M5.5 15.5H18.5Q20 15.5 20 17V19Q20 20.5 18.5 20.5H5.5Q4 20.5 4 19V17Q4 15.5 5.5 15.5ZM12 15.5V9M9 6A3 3 0 1 0 15 6A3 3 0 1 0 9 6Z");
 /// Joystick, filled.
@@ -2096,6 +2486,14 @@ pub const JOYSTICK_SOLID: Icon = Icon::layers("Joystick, filled", &[Layer::solid
 pub const JUICE: Icon = Icon::line("Juice", "M6 8.5H18L16.9 19.1Q16.7 20.6 15.2 20.6H8.8Q7.3 20.6 7.1 19.1ZM6.5 13H17.5M12 8.5L13 3.5H16.7");
 /// Juice, filled.
 pub const JUICE_SOLID: Icon = Icon::layers("Juice, filled", &[Layer::solid("M6 8.5H18L16.9 19.1Q16.7 20.6 15.2 20.6H8.8Q7.3 20.6 7.1 19.1Z"), Layer::line("M6 8.5H18L16.9 19.1Q16.7 20.6 15.2 20.6H8.8Q7.3 20.6 7.1 19.1Z"), Layer::line("M6.5 13H17.5").width(1.8).cut(), Layer::line("M12 8.5L13 3.5H16.7")]);
+/// Kettle.
+pub const KETTLE: Icon = Icon::line("Kettle", "M8 8.5H16Q18.5 12 18.5 18Q18.5 20.5 16.5 20.5H7.5Q5.5 20.5 5.5 18Q5.5 12 8 8.5ZM9.5 16.5H14.5M7.3 8.5Q7.3 3.5 12 3.5T16.7 8.5M17.8 12L20.8 9.8");
+/// Kettle, filled.
+pub const KETTLE_SOLID: Icon = Icon::layers("Kettle, filled", &[Layer::solid("M8 8.5H16Q18.5 12 18.5 18Q18.5 20.5 16.5 20.5H7.5Q5.5 20.5 5.5 18Q5.5 12 8 8.5Z"), Layer::line("M8 8.5H16Q18.5 12 18.5 18Q18.5 20.5 16.5 20.5H7.5Q5.5 20.5 5.5 18Q5.5 12 8 8.5Z"), Layer::line("M9.5 16.5H14.5").width(1.8).cut(), Layer::line("M7.3 8.5Q7.3 3.5 12 3.5T16.7 8.5M17.8 12L20.8 9.8")]);
+/// Kettlebell.
+pub const KETTLEBELL: Icon = Icon::line("Kettlebell", "M7.5 10.5Q4.5 13 4.5 16Q4.5 20.5 8 20.5H16Q19.5 20.5 19.5 16Q19.5 13 16.5 10.5ZM7.7 10.5Q6.5 3.5 12 3.5T16.3 10.5");
+/// Kettlebell, filled.
+pub const KETTLEBELL_SOLID: Icon = Icon::layers("Kettlebell, filled", &[Layer::solid("M7.5 10.5Q4.5 13 4.5 16Q4.5 20.5 8 20.5H16Q19.5 20.5 19.5 16Q19.5 13 16.5 10.5Z"), Layer::line("M7.5 10.5Q4.5 13 4.5 16Q4.5 20.5 8 20.5H16Q19.5 20.5 19.5 16Q19.5 13 16.5 10.5Z"), Layer::line("M7.7 10.5Q6.5 3.5 12 3.5T16.3 10.5")]);
 /// Key.
 pub const KEY: Icon = Icon::line("Key", "M3.5 15.5A4.5 4.5 0 1 0 12.5 15.5A4.5 4.5 0 1 0 3.5 15.5ZM11.2 12.3L20 3.5M16 7.5L19 10.5");
 /// Key, problem.
@@ -2148,6 +2546,16 @@ pub const KEY_USER: Icon = Icon::layers("Key, person", &[Layer::line("M2.5 12.58
 pub const KEYBOARD: Icon = Icon::line("Keyboard", "M4.5 6H19.5Q21.5 6 21.5 8V16Q21.5 18 19.5 18H4.5Q2.5 18 2.5 16V8Q2.5 6 4.5 6ZM6.5 10H6.6M10.2 10H10.3M13.8 10H13.9M17.4 10H17.5M8 14.2H16");
 /// Keyboard, filled.
 pub const KEYBOARD_SOLID: Icon = Icon::layers("Keyboard, filled", &[Layer::solid("M4.5 6H19.5Q21.5 6 21.5 8V16Q21.5 18 19.5 18H4.5Q2.5 18 2.5 16V8Q2.5 6 4.5 6Z"), Layer::line("M4.5 6H19.5Q21.5 6 21.5 8V16Q21.5 18 19.5 18H4.5Q2.5 18 2.5 16V8Q2.5 6 4.5 6Z"), Layer::line("M6.5 10H6.6M10.2 10H10.3M13.8 10H13.9M17.4 10H17.5M8 14.2H16").width(1.8).cut()]);
+/// Keypad.
+pub const KEYPAD: Icon = Icon::line("Keypad", "M7.5 3H16.5Q19 3 19 5.5V18.5Q19 21 16.5 21H7.5Q5 21 5 18.5V5.5Q5 3 7.5 3ZM9 7.5H9.1M12 7.5H12.1M14.9 7.5H15M9 12H9.1M12 12H12.1M14.9 12H15M9 16.5H9.1M12 16.5H12.1M14.9 16.5H15");
+/// Keypad, filled.
+pub const KEYPAD_SOLID: Icon = Icon::layers("Keypad, filled", &[Layer::solid("M7.5 3H16.5Q19 3 19 5.5V18.5Q19 21 16.5 21H7.5Q5 21 5 18.5V5.5Q5 3 7.5 3Z"), Layer::line("M7.5 3H16.5Q19 3 19 5.5V18.5Q19 21 16.5 21H7.5Q5 21 5 18.5V5.5Q5 3 7.5 3Z"), Layer::line("M9 7.5H9.1M12 7.5H12.1M14.9 7.5H15M9 12H9.1M12 12H12.1M14.9 12H15M9 16.5H9.1M12 16.5H12.1M14.9 16.5H15").width(1.8).cut()]);
+/// Kip.
+pub const KIP: Icon = Icon::line("Kip", "M7.5 4V20M17 4L7.5 12L17 20M4 12H19.5");
+/// Kiss.
+pub const KISS: Icon = Icon::line("Kiss", "M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12ZM8.5 9.5H8.6M15.4 9.5H15.5M11.3 13Q14.3 13.7 12 15.1Q14.3 16.5 11.3 17.2");
+/// Kiss, filled.
+pub const KISS_SOLID: Icon = Icon::layers("Kiss, filled", &[Layer::solid("M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12Z"), Layer::line("M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12Z"), Layer::line("M8.5 9.5H8.6M15.4 9.5H15.5M11.3 13Q14.3 13.7 12 15.1Q14.3 16.5 11.3 17.2").width(1.8).cut()]);
 /// Kite.
 pub const KITE: Icon = Icon::line("Kite", "M11.27 3.48Q12 2.8 12.73 3.48L18.27 8.62Q19 9.3 18.33 10.04L12.67 16.26Q12 17 11.33 16.26L5.67 10.04Q5 9.3 5.73 8.62ZM12 3.2V16.6M5.4 9.3H18.6M12 17Q9.5 19 12.5 21");
 /// Kite, filled.
@@ -2156,8 +2564,16 @@ pub const KITE_SOLID: Icon = Icon::layers("Kite, filled", &[Layer::solid("M11.27
 pub const KNIFE: Icon = Icon::line("Knife", "M9 3.5C13.5 5.5 15 10 15 14H9ZM10 14V20.7");
 /// Knife, filled.
 pub const KNIFE_SOLID: Icon = Icon::layers("Knife, filled", &[Layer::solid("M9 3.5C13.5 5.5 15 10 15 14H9Z"), Layer::line("M9 3.5C13.5 5.5 15 10 15 14H9Z"), Layer::line("M10 14V20.7")]);
+/// Koala.
+pub const KOALA: Icon = Icon::layers("Koala", &[Layer::line("M5 13A7 7 0 1 0 19 13A7 7 0 1 0 5 13ZM9 11.8H9.1M14.9 11.8H15M5.6 10.9A3 3 0 1 1 8.6 6.6M18.4 10.9A3 3 0 1 0 15.4 6.6"), Layer::solid("M10.7 14.8A1.3 2 0 1 0 13.3 14.8A1.3 2 0 1 0 10.7 14.8Z")]);
+/// Koala, filled.
+pub const KOALA_SOLID: Icon = Icon::layers("Koala, filled", &[Layer::solid("M5 13A7 7 0 1 0 19 13A7 7 0 1 0 5 13Z"), Layer::line("M5 13A7 7 0 1 0 19 13A7 7 0 1 0 5 13Z"), Layer::line("M9 11.8H9.1M14.9 11.8H15").width(1.8).cut(), Layer::solid("M10.7 14.8A1.3 2 0 1 0 13.3 14.8A1.3 2 0 1 0 10.7 14.8Z").cut(), Layer::line("M5.6 10.9A3 3 0 1 1 8.6 6.6M18.4 10.9A3 3 0 1 0 15.4 6.6")]);
 /// Ladder.
 pub const LADDER: Icon = Icon::line("Ladder", "M7.3 3.3V20.7M16.7 3.3V20.7M7.3 7.5H16.7M7.3 12H16.7M7.3 16.5H16.7");
+/// Ladybug.
+pub const LADYBUG: Icon = Icon::line("Ladybug", "M5 13.5A7 7 0 1 0 19 13.5A7 7 0 1 0 5 13.5ZM12 6.5V20.5M8.7 11.5H8.8M15.2 11.5H15.3M9 15.8H9.1M14.9 15.8H15M9.5 6.7Q9 4.5 7.5 3.5M14.5 6.7Q15 4.5 16.5 3.5");
+/// Ladybug, filled.
+pub const LADYBUG_SOLID: Icon = Icon::layers("Ladybug, filled", &[Layer::solid("M5 13.5A7 7 0 1 0 19 13.5A7 7 0 1 0 5 13.5Z"), Layer::line("M5 13.5A7 7 0 1 0 19 13.5A7 7 0 1 0 5 13.5Z"), Layer::line("M12 6.5V20.5M8.7 11.5H8.8M15.2 11.5H15.3M9 15.8H9.1M14.9 15.8H15").width(1.8).cut(), Layer::line("M9.5 6.7Q9 4.5 7.5 3.5M14.5 6.7Q15 4.5 16.5 3.5")]);
 /// Lamp.
 pub const LAMP: Icon = Icon::line("Lamp", "M9.2 3.5L14.8 3.5Q16 3.5 16.43 4.62L18.87 10.88Q19.3 12 18.1 12L5.9 12Q4.7 12 5.13 10.88L7.57 4.62Q8 3.5 9.2 3.5ZM12 12V20.5M8 20.5H16");
 /// Lamp, off.
@@ -2172,6 +2588,8 @@ pub const LANTERN_SOLID: Icon = Icon::layers("Lantern, filled", &[Layer::solid("
 pub const LAPTOP: Icon = Icon::line("Laptop", "M6.5 5H17.5Q19.5 5 19.5 7V14Q19.5 16 17.5 16H6.5Q4.5 16 4.5 14V7Q4.5 5 6.5 5ZM2.5 19.5H21.5");
 /// Laptop, filled.
 pub const LAPTOP_SOLID: Icon = Icon::layers("Laptop, filled", &[Layer::solid("M6.5 5H17.5Q19.5 5 19.5 7V14Q19.5 16 17.5 16H6.5Q4.5 16 4.5 14V7Q4.5 5 6.5 5Z"), Layer::line("M6.5 5H17.5Q19.5 5 19.5 7V14Q19.5 16 17.5 16H6.5Q4.5 16 4.5 14V7Q4.5 5 6.5 5Z"), Layer::line("M2.5 19.5H21.5")]);
+/// Lasso.
+pub const LASSO: Icon = Icon::line("Lasso", "M7.5 14.7C4.8 13.7 3 11.8 3 9.5C3 6 7 3.5 12 3.5S21 6 21 9.5S17 15.5 12 15.5Q10.8 15.5 9.6 15.3M5.3 16.7A2 2 0 1 0 9.3 16.7A2 2 0 1 0 5.3 16.7ZM7.3 18.7Q7 21 4.5 21");
 /// Laughing.
 pub const LAUGH: Icon = Icon::line("Laughing", "M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12ZM7.7 13H16.3Q16 17.3 12 17.3T7.7 13ZM9 9H9.1M15 9H15.1");
 /// Laughing, filled.
@@ -2190,6 +2608,8 @@ pub const LEAF: Icon = Icon::line("Leaf", "M5 19C4.05 10.48 8.49 5.09 18.3 4.12Q
 pub const LEAF_SOLID: Icon = Icon::layers("Leaf, filled", &[Layer::solid("M5 19C4.05 10.48 8.49 5.09 18.3 4.12Q20 4 20.03 5.7C19.91 14.67 15.04 19.85 7.5 17.5"), Layer::line("M5 19C4.05 10.48 8.49 5.09 18.3 4.12Q20 4 20.03 5.7C19.91 14.67 15.04 19.85 7.5 17.5"), Layer::line("M4 21C6 16 9.5 12 14.5 9.5").width(4.6).cut(), Layer::line("M4 21C6 16 9.5 12 14.5 9.5")]);
 /// Less than.
 pub const LESS_THAN: Icon = Icon::line("Less than", "M18 5L6 12L18 19");
+/// Letter spacing.
+pub const LETTER_SPACING: Icon = Icon::line("Letter spacing", "M4 4V20M20 4V20M8.3 16.5L12 7.5L15.7 16.5M9.7 13.5H14.3");
 /// Library.
 pub const LIBRARY: Icon = Icon::line("Library", "M4.5 4H6.5Q7.5 4 7.5 5V19Q7.5 20 6.5 20H4.5Q3.5 20 3.5 19V5Q3.5 4 4.5 4ZM8.5 4H10.5Q11.5 4 11.5 5V19Q11.5 20 10.5 20H8.5Q7.5 20 7.5 19V5Q7.5 4 8.5 4ZM14.17 5.19L16.23 4.61Q17 4.4 17.2 5.17L20.6 18.03Q20.8 18.8 20.03 19.01L17.97 19.59Q17.2 19.8 17 19.03L13.6 6.17Q13.4 5.4 14.17 5.19ZM7.5 4.5V19.5");
 /// Library, filled.
@@ -2204,16 +2624,26 @@ pub const LIGHT_BULB: Icon = Icon::line("Idea", "M9 17Q9 15 7.5 13.5A6.3 6.3 0 1
 pub const LIGHT_BULB_OFF: Icon = Icon::layers("Idea, off", &[Layer::line("M9 17Q9 15 7.5 13.5A6.3 6.3 0 1 1 16.5 13.5Q15 15 15 17ZM10 20.7H14"), Layer::line("M4 4L20 20").width(4.5).cut(), Layer::line("M4 4L20 20")]);
 /// Idea, filled.
 pub const LIGHT_BULB_SOLID: Icon = Icon::layers("Idea, filled", &[Layer::solid("M9 17Q9 15 7.5 13.5A6.3 6.3 0 1 1 16.5 13.5Q15 15 15 17Z"), Layer::line("M9 17Q9 15 7.5 13.5A6.3 6.3 0 1 1 16.5 13.5Q15 15 15 17Z"), Layer::line("M10 20.7H14")]);
+/// Light switch.
+pub const LIGHT_SWITCH: Icon = Icon::line("Light switch", "M8 3H16Q18.5 3 18.5 5.5V18.5Q18.5 21 16 21H8Q5.5 21 5.5 18.5V5.5Q5.5 3 8 3ZM10.5 7.5H13.5Q14.5 7.5 14.5 8.5V15.5Q14.5 16.5 13.5 16.5H10.5Q9.5 16.5 9.5 15.5V8.5Q9.5 7.5 10.5 7.5ZM9.5 12H14.5");
+/// Light switch, filled.
+pub const LIGHT_SWITCH_SOLID: Icon = Icon::layers("Light switch, filled", &[Layer::solid("M8 3H16Q18.5 3 18.5 5.5V18.5Q18.5 21 16 21H8Q5.5 21 5.5 18.5V5.5Q5.5 3 8 3Z"), Layer::line("M8 3H16Q18.5 3 18.5 5.5V18.5Q18.5 21 16 21H8Q5.5 21 5.5 18.5V5.5Q5.5 3 8 3Z"), Layer::line("M10.5 7.5H13.5Q14.5 7.5 14.5 8.5V15.5Q14.5 16.5 13.5 16.5H10.5Q9.5 16.5 9.5 15.5V8.5Q9.5 7.5 10.5 7.5ZM9.5 12H14.5").width(1.8).cut()]);
 /// Lighthouse.
 pub const LIGHTHOUSE: Icon = Icon::line("Lighthouse", "M9.5 9.3H14.5L16.2 20.7H7.8ZM9 12.9H15M8.5 16.7H15.5M9.5 9.3V6H14.5V9.3M8.3 6L12 3.2L15.7 6M3.7 6.5H5.2M18.8 6.5H20.3");
 /// Lighthouse, filled.
 pub const LIGHTHOUSE_SOLID: Icon = Icon::layers("Lighthouse, filled", &[Layer::solid("M9.5 9.3H14.5L16.2 20.7H7.8Z"), Layer::line("M9.5 9.3H14.5L16.2 20.7H7.8Z"), Layer::line("M9 12.9H15M8.5 16.7H15.5").width(1.8).cut(), Layer::line("M9.5 9.3V6H14.5V9.3M8.3 6L12 3.2L15.7 6M3.7 6.5H5.2M18.8 6.5H20.3")]);
 /// Line chart.
 pub const LINE_CHART: Icon = Icon::line("Line chart", "M3.5 3.5L3.5 18.5Q3.5 20.5 5.5 20.5L20.5 20.5M7.5 15L10.88 10.78Q11.5 10 12.21 10.71L13.79 12.29Q14.5 13 15.15 12.24L20 6.5");
+/// Line height.
+pub const LINE_HEIGHT: Icon = Icon::line("Line height", "M12 5.5H20.5M12 12H20.5M12 18.5H20.5M6 4V20M3.3 6.7L6 4L8.7 6.7M3.3 17.3L6 20L8.7 17.3");
 /// Link.
 pub const LINK: Icon = Icon::line("Link", "M10 14A4.2 4.2 0 0 0 16 14L19.4 10.6A4.2 4.2 0 0 0 13.4 4.6L12 6M14 10A4.2 4.2 0 0 0 8 10L4.6 13.4A4.2 4.2 0 0 0 10.6 19.4L12 18");
 /// Link, off.
 pub const LINK_OFF: Icon = Icon::layers("Link, off", &[Layer::line("M10 14A4.2 4.2 0 0 0 16 14L19.4 10.6A4.2 4.2 0 0 0 13.4 4.6L12 6M14 10A4.2 4.2 0 0 0 8 10L4.6 13.4A4.2 4.2 0 0 0 10.6 19.4L12 18"), Layer::line("M4 4L20 20").width(4.5).cut(), Layer::line("M4 4L20 20")]);
+/// Lion.
+pub const LION: Icon = Icon::line("Lion", "M12 4.4A2.47 2.47 0 0 1 16.47 5.85A2.47 2.47 0 0 1 19.23 9.65A2.47 2.47 0 0 1 19.23 14.35A2.47 2.47 0 0 1 16.47 18.15A2.47 2.47 0 0 1 12 19.6A2.47 2.47 0 0 1 7.53 18.15A2.47 2.47 0 0 1 4.77 14.35A2.47 2.47 0 0 1 4.77 9.65A2.47 2.47 0 0 1 7.53 5.85A2.47 2.47 0 0 1 12 4.4ZM7.4 12A4.6 4.6 0 1 0 16.6 12A4.6 4.6 0 1 0 7.4 12ZM10.4 11.4H10.5M13.5 11.4H13.6M11.5 14H12.5");
+/// Lion, filled.
+pub const LION_SOLID: Icon = Icon::layers("Lion, filled", &[Layer::solid("M12 4.4A2.47 2.47 0 0 1 16.47 5.85A2.47 2.47 0 0 1 19.23 9.65A2.47 2.47 0 0 1 19.23 14.35A2.47 2.47 0 0 1 16.47 18.15A2.47 2.47 0 0 1 12 19.6A2.47 2.47 0 0 1 7.53 18.15A2.47 2.47 0 0 1 4.77 14.35A2.47 2.47 0 0 1 4.77 9.65A2.47 2.47 0 0 1 7.53 5.85A2.47 2.47 0 0 1 12 4.4Z"), Layer::line("M12 4.4A2.47 2.47 0 0 1 16.47 5.85A2.47 2.47 0 0 1 19.23 9.65A2.47 2.47 0 0 1 19.23 14.35A2.47 2.47 0 0 1 16.47 18.15A2.47 2.47 0 0 1 12 19.6A2.47 2.47 0 0 1 7.53 18.15A2.47 2.47 0 0 1 4.77 14.35A2.47 2.47 0 0 1 4.77 9.65A2.47 2.47 0 0 1 7.53 5.85A2.47 2.47 0 0 1 12 4.4Z"), Layer::line("M7.4 12A4.6 4.6 0 1 0 16.6 12A4.6 4.6 0 1 0 7.4 12ZM10.4 11.4H10.5M13.5 11.4H13.6M11.5 14H12.5").width(1.8).cut()]);
 /// Lipstick.
 pub const LIPSTICK: Icon = Icon::line("Lipstick", "M8.7 14.3H15.3Q16.3 14.3 16.3 15.3V19.7Q16.3 20.7 15.3 20.7H8.7Q7.7 20.7 7.7 19.7V15.3Q7.7 14.3 8.7 14.3ZM9.3 14.3V10H14.7V14.3M10.3 10V6.5L13.7 3.5V10");
 /// Lipstick, filled.
@@ -2324,6 +2754,10 @@ pub const LOCK_SOLID: Icon = Icon::layers("Locked, filled", &[Layer::solid("M7 1
 pub const LOLLIPOP: Icon = Icon::line("Lollipop", "M8.4 9A5.8 5.8 0 1 0 20 9A5.8 5.8 0 1 0 8.4 9ZM16.9 9A2.7 2.7 0 1 1 14.2 6.3M10 13.2L3.5 20.5");
 /// Lollipop, filled.
 pub const LOLLIPOP_SOLID: Icon = Icon::layers("Lollipop, filled", &[Layer::solid("M8.4 9A5.8 5.8 0 1 0 20 9A5.8 5.8 0 1 0 8.4 9Z"), Layer::line("M8.4 9A5.8 5.8 0 1 0 20 9A5.8 5.8 0 1 0 8.4 9Z"), Layer::line("M16.9 9A2.7 2.7 0 1 1 14.2 6.3").width(1.8).cut(), Layer::line("M10 13.2L3.5 20.5")]);
+/// Lotion.
+pub const LOTION: Icon = Icon::line("Lotion", "M9 10H15Q17.5 10 17.5 12.5V18.5Q17.5 21 15 21H9Q6.5 21 6.5 18.5V12.5Q6.5 10 9 10ZM10 15.5H14M9 6.5H15M12 6.5V10M12 6.5V3.7H7.5");
+/// Lotion, filled.
+pub const LOTION_SOLID: Icon = Icon::layers("Lotion, filled", &[Layer::solid("M9 10H15Q17.5 10 17.5 12.5V18.5Q17.5 21 15 21H9Q6.5 21 6.5 18.5V12.5Q6.5 10 9 10Z"), Layer::line("M9 10H15Q17.5 10 17.5 12.5V18.5Q17.5 21 15 21H9Q6.5 21 6.5 18.5V12.5Q6.5 10 9 10Z"), Layer::line("M10 15.5H14").width(1.8).cut(), Layer::line("M9 6.5H15M12 6.5V10M12 6.5V3.7H7.5")]);
 /// Lotus.
 pub const LOTUS: Icon = Icon::line("Lotus", "M12 4.5C9 8 8.3 13.5 12 18.5C15.7 13.5 15 8 12 4.5ZM8.8 9.3Q6.8 8.2 4.9 8.2C4.7 13.5 7.6 18.3 12 18.5C16.4 18.3 19.3 13.5 19.1 8.2Q17.2 8.2 15.2 9.3M4.7 12.8Q3.6 12.8 2.8 13.2C4 16.8 7.5 18.6 12 18.5C16.5 18.6 20 16.8 21.2 13.2Q20.4 12.8 19.3 12.8");
 /// Lotus, filled.
@@ -2336,6 +2770,10 @@ pub const LOUDSPEAKER_SOLID: Icon = Icon::layers("Loudspeaker, filled", &[Layer:
 pub const LUGGAGE: Icon = Icon::line("Luggage", "M8 7H16Q18 7 18 9V17.5Q18 19.5 16 19.5H8Q6 19.5 6 17.5V9Q6 7 8 7ZM9.5 7V3.5H14.5V7M9 19.5V21.3M15 19.5V21.3M10 11V15.5M14 11V15.5");
 /// Luggage, filled.
 pub const LUGGAGE_SOLID: Icon = Icon::layers("Luggage, filled", &[Layer::solid("M8 7H16Q18 7 18 9V17.5Q18 19.5 16 19.5H8Q6 19.5 6 17.5V9Q6 7 8 7Z"), Layer::line("M8 7H16Q18 7 18 9V17.5Q18 19.5 16 19.5H8Q6 19.5 6 17.5V9Q6 7 8 7Z"), Layer::line("M10 11V15.5M14 11V15.5").width(1.8).cut(), Layer::line("M9.5 7V3.5H14.5V7M9 19.5V21.3M15 19.5V21.3")]);
+/// Lungs.
+pub const LUNGS: Icon = Icon::line("Lungs", "M9.3 9Q9.3 6.8 7.8 7.5Q3 11 3 17.5Q3 20 5.5 19.8Q9.3 19 9.3 16ZM14.7 9Q14.7 6.8 16.2 7.5Q21 11 21 17.5Q21 20 18.5 19.8Q14.7 19 14.7 16ZM12 3V10M9.3 12.5L12 10L14.7 12.5");
+/// Lungs, filled.
+pub const LUNGS_SOLID: Icon = Icon::layers("Lungs, filled", &[Layer::solid("M9.3 9Q9.3 6.8 7.8 7.5Q3 11 3 17.5Q3 20 5.5 19.8Q9.3 19 9.3 16ZM14.7 9Q14.7 6.8 16.2 7.5Q21 11 21 17.5Q21 20 18.5 19.8Q14.7 19 14.7 16Z"), Layer::line("M9.3 9Q9.3 6.8 7.8 7.5Q3 11 3 17.5Q3 20 5.5 19.8Q9.3 19 9.3 16ZM14.7 9Q14.7 6.8 16.2 7.5Q21 11 21 17.5Q21 20 18.5 19.8Q14.7 19 14.7 16Z"), Layer::line("M12 3V10M9.3 12.5L12 10L14.7 12.5")]);
 /// Snap.
 pub const MAGNET: Icon = Icon::line("Snap", "M5.7 4L8.8 4Q9.5 4 9.5 4.7L9.5 12C9.5 13.38 10.62 14.5 12 14.5C13.38 14.5 14.5 13.38 14.5 12L14.5 4.7Q14.5 4 15.2 4L18.3 4Q19 4 19 4.7L19 12C19 15.87 15.87 19 12 19C8.13 19 5 15.87 5 12L5 4.7Q5 4 5.7 4ZM5 8.3H9.5M14.5 8.3H19");
 /// Snap, filled.
@@ -2402,6 +2840,10 @@ pub const MALE: Icon = Icon::line("Male", "M4 14.3A5.7 5.7 0 1 0 15.4 14.3A5.7 5
 pub const MAP: Icon = Icon::line("Map", "M3.92 6.12L8.08 4.38Q9 4 9.92 4.38L14.08 6.12Q15 6.5 15.92 6.12L20.08 4.38Q21 4 21 5L21 16.5Q21 17.5 20.08 17.88L15.92 19.62Q15 20 14.08 19.62L9.92 17.88Q9 17.5 8.08 17.88L3.92 19.62Q3 20 3 19L3 7.5Q3 6.5 3.92 6.12ZM9 4.5V17M15 7V19.5");
 /// Map, filled.
 pub const MAP_SOLID: Icon = Icon::layers("Map, filled", &[Layer::solid("M3.92 6.12L8.08 4.38Q9 4 9.92 4.38L14.08 6.12Q15 6.5 15.92 6.12L20.08 4.38Q21 4 21 5L21 16.5Q21 17.5 20.08 17.88L15.92 19.62Q15 20 14.08 19.62L9.92 17.88Q9 17.5 8.08 17.88L3.92 19.62Q3 20 3 19L3 7.5Q3 6.5 3.92 6.12Z"), Layer::line("M3.92 6.12L8.08 4.38Q9 4 9.92 4.38L14.08 6.12Q15 6.5 15.92 6.12L20.08 4.38Q21 4 21 5L21 16.5Q21 17.5 20.08 17.88L15.92 19.62Q15 20 14.08 19.62L9.92 17.88Q9 17.5 8.08 17.88L3.92 19.62Q3 20 3 19L3 7.5Q3 6.5 3.92 6.12Z"), Layer::line("M9 4.5V17M15 7V19.5").width(1.8).cut()]);
+/// Masonry.
+pub const MASONRY: Icon = Icon::line("Masonry", "M5 3.5H9Q10.5 3.5 10.5 5V12Q10.5 13.5 9 13.5H5Q3.5 13.5 3.5 12V5Q3.5 3.5 5 3.5ZM15 3.5H19Q20.5 3.5 20.5 5V7.5Q20.5 9 19 9H15Q13.5 9 13.5 7.5V5Q13.5 3.5 15 3.5ZM4.7 16.7H9.3Q10.5 16.7 10.5 17.9V19.3Q10.5 20.5 9.3 20.5H4.7Q3.5 20.5 3.5 19.3V17.9Q3.5 16.7 4.7 16.7ZM15 12.2H19Q20.5 12.2 20.5 13.7V19Q20.5 20.5 19 20.5H15Q13.5 20.5 13.5 19V13.7Q13.5 12.2 15 12.2Z");
+/// Masonry, filled.
+pub const MASONRY_SOLID: Icon = Icon::layers("Masonry, filled", &[Layer::solid("M5 3.5H9Q10.5 3.5 10.5 5V12Q10.5 13.5 9 13.5H5Q3.5 13.5 3.5 12V5Q3.5 3.5 5 3.5ZM15 3.5H19Q20.5 3.5 20.5 5V7.5Q20.5 9 19 9H15Q13.5 9 13.5 7.5V5Q13.5 3.5 15 3.5ZM4.7 16.7H9.3Q10.5 16.7 10.5 17.9V19.3Q10.5 20.5 9.3 20.5H4.7Q3.5 20.5 3.5 19.3V17.9Q3.5 16.7 4.7 16.7ZM15 12.2H19Q20.5 12.2 20.5 13.7V19Q20.5 20.5 19 20.5H15Q13.5 20.5 13.5 19V13.7Q13.5 12.2 15 12.2Z"), Layer::line("M5 3.5H9Q10.5 3.5 10.5 5V12Q10.5 13.5 9 13.5H5Q3.5 13.5 3.5 12V5Q3.5 3.5 5 3.5ZM15 3.5H19Q20.5 3.5 20.5 5V7.5Q20.5 9 19 9H15Q13.5 9 13.5 7.5V5Q13.5 3.5 15 3.5ZM4.7 16.7H9.3Q10.5 16.7 10.5 17.9V19.3Q10.5 20.5 9.3 20.5H4.7Q3.5 20.5 3.5 19.3V17.9Q3.5 16.7 4.7 16.7ZM15 12.2H19Q20.5 12.2 20.5 13.7V19Q20.5 20.5 19 20.5H15Q13.5 20.5 13.5 19V13.7Q13.5 12.2 15 12.2Z")]);
 /// Maximize.
 pub const MAXIMIZE: Icon = Icon::line("Maximize", "M7 5H17Q19 5 19 7V17Q19 19 17 19H7Q5 19 5 17V7Q5 5 7 5Z");
 /// Maximize, filled.
@@ -2410,6 +2852,10 @@ pub const MAXIMIZE_SOLID: Icon = Icon::layers("Maximize, filled", &[Layer::solid
 pub const MEDAL: Icon = Icon::line("Medal", "M6.5 15A5.5 5.5 0 1 0 17.5 15A5.5 5.5 0 1 0 6.5 15ZM8.2 10.8L5 3.5H9.5L12 9M15.8 10.8L19 3.5H14.5L12 9M12 13V17");
 /// Medal, filled.
 pub const MEDAL_SOLID: Icon = Icon::layers("Medal, filled", &[Layer::solid("M6.5 15A5.5 5.5 0 1 0 17.5 15A5.5 5.5 0 1 0 6.5 15Z"), Layer::line("M6.5 15A5.5 5.5 0 1 0 17.5 15A5.5 5.5 0 1 0 6.5 15Z"), Layer::line("M12 13V17").width(1.8).cut(), Layer::line("M8.2 10.8L5 3.5H9.5L12 9M15.8 10.8L19 3.5H14.5L12 9")]);
+/// Medical help.
+pub const MEDICAL_CROSS: Icon = Icon::line("Medical help", "M9 3.5H15V9H20.5V15H15V20.5H9V15H3.5V9H9Z");
+/// Medical help, filled.
+pub const MEDICAL_CROSS_SOLID: Icon = Icon::layers("Medical help, filled", &[Layer::solid("M9 3.5H15V9H20.5V15H15V20.5H9V15H3.5V9H9Z"), Layer::line("M9 3.5H15V9H20.5V15H15V20.5H9V15H3.5V9H9Z")]);
 /// Announcement.
 pub const MEGAPHONE: Icon = Icon::line("Announcement", "M5 9L8.1 9Q9 9 9.81 8.61L17.69 4.89C18.26 4.61 18.5 4.76 18.5 5.4L18.5 17.6C18.5 18.24 18.26 18.39 17.69 18.11L9.81 14.39Q9 14 8.1 14L5 14Q3.5 14 3.5 12.5L3.5 10.5Q3.5 9 5 9ZM7 14L8.5 20H11L10 14.5M21.3 10V13");
 /// Announcement, filled.
@@ -2422,6 +2868,10 @@ pub const MEMORY_SOLID: Icon = Icon::layers("Memory, filled", &[Layer::solid("M4
 pub const MENU: Icon = Icon::line("Menu", "M4 7H20M4 12H20M4 17H20");
 /// Merge.
 pub const MERGE: Icon = Icon::line("Merge", "M6 4V8Q6 12 12 13.5V20.5M18 4V8Q18 12 12 13.5M8.5 17L12 20.5L15.5 17");
+/// Metronome.
+pub const METRONOME: Icon = Icon::line("Metronome", "M9.5 3.5H14.5L18.5 18.5Q19 20.5 17 20.5H7Q5 20.5 5.5 18.5ZM6.5 16H17.5M12 16L15.2 9");
+/// Metronome, filled.
+pub const METRONOME_SOLID: Icon = Icon::layers("Metronome, filled", &[Layer::solid("M9.5 3.5H14.5L18.5 18.5Q19 20.5 17 20.5H7Q5 20.5 5.5 18.5Z"), Layer::line("M9.5 3.5H14.5L18.5 18.5Q19 20.5 17 20.5H7Q5 20.5 5.5 18.5Z"), Layer::line("M6.5 16H17.5M12 16L15.2 9").width(1.8).cut()]);
 /// Microphone.
 pub const MICROPHONE: Icon = Icon::line("Microphone", "M12 3Q15 3 15 6V11.5Q15 14.5 12 14.5T9 11.5V6Q9 3 12 3ZM5.5 11.5C5.5 15.3 8.3 18 12 18S18.5 15.3 18.5 11.5M12 18V21");
 /// Microphone, off.
@@ -2446,6 +2896,10 @@ pub const MINUS: Icon = Icon::line("Remove", "M5 12H19");
 pub const MIRROR: Icon = Icon::line("Mirror", "M6 9.5A6 6.5 0 1 0 18 9.5A6 6.5 0 1 0 6 9.5ZM9.5 10.3L12.8 7M12 16V20.7M8 20.7H16");
 /// Mirror, filled.
 pub const MIRROR_SOLID: Icon = Icon::layers("Mirror, filled", &[Layer::solid("M6 9.5A6 6.5 0 1 0 18 9.5A6 6.5 0 1 0 6 9.5Z"), Layer::line("M6 9.5A6 6.5 0 1 0 18 9.5A6 6.5 0 1 0 6 9.5Z"), Layer::line("M9.5 10.3L12.8 7").width(1.8).cut(), Layer::line("M12 16V20.7M8 20.7H16")]);
+/// Mitten.
+pub const MITTEN: Icon = Icon::line("Mitten", "M8 16.5L7.8 13.7L4.8 11Q4 9 5.8 8.3L8 9.5Q8 3.5 12.8 3.5T17.5 9V16.5ZM8 20.3H17.5");
+/// Mitten, filled.
+pub const MITTEN_SOLID: Icon = Icon::layers("Mitten, filled", &[Layer::solid("M8 16.5L7.8 13.7L4.8 11Q4 9 5.8 8.3L8 9.5Q8 3.5 12.8 3.5T17.5 9V16.5Z"), Layer::line("M8 16.5L7.8 13.7L4.8 11Q4 9 5.8 8.3L8 9.5Q8 3.5 12.8 3.5T17.5 9V16.5Z"), Layer::line("M8 20.3H17.5")]);
 /// Mixer.
 pub const MIXER: Icon = Icon::line("Mixer", "M6 3.5V11M6 16V20.5M12 3.5V6M12 11V20.5M18 3.5V13M18 18V20.5M3.5 13.5A2.5 2.5 0 1 0 8.5 13.5A2.5 2.5 0 1 0 3.5 13.5ZM9.5 8.5A2.5 2.5 0 1 0 14.5 8.5A2.5 2.5 0 1 0 9.5 8.5ZM15.5 15.5A2.5 2.5 0 1 0 20.5 15.5A2.5 2.5 0 1 0 15.5 15.5Z");
 /// Mobile phone.
@@ -2492,10 +2946,18 @@ pub const MOBILE_SPARKLE: Icon = Icon::layers("Mobile phone, smart", &[Layer::li
 pub const MOBILE_UPLOAD: Icon = Icon::layers("Mobile phone, upload", &[Layer::line("M4.43 2.5L8.97 2.5Q10.9 2.5 10.9 4.43L10.9 16.02Q10.9 17.96 8.97 17.96L4.43 17.96Q2.5 17.96 2.5 16.02L2.5 4.43Q2.5 2.5 4.43 2.5ZM5.86 15.1L7.54 15.1"), Layer::solid("M12.7 18A5.3 5.3 0 1 0 23.3 18A5.3 5.3 0 1 0 12.7 18Z").cut(), Layer::line("M18 21.3V15.1M15.2 17.6L18 14.8L20.8 17.6")]);
 /// Mobile phone, person.
 pub const MOBILE_USER: Icon = Icon::layers("Mobile phone, person", &[Layer::line("M4.43 2.5L8.97 2.5Q10.9 2.5 10.9 4.43L10.9 16.02Q10.9 17.96 8.97 17.96L4.43 17.96Q2.5 17.96 2.5 16.02L2.5 4.43Q2.5 2.5 4.43 2.5ZM5.86 15.1L7.54 15.1"), Layer::solid("M12.7 18A5.3 5.3 0 1 0 23.3 18A5.3 5.3 0 1 0 12.7 18Z").cut(), Layer::solid("M16.2 15.9A1.8 1.8 0 1 0 19.8 15.9A1.8 1.8 0 1 0 16.2 15.9ZM14.7 21.1Q14.9 18.6 18 18.6T21.3 21.1Q21.3 22 20.4 22H15.6Q14.7 22 14.7 21.1Z")]);
+/// Dialog.
+pub const MODAL: Icon = Icon::layers("Dialog", &[Layer::line("M5.5 4H18.5Q21 4 21 6.5V17.5Q21 20 18.5 20H5.5Q3 20 3 17.5V6.5Q3 4 5.5 4Z"), Layer::solid("M8.7 8.5H15.3Q16.5 8.5 16.5 9.7V14.3Q16.5 15.5 15.3 15.5H8.7Q7.5 15.5 7.5 14.3V9.7Q7.5 8.5 8.7 8.5Z")]);
+/// Dialog, filled.
+pub const MODAL_SOLID: Icon = Icon::layers("Dialog, filled", &[Layer::solid("M5.5 4H18.5Q21 4 21 6.5V17.5Q21 20 18.5 20H5.5Q3 20 3 17.5V6.5Q3 4 5.5 4Z"), Layer::line("M5.5 4H18.5Q21 4 21 6.5V17.5Q21 20 18.5 20H5.5Q3 20 3 17.5V6.5Q3 4 5.5 4Z"), Layer::solid("M8.7 8.5H15.3Q16.5 8.5 16.5 9.7V14.3Q16.5 15.5 15.3 15.5H8.7Q7.5 15.5 7.5 14.3V9.7Q7.5 8.5 8.7 8.5Z").cut()]);
 /// Money bag.
 pub const MONEY_BAG: Icon = Icon::line("Money bag", "M9.3 8H14.7C17.7 10.3 20 13.3 20 16.2Q20 20.7 15.5 20.7H8.5Q4 20.7 4 16.2C4 13.3 6.3 10.3 9.3 8ZM9.8 14.6A2.2 2.2 0 1 0 14.2 14.6A2.2 2.2 0 1 0 9.8 14.6ZM9.3 8L7.6 3.8Q12 5.4 16.4 3.8L14.7 8");
 /// Money bag, filled.
 pub const MONEY_BAG_SOLID: Icon = Icon::layers("Money bag, filled", &[Layer::solid("M9.3 8H14.7C17.7 10.3 20 13.3 20 16.2Q20 20.7 15.5 20.7H8.5Q4 20.7 4 16.2C4 13.3 6.3 10.3 9.3 8Z"), Layer::line("M9.3 8H14.7C17.7 10.3 20 13.3 20 16.2Q20 20.7 15.5 20.7H8.5Q4 20.7 4 16.2C4 13.3 6.3 10.3 9.3 8Z"), Layer::line("M9.8 14.6A2.2 2.2 0 1 0 14.2 14.6A2.2 2.2 0 1 0 9.8 14.6Z").width(1.8).cut(), Layer::line("M9.3 8L7.6 3.8Q12 5.4 16.4 3.8L14.7 8")]);
+/// Monkey.
+pub const MONKEY: Icon = Icon::line("Monkey", "M4.3 12A7.7 7.7 0 1 0 19.7 12A7.7 7.7 0 1 0 4.3 12ZM9.4 9.6H9.5M14.5 9.6H14.6M8 14.2Q12 12 16 14.2Q15.2 17 12 17T8 14.2ZM4.5 10A2.1 2.1 0 1 0 4.5 14M19.5 10A2.1 2.1 0 1 1 19.5 14");
+/// Monkey, filled.
+pub const MONKEY_SOLID: Icon = Icon::layers("Monkey, filled", &[Layer::solid("M4.3 12A7.7 7.7 0 1 0 19.7 12A7.7 7.7 0 1 0 4.3 12Z"), Layer::line("M4.3 12A7.7 7.7 0 1 0 19.7 12A7.7 7.7 0 1 0 4.3 12Z"), Layer::line("M9.4 9.6H9.5M14.5 9.6H14.6M8 14.2Q12 12 16 14.2Q15.2 17 12 17T8 14.2Z").width(1.8).cut(), Layer::line("M4.5 10A2.1 2.1 0 1 0 4.5 14M19.5 10A2.1 2.1 0 1 1 19.5 14")]);
 /// Dark.
 pub const MOON: Icon = Icon::solid("Dark", "M21.09 16.93C19.16 20.08 15.6 22.04 11.73 21.78C6.62 21.44 2.56 17.38 2.22 12.27C1.96 8.4 3.92 4.84 7.06 2.91C8.41 2.38 9.25 3.38 8.46 4.6C7.32 7.62 7.97 11.17 10.4 13.6C12.83 16.03 16.38 16.68 19.4 15.54C20.62 14.75 21.62 15.59 21.09 16.93Z");
 /// Dark, outline.
@@ -2504,6 +2966,10 @@ pub const MOON_LINE: Icon = Icon::line("Dark, outline", "M20.18 16.44C18.44 19.2
 pub const MORE: Icon = Icon::solid("More", "M3.6 12A1.8 1.8 0 1 0 7.2 12A1.8 1.8 0 1 0 3.6 12ZM10.2 12A1.8 1.8 0 1 0 13.8 12A1.8 1.8 0 1 0 10.2 12ZM16.8 12A1.8 1.8 0 1 0 20.4 12A1.8 1.8 0 1 0 16.8 12Z");
 /// More.
 pub const MORE_VERTICAL: Icon = Icon::solid("More", "M10.2 5.4A1.8 1.8 0 1 0 13.8 5.4A1.8 1.8 0 1 0 10.2 5.4ZM10.2 12A1.8 1.8 0 1 0 13.8 12A1.8 1.8 0 1 0 10.2 12ZM10.2 18.6A1.8 1.8 0 1 0 13.8 18.6A1.8 1.8 0 1 0 10.2 18.6Z");
+/// Mosque.
+pub const MOSQUE: Icon = Icon::line("Mosque", "M12 5.5Q18.5 9 18.5 13H19.5V20.7H4.5V13H5.5Q5.5 9 12 5.5ZM5.5 13H18.5M10 20.7V18.3Q10 16.7 12 16T14 18.3V20.7M12 5.5V2.8");
+/// Mosque, filled.
+pub const MOSQUE_SOLID: Icon = Icon::layers("Mosque, filled", &[Layer::solid("M12 5.5Q18.5 9 18.5 13H19.5V20.7H4.5V13H5.5Q5.5 9 12 5.5Z"), Layer::line("M12 5.5Q18.5 9 18.5 13H19.5V20.7H4.5V13H5.5Q5.5 9 12 5.5Z"), Layer::line("M5.5 13H18.5M10 20.7V18.3Q10 16.7 12 16T14 18.3V20.7").width(1.8).cut(), Layer::line("M12 5.5V2.8")]);
 /// Motorcycle.
 pub const MOTORCYCLE: Icon = Icon::line("Motorcycle", "M2.7 16.3A3 3 0 1 0 8.7 16.3A3 3 0 1 0 2.7 16.3ZM15.3 16.3A3 3 0 1 0 21.3 16.3A3 3 0 1 0 15.3 16.3ZM5.7 16.3H11.7L15.3 11M3.8 10.5H8.5L11.5 13H14M12.8 6.8H15.2L18.3 16.3");
 /// Mountain.
@@ -2524,6 +2990,22 @@ pub const MUSHROOM_SOLID: Icon = Icon::layers("Mushroom, filled", &[Layer::solid
 pub const MUSIC: Icon = Icon::line("Music", "M9 17.5V5.5L19.5 3.5V15.5M4 17.5A2.5 2.5 0 1 0 9 17.5A2.5 2.5 0 1 0 4 17.5ZM14.5 15.5A2.5 2.5 0 1 0 19.5 15.5A2.5 2.5 0 1 0 14.5 15.5Z");
 /// Music, off.
 pub const MUSIC_OFF: Icon = Icon::layers("Music, off", &[Layer::line("M9 17.5V5.5L19.5 3.5V15.5M4 17.5A2.5 2.5 0 1 0 9 17.5A2.5 2.5 0 1 0 4 17.5ZM14.5 15.5A2.5 2.5 0 1 0 19.5 15.5A2.5 2.5 0 1 0 14.5 15.5Z"), Layer::line("M4 4L20 20").width(4.5).cut(), Layer::line("M4 4L20 20")]);
+/// Nail.
+pub const NAIL: Icon = Icon::line("Nail", "M14.2 4.7L19.3 9.8M16.7 7.3L4 20");
+/// Nail polish.
+pub const NAIL_POLISH: Icon = Icon::line("Nail polish", "M9 11H15Q17.5 11 17.5 13.5V18.5Q17.5 21 15 21H9Q6.5 21 6.5 18.5V13.5Q6.5 11 9 11ZM10 16H14M9.5 11V5Q9.5 3 12 3T14.5 5V11");
+/// Nail polish, filled.
+pub const NAIL_POLISH_SOLID: Icon = Icon::layers("Nail polish, filled", &[Layer::solid("M9 11H15Q17.5 11 17.5 13.5V18.5Q17.5 21 15 21H9Q6.5 21 6.5 18.5V13.5Q6.5 11 9 11Z"), Layer::line("M9 11H15Q17.5 11 17.5 13.5V18.5Q17.5 21 15 21H9Q6.5 21 6.5 18.5V13.5Q6.5 11 9 11Z"), Layer::line("M10 16H14").width(1.8).cut(), Layer::line("M9.5 11V5Q9.5 3 12 3T14.5 5V11")]);
+/// Naira.
+pub const NAIRA: Icon = Icon::line("Naira", "M7 20V4L17 20V4M4 9.7H20M4 14.3H20");
+/// Necklace.
+pub const NECKLACE: Icon = Icon::line("Necklace", "M12 14.5L14.8 17.7L12 21L9.2 17.7ZM4.5 3.5Q4.5 14.5 12 14.5T19.5 3.5");
+/// Necklace, filled.
+pub const NECKLACE_SOLID: Icon = Icon::layers("Necklace, filled", &[Layer::solid("M12 14.5L14.8 17.7L12 21L9.2 17.7Z"), Layer::line("M12 14.5L14.8 17.7L12 21L9.2 17.7Z"), Layer::line("M4.5 3.5Q4.5 14.5 12 14.5T19.5 3.5")]);
+/// Nerd.
+pub const NERD: Icon = Icon::line("Nerd", "M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12ZM6.3 10.3A2.1 2.1 0 1 0 10.5 10.3A2.1 2.1 0 1 0 6.3 10.3ZM13.5 10.3A2.1 2.1 0 1 0 17.7 10.3A2.1 2.1 0 1 0 13.5 10.3ZM10.5 10.3H13.5M9 15.8Q12 17.5 15 15.8");
+/// Nerd, filled.
+pub const NERD_SOLID: Icon = Icon::layers("Nerd, filled", &[Layer::solid("M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12Z"), Layer::line("M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12Z"), Layer::line("M6.3 10.3A2.1 2.1 0 1 0 10.5 10.3A2.1 2.1 0 1 0 6.3 10.3ZM13.5 10.3A2.1 2.1 0 1 0 17.7 10.3A2.1 2.1 0 1 0 13.5 10.3ZM10.5 10.3H13.5M9 15.8Q12 17.5 15 15.8").width(1.8).cut()]);
 /// Network.
 pub const NETWORK: Icon = Icon::line("Network", "M10.2 3H13.8Q15 3 15 4.2V6.8Q15 8 13.8 8H10.2Q9 8 9 6.8V4.2Q9 3 10.2 3ZM4.2 16H7.8Q9 16 9 17.2V19.8Q9 21 7.8 21H4.2Q3 21 3 19.8V17.2Q3 16 4.2 16ZM16.2 16H19.8Q21 16 21 17.2V19.8Q21 21 19.8 21H16.2Q15 21 15 19.8V17.2Q15 16 16.2 16ZM12 8V12M6 16V12H18V16");
 /// Network, filled.
@@ -2634,14 +3116,32 @@ pub const OBJECTS_TOP_SOLID: Icon = Icon::layers("Align tops, filled", &[Layer::
 pub const OCTAGON: Icon = Icon::line("Octagon", "M9.6 3L14.4 3Q15.8 3 16.79 3.99L20.01 7.21Q21 8.2 21 9.6L21 14.4Q21 15.8 20.01 16.79L16.79 20.01Q15.8 21 14.4 21L9.6 21Q8.2 21 7.21 20.01L3.99 16.79Q3 15.8 3 14.4L3 9.6Q3 8.2 3.99 7.21L7.21 3.99Q8.2 3 9.6 3Z");
 /// Octagon, filled.
 pub const OCTAGON_SOLID: Icon = Icon::layers("Octagon, filled", &[Layer::solid("M9.6 3L14.4 3Q15.8 3 16.79 3.99L20.01 7.21Q21 8.2 21 9.6L21 14.4Q21 15.8 20.01 16.79L16.79 20.01Q15.8 21 14.4 21L9.6 21Q8.2 21 7.21 20.01L3.99 16.79Q3 15.8 3 14.4L3 9.6Q3 8.2 3.99 7.21L7.21 3.99Q8.2 3 9.6 3Z"), Layer::line("M9.6 3L14.4 3Q15.8 3 16.79 3.99L20.01 7.21Q21 8.2 21 9.6L21 14.4Q21 15.8 20.01 16.79L16.79 20.01Q15.8 21 14.4 21L9.6 21Q8.2 21 7.21 20.01L3.99 16.79Q3 15.8 3 14.4L3 9.6Q3 8.2 3.99 7.21L7.21 3.99Q8.2 3 9.6 3Z")]);
+/// Octopus.
+pub const OCTOPUS: Icon = Icon::line("Octopus", "M12 3.5A6 6 0 0 1 18 9.5V13.5H6V9.5A6 6 0 0 1 12 3.5ZM9.7 9.5H9.8M14.2 9.5H14.3M6 13.5Q6 17.5 3 17.5M9.7 13.5Q9.7 20 6.5 20.5M14.3 13.5Q14.3 20 17.5 20.5M18 13.5Q18 17.5 21 17.5");
+/// Octopus, filled.
+pub const OCTOPUS_SOLID: Icon = Icon::layers("Octopus, filled", &[Layer::solid("M12 3.5A6 6 0 0 1 18 9.5V13.5H6V9.5A6 6 0 0 1 12 3.5Z"), Layer::line("M12 3.5A6 6 0 0 1 18 9.5V13.5H6V9.5A6 6 0 0 1 12 3.5Z"), Layer::line("M9.7 9.5H9.8M14.2 9.5H14.3").width(1.8).cut(), Layer::line("M6 13.5Q6 17.5 3 17.5M9.7 13.5Q9.7 20 6.5 20.5M14.3 13.5Q14.3 20 17.5 20.5M18 13.5Q18 17.5 21 17.5")]);
+/// Oil.
+pub const OIL_BARREL: Icon = Icon::line("Oil", "M7.5 3.5H16.5Q18.5 3.5 18.5 5.5V18.5Q18.5 20.5 16.5 20.5H7.5Q5.5 20.5 5.5 18.5V5.5Q5.5 3.5 7.5 3.5ZM5.5 8H18.5M5.5 16H18.5M12 10.8V13.2");
+/// Oil, filled.
+pub const OIL_BARREL_SOLID: Icon = Icon::layers("Oil, filled", &[Layer::solid("M7.5 3.5H16.5Q18.5 3.5 18.5 5.5V18.5Q18.5 20.5 16.5 20.5H7.5Q5.5 20.5 5.5 18.5V5.5Q5.5 3.5 7.5 3.5Z"), Layer::line("M7.5 3.5H16.5Q18.5 3.5 18.5 5.5V18.5Q18.5 20.5 16.5 20.5H7.5Q5.5 20.5 5.5 18.5V5.5Q5.5 3.5 7.5 3.5Z"), Layer::line("M5.5 8H18.5M5.5 16H18.5M12 10.8V13.2").width(1.8).cut()]);
 /// Omega.
 pub const OMEGA: Icon = Icon::line("Omega", "M4.7 19.7H9.3V17.5A7.2 7.2 0 1 1 14.7 17.5V19.7H19.3");
+/// Onion.
+pub const ONION: Icon = Icon::line("Onion", "M12 5.5Q13 9 17 10.5Q20 12 20 15Q20 20.5 12 20.5T4 15Q4 12 7 10.5Q11 9 12 5.5ZM9.7 12.5Q8 16 9.7 20.5M14.3 12.5Q16 16 14.3 20.5M12 5.5V3");
+/// Onion, filled.
+pub const ONION_SOLID: Icon = Icon::layers("Onion, filled", &[Layer::solid("M12 5.5Q13 9 17 10.5Q20 12 20 15Q20 20.5 12 20.5T4 15Q4 12 7 10.5Q11 9 12 5.5Z"), Layer::line("M12 5.5Q13 9 17 10.5Q20 12 20 15Q20 20.5 12 20.5T4 15Q4 12 7 10.5Q11 9 12 5.5Z"), Layer::line("M9.7 12.5Q8 16 9.7 20.5M14.3 12.5Q16 16 14.3 20.5").width(1.8).cut(), Layer::line("M12 5.5V3")]);
 /// Open outside.
 pub const OPEN_OUTSIDE: Icon = Icon::line("Open outside", "M13.5 4H20V10.5M20 4L11 13M9.5 5.5H6Q4 5.5 4 7.5V18Q4 20 6 20H16.5Q18.5 20 18.5 18V14.5");
+/// Option key.
+pub const OPTION_KEY: Icon = Icon::line("Option key", "M3.5 5.5H8.5L15.5 18.5H20.5M14.5 5.5H20.5");
 /// Organization.
 pub const ORG_CHART: Icon = Icon::line("Organization", "M10.1 3.3H13.9Q15.2 3.3 15.2 4.6V7.2Q15.2 8.5 13.9 8.5H10.1Q8.8 8.5 8.8 7.2V4.6Q8.8 3.3 10.1 3.3ZM4.1 15.5H7.9Q9.2 15.5 9.2 16.8V19.4Q9.2 20.7 7.9 20.7H4.1Q2.8 20.7 2.8 19.4V16.8Q2.8 15.5 4.1 15.5ZM16.1 15.5H19.9Q21.2 15.5 21.2 16.8V19.4Q21.2 20.7 19.9 20.7H16.1Q14.8 20.7 14.8 19.4V16.8Q14.8 15.5 16.1 15.5ZM12 8.5V12M6 15.5V12H18V15.5");
 /// Organization, filled.
 pub const ORG_CHART_SOLID: Icon = Icon::layers("Organization, filled", &[Layer::solid("M10.1 3.3H13.9Q15.2 3.3 15.2 4.6V7.2Q15.2 8.5 13.9 8.5H10.1Q8.8 8.5 8.8 7.2V4.6Q8.8 3.3 10.1 3.3ZM4.1 15.5H7.9Q9.2 15.5 9.2 16.8V19.4Q9.2 20.7 7.9 20.7H4.1Q2.8 20.7 2.8 19.4V16.8Q2.8 15.5 4.1 15.5ZM16.1 15.5H19.9Q21.2 15.5 21.2 16.8V19.4Q21.2 20.7 19.9 20.7H16.1Q14.8 20.7 14.8 19.4V16.8Q14.8 15.5 16.1 15.5Z"), Layer::line("M10.1 3.3H13.9Q15.2 3.3 15.2 4.6V7.2Q15.2 8.5 13.9 8.5H10.1Q8.8 8.5 8.8 7.2V4.6Q8.8 3.3 10.1 3.3ZM4.1 15.5H7.9Q9.2 15.5 9.2 16.8V19.4Q9.2 20.7 7.9 20.7H4.1Q2.8 20.7 2.8 19.4V16.8Q2.8 15.5 4.1 15.5ZM16.1 15.5H19.9Q21.2 15.5 21.2 16.8V19.4Q21.2 20.7 19.9 20.7H16.1Q14.8 20.7 14.8 19.4V16.8Q14.8 15.5 16.1 15.5Z"), Layer::line("M12 8.5V12M6 15.5V12H18V15.5")]);
+/// Outlet.
+pub const OUTLET: Icon = Icon::line("Outlet", "M7.5 3.5H16.5Q20.5 3.5 20.5 7.5V16.5Q20.5 20.5 16.5 20.5H7.5Q3.5 20.5 3.5 16.5V7.5Q3.5 3.5 7.5 3.5ZM9 8.7V11.7M15 8.7V11.7M12 15.7H12.1");
+/// Outlet, filled.
+pub const OUTLET_SOLID: Icon = Icon::layers("Outlet, filled", &[Layer::solid("M7.5 3.5H16.5Q20.5 3.5 20.5 7.5V16.5Q20.5 20.5 16.5 20.5H7.5Q3.5 20.5 3.5 16.5V7.5Q3.5 3.5 7.5 3.5Z"), Layer::line("M7.5 3.5H16.5Q20.5 3.5 20.5 7.5V16.5Q20.5 20.5 16.5 20.5H7.5Q3.5 20.5 3.5 16.5V7.5Q3.5 3.5 7.5 3.5Z"), Layer::line("M9 8.7V11.7M15 8.7V11.7M12 15.7H12.1").width(1.8).cut()]);
 /// Owl.
 pub const OWL: Icon = Icon::line("Owl", "M5 4.2Q8 5.6 12 5.6T19 4.2C19.6 6 19.5 8 19.5 10V13.5C19.5 17.6 16.3 20.8 12 20.8C7.7 20.8 4.5 17.6 4.5 13.5V10C4.5 8 4.4 6 5 4.2ZM7.2 10.6A1.5 1.5 0 1 0 10.2 10.6A1.5 1.5 0 1 0 7.2 10.6ZM13.8 10.6A1.5 1.5 0 1 0 16.8 10.6A1.5 1.5 0 1 0 13.8 10.6ZM11.2 14.3L12 15.3L12.8 14.3");
 /// Owl, filled.
@@ -2692,6 +3192,8 @@ pub const PACKAGE_STAR: Icon = Icon::layers("Package, with a star", &[Layer::lin
 pub const PACKAGE_UPLOAD: Icon = Icon::layers("Package, upload", &[Layer::line("M10.4 2.82L14.76 5.23Q15.94 5.87 15.94 7.22L15.94 12.59Q15.94 13.94 14.76 14.58L10.4 16.99Q9.22 17.63 8.04 16.99L3.68 14.58Q2.5 13.94 2.5 12.59L2.5 7.22Q2.5 5.87 3.68 5.23L8.04 2.82Q9.22 2.18 10.4 2.82ZM2.92 6.21L9.22 9.74L15.52 6.21M9.22 9.74L9.22 17.13"), Layer::solid("M12.7 18A5.3 5.3 0 1 0 23.3 18A5.3 5.3 0 1 0 12.7 18Z").cut(), Layer::line("M18 21.3V15.1M15.2 17.6L18 14.8L20.8 17.6")]);
 /// Package, person.
 pub const PACKAGE_USER: Icon = Icon::layers("Package, person", &[Layer::line("M10.4 2.82L14.76 5.23Q15.94 5.87 15.94 7.22L15.94 12.59Q15.94 13.94 14.76 14.58L10.4 16.99Q9.22 17.63 8.04 16.99L3.68 14.58Q2.5 13.94 2.5 12.59L2.5 7.22Q2.5 5.87 3.68 5.23L8.04 2.82Q9.22 2.18 10.4 2.82ZM2.92 6.21L9.22 9.74L15.52 6.21M9.22 9.74L9.22 17.13"), Layer::solid("M12.7 18A5.3 5.3 0 1 0 23.3 18A5.3 5.3 0 1 0 12.7 18Z").cut(), Layer::solid("M16.2 15.9A1.8 1.8 0 1 0 19.8 15.9A1.8 1.8 0 1 0 16.2 15.9ZM14.7 21.1Q14.9 18.6 18 18.6T21.3 21.1Q21.3 22 20.4 22H15.6Q14.7 22 14.7 21.1Z")]);
+/// Pagoda.
+pub const PAGODA: Icon = Icon::line("Pagoda", "M12 2.8V5M5.5 9Q10.5 8.5 12 5Q13.5 8.5 18.5 9ZM4 15Q8 14.5 9 12H15Q16 14.5 20 15ZM9 9V12M15 9V12M7 15V20.7H17V15M12 18V20.7");
 /// Fill.
 pub const PAINT_BUCKET: Icon = Icon::line("Fill", "M11.57 4.57L18.93 11.93Q19.5 12.5 18.93 13.07L12 20Q11 21 10 20L3.8 13.8Q2.8 12.8 3.8 11.8L10.46 4.59Q11 4 11.57 4.57ZM3.8 12.8H19M20.5 16.5Q22.3 19 20.5 20.2Q18.7 19 20.5 16.5Z");
 /// Fill, filled.
@@ -2704,12 +3206,24 @@ pub const PAINT_ROLLER_SOLID: Icon = Icon::layers("Paint, filled", &[Layer::soli
 pub const PALETTE: Icon = Icon::line("Appearance", "M12 3C6.9 3 3 6.9 3 12S6.9 21 12 21C13.7 21 14.3 19.8 13.7 18.5C13 17 14 15.5 15.7 15.5H18C19.8 15.5 21 14.2 21 12C21 6.9 17.1 3 12 3ZM7.3 12.5H7.4M9 8H9.1M14 7.2H14.1M17.2 10.8H17.3");
 /// Appearance, filled.
 pub const PALETTE_SOLID: Icon = Icon::layers("Appearance, filled", &[Layer::solid("M12 3C6.9 3 3 6.9 3 12S6.9 21 12 21C13.7 21 14.3 19.8 13.7 18.5C13 17 14 15.5 15.7 15.5H18C19.8 15.5 21 14.2 21 12C21 6.9 17.1 3 12 3Z"), Layer::line("M12 3C6.9 3 3 6.9 3 12S6.9 21 12 21C13.7 21 14.3 19.8 13.7 18.5C13 17 14 15.5 15.7 15.5H18C19.8 15.5 21 14.2 21 12C21 6.9 17.1 3 12 3Z"), Layer::line("M7.3 12.5H7.4M9 8H9.1M14 7.2H14.1M17.2 10.8H17.3").width(1.8).cut()]);
+/// Pallet.
+pub const PALLET: Icon = Icon::line("Pallet", "M6.2 3.5H17.8Q19 3.5 19 4.7V12.8Q19 14 17.8 14H6.2Q5 14 5 12.8V4.7Q5 3.5 6.2 3.5ZM10 3.5V8H14V3.5M3 17.3H21M4 17.3V20.7M12 17.3V20.7M20 17.3V20.7");
+/// Pallet, filled.
+pub const PALLET_SOLID: Icon = Icon::layers("Pallet, filled", &[Layer::solid("M6.2 3.5H17.8Q19 3.5 19 4.7V12.8Q19 14 17.8 14H6.2Q5 14 5 12.8V4.7Q5 3.5 6.2 3.5Z"), Layer::line("M6.2 3.5H17.8Q19 3.5 19 4.7V12.8Q19 14 17.8 14H6.2Q5 14 5 12.8V4.7Q5 3.5 6.2 3.5Z"), Layer::line("M10 3.5V8H14V3.5").width(1.8).cut(), Layer::line("M3 17.3H21M4 17.3V20.7M12 17.3V20.7M20 17.3V20.7")]);
 /// Palm tree.
 pub const PALM_TREE: Icon = Icon::line("Palm tree", "M12.5 9.5Q13.7 15 11.5 20.5M12.5 9.5Q8 6.2 4 9.8M12.5 9.5Q10.5 4.3 6 4.3M12.5 9.5Q14 4.3 18.5 4.6M12.5 9.5Q17 6.5 20.3 11M6.5 20.5H17");
 /// Pan.
 pub const PAN: Icon = Icon::line("Pan", "M3 13.8A6 6 0 1 0 15 13.8A6 6 0 1 0 3 13.8ZM6 13.8A3 3 0 0 1 9 10.8M14 10.5L21 5.8");
 /// Pan, filled.
 pub const PAN_SOLID: Icon = Icon::layers("Pan, filled", &[Layer::solid("M3 13.8A6 6 0 1 0 15 13.8A6 6 0 1 0 3 13.8Z"), Layer::line("M3 13.8A6 6 0 1 0 15 13.8A6 6 0 1 0 3 13.8Z"), Layer::line("M6 13.8A3 3 0 0 1 9 10.8").width(1.8).cut(), Layer::line("M14 10.5L21 5.8")]);
+/// Pancakes.
+pub const PANCAKES: Icon = Icon::line("Pancakes", "M5.7 15.7H18.3Q20.5 15.7 20.5 17.9V18Q20.5 20.2 18.3 20.2H5.7Q3.5 20.2 3.5 18V17.9Q3.5 15.7 5.7 15.7ZM6.4 9.2H17.6Q19.5 9.2 19.5 11.1V11.1Q19.5 13 17.6 13H6.4Q4.5 13 4.5 11.1V11.1Q4.5 9.2 6.4 9.2ZM10.4 4H13.6Q14.2 4 14.2 4.6V5.9Q14.2 6.5 13.6 6.5H10.4Q9.8 6.5 9.8 5.9V4.6Q9.8 4 10.4 4Z");
+/// Pancakes, filled.
+pub const PANCAKES_SOLID: Icon = Icon::layers("Pancakes, filled", &[Layer::solid("M5.7 15.7H18.3Q20.5 15.7 20.5 17.9V18Q20.5 20.2 18.3 20.2H5.7Q3.5 20.2 3.5 18V17.9Q3.5 15.7 5.7 15.7ZM6.4 9.2H17.6Q19.5 9.2 19.5 11.1V11.1Q19.5 13 17.6 13H6.4Q4.5 13 4.5 11.1V11.1Q4.5 9.2 6.4 9.2ZM10.4 4H13.6Q14.2 4 14.2 4.6V5.9Q14.2 6.5 13.6 6.5H10.4Q9.8 6.5 9.8 5.9V4.6Q9.8 4 10.4 4Z"), Layer::line("M5.7 15.7H18.3Q20.5 15.7 20.5 17.9V18Q20.5 20.2 18.3 20.2H5.7Q3.5 20.2 3.5 18V17.9Q3.5 15.7 5.7 15.7ZM6.4 9.2H17.6Q19.5 9.2 19.5 11.1V11.1Q19.5 13 17.6 13H6.4Q4.5 13 4.5 11.1V11.1Q4.5 9.2 6.4 9.2ZM10.4 4H13.6Q14.2 4 14.2 4.6V5.9Q14.2 6.5 13.6 6.5H10.4Q9.8 6.5 9.8 5.9V4.6Q9.8 4 10.4 4Z")]);
+/// Panda.
+pub const PANDA: Icon = Icon::layers("Panda", &[Layer::line("M4.5 13.2A7.5 7.5 0 1 0 19.5 13.2A7.5 7.5 0 1 0 4.5 13.2ZM11 17H13"), Layer::solid("M7.5 12.5A1.5 1.9 0 1 0 10.5 12.5A1.5 1.9 0 1 0 7.5 12.5ZM13.5 12.5A1.5 1.9 0 1 0 16.5 12.5A1.5 1.9 0 1 0 13.5 12.5ZM2.7 5.8A2.7 2.7 0 1 0 8.1 5.8A2.7 2.7 0 1 0 2.7 5.8ZM15.9 5.8A2.7 2.7 0 1 0 21.3 5.8A2.7 2.7 0 1 0 15.9 5.8Z")]);
+/// Panda, filled.
+pub const PANDA_SOLID: Icon = Icon::layers("Panda, filled", &[Layer::solid("M4.5 13.2A7.5 7.5 0 1 0 19.5 13.2A7.5 7.5 0 1 0 4.5 13.2Z"), Layer::line("M4.5 13.2A7.5 7.5 0 1 0 19.5 13.2A7.5 7.5 0 1 0 4.5 13.2Z"), Layer::line("M11 17H13").width(1.8).cut(), Layer::solid("M7.5 12.5A1.5 1.9 0 1 0 10.5 12.5A1.5 1.9 0 1 0 7.5 12.5ZM13.5 12.5A1.5 1.9 0 1 0 16.5 12.5A1.5 1.9 0 1 0 13.5 12.5Z").cut(), Layer::solid("M2.7 5.8A2.7 2.7 0 1 0 8.1 5.8A2.7 2.7 0 1 0 2.7 5.8ZM15.9 5.8A2.7 2.7 0 1 0 21.3 5.8A2.7 2.7 0 1 0 15.9 5.8Z")]);
 /// Bottom panel.
 pub const PANEL_BOTTOM: Icon = Icon::line("Bottom panel", "M5.5 4.5H18.5Q21 4.5 21 7V17Q21 19.5 18.5 19.5H5.5Q3 19.5 3 17V7Q3 4.5 5.5 4.5ZM3 14.5H21");
 /// Bottom panel, filled.
@@ -2718,6 +3232,10 @@ pub const PANEL_BOTTOM_SOLID: Icon = Icon::layers("Bottom panel, filled", &[Laye
 pub const PANTS: Icon = Icon::line("Pants", "M6.5 3.5H17.5L19.2 20.5H14.2L12 10.8L9.8 20.5H4.8ZM6.1 7.3H17.9");
 /// Pants, filled.
 pub const PANTS_SOLID: Icon = Icon::layers("Pants, filled", &[Layer::solid("M6.5 3.5H17.5L19.2 20.5H14.2L12 10.8L9.8 20.5H4.8Z"), Layer::line("M6.5 3.5H17.5L19.2 20.5H14.2L12 10.8L9.8 20.5H4.8Z"), Layer::line("M6.1 7.3H17.9").width(1.8).cut()]);
+/// Parachute.
+pub const PARACHUTE: Icon = Icon::line("Parachute", "M3 12A9 8.7 0 0 1 21 12Q18 10.3 15 12Q12 10.3 9 12Q6 10.3 3 12ZM3 12L12 20.7L21 12M9 12L12 20.7L15 12");
+/// Parachute, filled.
+pub const PARACHUTE_SOLID: Icon = Icon::layers("Parachute, filled", &[Layer::solid("M3 12A9 8.7 0 0 1 21 12Q18 10.3 15 12Q12 10.3 9 12Q6 10.3 3 12Z"), Layer::line("M3 12A9 8.7 0 0 1 21 12Q18 10.3 15 12Q12 10.3 9 12Q6 10.3 3 12Z"), Layer::line("M3 12L12 20.7L21 12M9 12L12 20.7L15 12")]);
 /// Paragraph.
 pub const PARAGRAPH: Icon = Icon::line("Paragraph", "M10.5 4.5H19M14 4.5V19.5M17.5 4.5V19.5M14 12.5H10.5A4 4 0 0 1 10.5 4.5");
 /// Parallelogram.
@@ -2726,6 +3244,14 @@ pub const PARALLELOGRAM: Icon = Icon::line("Parallelogram", "M7.37 7.08Q8 5.5 9.
 pub const PARALLELOGRAM_SOLID: Icon = Icon::layers("Parallelogram, filled", &[Layer::solid("M7.37 7.08Q8 5.5 9.7 5.5L19.5 5.5Q21.2 5.5 20.57 7.08L16.63 16.92Q16 18.5 14.3 18.5L4.5 18.5Q2.8 18.5 3.43 16.92Z"), Layer::line("M7.37 7.08Q8 5.5 9.7 5.5L19.5 5.5Q21.2 5.5 20.57 7.08L16.63 16.92Q16 18.5 14.3 18.5L4.5 18.5Q2.8 18.5 3.43 16.92Z")]);
 /// Parking.
 pub const PARKING: Icon = Icon::line("Parking", "M8.3 20V4.3H12.8A4.9 4.9 0 0 1 12.8 14.1H8.3");
+/// Parking meter.
+pub const PARKING_METER: Icon = Icon::line("Parking meter", "M12 3A5.5 5.5 0 0 1 17.5 8.5V12Q17.5 14.5 15 14.5H9Q6.5 14.5 6.5 12V8.5A5.5 5.5 0 0 1 12 3ZM9.7 8.5H14.3M12 11.4H12.1M12 14.5V21M8.5 21H15.5");
+/// Parking meter, filled.
+pub const PARKING_METER_SOLID: Icon = Icon::layers("Parking meter, filled", &[Layer::solid("M12 3A5.5 5.5 0 0 1 17.5 8.5V12Q17.5 14.5 15 14.5H9Q6.5 14.5 6.5 12V8.5A5.5 5.5 0 0 1 12 3Z"), Layer::line("M12 3A5.5 5.5 0 0 1 17.5 8.5V12Q17.5 14.5 15 14.5H9Q6.5 14.5 6.5 12V8.5A5.5 5.5 0 0 1 12 3Z"), Layer::line("M9.7 8.5H14.3M12 11.4H12.1").width(1.8).cut(), Layer::line("M12 14.5V21M8.5 21H15.5")]);
+/// Celebration.
+pub const PARTY_POPPER: Icon = Icon::line("Celebration", "M3.5 20.5L8.5 8.5L15.5 15.5ZM12 8Q13.5 6.3 12.3 3.5M16 12Q17.7 10.5 20.5 11.7M15.2 8.8L18.3 5.7M17 3.3H17.1M20.6 7.8H20.7");
+/// Celebration, filled.
+pub const PARTY_POPPER_SOLID: Icon = Icon::layers("Celebration, filled", &[Layer::solid("M3.5 20.5L8.5 8.5L15.5 15.5Z"), Layer::line("M3.5 20.5L8.5 8.5L15.5 15.5Z"), Layer::line("M12 8Q13.5 6.3 12.3 3.5M16 12Q17.7 10.5 20.5 11.7M15.2 8.8L18.3 5.7M17 3.3H17.1M20.6 7.8H20.7")]);
 /// Passport.
 pub const PASSPORT: Icon = Icon::line("Passport", "M7 3H17Q19 3 19 5V19Q19 21 17 21H7Q5 21 5 19V5Q5 3 7 3ZM9 10A3 3 0 1 0 15 10A3 3 0 1 0 9 10ZM9 16.7H15");
 /// Passport, filled.
@@ -2768,6 +3294,16 @@ pub const PENTAGON: Icon = Icon::line("Pentagon", "M13.6 3.9L19.7 8.5Q21.3 9.7 2
 pub const PENTAGON_SOLID: Icon = Icon::layers("Pentagon, filled", &[Layer::solid("M13.6 3.9L19.7 8.5Q21.3 9.7 20.66 11.59L18.34 18.41Q17.7 20.3 15.7 20.3L8.3 20.3Q6.3 20.3 5.66 18.41L3.34 11.59Q2.7 9.7 4.3 8.5L10.4 3.9Q12 2.7 13.6 3.9Z"), Layer::line("M13.6 3.9L19.7 8.5Q21.3 9.7 20.66 11.59L18.34 18.41Q17.7 20.3 15.7 20.3L8.3 20.3Q6.3 20.3 5.66 18.41L3.34 11.59Q2.7 9.7 4.3 8.5L10.4 3.9Q12 2.7 13.6 3.9Z")]);
 /// Percent.
 pub const PERCENT: Icon = Icon::line("Percent", "M18.5 5.5L5.5 18.5M4.5 7A2.5 2.5 0 1 0 9.5 7A2.5 2.5 0 1 0 4.5 7ZM14.5 17A2.5 2.5 0 1 0 19.5 17A2.5 2.5 0 1 0 14.5 17Z");
+/// Perfume.
+pub const PERFUME: Icon = Icon::line("Perfume", "M7.5 10H16.5Q19 10 19 12.5V18.5Q19 21 16.5 21H7.5Q5 21 5 18.5V12.5Q5 10 7.5 10ZM9 15.5H15M9.9 3H14.1Q14.7 3 14.7 3.6V5.8Q14.7 6.4 14.1 6.4H9.9Q9.3 6.4 9.3 5.8V3.6Q9.3 3 9.9 3ZM12 6.4V10");
+/// Perfume, filled.
+pub const PERFUME_SOLID: Icon = Icon::layers("Perfume, filled", &[Layer::solid("M7.5 10H16.5Q19 10 19 12.5V18.5Q19 21 16.5 21H7.5Q5 21 5 18.5V12.5Q5 10 7.5 10Z"), Layer::line("M7.5 10H16.5Q19 10 19 12.5V18.5Q19 21 16.5 21H7.5Q5 21 5 18.5V12.5Q5 10 7.5 10Z"), Layer::line("M9 15.5H15").width(1.8).cut(), Layer::line("M9.9 3H14.1Q14.7 3 14.7 3.6V5.8Q14.7 6.4 14.1 6.4H9.9Q9.3 6.4 9.3 5.8V3.6Q9.3 3 9.9 3ZM12 6.4V10")]);
+/// Peso.
+pub const PESO: Icon = Icon::line("Peso", "M8 20.5V4H13A4.8 4.8 0 0 1 13 13.6H8M4.5 7.3H19.5M4.5 10.5H19.5");
+/// Pet food.
+pub const PET_BOWL: Icon = Icon::line("Pet food", "M6 11H18L21 19.5H3ZM10 15.5H14M9 7.5H9.1M12 5.5H12.1M15 7.5H15.1");
+/// Pet food, filled.
+pub const PET_BOWL_SOLID: Icon = Icon::layers("Pet food, filled", &[Layer::solid("M6 11H18L21 19.5H3Z"), Layer::line("M6 11H18L21 19.5H3Z"), Layer::line("M10 15.5H14").width(1.8).cut(), Layer::line("M9 7.5H9.1M12 5.5H12.1M15 7.5H15.1")]);
 /// Phone.
 pub const PHONE: Icon = Icon::line("Phone", "M6.5 3.5L7.85 3.5Q9 3.5 9.43 4.57L10.35 6.89Q10.8 8 9.85 8.74L9.45 9.06Q8.5 9.8 9.05 10.86Q10.56 13.44 13.14 14.95Q14.2 15.5 14.94 14.55L15.26 14.15Q16 13.2 17.11 13.65L19.43 14.57Q20.5 15 20.5 16.15L20.5 17.5Q20.5 20.5 17.5 20.5C9.8 20.5 3.5 14.2 3.5 6.5Q3.5 3.5 6.5 3.5Z");
 /// Phone, problem.
@@ -2866,10 +3402,14 @@ pub const PICKAXE: Icon = Icon::line("Pickaxe", "M16.31 6.87L5.89 19.28M7.57 4.3
 pub const PICTURE_IN_PICTURE: Icon = Icon::line("Small picture", "M5.5 4.5H18.5Q21 4.5 21 7V17Q21 19.5 18.5 19.5H5.5Q3 19.5 3 17V7Q3 4.5 5.5 4.5ZM13 11.3H17Q18 11.3 18 12.3V15Q18 16 17 16H13Q12 16 12 15V12.3Q12 11.3 13 11.3Z");
 /// Small picture, filled.
 pub const PICTURE_IN_PICTURE_SOLID: Icon = Icon::layers("Small picture, filled", &[Layer::solid("M5.5 4.5H18.5Q21 4.5 21 7V17Q21 19.5 18.5 19.5H5.5Q3 19.5 3 17V7Q3 4.5 5.5 4.5Z"), Layer::line("M5.5 4.5H18.5Q21 4.5 21 7V17Q21 19.5 18.5 19.5H5.5Q3 19.5 3 17V7Q3 4.5 5.5 4.5Z"), Layer::line("M13 11.3H17Q18 11.3 18 12.3V15Q18 16 17 16H13Q12 16 12 15V12.3Q12 11.3 13 11.3Z").width(1.8).cut()]);
+/// Pie.
+pub const PIE: Icon = Icon::line("Pie", "M5 13H19L17 20H7ZM3 13Q3.5 7.5 12 7.5T21 13ZM10 3.3V4.8M14 3.3V4.8");
 /// Pie chart.
 pub const PIE_CHART: Icon = Icon::line("Pie chart", "M9.03 4.87C5.46 5.86 2.92 9.18 3.04 13.01C3.17 17.35 6.65 20.83 10.99 20.96C14.82 21.08 18.14 18.54 19.13 14.97Q19.4 13.5 17.9 13.5L12 13.5Q10.5 13.5 10.5 12L10.5 6.1Q10.5 4.6 9.03 4.87ZM15.97 3.08C18.34 3.8 20.2 5.66 20.91 8.03Q21.2 9.5 19.7 9.5L16 9.5Q14.5 9.5 14.5 8L14.5 4.3Q14.5 2.8 15.97 3.08Z");
 /// Pie chart, filled.
 pub const PIE_CHART_SOLID: Icon = Icon::layers("Pie chart, filled", &[Layer::solid("M9.03 4.87C5.46 5.86 2.92 9.18 3.04 13.01C3.17 17.35 6.65 20.83 10.99 20.96C14.82 21.08 18.14 18.54 19.13 14.97Q19.4 13.5 17.9 13.5L12 13.5Q10.5 13.5 10.5 12L10.5 6.1Q10.5 4.6 9.03 4.87ZM15.97 3.08C18.34 3.8 20.2 5.66 20.91 8.03Q21.2 9.5 19.7 9.5L16 9.5Q14.5 9.5 14.5 8L14.5 4.3Q14.5 2.8 15.97 3.08Z"), Layer::line("M9.03 4.87C5.46 5.86 2.92 9.18 3.04 13.01C3.17 17.35 6.65 20.83 10.99 20.96C14.82 21.08 18.14 18.54 19.13 14.97Q19.4 13.5 17.9 13.5L12 13.5Q10.5 13.5 10.5 12L10.5 6.1Q10.5 4.6 9.03 4.87ZM15.97 3.08C18.34 3.8 20.2 5.66 20.91 8.03Q21.2 9.5 19.7 9.5L16 9.5Q14.5 9.5 14.5 8L14.5 4.3Q14.5 2.8 15.97 3.08Z")]);
+/// Pie, filled.
+pub const PIE_SOLID: Icon = Icon::layers("Pie, filled", &[Layer::solid("M5 13H19L17 20H7Z"), Layer::line("M5 13H19L17 20H7Z"), Layer::line("M3 13Q3.5 7.5 12 7.5T21 13ZM10 3.3V4.8M14 3.3V4.8")]);
 /// Pig.
 pub const PIG: Icon = Icon::line("Pig", "M6.8 6.6L5.2 4.3Q8 3.6 9.6 5.1Q12 4.5 14.4 5.1Q16 3.6 18.8 4.3L17.2 6.6C19.3 8.2 20.5 10.4 20.5 12.7C20.5 17 16.7 20.2 12 20.2C7.3 20.2 3.5 17 3.5 12.7C3.5 10.4 4.7 8.2 6.8 6.6ZM8 10.2H8.1M15.9 10.2H16M8.7 14.9A3.3 2.2 0 1 0 15.3 14.9A3.3 2.2 0 1 0 8.7 14.9Z");
 /// Pig, filled.
@@ -2880,6 +3420,10 @@ pub const PIGGY_BANK: Icon = Icon::line("Piggy bank", "M3.7 12C3.7 8.6 6.8 6.3 1
 pub const PIGGY_BANK_SOLID: Icon = Icon::layers("Piggy bank, filled", &[Layer::solid("M3.7 12C3.7 8.6 6.8 6.3 11 6.3C12 6.3 13 6.4 14 6.7L17 4.6V8.3C17.9 9.1 18.5 9.9 18.8 11H20.6V15.2H18.6Q18 16.4 17 17.2V20.2H13.5V18.5H9.5V20.2H6V17.2C4.6 15.9 3.7 14.1 3.7 12Z"), Layer::line("M3.7 12C3.7 8.6 6.8 6.3 11 6.3C12 6.3 13 6.4 14 6.7L17 4.6V8.3C17.9 9.1 18.5 9.9 18.8 11H20.6V15.2H18.6Q18 16.4 17 17.2V20.2H13.5V18.5H9.5V20.2H6V17.2C4.6 15.9 3.7 14.1 3.7 12Z"), Layer::line("M14.8 11.2H14.9M8.7 9.7Q10.3 9 12 9.3").width(1.8).cut()]);
 /// Medicine.
 pub const PILL: Icon = Icon::line("Medicine", "M4.6 13L13 4.6A4.5 4.5 0 0 1 19.4 11L11 19.4A4.5 4.5 0 0 1 4.6 13ZM8.8 8.8L15.2 15.2");
+/// Medicine bottle.
+pub const PILL_BOTTLE: Icon = Icon::line("Medicine bottle", "M8.3 9.2H15.7Q18 9.2 18 11.5V18.7Q18 21 15.7 21H8.3Q6 21 6 18.7V11.5Q6 9.2 8.3 9.2ZM12 12.3V17.9M9.2 15.1H14.8M6 3H18Q19 3 19 4V5.2Q19 6.2 18 6.2H6Q5 6.2 5 5.2V4Q5 3 6 3Z");
+/// Medicine bottle, filled.
+pub const PILL_BOTTLE_SOLID: Icon = Icon::layers("Medicine bottle, filled", &[Layer::solid("M8.3 9.2H15.7Q18 9.2 18 11.5V18.7Q18 21 15.7 21H8.3Q6 21 6 18.7V11.5Q6 9.2 8.3 9.2Z"), Layer::line("M8.3 9.2H15.7Q18 9.2 18 11.5V18.7Q18 21 15.7 21H8.3Q6 21 6 18.7V11.5Q6 9.2 8.3 9.2Z"), Layer::line("M12 12.3V17.9M9.2 15.1H14.8").width(1.8).cut(), Layer::line("M6 3H18Q19 3 19 4V5.2Q19 6.2 18 6.2H6Q5 6.2 5 5.2V4Q5 3 6 3Z")]);
 /// Medicine, filled.
 pub const PILL_SOLID: Icon = Icon::layers("Medicine, filled", &[Layer::solid("M4.6 13L13 4.6A4.5 4.5 0 0 1 19.4 11L11 19.4A4.5 4.5 0 0 1 4.6 13Z"), Layer::line("M4.6 13L13 4.6A4.5 4.5 0 0 1 19.4 11L11 19.4A4.5 4.5 0 0 1 4.6 13Z"), Layer::line("M8.8 8.8L15.2 15.2").width(1.8).cut()]);
 /// Keep on top.
@@ -2894,6 +3438,10 @@ pub const PINE_TREE_SOLID: Icon = Icon::layers("Pine tree, filled", &[Layer::sol
 pub const PINEAPPLE: Icon = Icon::line("Pineapple", "M6.9 14.6A5.1 6.2 0 1 0 17.1 14.6A5.1 6.2 0 1 0 6.9 14.6ZM8.6 11L14.8 18.6M15.4 11L9.2 18.6M12 8.2V3M12 7.5Q10.5 4.8 7.3 4.6M12 7.5Q13.5 4.8 16.7 4.6");
 /// Pineapple, filled.
 pub const PINEAPPLE_SOLID: Icon = Icon::layers("Pineapple, filled", &[Layer::solid("M6.9 14.6A5.1 6.2 0 1 0 17.1 14.6A5.1 6.2 0 1 0 6.9 14.6Z"), Layer::line("M6.9 14.6A5.1 6.2 0 1 0 17.1 14.6A5.1 6.2 0 1 0 6.9 14.6Z"), Layer::line("M8.6 11L14.8 18.6M15.4 11L9.2 18.6").width(1.8).cut(), Layer::line("M12 8.2V3M12 7.5Q10.5 4.8 7.3 4.6M12 7.5Q13.5 4.8 16.7 4.6")]);
+/// Table tennis.
+pub const PING_PONG: Icon = Icon::layers("Table tennis", &[Layer::line("M3.2 9.5A6.5 6.5 0 1 0 16.2 9.5A6.5 6.5 0 1 0 3.2 9.5ZM8.9 15.9L16.1 8.7M12.9 15.5L17.5 20.1Q18.3 20.7 19.2 19.9L20.1 19Q20.8 18.2 20.1 17.4L15.5 12.8"), Layer::solid("M17.7 6.5A1.8 1.8 0 1 0 21.3 6.5A1.8 1.8 0 1 0 17.7 6.5Z")]);
+/// Table tennis, filled.
+pub const PING_PONG_SOLID: Icon = Icon::layers("Table tennis, filled", &[Layer::solid("M3.2 9.5A6.5 6.5 0 1 0 16.2 9.5A6.5 6.5 0 1 0 3.2 9.5Z"), Layer::line("M3.2 9.5A6.5 6.5 0 1 0 16.2 9.5A6.5 6.5 0 1 0 3.2 9.5Z"), Layer::line("M8.9 15.9L16.1 8.7").width(1.8).cut(), Layer::line("M12.9 15.5L17.5 20.1Q18.3 20.7 19.2 19.9L20.1 19Q20.8 18.2 20.1 17.4L15.5 12.8"), Layer::solid("M17.7 6.5A1.8 1.8 0 1 0 21.3 6.5A1.8 1.8 0 1 0 17.7 6.5Z")]);
 /// Pick a color.
 pub const PIPETTE: Icon = Icon::line("Pick a color", "M19.9 4.1A2.6 2.6 0 0 1 19.9 7.8L17 10.7L13.3 7L16.2 4.1A2.6 2.6 0 0 1 19.9 4.1ZM11.5 6L18 12.5M13.2 8.8L5.5 16.5L4 20L7.5 18.5L15.2 10.8");
 /// Pizza.
@@ -2932,10 +3480,22 @@ pub const PLUS_MINUS: Icon = Icon::line("Plus or minus", "M12 3.7V13.7M7 8.7H17M
 pub const PODCAST: Icon = Icon::line("Podcast", "M10 10A2 2 0 1 0 14 10A2 2 0 1 0 10 10ZM7.5 14.5A6 6 0 1 1 16.5 14.5M6 18.3A9 9 0 1 1 18 18.3M12 14.8V20.5");
 /// Podcast, filled.
 pub const PODCAST_SOLID: Icon = Icon::layers("Podcast, filled", &[Layer::solid("M10 10A2 2 0 1 0 14 10A2 2 0 1 0 10 10Z"), Layer::line("M10 10A2 2 0 1 0 14 10A2 2 0 1 0 10 10Z"), Layer::line("M7.5 14.5A6 6 0 1 1 16.5 14.5M6 18.3A9 9 0 1 1 18 18.3M12 14.8V20.5")]);
+/// Podium.
+pub const PODIUM: Icon = Icon::layers("Podium", &[Layer::line("M3.5 20V12.5H9V8H15V14.5H20.5V20ZM9 12.5V20M15 14.5V20M12 11.5V16"), Layer::solid("M12 1.8L12.65 3.11L14.09 3.32L13.05 4.34L13.29 5.78L12 5.1L10.71 5.78L10.95 4.34L9.91 3.32L11.35 3.11Z")]);
+/// Podium, filled.
+pub const PODIUM_SOLID: Icon = Icon::layers("Podium, filled", &[Layer::solid("M3.5 20V12.5H9V8H15V14.5H20.5V20Z"), Layer::line("M3.5 20V12.5H9V8H15V14.5H20.5V20Z"), Layer::line("M9 12.5V20M15 14.5V20M12 11.5V16").width(1.8).cut(), Layer::solid("M12 1.8L12.65 3.11L14.09 3.32L13.05 4.34L13.29 5.78L12 5.1L10.71 5.78L10.95 4.34L9.91 3.32L11.35 3.11Z")]);
 /// Pointing hand.
 pub const POINTING_HAND: Icon = Icon::line("Pointing hand", "M9 13V5A1.7 1.7 0 0 1 12.4 5V10L17.5 11Q19.8 11.5 19.5 14L18.8 18Q18.3 21 15.3 21H13Q10.8 21 9.5 19.2L5.8 14.5A1.7 1.7 0 0 1 8.3 12.2Z");
 /// Pointing hand, filled.
 pub const POINTING_HAND_SOLID: Icon = Icon::layers("Pointing hand, filled", &[Layer::solid("M9 13V5A1.7 1.7 0 0 1 12.4 5V10L17.5 11Q19.8 11.5 19.5 14L18.8 18Q18.3 21 15.3 21H13Q10.8 21 9.5 19.2L5.8 14.5A1.7 1.7 0 0 1 8.3 12.2Z"), Layer::line("M9 13V5A1.7 1.7 0 0 1 12.4 5V10L17.5 11Q19.8 11.5 19.5 14L18.8 18Q18.3 21 15.3 21H13Q10.8 21 9.5 19.2L5.8 14.5A1.7 1.7 0 0 1 8.3 12.2Z")]);
+/// Poll.
+pub const POLL: Icon = Icon::line("Poll", "M6.5 3.5H17.5Q20.5 3.5 20.5 6.5V17.5Q20.5 20.5 17.5 20.5H6.5Q3.5 20.5 3.5 17.5V6.5Q3.5 3.5 6.5 3.5ZM8 16V11M12 16V8M16 16V13.5");
+/// Poll, filled.
+pub const POLL_SOLID: Icon = Icon::layers("Poll, filled", &[Layer::solid("M6.5 3.5H17.5Q20.5 3.5 20.5 6.5V17.5Q20.5 20.5 17.5 20.5H6.5Q3.5 20.5 3.5 17.5V6.5Q3.5 3.5 6.5 3.5Z"), Layer::line("M6.5 3.5H17.5Q20.5 3.5 20.5 6.5V17.5Q20.5 20.5 17.5 20.5H6.5Q3.5 20.5 3.5 17.5V6.5Q3.5 3.5 6.5 3.5Z"), Layer::line("M8 16V11M12 16V8M16 16V13.5").width(1.8).cut()]);
+/// Popcorn.
+pub const POPCORN: Icon = Icon::line("Popcorn", "M5.5 10.5H18.5L17 20.5H7ZM10 10.5L10.5 20.5M14 10.5L13.5 20.5M5.5 10.5Q3.5 8.5 5.5 6.8Q7 5.5 8.5 6.5Q9 3.3 12 3.3T15.5 6.5Q17 5.5 18.5 6.8Q20.5 8.5 18.5 10.5");
+/// Popcorn, filled.
+pub const POPCORN_SOLID: Icon = Icon::layers("Popcorn, filled", &[Layer::solid("M5.5 10.5H18.5L17 20.5H7Z"), Layer::line("M5.5 10.5H18.5L17 20.5H7Z"), Layer::line("M10 10.5L10.5 20.5M14 10.5L13.5 20.5").width(1.8).cut(), Layer::line("M5.5 10.5Q3.5 8.5 5.5 6.8Q7 5.5 8.5 6.5Q9 3.3 12 3.3T15.5 6.5Q17 5.5 18.5 6.8Q20.5 8.5 18.5 10.5")]);
 /// Popsicle.
 pub const POPSICLE: Icon = Icon::line("Popsicle", "M7 8.5A5 5 0 0 1 17 8.5V14.5Q17 16 15.5 16H8.5Q7 16 7 14.5ZM10.3 9V12.2M13.7 9V12.2M12 16V21");
 /// Popsicle, filled.
@@ -2950,6 +3510,10 @@ pub const POUND: Icon = Icon::line("Pound", "M17 7.5Q16 4.3 12.8 4.3Q9 4.3 9 8.5
 pub const POWER: Icon = Icon::line("On and off", "M12 3V11.5M7 6.5A8 8 0 1 0 17 6.5");
 /// On and off, off.
 pub const POWER_OFF: Icon = Icon::layers("On and off, off", &[Layer::line("M12 3V11.5M7 6.5A8 8 0 1 0 17 6.5"), Layer::line("M4 4L20 20").width(4.5).cut(), Layer::line("M4 4L20 20")]);
+/// Power plant.
+pub const POWER_PLANT: Icon = Icon::line("Power plant", "M6 20.5Q9 14 7.5 9H16.5Q15 14 18 20.5ZM8.7 5.7Q10.3 4 12 5.5T15.3 5");
+/// Power plant, filled.
+pub const POWER_PLANT_SOLID: Icon = Icon::layers("Power plant, filled", &[Layer::solid("M6 20.5Q9 14 7.5 9H16.5Q15 14 18 20.5Z"), Layer::line("M6 20.5Q9 14 7.5 9H16.5Q15 14 18 20.5Z"), Layer::line("M8.7 5.7Q10.3 4 12 5.5T15.3 5")]);
 /// Presentation.
 pub const PRESENTATION: Icon = Icon::line("Presentation", "M5.5 4.5H18.5Q20 4.5 20 6V14Q20 15.5 18.5 15.5H5.5Q4 15.5 4 14V6Q4 4.5 5.5 4.5ZM8.3 12V10.7M12 12V8M15.7 12V9.5M3 4.5H21M12 15.5V17.5M8.3 21L12 17.3L15.7 21");
 /// Presentation, filled.
@@ -3002,16 +3566,34 @@ pub const PRINT_STAR: Icon = Icon::layers("Print, with a star", &[Layer::line("M
 pub const PRINT_UPLOAD: Icon = Icon::layers("Print, upload", &[Layer::line("M5.86 6.7L5.86 2.5L14.26 2.5L14.26 6.7M5.86 14.26L4.18 14.26Q2.5 14.26 2.5 12.58L2.5 8.38Q2.5 6.7 4.18 6.7L15.94 6.7Q17.62 6.7 17.62 8.38L17.62 12.58Q17.62 14.26 15.94 14.26L14.26 14.26M5.86 11.32L14.26 11.32L14.26 16.78L5.86 16.78ZM14.51 9.05L14.6 9.05"), Layer::solid("M12.7 18A5.3 5.3 0 1 0 23.3 18A5.3 5.3 0 1 0 12.7 18Z").cut(), Layer::line("M18 21.3V15.1M15.2 17.6L18 14.8L20.8 17.6")]);
 /// Print, person.
 pub const PRINT_USER: Icon = Icon::layers("Print, person", &[Layer::line("M5.86 6.7L5.86 2.5L14.26 2.5L14.26 6.7M5.86 14.26L4.18 14.26Q2.5 14.26 2.5 12.58L2.5 8.38Q2.5 6.7 4.18 6.7L15.94 6.7Q17.62 6.7 17.62 8.38L17.62 12.58Q17.62 14.26 15.94 14.26L14.26 14.26M5.86 11.32L14.26 11.32L14.26 16.78L5.86 16.78ZM14.51 9.05L14.6 9.05"), Layer::solid("M12.7 18A5.3 5.3 0 1 0 23.3 18A5.3 5.3 0 1 0 12.7 18Z").cut(), Layer::solid("M16.2 15.9A1.8 1.8 0 1 0 19.8 15.9A1.8 1.8 0 1 0 16.2 15.9ZM14.7 21.1Q14.9 18.6 18 18.6T21.3 21.1Q21.3 22 20.4 22H15.6Q14.7 22 14.7 21.1Z")]);
+/// 3D printer.
+pub const PRINTER_3D: Icon = Icon::line("3D printer", "M5.5 3H18.5Q20.5 3 20.5 5V19Q20.5 21 18.5 21H5.5Q3.5 21 3.5 19V5Q3.5 3 5.5 3ZM3.5 17.3H20.5M9.5 6.3H14.5M12 6.3V8.7M9 17.3V13.7L12 12L15 13.7V17.3");
+/// 3D printer, filled.
+pub const PRINTER_3D_SOLID: Icon = Icon::layers("3D printer, filled", &[Layer::solid("M5.5 3H18.5Q20.5 3 20.5 5V19Q20.5 21 18.5 21H5.5Q3.5 21 3.5 19V5Q3.5 3 5.5 3Z"), Layer::line("M5.5 3H18.5Q20.5 3 20.5 5V19Q20.5 21 18.5 21H5.5Q3.5 21 3.5 19V5Q3.5 3 5.5 3Z"), Layer::line("M3.5 17.3H20.5M9.5 6.3H14.5M12 6.3V8.7M9 17.3V13.7L12 12L15 13.7V17.3").width(1.8).cut()]);
 /// Processor.
 pub const PROCESSOR: Icon = Icon::line("Processor", "M8 6H16Q18 6 18 8V16Q18 18 16 18H8Q6 18 6 16V8Q6 6 8 6ZM10 10H14V14H10ZM9.5 2.8V6M14.5 2.8V6M9.5 18V21.2M14.5 18V21.2M2.8 9.5H6M2.8 14.5H6M18 9.5H21.2M18 14.5H21.2");
 /// Processor, filled.
 pub const PROCESSOR_SOLID: Icon = Icon::layers("Processor, filled", &[Layer::solid("M8 6H16Q18 6 18 8V16Q18 18 16 18H8Q6 18 6 16V8Q6 6 8 6Z"), Layer::line("M8 6H16Q18 6 18 8V16Q18 18 16 18H8Q6 18 6 16V8Q6 6 8 6Z"), Layer::line("M10 10H14V14H10Z").width(1.8).cut(), Layer::line("M9.5 2.8V6M14.5 2.8V6M9.5 18V21.2M14.5 18V21.2M2.8 9.5H6M2.8 14.5H6M18 9.5H21.2M18 14.5H21.2")]);
+/// Progress bar.
+pub const PROGRESS_BAR: Icon = Icon::layers("Progress bar", &[Layer::line("M6.5 8H17.5Q21.5 8 21.5 12V12Q21.5 16 17.5 16H6.5Q2.5 16 2.5 12V12Q2.5 8 6.5 8Z"), Layer::solid("M6.5 10.8H12.1Q13.3 10.8 13.3 12V12Q13.3 13.2 12.1 13.2H6.5Q5.3 13.2 5.3 12V12Q5.3 10.8 6.5 10.8Z")]);
+/// Progress bar, filled.
+pub const PROGRESS_BAR_SOLID: Icon = Icon::layers("Progress bar, filled", &[Layer::solid("M6.5 8H17.5Q21.5 8 21.5 12V12Q21.5 16 17.5 16H6.5Q2.5 16 2.5 12V12Q2.5 8 6.5 8Z"), Layer::line("M6.5 8H17.5Q21.5 8 21.5 12V12Q21.5 16 17.5 16H6.5Q2.5 16 2.5 12V12Q2.5 8 6.5 8Z"), Layer::solid("M6.5 10.8H12.1Q13.3 10.8 13.3 12V12Q13.3 13.2 12.1 13.2H6.5Q5.3 13.2 5.3 12V12Q5.3 10.8 6.5 10.8Z").cut()]);
 /// Projector.
 pub const PROJECTOR: Icon = Icon::line("Projector", "M5.5 8.5H18.5Q21 8.5 21 11V15Q21 17.5 18.5 17.5H5.5Q3 17.5 3 15V11Q3 8.5 5.5 8.5ZM13.4 13A1.9 1.9 0 1 0 17.2 13A1.9 1.9 0 1 0 13.4 13ZM6.7 13H9M6.7 17.5V20M17.3 17.5V20M15.3 5.5V3.3M11 5.8L9.8 4M19.6 5.8L20.8 4");
 /// Projector, filled.
 pub const PROJECTOR_SOLID: Icon = Icon::layers("Projector, filled", &[Layer::solid("M5.5 8.5H18.5Q21 8.5 21 11V15Q21 17.5 18.5 17.5H5.5Q3 17.5 3 15V11Q3 8.5 5.5 8.5Z"), Layer::line("M5.5 8.5H18.5Q21 8.5 21 11V15Q21 17.5 18.5 17.5H5.5Q3 17.5 3 15V11Q3 8.5 5.5 8.5Z"), Layer::line("M6.7 13H9").width(1.8).cut(), Layer::solid("M13.4 13A1.9 1.9 0 1 0 17.2 13A1.9 1.9 0 1 0 13.4 13Z").cut(), Layer::line("M6.7 17.5V20M17.3 17.5V20M15.3 5.5V3.3M11 5.8L9.8 4M19.6 5.8L20.8 4")]);
+/// Protractor.
+pub const PROTRACTOR: Icon = Icon::line("Protractor", "M3 17.5A9 9 0 0 1 21 17.5ZM12 17.5V14.5M12 8.7V10.5M7 12.3L8.2 13.5M17 12.3L15.8 13.5");
+/// Protractor, filled.
+pub const PROTRACTOR_SOLID: Icon = Icon::layers("Protractor, filled", &[Layer::solid("M3 17.5A9 9 0 0 1 21 17.5Z"), Layer::line("M3 17.5A9 9 0 0 1 21 17.5Z"), Layer::line("M12 17.5V14.5M12 8.7V10.5M7 12.3L8.2 13.5M17 12.3L15.8 13.5").width(1.8).cut()]);
 /// Activity.
 pub const PULSE: Icon = Icon::line("Activity", "M3 12H7L9.5 5L14 19L16.5 12H21");
+/// Pumpkin.
+pub const PUMPKIN: Icon = Icon::line("Pumpkin", "M3 13.5A9 7 0 1 0 21 13.5A9 7 0 1 0 3 13.5ZM12 6.5V20.5M8 8Q5.8 13.5 8 19M16 8Q18.2 13.5 16 19M12 6.5Q12 4 14.5 3.5");
+/// Pumpkin, filled.
+pub const PUMPKIN_SOLID: Icon = Icon::layers("Pumpkin, filled", &[Layer::solid("M3 13.5A9 7 0 1 0 21 13.5A9 7 0 1 0 3 13.5Z"), Layer::line("M3 13.5A9 7 0 1 0 21 13.5A9 7 0 1 0 3 13.5Z"), Layer::line("M12 6.5V20.5M8 8Q5.8 13.5 8 19M16 8Q18.2 13.5 16 19").width(1.8).cut(), Layer::line("M12 6.5Q12 4 14.5 3.5")]);
+/// Power line.
+pub const PYLON: Icon = Icon::line("Power line", "M8.5 21L11 3.5H13L15.5 21M5 8.3H19M4 13H20M10 13L14.7 18M14 13L9.3 18M5 8.3V10M19 8.3V10");
 /// Pyramid.
 pub const PYRAMID: Icon = Icon::line("Pyramid", "M11 4.3Q12 3 13 4.3L20.8 16Q21.4 17.1 20.3 17.7L13 20.6Q12 21 11 20.6L3.7 17.7Q2.6 17.1 3.2 16ZM12 3.7V20.8");
 /// Pyramid, filled.
@@ -3028,18 +3610,28 @@ pub const RABBIT_SOLID: Icon = Icon::layers("Rabbit, filled", &[Layer::solid("M8
 pub const RACKET: Icon = Icon::line("Racket", "M10.59 5.59A5.2 5.8 40 1 0 18.55 12.28A5.2 5.8 40 1 0 10.59 5.59ZM18.3 4.49L10.84 13.38M10.59 5.59L18.55 12.28M10.84 13.38L5.7 19.51");
 /// Racket, filled.
 pub const RACKET_SOLID: Icon = Icon::layers("Racket, filled", &[Layer::solid("M10.59 5.59A5.2 5.8 40 1 0 18.55 12.28A5.2 5.8 40 1 0 10.59 5.59Z"), Layer::line("M10.59 5.59A5.2 5.8 40 1 0 18.55 12.28A5.2 5.8 40 1 0 10.59 5.59Z"), Layer::line("M18.3 4.49L10.84 13.38M10.59 5.59L18.55 12.28").width(1.8).cut(), Layer::line("M10.84 13.38L5.7 19.51")]);
+/// Radar chart.
+pub const RADAR_CHART: Icon = Icon::line("Radar chart", "M12 3L21 9.7L17.6 20.5H6.4L3 9.7ZM12 8.5L15.8 11.4L14.5 15.8H9.7L8 11.2Z");
+/// Radar chart, filled.
+pub const RADAR_CHART_SOLID: Icon = Icon::layers("Radar chart, filled", &[Layer::solid("M12 3L21 9.7L17.6 20.5H6.4L3 9.7Z"), Layer::line("M12 3L21 9.7L17.6 20.5H6.4L3 9.7Z"), Layer::line("M12 8.5L15.8 11.4L14.5 15.8H9.7L8 11.2Z").width(1.8).cut()]);
 /// Radiation.
 pub const RADIATION: Icon = Icon::line("Radiation", "M9.93 8.12L7.77 4.05A9 9 0 0 1 16.23 4.05L14.07 8.12A4.4 4.4 0 0 0 9.93 8.12ZM16.4 12.15L20.99 12.31A9 9 0 0 1 16.77 19.63L14.33 15.73A4.4 4.4 0 0 0 16.4 12.15ZM9.67 15.73L7.23 19.63A9 9 0 0 1 3.01 12.31L7.6 12.15A4.4 4.4 0 0 0 9.67 15.73ZM11.2 12A0.8 0.8 0 1 0 12.8 12A0.8 0.8 0 1 0 11.2 12Z");
 /// Radiation, filled.
 pub const RADIATION_SOLID: Icon = Icon::layers("Radiation, filled", &[Layer::solid("M9.93 8.12L7.77 4.05A9 9 0 0 1 16.23 4.05L14.07 8.12A4.4 4.4 0 0 0 9.93 8.12ZM16.4 12.15L20.99 12.31A9 9 0 0 1 16.77 19.63L14.33 15.73A4.4 4.4 0 0 0 16.4 12.15ZM9.67 15.73L7.23 19.63A9 9 0 0 1 3.01 12.31L7.6 12.15A4.4 4.4 0 0 0 9.67 15.73Z"), Layer::line("M9.93 8.12L7.77 4.05A9 9 0 0 1 16.23 4.05L14.07 8.12A4.4 4.4 0 0 0 9.93 8.12ZM16.4 12.15L20.99 12.31A9 9 0 0 1 16.77 19.63L14.33 15.73A4.4 4.4 0 0 0 16.4 12.15ZM9.67 15.73L7.23 19.63A9 9 0 0 1 3.01 12.31L7.6 12.15A4.4 4.4 0 0 0 9.67 15.73Z"), Layer::line("M11.2 12A0.8 0.8 0 1 0 12.8 12A0.8 0.8 0 1 0 11.2 12Z")]);
 /// Radio.
 pub const RADIO: Icon = Icon::line("Radio", "M5 8.5H19Q21 8.5 21 10.5V18Q21 20 19 20H5Q3 20 3 18V10.5Q3 8.5 5 8.5ZM6 8.5L17 3.5M5.7 14.2A2.3 2.3 0 1 0 10.3 14.2A2.3 2.3 0 1 0 5.7 14.2ZM14 12.5H17.5M14 16H17.5");
+/// Option.
+pub const RADIO_BUTTON: Icon = Icon::layers("Option", &[Layer::line("M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12Z"), Layer::solid("M8 12A4 4 0 1 0 16 12A4 4 0 1 0 8 12Z")]);
+/// Option, filled.
+pub const RADIO_BUTTON_SOLID: Icon = Icon::layers("Option, filled", &[Layer::solid("M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12Z"), Layer::line("M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12Z"), Layer::solid("M8 12A4 4 0 1 0 16 12A4 4 0 1 0 8 12Z").cut()]);
 /// Radio, off.
 pub const RADIO_OFF: Icon = Icon::layers("Radio, off", &[Layer::line("M5 8.5H19Q21 8.5 21 10.5V18Q21 20 19 20H5Q3 20 3 18V10.5Q3 8.5 5 8.5ZM6 8.5L17 3.5M5.7 14.2A2.3 2.3 0 1 0 10.3 14.2A2.3 2.3 0 1 0 5.7 14.2ZM14 12.5H17.5M14 16H17.5"), Layer::line("M4 4L20 20").width(4.5).cut(), Layer::line("M4 4L20 20")]);
 /// Radio, filled.
 pub const RADIO_SOLID: Icon = Icon::layers("Radio, filled", &[Layer::solid("M5 8.5H19Q21 8.5 21 10.5V18Q21 20 19 20H5Q3 20 3 18V10.5Q3 8.5 5 8.5Z"), Layer::line("M5 8.5H19Q21 8.5 21 10.5V18Q21 20 19 20H5Q3 20 3 18V10.5Q3 8.5 5 8.5Z"), Layer::line("M5.7 14.2A2.3 2.3 0 1 0 10.3 14.2A2.3 2.3 0 1 0 5.7 14.2ZM14 12.5H17.5M14 16H17.5").width(1.8).cut(), Layer::line("M6 8.5L17 3.5")]);
 /// Rainbow.
 pub const RAINBOW: Icon = Icon::line("Rainbow", "M3 18V15A9 9 0 0 1 21 15V18M6.8 18V15A5.2 5.2 0 0 1 17.2 15V18M10.5 18V15A1.5 1.5 0 0 1 13.5 15V18");
+/// Rake.
+pub const RAKE: Icon = Icon::line("Rake", "M12 3V13.5M5 20.5V16Q5 13.5 7.5 13.5H16.5Q19 13.5 19 16V20.5M9.7 13.5V20.5M14.3 13.5V20.5");
 /// Receipt.
 pub const RECEIPT: Icon = Icon::line("Receipt", "M6.08 3.39L7.12 4.11Q7.7 4.5 8.27 4.09L9.23 3.41Q9.8 3 10.38 3.39L11.42 4.11Q12 4.5 12.58 4.11L13.62 3.39Q14.2 3 14.77 3.41L15.73 4.09Q16.3 4.5 16.88 4.11L17.92 3.39C18.28 3.15 18.5 3.27 18.5 3.7L18.5 20.3C18.5 20.73 18.28 20.85 17.92 20.61L16.88 19.89Q16.3 19.5 15.73 19.91L14.77 20.59Q14.2 21 13.62 20.61L12.58 19.89Q12 19.5 11.42 19.89L10.38 20.61Q9.8 21 9.23 20.59L8.27 19.91Q7.7 19.5 7.12 19.89L6.08 20.61C5.72 20.85 5.5 20.73 5.5 20.3L5.5 3.7C5.5 3.27 5.72 3.15 6.08 3.39ZM9 9H15M9 13H15");
 /// Receipt, filled.
@@ -3054,6 +3646,10 @@ pub const RECYCLE: Icon = Icon::line("Recycle", "M7.2 10.4L10.7 4.4Q12 2.5 13.3 
 pub const REDO: Icon = Icon::line("Redo", "M16 4.5L20.5 9L16 13.5M20.5 9H9.5A5.5 5.5 0 0 0 9.5 20H15.5");
 /// Refresh.
 pub const REFRESH: Icon = Icon::line("Refresh", "M19.5 12A7.5 7.5 0 1 1 17 6.4L19.5 8.8M19.5 4V8.8H14.7");
+/// Relieved.
+pub const RELIEVED: Icon = Icon::line("Relieved", "M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12ZM6.9 9.7Q8.4 11.3 9.9 9.7M14.1 9.7Q15.6 11.3 17.1 9.7M8.5 14.5Q12 17.5 15.5 14.5");
+/// Relieved, filled.
+pub const RELIEVED_SOLID: Icon = Icon::layers("Relieved, filled", &[Layer::solid("M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12Z"), Layer::line("M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12Z"), Layer::line("M6.9 9.7Q8.4 11.3 9.9 9.7M14.1 9.7Q15.6 11.3 17.1 9.7M8.5 14.5Q12 17.5 15.5 14.5").width(1.8).cut()]);
 /// Remote control.
 pub const REMOTE: Icon = Icon::line("Remote control", "M10 2.8H14Q16 2.8 16 4.8V19.2Q16 21.2 14 21.2H10Q8 21.2 8 19.2V4.8Q8 2.8 10 2.8ZM12 6.8H12.1M12 10.5V14");
 /// Remote control, filled.
@@ -3068,6 +3664,10 @@ pub const REPLY_ALL: Icon = Icon::line("Reply to all", "M13 6L8 11L13 16M8 11H15
 pub const RESTAURANT: Icon = Icon::line("Restaurant", "M7 3V21M4 3V7.5Q4 10.5 7 10.5T10 7.5V3M17 21V3.2Q13.5 5 13.5 10.5Q13.5 13 17 13");
 /// Restaurant, off.
 pub const RESTAURANT_OFF: Icon = Icon::layers("Restaurant, off", &[Layer::line("M7 3V21M4 3V7.5Q4 10.5 7 10.5T10 7.5V3M17 21V3.2Q13.5 5 13.5 10.5Q13.5 13 17 13"), Layer::line("M4 4L20 20").width(4.5).cut(), Layer::line("M4 4L20 20")]);
+/// Rhombus.
+pub const RHOMBUS: Icon = Icon::line("Rhombus", "M12 3L18.5 12L12 21L5.5 12Z");
+/// Rhombus, filled.
+pub const RHOMBUS_SOLID: Icon = Icon::layers("Rhombus, filled", &[Layer::solid("M12 3L18.5 12L12 21L5.5 12Z"), Layer::line("M12 3L18.5 12L12 21L5.5 12Z")]);
 /// Rice.
 pub const RICE: Icon = Icon::line("Rice", "M3.5 12H20.5C20.5 16.5 17.5 20 13.5 20H10.5C6.5 20 3.5 16.5 3.5 12ZM6 12C6 8 8.6 5.3 12 5.3C15.4 5.3 18 8 18 12M9.2 9.3H9.3M12 7.9H12.1M14.7 9.3H14.8");
 /// Rice ball.
@@ -3088,10 +3688,22 @@ pub const ROBOT: Icon = Icon::line("Robot", "M7 8H17Q19.5 8 19.5 10.5V17Q19.5 19
 pub const ROBOT_OFF: Icon = Icon::layers("Robot, off", &[Layer::line("M7 8H17Q19.5 8 19.5 10.5V17Q19.5 19.5 17 19.5H7Q4.5 19.5 4.5 17V10.5Q4.5 8 7 8ZM12 8V4M2.3 12V15.5M21.7 12V15.5M9 12.3H9.1M15 12.3H15.1M9.5 16H14.5"), Layer::line("M4 4L20 20").width(4.5).cut(), Layer::line("M4 4L20 20")]);
 /// Robot, filled.
 pub const ROBOT_SOLID: Icon = Icon::layers("Robot, filled", &[Layer::solid("M7 8H17Q19.5 8 19.5 10.5V17Q19.5 19.5 17 19.5H7Q4.5 19.5 4.5 17V10.5Q4.5 8 7 8Z"), Layer::line("M7 8H17Q19.5 8 19.5 10.5V17Q19.5 19.5 17 19.5H7Q4.5 19.5 4.5 17V10.5Q4.5 8 7 8Z"), Layer::line("M9 12.3H9.1M15 12.3H15.1M9.5 16H14.5").width(1.8).cut(), Layer::line("M12 8V4M2.3 12V15.5M21.7 12V15.5")]);
+/// Robot vacuum cleaner.
+pub const ROBOT_VACUUM: Icon = Icon::line("Robot vacuum cleaner", "M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12ZM9.7 9.3A2.3 2.3 0 1 0 14.3 9.3A2.3 2.3 0 1 0 9.7 9.3ZM8.3 16.5H15.7");
+/// Robot vacuum cleaner, filled.
+pub const ROBOT_VACUUM_SOLID: Icon = Icon::layers("Robot vacuum cleaner, filled", &[Layer::solid("M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12Z"), Layer::line("M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12Z"), Layer::line("M9.7 9.3A2.3 2.3 0 1 0 14.3 9.3A2.3 2.3 0 1 0 9.7 9.3ZM8.3 16.5H15.7").width(1.8).cut()]);
 /// Launch.
 pub const ROCKET: Icon = Icon::line("Launch", "M12.63 2.99Q17.18 6.76 16.58 13.7Q16.5 14.5 16 15.12L15 16.38Q14.5 17 13.7 17L10.3 17Q9.5 17 9 16.38L8 15.12Q7.5 14.5 7.42 13.7Q6.82 6.76 11.37 2.99Q12 2.5 12.63 2.99ZM10.3 9.5A1.7 1.7 0 1 0 13.7 9.5A1.7 1.7 0 1 0 10.3 9.5ZM7.3 12L4.5 15V18.5L8.5 16.5M16.7 12L19.5 15V18.5L15.5 16.5M12 19.8V21.3");
 /// Launch, filled.
 pub const ROCKET_SOLID: Icon = Icon::layers("Launch, filled", &[Layer::solid("M12.63 2.99Q17.18 6.76 16.58 13.7Q16.5 14.5 16 15.12L15 16.38Q14.5 17 13.7 17L10.3 17Q9.5 17 9 16.38L8 15.12Q7.5 14.5 7.42 13.7Q6.82 6.76 11.37 2.99Q12 2.5 12.63 2.99Z"), Layer::line("M12.63 2.99Q17.18 6.76 16.58 13.7Q16.5 14.5 16 15.12L15 16.38Q14.5 17 13.7 17L10.3 17Q9.5 17 9 16.38L8 15.12Q7.5 14.5 7.42 13.7Q6.82 6.76 11.37 2.99Q12 2.5 12.63 2.99Z"), Layer::line("M10.3 9.5A1.7 1.7 0 1 0 13.7 9.5A1.7 1.7 0 1 0 10.3 9.5Z").width(1.8).cut(), Layer::line("M7.3 12L4.5 15V18.5L8.5 16.5M16.7 12L19.5 15V18.5L15.5 16.5M12 19.8V21.3")]);
+/// Roller skate.
+pub const ROLLER_SKATE: Icon = Icon::line("Roller skate", "M6 3.3H12V9L17.5 11Q19.5 11.7 19.5 13.5V15H6ZM12 6.2H9.2M12 9H9.7M6.9 19A1.8 1.8 0 1 0 10.5 19A1.8 1.8 0 1 0 6.9 19ZM15 19A1.8 1.8 0 1 0 18.6 19A1.8 1.8 0 1 0 15 19Z");
+/// Roller skate, filled.
+pub const ROLLER_SKATE_SOLID: Icon = Icon::layers("Roller skate, filled", &[Layer::solid("M6 3.3H12V9L17.5 11Q19.5 11.7 19.5 13.5V15H6Z"), Layer::line("M6 3.3H12V9L17.5 11Q19.5 11.7 19.5 13.5V15H6Z"), Layer::line("M12 6.2H9.2M12 9H9.7").width(1.8).cut(), Layer::line("M6.9 19A1.8 1.8 0 1 0 10.5 19A1.8 1.8 0 1 0 6.9 19ZM15 19A1.8 1.8 0 1 0 18.6 19A1.8 1.8 0 1 0 15 19Z")]);
+/// Rolling pin.
+pub const ROLLING_PIN: Icon = Icon::line("Rolling pin", "M7 13.7L13.7 7L17 10.3L10.3 17ZM8.6 15.4L4 20M15.4 8.6L20 4");
+/// Rolling pin, filled.
+pub const ROLLING_PIN_SOLID: Icon = Icon::layers("Rolling pin, filled", &[Layer::solid("M7 13.7L13.7 7L17 10.3L10.3 17Z"), Layer::line("M7 13.7L13.7 7L17 10.3L10.3 17Z"), Layer::line("M8.6 15.4L4 20M15.4 8.6L20 4")]);
 /// Rotate left.
 pub const ROTATE_LEFT: Icon = Icon::line("Rotate left", "M4.5 12A7.5 7.5 0 1 0 7 6.4L4.5 8.8M4.5 4V8.8H9.3");
 /// Route.
@@ -3104,6 +3716,10 @@ pub const ROUTER: Icon = Icon::line("Router", "M5 13H19Q21 13 21 15V18Q21 20 19 
 pub const ROUTER_OFF: Icon = Icon::layers("Router, off", &[Layer::line("M5 13H19Q21 13 21 15V18Q21 20 19 20H5Q3 20 3 18V15Q3 13 5 13ZM7 16.5H7.1M10.5 16.5H10.6M17 13V9.5M13.8 7.3A4.5 4.5 0 0 1 20.2 7.3"), Layer::line("M4 4L20 20").width(4.5).cut(), Layer::line("M4 4L20 20")]);
 /// Router, filled.
 pub const ROUTER_SOLID: Icon = Icon::layers("Router, filled", &[Layer::solid("M5 13H19Q21 13 21 15V18Q21 20 19 20H5Q3 20 3 18V15Q3 13 5 13Z"), Layer::line("M5 13H19Q21 13 21 15V18Q21 20 19 20H5Q3 20 3 18V15Q3 13 5 13Z"), Layer::line("M7 16.5H7.1M10.5 16.5H10.6").width(1.8).cut(), Layer::line("M17 13V9.5M13.8 7.3A4.5 4.5 0 0 1 20.2 7.3")]);
+/// Add a row.
+pub const ROW_PLUS: Icon = Icon::line("Add a row", "M5.5 3.5H18.5Q20.5 3.5 20.5 5.5V9Q20.5 11 18.5 11H5.5Q3.5 11 3.5 9V5.5Q3.5 3.5 5.5 3.5ZM12 3.5V11M12 14.5V21M8.75 17.75H15.25");
+/// Add a row, filled.
+pub const ROW_PLUS_SOLID: Icon = Icon::layers("Add a row, filled", &[Layer::solid("M5.5 3.5H18.5Q20.5 3.5 20.5 5.5V9Q20.5 11 18.5 11H5.5Q3.5 11 3.5 9V5.5Q3.5 3.5 5.5 3.5Z"), Layer::line("M5.5 3.5H18.5Q20.5 3.5 20.5 5.5V9Q20.5 11 18.5 11H5.5Q3.5 11 3.5 9V5.5Q3.5 3.5 5.5 3.5Z"), Layer::line("M12 3.5V11").width(1.8).cut(), Layer::line("M12 14.5V21M8.75 17.75H15.25")]);
 /// Rows.
 pub const ROWS: Icon = Icon::line("Rows", "M5.5 4H18.5Q21 4 21 6.5V17.5Q21 20 18.5 20H5.5Q3 20 3 17.5V6.5Q3 4 5.5 4ZM3 12H21");
 /// Rows, filled.
@@ -3112,6 +3728,10 @@ pub const ROWS_SOLID: Icon = Icon::layers("Rows, filled", &[Layer::solid("M5.5 4
 pub const RSS: Icon = Icon::line("Feed", "M5 11A8 8 0 0 1 13 19M5 5A14 14 0 0 1 19 19M5.8 18.2H5.9");
 /// Ruble.
 pub const RUBLE: Icon = Icon::line("Ruble", "M9 20.5V3.8H13.5A4.7 4.7 0 0 1 13.5 13.2H6M6 17H13.5");
+/// Rugby.
+pub const RUGBY: Icon = Icon::line("Rugby", "M4 20Q2.5 12 7.3 7.3T20 4Q21.5 12 16.7 16.7T4 20ZM8.5 15.5L15.5 8.5M9.8 11.2L12.8 14.2M11.8 9.2L14.8 12.2");
+/// Rugby, filled.
+pub const RUGBY_SOLID: Icon = Icon::layers("Rugby, filled", &[Layer::solid("M4 20Q2.5 12 7.3 7.3T20 4Q21.5 12 16.7 16.7T4 20Z"), Layer::line("M4 20Q2.5 12 7.3 7.3T20 4Q21.5 12 16.7 16.7T4 20Z"), Layer::line("M8.5 15.5L15.5 8.5M9.8 11.2L12.8 14.2M11.8 9.2L14.8 12.2").width(1.8).cut()]);
 /// Ruler.
 pub const RULER: Icon = Icon::line("Ruler", "M3.79 14.01L14.01 3.79Q15 2.8 15.99 3.79L20.21 8.01Q21.2 9 20.21 9.99L9.99 20.21Q9 21.2 8.01 20.21L3.79 15.99Q2.8 15 3.79 14.01ZM7.2 10.8L9.5 13.1M10.6 7.4L13.6 10.4M14 4L16.3 6.3");
 /// Ruler, filled.
@@ -3132,6 +3752,14 @@ pub const SAFE_SOLID: Icon = Icon::layers("Safe, filled", &[Layer::solid("M5.5 3
 pub const SAILBOAT: Icon = Icon::line("Sailboat", "M10.6 3.6V14H4.2ZM14 6.5L19 14H14ZM3 17.3H21L19.5 19.6Q18.9 20.6 17.7 20.6H6.3Q5.1 20.6 4.5 19.6Z");
 /// Sailboat, filled.
 pub const SAILBOAT_SOLID: Icon = Icon::layers("Sailboat, filled", &[Layer::solid("M10.6 3.6V14H4.2ZM14 6.5L19 14H14ZM3 17.3H21L19.5 19.6Q18.9 20.6 17.7 20.6H6.3Q5.1 20.6 4.5 19.6Z"), Layer::line("M10.6 3.6V14H4.2ZM14 6.5L19 14H14ZM3 17.3H21L19.5 19.6Q18.9 20.6 17.7 20.6H6.3Q5.1 20.6 4.5 19.6Z")]);
+/// Salt.
+pub const SALT: Icon = Icon::line("Salt", "M8 9.5H16L17.5 19Q17.5 21 15.5 21H8.5Q6.5 21 6.5 19ZM12 13.3V17M8 6.5Q8 3 12 3T16 6.5Z");
+/// Salt, filled.
+pub const SALT_SOLID: Icon = Icon::layers("Salt, filled", &[Layer::solid("M8 9.5H16L17.5 19Q17.5 21 15.5 21H8.5Q6.5 21 6.5 19Z"), Layer::line("M8 9.5H16L17.5 19Q17.5 21 15.5 21H8.5Q6.5 21 6.5 19Z"), Layer::line("M12 13.3V17").width(1.8).cut(), Layer::line("M8 6.5Q8 3 12 3T16 6.5Z")]);
+/// Sandwich.
+pub const SANDWICH: Icon = Icon::line("Sandwich", "M12 3.5L21 9.5H3ZM3 13.5Q5.2 15.5 7.5 13.5T12 13.5T16.5 13.5T21 13.5M4 17H20Q21 17 21 18V19.2Q21 20.2 20 20.2H4Q3 20.2 3 19.2V18Q3 17 4 17Z");
+/// Sandwich, filled.
+pub const SANDWICH_SOLID: Icon = Icon::layers("Sandwich, filled", &[Layer::solid("M12 3.5L21 9.5H3Z"), Layer::line("M12 3.5L21 9.5H3Z"), Layer::line("M3 13.5Q5.2 15.5 7.5 13.5T12 13.5T16.5 13.5T21 13.5M4 17H20Q21 17 21 18V19.2Q21 20.2 20 20.2H4Q3 20.2 3 19.2V18Q3 17 4 17Z")]);
 /// Satellite.
 pub const SATELLITE: Icon = Icon::line("Satellite", "M13.41 8.75L15.25 10.59Q15.96 11.29 15.25 12L12 15.25Q11.29 15.96 10.59 15.25L8.75 13.41Q8.04 12.71 8.75 12L12 8.75Q12.71 8.04 13.41 8.75ZM7.76 3.51L9.88 5.64Q10.44 6.2 9.88 6.77L6.77 9.88Q6.2 10.44 5.64 9.88L3.51 7.76Q2.95 7.19 3.51 6.63L6.63 3.51Q7.19 2.95 7.76 3.51ZM18.36 14.12L20.49 16.24Q21.05 16.81 20.49 17.37L17.37 20.49Q16.81 21.05 16.24 20.49L14.12 18.36Q13.56 17.8 14.12 17.23L17.23 14.12Q17.8 13.56 18.36 14.12ZM8.32 8.32L10.37 10.37M13.63 13.63L15.68 15.68");
 /// Satellite dish.
@@ -3144,6 +3772,10 @@ pub const SATELLITE_SOLID: Icon = Icon::layers("Satellite, filled", &[Layer::sol
 pub const SAVE: Icon = Icon::line("Save", "M5.5 3.5H15.5L20.5 8.5V18.5Q20.5 20.5 18.5 20.5H5.5Q3.5 20.5 3.5 18.5V5.5Q3.5 3.5 5.5 3.5ZM7.5 20.5V14Q7.5 13 8.5 13H15.5Q16.5 13 16.5 14V20.5M8 3.5V8H14");
 /// Save, filled.
 pub const SAVE_SOLID: Icon = Icon::layers("Save, filled", &[Layer::solid("M5.5 3.5H15.5L20.5 8.5V18.5Q20.5 20.5 18.5 20.5H5.5Q3.5 20.5 3.5 18.5V5.5Q3.5 3.5 5.5 3.5Z"), Layer::line("M5.5 3.5H15.5L20.5 8.5V18.5Q20.5 20.5 18.5 20.5H5.5Q3.5 20.5 3.5 18.5V5.5Q3.5 3.5 5.5 3.5Z"), Layer::line("M7.5 20.5V14Q7.5 13 8.5 13H15.5Q16.5 13 16.5 14V20.5M8 3.5V8H14").width(1.8).cut()]);
+/// Saw blade.
+pub const SAW_BLADE: Icon = Icon::line("Saw blade", "M12 2.8L13.81 5.24L16.6 4.03L16.95 7.05L19.97 7.4L18.76 10.19L21.2 12L18.76 13.81L19.97 16.6L16.95 16.95L16.6 19.97L13.81 18.76L12 21.2L10.19 18.76L7.4 19.97L7.05 16.95L4.03 16.6L5.24 13.81L2.8 12L5.24 10.19L4.03 7.4L7.05 7.05L7.4 4.03L10.19 5.24ZM9.8 12A2.2 2.2 0 1 0 14.2 12A2.2 2.2 0 1 0 9.8 12Z");
+/// Saw blade, filled.
+pub const SAW_BLADE_SOLID: Icon = Icon::layers("Saw blade, filled", &[Layer::solid("M12 2.8L13.81 5.24L16.6 4.03L16.95 7.05L19.97 7.4L18.76 10.19L21.2 12L18.76 13.81L19.97 16.6L16.95 16.95L16.6 19.97L13.81 18.76L12 21.2L10.19 18.76L7.4 19.97L7.05 16.95L4.03 16.6L5.24 13.81L2.8 12L5.24 10.19L4.03 7.4L7.05 7.05L7.4 4.03L10.19 5.24Z"), Layer::line("M12 2.8L13.81 5.24L16.6 4.03L16.95 7.05L19.97 7.4L18.76 10.19L21.2 12L18.76 13.81L19.97 16.6L16.95 16.95L16.6 19.97L13.81 18.76L12 21.2L10.19 18.76L7.4 19.97L7.05 16.95L4.03 16.6L5.24 13.81L2.8 12L5.24 10.19L4.03 7.4L7.05 7.05L7.4 4.03L10.19 5.24Z"), Layer::line("M9.8 12A2.2 2.2 0 1 0 14.2 12A2.2 2.2 0 1 0 9.8 12Z").width(1.8).cut()]);
 /// Weight.
 pub const SCALE: Icon = Icon::line("Weight", "M7 4H17Q20.5 4 20.5 7.5V17Q20.5 20.5 17 20.5H7Q3.5 20.5 3.5 17V7.5Q3.5 4 7 4ZM7.7 12.5A4.3 4.3 0 0 1 16.3 12.5ZM12 12.5L13.2 10.7");
 /// Weight, filled.
@@ -3152,6 +3784,10 @@ pub const SCALE_SOLID: Icon = Icon::layers("Weight, filled", &[Layer::solid("M7 
 pub const SCAN: Icon = Icon::line("Scan", "M4 8V6Q4 4 6 4H8M16 4H18Q20 4 20 6V8M20 16V18Q20 20 18 20H16M8 20H6Q4 20 4 18V16M3.5 12H20.5");
 /// Scatter chart.
 pub const SCATTER_CHART: Icon = Icon::line("Scatter chart", "M3.5 3.5V18.5Q3.5 20.5 5.5 20.5H20.5M8.5 15H8.6M11 9.5H11.1M15 13H15.1M18.5 7H18.6");
+/// School.
+pub const SCHOOL: Icon = Icon::line("School", "M12 7L17 10.5H21V20.5H3V10.5H7ZM10 20.5V17H14V20.5M12 12.7H12.1M6.4 15.5H6.5M17.5 15.5H17.6M12 7V3H15.7");
+/// School, filled.
+pub const SCHOOL_SOLID: Icon = Icon::layers("School, filled", &[Layer::solid("M12 7L17 10.5H21V20.5H3V10.5H7Z"), Layer::line("M12 7L17 10.5H21V20.5H3V10.5H7Z"), Layer::line("M10 20.5V17H14V20.5M12 12.7H12.1M6.4 15.5H6.5M17.5 15.5H17.6").width(1.8).cut(), Layer::line("M12 7V3H15.7")]);
 /// Scooter.
 pub const SCOOTER: Icon = Icon::line("Scooter", "M3.3 18.2A2 2 0 1 0 7.3 18.2A2 2 0 1 0 3.3 18.2ZM16.7 18.2A2 2 0 1 0 20.7 18.2A2 2 0 1 0 16.7 18.2ZM14 4.5H16.4L18.4 16.2M7.3 18.2H12.5Q13.3 14.3 17.8 12.8");
 /// Screw.
@@ -3162,6 +3798,10 @@ pub const SCREW_SOLID: Icon = Icon::layers("Screw, filled", &[Layer::solid("M7.5
 pub const SCREWDRIVER: Icon = Icon::line("Screwdriver", "M18.36 4.65L19.35 5.64Q20.77 7.05 19.35 8.46L16.03 11.79Q14.62 13.2 13.2 11.79L12.21 10.8Q10.8 9.38 12.21 7.97L15.54 4.65Q16.95 3.23 18.36 4.65ZM16.81 7.19L14.83 9.17M12.71 11.29L5.14 18.86");
 /// Screwdriver, filled.
 pub const SCREWDRIVER_SOLID: Icon = Icon::layers("Screwdriver, filled", &[Layer::solid("M18.36 4.65L19.35 5.64Q20.77 7.05 19.35 8.46L16.03 11.79Q14.62 13.2 13.2 11.79L12.21 10.8Q10.8 9.38 12.21 7.97L15.54 4.65Q16.95 3.23 18.36 4.65Z"), Layer::line("M18.36 4.65L19.35 5.64Q20.77 7.05 19.35 8.46L16.03 11.79Q14.62 13.2 13.2 11.79L12.21 10.8Q10.8 9.38 12.21 7.97L15.54 4.65Q16.95 3.23 18.36 4.65Z"), Layer::line("M16.81 7.19L14.83 9.17").width(1.8).cut(), Layer::line("M12.71 11.29L5.14 18.86")]);
+/// Scroll.
+pub const SCROLL: Icon = Icon::line("Scroll", "M6.5 5.5V18Q6.5 20.5 8.5 20.5H18.5Q16 20.5 16 17.5V5.5Q16 3.5 14 3.5H5Q6.5 3.5 6.5 5.5ZM9.7 8H12.8M9.7 12H12.8M16 17H20.5V18.5Q20.5 20.5 18.5 20.5M6.5 8H3.5V5.2Q3.5 3.5 5 3.5");
+/// Scroll, filled.
+pub const SCROLL_SOLID: Icon = Icon::layers("Scroll, filled", &[Layer::solid("M6.5 5.5V18Q6.5 20.5 8.5 20.5H18.5Q16 20.5 16 17.5V5.5Q16 3.5 14 3.5H5Q6.5 3.5 6.5 5.5Z"), Layer::line("M6.5 5.5V18Q6.5 20.5 8.5 20.5H18.5Q16 20.5 16 17.5V5.5Q16 3.5 14 3.5H5Q6.5 3.5 6.5 5.5Z"), Layer::line("M9.7 8H12.8M9.7 12H12.8").width(1.8).cut(), Layer::line("M16 17H20.5V18.5Q20.5 20.5 18.5 20.5M6.5 8H3.5V5.2Q3.5 3.5 5 3.5")]);
 /// Memory card.
 pub const SD_CARD: Icon = Icon::line("Memory card", "M7 3L13.1 3Q14 3 14.64 3.64L18.36 7.36Q19 8 19 8.9L19 19Q19 21 17 21L7 21Q5 21 5 19L5 5Q5 3 7 3ZM9 6.5V9M12.5 6.5V9");
 /// Memory card, filled.
@@ -3174,8 +3814,14 @@ pub const SECURITY_CAMERA: Icon = Icon::line("Security camera", "M3.1 9L5.6 4.4Q
 pub const SECURITY_CAMERA_OFF: Icon = Icon::layers("Security camera, off", &[Layer::line("M3.1 9L5.6 4.4Q6.2 3.3 7.4 3.8L19.2 8.9Q20.7 9.6 19.9 11L18.2 14.2Q17.5 15.4 16.2 14.9L3.8 10.3Q2.6 9.9 3.1 9ZM15.8 11.2H15.9M10.5 12.8L9 17.3H3.5M3.5 14.3V20.3"), Layer::line("M4 4L20 20").width(4.5).cut(), Layer::line("M4 4L20 20")]);
 /// Security camera, filled.
 pub const SECURITY_CAMERA_SOLID: Icon = Icon::layers("Security camera, filled", &[Layer::solid("M3.1 9L5.6 4.4Q6.2 3.3 7.4 3.8L19.2 8.9Q20.7 9.6 19.9 11L18.2 14.2Q17.5 15.4 16.2 14.9L3.8 10.3Q2.6 9.9 3.1 9Z"), Layer::line("M3.1 9L5.6 4.4Q6.2 3.3 7.4 3.8L19.2 8.9Q20.7 9.6 19.9 11L18.2 14.2Q17.5 15.4 16.2 14.9L3.8 10.3Q2.6 9.9 3.1 9Z"), Layer::line("M15.8 11.2H15.9").width(1.8).cut(), Layer::line("M10.5 12.8L9 17.3H3.5M3.5 14.3V20.3")]);
+/// Half circle.
+pub const SEMICIRCLE: Icon = Icon::line("Half circle", "M3 16.5A9 9 0 0 1 21 16.5Z");
+/// Half circle, filled.
+pub const SEMICIRCLE_SOLID: Icon = Icon::layers("Half circle, filled", &[Layer::solid("M3 16.5A9 9 0 0 1 21 16.5Z"), Layer::line("M3 16.5A9 9 0 0 1 21 16.5Z")]);
 /// Send.
 pub const SEND: Icon = Icon::line("Send", "M20.12 5.45L15.38 18.55C14.91 19.87 13.93 19.94 13.28 18.71L11.72 15.79Q10.5 13.5 8.21 12.28L5.29 10.72C4.06 10.07 4.13 9.09 5.45 8.62L18.55 3.88C19.93 3.39 20.61 4.07 20.12 5.45ZM10.5 13.5L19.6 4.4");
+/// Send backward.
+pub const SEND_BACKWARD: Icon = Icon::layers("Send backward", &[Layer::line("M15 5.5Q15 3.5 13 3.5H5.5Q3.5 3.5 3.5 5.5V13Q3.5 15 5.5 15"), Layer::line("M10.7 8.5H18.8Q21 8.5 21 10.7V18.8Q21 21 18.8 21H10.7Q8.5 21 8.5 18.8V10.7Q8.5 8.5 10.7 8.5Z").width(3.4).cut(), Layer::solid("M10.7 8.5H18.8Q21 8.5 21 10.7V18.8Q21 21 18.8 21H10.7Q8.5 21 8.5 18.8V10.7Q8.5 8.5 10.7 8.5Z").cut(), Layer::solid("M10.7 8.5H18.8Q21 8.5 21 10.7V18.8Q21 21 18.8 21H10.7Q8.5 21 8.5 18.8V10.7Q8.5 8.5 10.7 8.5Z")]);
 /// Send, filled.
 pub const SEND_SOLID: Icon = Icon::layers("Send, filled", &[Layer::solid("M20.12 5.45L15.38 18.55C14.91 19.87 13.93 19.94 13.28 18.71L11.72 15.79Q10.5 13.5 8.21 12.28L5.29 10.72C4.06 10.07 4.13 9.09 5.45 8.62L18.55 3.88C19.93 3.39 20.61 4.07 20.12 5.45Z"), Layer::line("M20.12 5.45L15.38 18.55C14.91 19.87 13.93 19.94 13.28 18.71L11.72 15.79Q10.5 13.5 8.21 12.28L5.29 10.72C4.06 10.07 4.13 9.09 5.45 8.62L18.55 3.88C19.93 3.39 20.61 4.07 20.12 5.45Z"), Layer::line("M10.5 13.5L19.6 4.4").width(1.8).cut()]);
 /// Server.
@@ -3222,12 +3868,22 @@ pub const SERVER_SPARKLE: Icon = Icon::layers("Server, smart", &[Layer::line("M4
 pub const SERVER_UPLOAD: Icon = Icon::layers("Server, upload", &[Layer::line("M4.18 2.5L15.1 2.5Q16.78 2.5 16.78 4.18L16.78 6.7Q16.78 8.38 15.1 8.38L4.18 8.38Q2.5 8.38 2.5 6.7L2.5 4.18Q2.5 2.5 4.18 2.5ZM4.18 10.06L15.1 10.06Q16.78 10.06 16.78 11.74L16.78 14.26Q16.78 15.94 15.1 15.94L4.18 15.94Q2.5 15.94 2.5 14.26L2.5 11.74Q2.5 10.06 4.18 10.06ZM5.44 5.44L5.52 5.44M5.44 13L5.52 13M8.8 5.44L13.84 5.44M8.8 13L13.84 13"), Layer::solid("M12.7 18A5.3 5.3 0 1 0 23.3 18A5.3 5.3 0 1 0 12.7 18Z").cut(), Layer::line("M18 21.3V15.1M15.2 17.6L18 14.8L20.8 17.6")]);
 /// Server, person.
 pub const SERVER_USER: Icon = Icon::layers("Server, person", &[Layer::line("M4.18 2.5L15.1 2.5Q16.78 2.5 16.78 4.18L16.78 6.7Q16.78 8.38 15.1 8.38L4.18 8.38Q2.5 8.38 2.5 6.7L2.5 4.18Q2.5 2.5 4.18 2.5ZM4.18 10.06L15.1 10.06Q16.78 10.06 16.78 11.74L16.78 14.26Q16.78 15.94 15.1 15.94L4.18 15.94Q2.5 15.94 2.5 14.26L2.5 11.74Q2.5 10.06 4.18 10.06ZM5.44 5.44L5.52 5.44M5.44 13L5.52 13M8.8 5.44L13.84 5.44M8.8 13L13.84 13"), Layer::solid("M12.7 18A5.3 5.3 0 1 0 23.3 18A5.3 5.3 0 1 0 12.7 18Z").cut(), Layer::solid("M16.2 15.9A1.8 1.8 0 1 0 19.8 15.9A1.8 1.8 0 1 0 16.2 15.9ZM14.7 21.1Q14.9 18.6 18 18.6T21.3 21.1Q21.3 22 20.4 22H15.6Q14.7 22 14.7 21.1Z")]);
+/// Set square.
+pub const SET_SQUARE: Icon = Icon::line("Set square", "M4 4Q4 2.8 4.9 3.7L20.3 19.1Q21.2 20.5 19.8 20.5H5.5Q4 20.5 4 19ZM8 12.5V16.5H12Z");
+/// Set square, filled.
+pub const SET_SQUARE_SOLID: Icon = Icon::layers("Set square, filled", &[Layer::solid("M4 4Q4 2.8 4.9 3.7L20.3 19.1Q21.2 20.5 19.8 20.5H5.5Q4 20.5 4 19Z"), Layer::line("M4 4Q4 2.8 4.9 3.7L20.3 19.1Q21.2 20.5 19.8 20.5H5.5Q4 20.5 4 19Z"), Layer::line("M8 12.5V16.5H12Z").width(1.8).cut()]);
 /// Shapes.
 pub const SHAPES: Icon = Icon::line("Shapes", "M12.65 4.01L15.85 8.99C16.26 9.63 16.06 10 15.3 10L8.7 10C7.94 10 7.74 9.63 8.15 8.99L11.35 4.01Q12 3 12.65 4.01ZM4.8 14H8.7Q10 14 10 15.3V19.2Q10 20.5 8.7 20.5H4.8Q3.5 20.5 3.5 19.2V15.3Q3.5 14 4.8 14ZM13.6 17.3A3.4 3.4 0 1 0 20.4 17.3A3.4 3.4 0 1 0 13.6 17.3Z");
 /// Shapes, filled.
 pub const SHAPES_SOLID: Icon = Icon::layers("Shapes, filled", &[Layer::solid("M12.65 4.01L15.85 8.99C16.26 9.63 16.06 10 15.3 10L8.7 10C7.94 10 7.74 9.63 8.15 8.99L11.35 4.01Q12 3 12.65 4.01ZM4.8 14H8.7Q10 14 10 15.3V19.2Q10 20.5 8.7 20.5H4.8Q3.5 20.5 3.5 19.2V15.3Q3.5 14 4.8 14ZM13.6 17.3A3.4 3.4 0 1 0 20.4 17.3A3.4 3.4 0 1 0 13.6 17.3Z"), Layer::line("M12.65 4.01L15.85 8.99C16.26 9.63 16.06 10 15.3 10L8.7 10C7.94 10 7.74 9.63 8.15 8.99L11.35 4.01Q12 3 12.65 4.01ZM4.8 14H8.7Q10 14 10 15.3V19.2Q10 20.5 8.7 20.5H4.8Q3.5 20.5 3.5 19.2V15.3Q3.5 14 4.8 14ZM13.6 17.3A3.4 3.4 0 1 0 20.4 17.3A3.4 3.4 0 1 0 13.6 17.3Z")]);
 /// Share.
 pub const SHARE: Icon = Icon::line("Share", "M12 15V3.5M8 7L12 3.5L16 7M8.5 10.5H7Q5 10.5 5 12.5V18.5Q5 20.5 7 20.5H17Q19 20.5 19 18.5V12.5Q19 10.5 17 10.5H15.5");
+/// Shekel.
+pub const SHEKEL: Icon = Icon::line("Shekel", "M5 19.5V5H11Q14.5 5 14.5 8.5V15M9.5 9V19.5H15.5Q19 19.5 19 16V5");
+/// Shell.
+pub const SHELL: Icon = Icon::line("Shell", "M9.5 20.5L4 13.5Q2.5 9 6 6.5Q12 2.5 18 6.5Q21.5 9 20 13.5L14.5 20.5ZM12 16.5V8M9.3 15.5L7.3 9.7M14.7 15.5L16.7 9.7");
+/// Shell, filled.
+pub const SHELL_SOLID: Icon = Icon::layers("Shell, filled", &[Layer::solid("M9.5 20.5L4 13.5Q2.5 9 6 6.5Q12 2.5 18 6.5Q21.5 9 20 13.5L14.5 20.5Z"), Layer::line("M9.5 20.5L4 13.5Q2.5 9 6 6.5Q12 2.5 18 6.5Q21.5 9 20 13.5L14.5 20.5Z"), Layer::line("M12 16.5V8M9.3 15.5L7.3 9.7M14.7 15.5L16.7 9.7").width(1.8).cut()]);
 /// Protection.
 pub const SHIELD: Icon = Icon::line("Protection", "M13.5 3.56L18 5.24Q19.5 5.8 19.5 7.4L19.5 11.5C19.5 15.87 16.82 18.79 13.48 20.39Q12 21 10.52 20.39C7.18 18.79 4.5 15.87 4.5 11.5L4.5 7.4Q4.5 5.8 6 5.24L10.5 3.56Q12 3 13.5 3.56ZM8.8 11.8L10.1 13.1Q11.2 14.2 12.25 13.05L15.4 9.6");
 /// Not protected.
@@ -3290,6 +3946,10 @@ pub const SHIRT_SOLID: Icon = Icon::layers("Clothes, filled", &[Layer::solid("M9
 pub const SHOE: Icon = Icon::line("Shoe", "M3.3 7H8.3Q9.5 11 13 11.7L17.7 12.7Q20.8 13.4 20.8 16.5V19H3.3ZM3.3 15.7H20.7M11 9.4L9.4 11.3");
 /// Shoe, filled.
 pub const SHOE_SOLID: Icon = Icon::layers("Shoe, filled", &[Layer::solid("M3.3 7H8.3Q9.5 11 13 11.7L17.7 12.7Q20.8 13.4 20.8 16.5V19H3.3Z"), Layer::line("M3.3 7H8.3Q9.5 11 13 11.7L17.7 12.7Q20.8 13.4 20.8 16.5V19H3.3Z"), Layer::line("M3.3 15.7H20.7M11 9.4L9.4 11.3").width(1.8).cut()]);
+/// Shorts.
+pub const SHORTS: Icon = Icon::line("Shorts", "M5.5 5H18.5L20.5 19H13.7L12 13L10.3 19H3.5ZM5.2 8.7H18.8");
+/// Shorts, filled.
+pub const SHORTS_SOLID: Icon = Icon::layers("Shorts, filled", &[Layer::solid("M5.5 5H18.5L20.5 19H13.7L12 13L10.3 19H3.5Z"), Layer::line("M5.5 5H18.5L20.5 19H13.7L12 13L10.3 19H3.5Z"), Layer::line("M5.2 8.7H18.8").width(1.8).cut()]);
 /// Shovel.
 pub const SHOVEL: Icon = Icon::line("Shovel", "M8.46 10.3L13.7 15.54L10.94 18.29Q8.96 20.27 5.07 18.93Q3.73 15.04 5.71 13.06ZM11.08 12.92L18.58 5.42M16.81 3.66L20.34 7.19");
 /// Shovel, filled.
@@ -3302,6 +3962,14 @@ pub const SHOWER_OFF: Icon = Icon::layers("Shower, off", &[Layer::line("M5.5 12.
 pub const SHOWER_SOLID: Icon = Icon::layers("Shower, filled", &[Layer::solid("M5.5 12.3A6.5 6.5 0 0 1 18.5 12.3Z"), Layer::line("M5.5 12.3A6.5 6.5 0 0 1 18.5 12.3Z"), Layer::line("M12 5.8V3M8 15.7V16.9M12 15.7V16.9M16 15.7V16.9M8 19.9V21M12 19.9V21M16 19.9V21")]);
 /// Shuffle.
 pub const SHUFFLE: Icon = Icon::line("Shuffle", "M3.5 6.5H6.5Q8.5 6.5 9.7 8.3L14.3 15.7Q15.5 17.5 17.5 17.5H20.5M3.5 17.5H6.5Q8.5 17.5 9.7 15.7M14.3 8.3Q15.5 6.5 17.5 6.5H20.5M18 4L20.5 6.5L18 9M18 15L20.5 17.5L18 20");
+/// Badminton.
+pub const SHUTTLECOCK: Icon = Icon::line("Badminton", "M9 15H15L18.5 4L15.2 5.5L12 3.5L8.8 5.5L5.5 4ZM12 3.5V15M9 15V17.7A3 3 0 0 0 15 17.7V15");
+/// Badminton, filled.
+pub const SHUTTLECOCK_SOLID: Icon = Icon::layers("Badminton, filled", &[Layer::solid("M9 15H15L18.5 4L15.2 5.5L12 3.5L8.8 5.5L5.5 4Z"), Layer::line("M9 15H15L18.5 4L15.2 5.5L12 3.5L8.8 5.5L5.5 4Z"), Layer::line("M12 3.5V15").width(1.8).cut(), Layer::line("M9 15V17.7A3 3 0 0 0 15 17.7V15")]);
+/// Sick.
+pub const SICK: Icon = Icon::line("Sick", "M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12ZM7.3 8.7L9.6 10L7.3 11.3M16.7 8.7L14.4 10L16.7 11.3M8 16Q9.3 14.2 10.7 16T13.3 16T16 16");
+/// Sick, filled.
+pub const SICK_SOLID: Icon = Icon::layers("Sick, filled", &[Layer::solid("M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12Z"), Layer::line("M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12Z"), Layer::line("M7.3 8.7L9.6 10L7.3 11.3M16.7 8.7L14.4 10L16.7 11.3M8 16Q9.3 14.2 10.7 16T13.3 16T16 16").width(1.8).cut()]);
 /// Sidebar.
 pub const SIDEBAR: Icon = Icon::line("Sidebar", "M5.5 4.5H18.5Q21 4.5 21 7V17Q21 19.5 18.5 19.5H5.5Q3 19.5 3 17V7Q3 4.5 5.5 4.5ZM9.5 4.5V19.5");
 /// Right sidebar.
@@ -3324,6 +3992,10 @@ pub const SIGNATURE: Icon = Icon::line("Signature", "M3 16Q8 3 9.5 5.5Q11 8.5 6.
 pub const SIGNPOST: Icon = Icon::line("Signpost", "M12 3V21M12.6 4.5L17.4 4.5Q18 4.5 18.42 4.92L20.08 6.58Q20.5 7 20.08 7.42L18.42 9.08Q18 9.5 17.4 9.5L12.6 9.5Q12 9.5 12 8.9L12 5.1Q12 4.5 12.6 4.5ZM11.4 11.5L6.6 11.5Q6 11.5 5.58 11.92L3.92 13.58Q3.5 14 3.92 14.42L5.58 16.08Q6 16.5 6.6 16.5L11.4 16.5Q12 16.5 12 15.9L12 12.1Q12 11.5 11.4 11.5Z");
 /// Signpost, filled.
 pub const SIGNPOST_SOLID: Icon = Icon::layers("Signpost, filled", &[Layer::solid("M12.6 4.5L17.4 4.5Q18 4.5 18.42 4.92L20.08 6.58Q20.5 7 20.08 7.42L18.42 9.08Q18 9.5 17.4 9.5L12.6 9.5Q12 9.5 12 8.9L12 5.1Q12 4.5 12.6 4.5ZM11.4 11.5L6.6 11.5Q6 11.5 5.58 11.92L3.92 13.58Q3.5 14 3.92 14.42L5.58 16.08Q6 16.5 6.6 16.5L11.4 16.5Q12 16.5 12 15.9L12 12.1Q12 11.5 11.4 11.5Z"), Layer::line("M12.6 4.5L17.4 4.5Q18 4.5 18.42 4.92L20.08 6.58Q20.5 7 20.08 7.42L18.42 9.08Q18 9.5 17.4 9.5L12.6 9.5Q12 9.5 12 8.9L12 5.1Q12 4.5 12.6 4.5ZM11.4 11.5L6.6 11.5Q6 11.5 5.58 11.92L3.92 13.58Q3.5 14 3.92 14.42L5.58 16.08Q6 16.5 6.6 16.5L11.4 16.5Q12 16.5 12 15.9L12 12.1Q12 11.5 11.4 11.5Z"), Layer::line("M12 3V21")]);
+/// Silent.
+pub const SILENT: Icon = Icon::line("Silent", "M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12ZM8.5 9.5H8.6M15.4 9.5H15.5M7.8 15H16.2M10.2 13.7V16.3M13.8 13.7V16.3");
+/// Silent, filled.
+pub const SILENT_SOLID: Icon = Icon::layers("Silent, filled", &[Layer::solid("M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12Z"), Layer::line("M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12Z"), Layer::line("M8.5 9.5H8.6M15.4 9.5H15.5M7.8 15H16.2M10.2 13.7V16.3M13.8 13.7V16.3").width(1.8).cut()]);
 /// SIM card.
 pub const SIM_CARD: Icon = Icon::line("SIM card", "M7 3.3H13.3L19 9V18.7Q19 20.7 17 20.7H7Q5 20.7 5 18.7V5.3Q5 3.3 7 3.3ZM8.7 11.7H15.3V17.2H8.7ZM12 11.7V17.2");
 /// SIM card, filled.
@@ -3336,10 +4008,18 @@ pub const SIREN_OFF: Icon = Icon::layers("Emergency, off", &[Layer::line("M6.5 1
 pub const SIREN_SOLID: Icon = Icon::layers("Emergency, filled", &[Layer::solid("M6.5 16V11A5.5 5.5 0 0 1 17.5 11V16ZM5 16H19Q20 16 20 17V19.5Q20 20.5 19 20.5H5Q4 20.5 4 19.5V17Q4 16 5 16Z"), Layer::line("M6.5 16V11A5.5 5.5 0 0 1 17.5 11V16ZM5 16H19Q20 16 20 17V19.5Q20 20.5 19 20.5H5Q4 20.5 4 19.5V17Q4 16 5 16Z"), Layer::line("M6 16H18").width(1.8).cut(), Layer::line("M12 2.3V2.4M4 5L5 6M20 5L19 6")]);
 /// Skateboard.
 pub const SKATEBOARD: Icon = Icon::line("Skateboard", "M5.6 16.3A1.9 1.9 0 1 0 9.4 16.3A1.9 1.9 0 1 0 5.6 16.3ZM14.6 16.3A1.9 1.9 0 1 0 18.4 16.3A1.9 1.9 0 1 0 14.6 16.3ZM3 8.7Q4.3 11.5 7 11.5H17Q19.7 11.5 21 8.7");
+/// Skewer.
+pub const SKEWER: Icon = Icon::line("Skewer", "M6 15.3A2.7 2.7 0 1 0 11.4 15.3A2.7 2.7 0 1 0 6 15.3ZM12.6 8.7A2.7 2.7 0 1 0 18 8.7A2.7 2.7 0 1 0 12.6 8.7ZM3.5 20.5L6.8 17.2M10.6 13.4L13.4 10.6M17.2 6.8L20.5 3.5");
+/// Skewer, filled.
+pub const SKEWER_SOLID: Icon = Icon::layers("Skewer, filled", &[Layer::solid("M6 15.3A2.7 2.7 0 1 0 11.4 15.3A2.7 2.7 0 1 0 6 15.3ZM12.6 8.7A2.7 2.7 0 1 0 18 8.7A2.7 2.7 0 1 0 12.6 8.7Z"), Layer::line("M6 15.3A2.7 2.7 0 1 0 11.4 15.3A2.7 2.7 0 1 0 6 15.3ZM12.6 8.7A2.7 2.7 0 1 0 18 8.7A2.7 2.7 0 1 0 12.6 8.7Z"), Layer::line("M3.5 20.5L6.8 17.2M10.6 13.4L13.4 10.6M17.2 6.8L20.5 3.5")]);
 /// Next track.
 pub const SKIP_NEXT: Icon = Icon::solid("Next track", "M6.36 4.84L14.64 10.16Q17.5 12 14.64 13.84L6.36 19.16C4.55 20.32 3.5 19.75 3.5 17.6L3.5 6.4C3.5 4.25 4.55 3.68 6.36 4.84ZM19.1 4.5H19.1Q20.6 4.5 20.6 6V18Q20.6 19.5 19.1 19.5H19.1Q17.6 19.5 17.6 18V6Q17.6 4.5 19.1 4.5Z");
 /// Previous track.
 pub const SKIP_PREVIOUS: Icon = Icon::solid("Previous track", "M17.64 4.84L9.36 10.16Q6.5 12 9.36 13.84L17.64 19.16C19.45 20.32 20.5 19.75 20.5 17.6L20.5 6.4C20.5 4.25 19.45 3.68 17.64 4.84ZM4.9 4.5H4.9Q6.4 4.5 6.4 6V18Q6.4 19.5 4.9 19.5H4.9Q3.4 19.5 3.4 18V6Q3.4 4.5 4.9 4.5Z");
+/// Skirt.
+pub const SKIRT: Icon = Icon::line("Skirt", "M8 4H16L20.5 19.5H3.5ZM7 7.7H17M10.3 12.5L9.3 19.5M13.7 12.5L14.7 19.5");
+/// Skirt, filled.
+pub const SKIRT_SOLID: Icon = Icon::layers("Skirt, filled", &[Layer::solid("M8 4H16L20.5 19.5H3.5Z"), Layer::line("M8 4H16L20.5 19.5H3.5Z"), Layer::line("M7 7.7H17M10.3 12.5L9.3 19.5M13.7 12.5L14.7 19.5").width(1.8).cut()]);
 /// Danger.
 pub const SKULL: Icon = Icon::line("Danger", "M8 19.8L8 17.7Q8 17 7.38 16.68Q3.8 14.68 3.8 10.8C3.8 6.27 7.47 2.6 12 2.6C16.53 2.6 20.2 6.27 20.2 10.8Q20.2 14.68 16.62 16.68Q16 17 16 17.7L16 19.8Q16 20.5 15.3 20.5L8.7 20.5Q8 20.5 8 19.8ZM9 11.5H9.1M15 11.5H15.1M12 17.5V20");
 /// Danger, filled.
@@ -3348,8 +4028,20 @@ pub const SKULL_SOLID: Icon = Icon::layers("Danger, filled", &[Layer::solid("M8 
 pub const SLEEPING: Icon = Icon::line("Sleeping", "M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12ZM7.3 10.3Q8.8 11.8 10.3 10.3M13.7 10.3Q15.2 11.8 16.7 10.3M10.7 15.5H13.3");
 /// Sleeping, filled.
 pub const SLEEPING_SOLID: Icon = Icon::layers("Sleeping, filled", &[Layer::solid("M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12Z"), Layer::line("M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12Z"), Layer::line("M7.3 10.3Q8.8 11.8 10.3 10.3M13.7 10.3Q15.2 11.8 16.7 10.3M10.7 15.5H13.3").width(1.8).cut()]);
+/// Slider.
+pub const SLIDER: Icon = Icon::line("Slider", "M5.4 12A3.6 3.6 0 1 0 12.6 12A3.6 3.6 0 1 0 5.4 12ZM2.8 12H5.4M12.6 12H21.2");
+/// Slider, filled.
+pub const SLIDER_SOLID: Icon = Icon::layers("Slider, filled", &[Layer::solid("M5.4 12A3.6 3.6 0 1 0 12.6 12A3.6 3.6 0 1 0 5.4 12Z"), Layer::line("M5.4 12A3.6 3.6 0 1 0 12.6 12A3.6 3.6 0 1 0 5.4 12Z"), Layer::line("M2.8 12H5.4M12.6 12H21.2")]);
 /// Options.
 pub const SLIDERS: Icon = Icon::line("Options", "M3 7H12.5M17.5 7H21M3 17H6.5M11.5 17H21M12.5 7A2.5 2.5 0 1 0 17.5 7A2.5 2.5 0 1 0 12.5 7ZM6.5 17A2.5 2.5 0 1 0 11.5 17A2.5 2.5 0 1 0 6.5 17Z");
+/// Slot machine.
+pub const SLOT_MACHINE: Icon = Icon::layers("Slot machine", &[Layer::line("M5.5 4.5H15Q17.5 4.5 17.5 7V17Q17.5 19.5 15 19.5H5.5Q3 19.5 3 17V7Q3 4.5 5.5 4.5ZM6.8 8.5H13.7Q14.7 8.5 14.7 9.5V13.5Q14.7 14.5 13.7 14.5H6.8Q5.8 14.5 5.8 13.5V9.5Q5.8 8.5 6.8 8.5ZM10.2 8.5V14.5M17.5 14H20.3V8.5"), Layer::solid("M18.6 6.8A1.7 1.7 0 1 0 22 6.8A1.7 1.7 0 1 0 18.6 6.8Z")]);
+/// Slot machine, filled.
+pub const SLOT_MACHINE_SOLID: Icon = Icon::layers("Slot machine, filled", &[Layer::solid("M5.5 4.5H15Q17.5 4.5 17.5 7V17Q17.5 19.5 15 19.5H5.5Q3 19.5 3 17V7Q3 4.5 5.5 4.5Z"), Layer::line("M5.5 4.5H15Q17.5 4.5 17.5 7V17Q17.5 19.5 15 19.5H5.5Q3 19.5 3 17V7Q3 4.5 5.5 4.5Z"), Layer::line("M6.8 8.5H13.7Q14.7 8.5 14.7 9.5V13.5Q14.7 14.5 13.7 14.5H6.8Q5.8 14.5 5.8 13.5V9.5Q5.8 8.5 6.8 8.5ZM10.2 8.5V14.5").width(1.8).cut(), Layer::line("M17.5 14H20.3V8.5"), Layer::solid("M18.6 6.8A1.7 1.7 0 1 0 22 6.8A1.7 1.7 0 1 0 18.6 6.8Z")]);
+/// Smart home.
+pub const SMART_HOME: Icon = Icon::line("Smart home", "M3.5 10.5L12 3.5L20.5 10.5V18.5Q20.5 20.5 18.5 20.5H5.5Q3.5 20.5 3.5 18.5ZM7.7 12.7Q12 9 16.3 12.7M9.8 15.4Q12 13.6 14.2 15.4M12 17.9H12.1");
+/// Smart home, filled.
+pub const SMART_HOME_SOLID: Icon = Icon::layers("Smart home, filled", &[Layer::solid("M3.5 10.5L12 3.5L20.5 10.5V18.5Q20.5 20.5 18.5 20.5H5.5Q3.5 20.5 3.5 18.5Z"), Layer::line("M3.5 10.5L12 3.5L20.5 10.5V18.5Q20.5 20.5 18.5 20.5H5.5Q3.5 20.5 3.5 18.5Z"), Layer::line("M7.7 12.7Q12 9 16.3 12.7M9.8 15.4Q12 13.6 14.2 15.4M12 17.9H12.1").width(1.8).cut()]);
 /// Smartwatch.
 pub const SMARTWATCH: Icon = Icon::line("Smartwatch", "M8.8 6.3H15.2Q18.2 6.3 18.2 9.3V14.7Q18.2 17.7 15.2 17.7H8.8Q5.8 17.7 5.8 14.7V9.3Q5.8 6.3 8.8 6.3ZM8.6 12H10.3L11.7 9.8L13 14L13.9 12H15.4M8.3 6.3L9.2 3H14.8L15.7 6.3M8.3 17.7L9.2 21H14.8L15.7 17.7");
 /// Smartwatch, off.
@@ -3360,12 +4052,24 @@ pub const SMARTWATCH_SOLID: Icon = Icon::layers("Smartwatch, filled", &[Layer::s
 pub const SMILE: Icon = Icon::line("Happy", "M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12ZM8 14Q12 18 16 14M9 9.5H9.1M15 9.5H15.1");
 /// Happy, filled.
 pub const SMILE_SOLID: Icon = Icon::layers("Happy, filled", &[Layer::solid("M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12Z"), Layer::line("M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12Z"), Layer::line("M8 14Q12 18 16 14M9 9.5H9.1M15 9.5H15.1").width(1.8).cut()]);
+/// Short message.
+pub const SNACKBAR: Icon = Icon::line("Short message", "M7 7.5H17Q21.5 7.5 21.5 12V12Q21.5 16.5 17 16.5H7Q2.5 16.5 2.5 12V12Q2.5 7.5 7 7.5ZM7 12H7.1M10.5 12H17");
+/// Short message, filled.
+pub const SNACKBAR_SOLID: Icon = Icon::layers("Short message, filled", &[Layer::solid("M7 7.5H17Q21.5 7.5 21.5 12V12Q21.5 16.5 17 16.5H7Q2.5 16.5 2.5 12V12Q2.5 7.5 7 7.5Z"), Layer::line("M7 7.5H17Q21.5 7.5 21.5 12V12Q21.5 16.5 17 16.5H7Q2.5 16.5 2.5 12V12Q2.5 7.5 7 7.5Z"), Layer::line("M7 12H7.1M10.5 12H17").width(1.8).cut()]);
 /// Snail.
 pub const SNAIL: Icon = Icon::line("Snail", "M7.8 10.6A5.9 5.9 0 1 0 19.6 10.6A5.9 5.9 0 1 0 7.8 10.6ZM16.6 10.6A2.9 2.9 0 1 1 13.7 7.7M21 19.7H8Q4.6 19.7 4.6 16.3V11.3M4.6 11.3L3 8.3M4.6 11.3L6 8.5");
 /// Snail, filled.
 pub const SNAIL_SOLID: Icon = Icon::layers("Snail, filled", &[Layer::solid("M7.8 10.6A5.9 5.9 0 1 0 19.6 10.6A5.9 5.9 0 1 0 7.8 10.6Z"), Layer::line("M7.8 10.6A5.9 5.9 0 1 0 19.6 10.6A5.9 5.9 0 1 0 7.8 10.6Z"), Layer::line("M16.6 10.6A2.9 2.9 0 1 1 13.7 7.7").width(1.8).cut(), Layer::line("M21 19.7H8Q4.6 19.7 4.6 16.3V11.3M4.6 11.3L3 8.3M4.6 11.3L6 8.5")]);
+/// Snake.
+pub const SNAKE: Icon = Icon::line("Snake", "M13.8 6A3.5 2.4 0 1 0 20.8 6A3.5 2.4 0 1 0 13.8 6ZM13.8 6H8.5A3.2 3.2 0 0 0 8.5 12.4H15.5A3.2 3.2 0 0 1 15.5 18.8H3.5");
+/// Snake, filled.
+pub const SNAKE_SOLID: Icon = Icon::layers("Snake, filled", &[Layer::solid("M13.8 6A3.5 2.4 0 1 0 20.8 6A3.5 2.4 0 1 0 13.8 6Z"), Layer::line("M13.8 6A3.5 2.4 0 1 0 20.8 6A3.5 2.4 0 1 0 13.8 6Z"), Layer::line("M13.8 6H8.5A3.2 3.2 0 0 0 8.5 12.4H15.5A3.2 3.2 0 0 1 15.5 18.8H3.5")]);
 /// Frost.
 pub const SNOWFLAKE: Icon = Icon::line("Frost", "M12 3V21M4.2 7.5L19.8 16.5M19.8 7.5L4.2 16.5M9.5 4.5L12 7L14.5 4.5M9.5 19.5L12 17L14.5 19.5");
+/// Snowman.
+pub const SNOWMAN: Icon = Icon::line("Snowman", "M9.2 9.7A3.8 3.8 0 1 1 14.8 9.7A6 6 0 1 1 9.2 9.7ZM10.7 6.8H10.8M13.2 6.8H13.3M12 13.3H12.1M12 17H12.1M6.3 12L3 9.5M17.7 12L21 9.5");
+/// Snowman, filled.
+pub const SNOWMAN_SOLID: Icon = Icon::layers("Snowman, filled", &[Layer::solid("M9.2 9.7A3.8 3.8 0 1 1 14.8 9.7A6 6 0 1 1 9.2 9.7Z"), Layer::line("M9.2 9.7A3.8 3.8 0 1 1 14.8 9.7A6 6 0 1 1 9.2 9.7Z"), Layer::line("M10.7 6.8H10.8M13.2 6.8H13.3M12 13.3H12.1M12 17H12.1").width(1.8).cut(), Layer::line("M6.3 12L3 9.5M17.7 12L21 9.5")]);
 /// Soap.
 pub const SOAP: Icon = Icon::line("Soap", "M7.5 12H16.5Q20.5 12 20.5 16V16.3Q20.5 20.3 16.5 20.3H7.5Q3.5 20.3 3.5 16.3V16Q3.5 12 7.5 12ZM9.5 16.2H14.5M6.2 6.7A1.8 1.8 0 1 0 9.8 6.7A1.8 1.8 0 1 0 6.2 6.7ZM12 5.8A2.5 2.5 0 1 0 17 5.8A2.5 2.5 0 1 0 12 5.8Z");
 /// Soap, filled.
@@ -3378,6 +4082,10 @@ pub const SOCK_SOLID: Icon = Icon::layers("Sock, filled", &[Layer::solid("M9 3.5
 pub const SOFA: Icon = Icon::line("Furniture", "M3 11.5C3.19 10.69 3.92 10.12 4.75 10.12C5.58 10.12 6.31 10.69 6.5 11.5L6.5 13.3Q6.5 14 7.2 14L16.8 14Q17.5 14 17.5 13.3L17.5 11.5C17.69 10.69 18.42 10.12 19.25 10.12C20.08 10.12 20.81 10.69 21 11.5L21 17.3Q21 18 20.3 18L3.7 18Q3 18 3 17.3L3 11.5ZM5.5 9.5V7.5Q5.5 5.5 7.5 5.5H16.5Q18.5 5.5 18.5 7.5V9.5M6 18V20M18 18V20");
 /// Furniture, filled.
 pub const SOFA_SOLID: Icon = Icon::layers("Furniture, filled", &[Layer::solid("M3 11.5C3.19 10.69 3.92 10.12 4.75 10.12C5.58 10.12 6.31 10.69 6.5 11.5L6.5 13.3Q6.5 14 7.2 14L16.8 14Q17.5 14 17.5 13.3L17.5 11.5C17.69 10.69 18.42 10.12 19.25 10.12C20.08 10.12 20.81 10.69 21 11.5L21 17.3Q21 18 20.3 18L3.7 18Q3 18 3 17.3L3 11.5Z"), Layer::line("M3 11.5C3.19 10.69 3.92 10.12 4.75 10.12C5.58 10.12 6.31 10.69 6.5 11.5L6.5 13.3Q6.5 14 7.2 14L16.8 14Q17.5 14 17.5 13.3L17.5 11.5C17.69 10.69 18.42 10.12 19.25 10.12C20.08 10.12 20.81 10.69 21 11.5L21 17.3Q21 18 20.3 18L3.7 18Q3 18 3 17.3L3 11.5Z"), Layer::line("M5.5 9.5V7.5Q5.5 5.5 7.5 5.5H16.5Q18.5 5.5 18.5 7.5V9.5M6 18V20M18 18V20")]);
+/// Solar power.
+pub const SOLAR_PANEL: Icon = Icon::line("Solar power", "M6 4.5H18L21 15.5H3ZM4.5 10H19.5M12 4.5V15.5M12 15.5V20M8.5 20H15.5");
+/// Solar power, filled.
+pub const SOLAR_PANEL_SOLID: Icon = Icon::layers("Solar power, filled", &[Layer::solid("M6 4.5H18L21 15.5H3Z"), Layer::line("M6 4.5H18L21 15.5H3Z"), Layer::line("M4.5 10H19.5M12 4.5V15.5").width(1.8).cut(), Layer::line("M12 15.5V20M8.5 20H15.5")]);
 /// Sort.
 pub const SORT: Icon = Icon::line("Sort", "M7 4.5V19.5M3.5 16L7 19.5L10.5 16M13.5 6H20.5M13.5 12H18.5M13.5 18H16.5");
 /// Sound.
@@ -3418,6 +4126,12 @@ pub const SPHERE_SOLID: Icon = Icon::layers("Sphere, filled", &[Layer::solid("M3
 pub const SPIDER: Icon = Icon::line("Spider", "M8.4 13A3.6 4.2 0 1 0 15.6 13A3.6 4.2 0 1 0 8.4 13ZM8.8 11.2L5.5 9.5L4 5.5M8.4 13.8L4.8 14.5L3 18M15.2 11.2L18.5 9.5L20 5.5M15.6 13.8L19.2 14.5L21 18M12 8.8V3");
 /// Spider, filled.
 pub const SPIDER_SOLID: Icon = Icon::layers("Spider, filled", &[Layer::solid("M8.4 13A3.6 4.2 0 1 0 15.6 13A3.6 4.2 0 1 0 8.4 13Z"), Layer::line("M8.4 13A3.6 4.2 0 1 0 15.6 13A3.6 4.2 0 1 0 8.4 13Z"), Layer::line("M8.8 11.2L5.5 9.5L4 5.5M8.4 13.8L4.8 14.5L3 18M15.2 11.2L18.5 9.5L20 5.5M15.6 13.8L19.2 14.5L21 18M12 8.8V3")]);
+/// Spiral.
+pub const SPIRAL: Icon = Icon::line("Spiral", "M12.8 12.6A1.2 1.2 0 0 1 10.6 12A2.7 2.7 0 0 1 15.9 11.4A4.4 4.4 0 0 1 7.4 13.6A6.3 6.3 0 0 1 18.8 9.2A7.8 7.8 0 0 1 16.5 18.9");
+/// Spirit level.
+pub const SPIRIT_LEVEL: Icon = Icon::line("Spirit level", "M3.7 8.5H20.3Q21.5 8.5 21.5 9.7V14.3Q21.5 15.5 20.3 15.5H3.7Q2.5 15.5 2.5 14.3V9.7Q2.5 8.5 3.7 8.5ZM8.7 8.5V15.5M15.3 8.5V15.5M12 12H12.1");
+/// Spirit level, filled.
+pub const SPIRIT_LEVEL_SOLID: Icon = Icon::layers("Spirit level, filled", &[Layer::solid("M3.7 8.5H20.3Q21.5 8.5 21.5 9.7V14.3Q21.5 15.5 20.3 15.5H3.7Q2.5 15.5 2.5 14.3V9.7Q2.5 8.5 3.7 8.5Z"), Layer::line("M3.7 8.5H20.3Q21.5 8.5 21.5 9.7V14.3Q21.5 15.5 20.3 15.5H3.7Q2.5 15.5 2.5 14.3V9.7Q2.5 8.5 3.7 8.5Z"), Layer::line("M8.7 8.5V15.5M15.3 8.5V15.5M12 12H12.1").width(1.8).cut()]);
 /// Split.
 pub const SPLIT: Icon = Icon::line("Split", "M12 20.5V15.5Q12 12.5 9 10L4.5 5.5M12 15.5Q12 12.5 15 10L19.5 5.5M4.5 10V5.5H9M15 5.5H19.5V10");
 /// Spoon.
@@ -3428,6 +4142,8 @@ pub const SPOON_SOLID: Icon = Icon::layers("Spoon, filled", &[Layer::solid("M8.8
 pub const SPRAY_BOTTLE: Icon = Icon::line("Spray bottle", "M8.7 11H13.3Q15.5 12.3 15.5 15V19.2Q15.5 20.7 14 20.7H8Q6.5 20.7 6.5 19.2V15Q6.5 12.3 8.7 11ZM9.3 11V3.7H14L16 5.7M12.7 11V7.3H9.3M19.3 3.9H19.4M19.3 7.3H19.4");
 /// Spray bottle, filled.
 pub const SPRAY_BOTTLE_SOLID: Icon = Icon::layers("Spray bottle, filled", &[Layer::solid("M8.7 11H13.3Q15.5 12.3 15.5 15V19.2Q15.5 20.7 14 20.7H8Q6.5 20.7 6.5 19.2V15Q6.5 12.3 8.7 11Z"), Layer::line("M8.7 11H13.3Q15.5 12.3 15.5 15V19.2Q15.5 20.7 14 20.7H8Q6.5 20.7 6.5 19.2V15Q6.5 12.3 8.7 11Z"), Layer::line("M9.3 11V3.7H14L16 5.7M12.7 11V7.3H9.3M19.3 3.9H19.4M19.3 7.3H19.4")]);
+/// Spring.
+pub const SPRING: Icon = Icon::line("Spring", "M7 3.8H17L7 7.9H17L7 12H17L7 16.1H17L7 20.2H17");
 /// Growing.
 pub const SPROUT: Icon = Icon::line("Growing", "M11.95 13.1Q11.41 8.32 4.9 8.02Q4 8 4.05 8.9Q4.59 13.68 11.1 13.98Q12 14 11.95 13.1ZM12.05 10.1Q12.59 5.32 19.1 5.02Q20 5 19.95 5.9Q19.41 10.68 12.9 10.98Q12 11 12.05 10.1ZM12 11V20.5");
 /// Growing, filled.
@@ -3668,18 +4384,34 @@ pub const STAMP: Icon = Icon::line("Stamp", "M9.7 11.7C9.7 9.3 8.4 8.6 8.4 6.6A3
 pub const STAMP_SOLID: Icon = Icon::layers("Stamp, filled", &[Layer::solid("M9.7 11.7C9.7 9.3 8.4 8.6 8.4 6.6A3.6 3.6 0 0 1 15.6 6.6C15.6 8.6 14.3 9.3 14.3 11.7H17Q19.5 11.7 19.5 14.2V16.3H4.5V14.2Q4.5 11.7 7 11.7Z"), Layer::line("M9.7 11.7C9.7 9.3 8.4 8.6 8.4 6.6A3.6 3.6 0 0 1 15.6 6.6C15.6 8.6 14.3 9.3 14.3 11.7H17Q19.5 11.7 19.5 14.2V16.3H4.5V14.2Q4.5 11.7 7 11.7Z"), Layer::line("M5.3 20H18.7")]);
 /// Star.
 pub const STAR: Icon = Icon::solid("Star", "M13.28 4.3L14.01 5.77Q15.29 8.37 18.16 8.79L19.78 9.02C21.46 9.27 21.79 10.28 20.58 11.46L19.4 12.61Q17.33 14.63 17.82 17.49L18.09 19.1C18.38 20.77 17.52 21.4 16.02 20.61L14.57 19.85Q12 18.5 9.43 19.85L7.98 20.61C6.48 21.4 5.62 20.77 5.91 19.1L6.18 17.49Q6.67 14.63 4.6 12.61L3.42 11.46C2.21 10.28 2.54 9.27 4.22 9.02L5.84 8.79Q8.71 8.37 9.99 5.77L10.72 4.3C11.47 2.78 12.53 2.78 13.28 4.3Z");
+/// Amazed.
+pub const STAR_EYES: Icon = Icon::layers("Amazed", &[Layer::line("M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12ZM8 14.7Q12 18.7 16 14.7"), Layer::solid("M8.4 7.2L9.16 8.95L11.06 9.13L9.64 10.4L10.05 12.27L8.4 11.3L6.75 12.27L7.16 10.4L5.74 9.13L7.64 8.95ZM15.6 7.2L16.36 8.95L18.26 9.13L16.84 10.4L17.25 12.27L15.6 11.3L13.95 12.27L14.36 10.4L12.94 9.13L14.84 8.95Z")]);
+/// Amazed, filled.
+pub const STAR_EYES_SOLID: Icon = Icon::layers("Amazed, filled", &[Layer::solid("M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12Z"), Layer::line("M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12Z"), Layer::line("M8 14.7Q12 18.7 16 14.7").width(1.8).cut(), Layer::solid("M8.4 7.2L9.16 8.95L11.06 9.13L9.64 10.4L10.05 12.27L8.4 11.3L6.75 12.27L7.16 10.4L5.74 9.13L7.64 8.95ZM15.6 7.2L16.36 8.95L18.26 9.13L16.84 10.4L17.25 12.27L15.6 11.3L13.95 12.27L14.36 10.4L12.94 9.13L14.84 8.95Z").cut()]);
+/// Star with four points.
+pub const STAR_FOUR: Icon = Icon::line("Star with four points", "M12 2.8Q13 11 21.2 12Q13 13 12 21.2Q11 13 2.8 12Q11 11 12 2.8Z");
+/// Star with four points, filled.
+pub const STAR_FOUR_SOLID: Icon = Icon::layers("Star with four points, filled", &[Layer::solid("M12 2.8Q13 11 21.2 12Q13 13 12 21.2Q11 13 2.8 12Q11 11 12 2.8Z"), Layer::line("M12 2.8Q13 11 21.2 12Q13 13 12 21.2Q11 13 2.8 12Q11 11 12 2.8Z")]);
 /// Star, half.
 pub const STAR_HALF: Icon = Icon::layers("Star, half", &[Layer::solid("M13.15 5.07L13.81 6.39Q14.96 8.73 17.54 9.11L19 9.32C20.51 9.54 20.81 10.45 19.72 11.51L18.66 12.55Q16.8 14.37 17.24 16.94L17.48 18.39C17.74 19.89 16.97 20.46 15.62 19.75L14.31 19.07Q12 17.85 9.69 19.07L8.38 19.75C7.03 20.46 6.26 19.89 6.52 18.39L6.76 16.94Q7.2 14.37 5.34 12.55L4.28 11.51C3.19 10.45 3.49 9.54 5 9.32L6.46 9.11Q9.04 8.73 10.19 6.39L10.85 5.07C11.52 3.7 12.48 3.7 13.15 5.07Z"), Layer::solid("M12 2V22H22V2Z").cut(), Layer::line("M13.15 5.07L13.81 6.39Q14.96 8.73 17.54 9.11L19 9.32C20.51 9.54 20.81 10.45 19.72 11.51L18.66 12.55Q16.8 14.37 17.24 16.94L17.48 18.39C17.74 19.89 16.97 20.46 15.62 19.75L14.31 19.07Q12 17.85 9.69 19.07L8.38 19.75C7.03 20.46 6.26 19.89 6.52 18.39L6.76 16.94Q7.2 14.37 5.34 12.55L4.28 11.51C3.19 10.45 3.49 9.54 5 9.32L6.46 9.11Q9.04 8.73 10.19 6.39L10.85 5.07C11.52 3.7 12.48 3.7 13.15 5.07Z")]);
 /// Star, outline.
 pub const STAR_LINE: Icon = Icon::line("Star, outline", "M13.15 5.07L13.81 6.39Q14.96 8.73 17.54 9.11L19 9.32C20.51 9.54 20.81 10.45 19.72 11.51L18.66 12.55Q16.8 14.37 17.24 16.94L17.48 18.39C17.74 19.89 16.97 20.46 15.62 19.75L14.31 19.07Q12 17.85 9.69 19.07L8.38 19.75C7.03 20.46 6.26 19.89 6.52 18.39L6.76 16.94Q7.2 14.37 5.34 12.55L4.28 11.51C3.19 10.45 3.49 9.54 5 9.32L6.46 9.11Q9.04 8.73 10.19 6.39L10.85 5.07C11.52 3.7 12.48 3.7 13.15 5.07Z");
 /// Star, off.
 pub const STAR_OFF: Icon = Icon::layers("Star, off", &[Layer::solid("M13.28 4.3L14.01 5.77Q15.29 8.37 18.16 8.79L19.78 9.02C21.46 9.27 21.79 10.28 20.58 11.46L19.4 12.61Q17.33 14.63 17.82 17.49L18.09 19.1C18.38 20.77 17.52 21.4 16.02 20.61L14.57 19.85Q12 18.5 9.43 19.85L7.98 20.61C6.48 21.4 5.62 20.77 5.91 19.1L6.18 17.49Q6.67 14.63 4.6 12.61L3.42 11.46C2.21 10.28 2.54 9.27 4.22 9.02L5.84 8.79Q8.71 8.37 9.99 5.77L10.72 4.3C11.47 2.78 12.53 2.78 13.28 4.3Z"), Layer::line("M4 4L20 20").width(4.5).cut(), Layer::line("M4 4L20 20")]);
+/// Steak.
+pub const STEAK: Icon = Icon::line("Steak", "M5 8Q8 3.5 14 4.5Q21 6 20.5 12Q20 16 15.5 16Q13 16 12 18Q10.5 20.5 7 19.5Q2.5 17.5 5 8ZM12.5 10A2 2 0 1 0 16.5 10A2 2 0 1 0 12.5 10Z");
+/// Steak, filled.
+pub const STEAK_SOLID: Icon = Icon::layers("Steak, filled", &[Layer::solid("M5 8Q8 3.5 14 4.5Q21 6 20.5 12Q20 16 15.5 16Q13 16 12 18Q10.5 20.5 7 19.5Q2.5 17.5 5 8Z"), Layer::line("M5 8Q8 3.5 14 4.5Q21 6 20.5 12Q20 16 15.5 16Q13 16 12 18Q10.5 20.5 7 19.5Q2.5 17.5 5 8Z"), Layer::line("M12.5 10A2 2 0 1 0 16.5 10A2 2 0 1 0 12.5 10Z").width(1.8).cut()]);
 /// Steering wheel.
 pub const STEERING_WHEEL: Icon = Icon::line("Steering wheel", "M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12ZM10 12.5A2 2 0 1 0 14 12.5A2 2 0 1 0 10 12.5ZM10 12.2Q6.5 11 3.2 10.8M14 12.2Q17.5 11 20.8 10.8M12 14.5V20.8");
 /// Steering wheel, filled.
 pub const STEERING_WHEEL_SOLID: Icon = Icon::layers("Steering wheel, filled", &[Layer::solid("M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12Z"), Layer::line("M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12Z"), Layer::line("M10 12.5A2 2 0 1 0 14 12.5A2 2 0 1 0 10 12.5ZM10 12.2Q6.5 11 3.2 10.8M14 12.2Q17.5 11 20.8 10.8M12 14.5V20.8").width(1.8).cut()]);
 /// Doctor.
 pub const STETHOSCOPE: Icon = Icon::line("Doctor", "M5 3.5V9A4.5 4.5 0 0 0 14 9V3.5M9.5 13.5V15.5A5 5 0 0 0 19.5 15.5V13M17.5 11A2 2 0 1 0 21.5 11A2 2 0 1 0 17.5 11Z");
+/// Stomach.
+pub const STOMACH: Icon = Icon::line("Stomach", "M9.5 3.5V7.5Q9.5 9.3 7.5 10.5Q4 13 4 17V20.5H7.5V18Q9 20 12.5 20Q19.5 20 19.5 12Q19.5 6.5 15.8 6.5Q13.5 6.5 13.5 8.5V3.5Z");
+/// Stomach, filled.
+pub const STOMACH_SOLID: Icon = Icon::layers("Stomach, filled", &[Layer::solid("M9.5 3.5V7.5Q9.5 9.3 7.5 10.5Q4 13 4 17V20.5H7.5V18Q9 20 12.5 20Q19.5 20 19.5 12Q19.5 6.5 15.8 6.5Q13.5 6.5 13.5 8.5V3.5Z"), Layer::line("M9.5 3.5V7.5Q9.5 9.3 7.5 10.5Q4 13 4 17V20.5H7.5V18Q9 20 12.5 20Q19.5 20 19.5 12Q19.5 6.5 15.8 6.5Q13.5 6.5 13.5 8.5V3.5Z")]);
 /// Stop.
 pub const STOP: Icon = Icon::solid("Stop", "M7 5H17Q19 5 19 7V17Q19 19 17 19H7Q5 19 5 17V7Q5 5 7 5Z");
 /// Stop, outline.
@@ -3692,12 +4424,18 @@ pub const STORE_SOLID: Icon = Icon::layers("Shop, filled", &[Layer::solid("M5.6 
 pub const STOVE: Icon = Icon::line("Stove", "M6.5 3.5H17.5Q20 3.5 20 6V18Q20 20.5 17.5 20.5H6.5Q4 20.5 4 18V6Q4 3.5 6.5 3.5ZM4 9H20M8 12.7H16V16.7H8ZM8 6.3H8.1M12 6.3H12.1M15.9 6.3H16");
 /// Stove, filled.
 pub const STOVE_SOLID: Icon = Icon::layers("Stove, filled", &[Layer::solid("M6.5 3.5H17.5Q20 3.5 20 6V18Q20 20.5 17.5 20.5H6.5Q4 20.5 4 18V6Q4 3.5 6.5 3.5Z"), Layer::line("M6.5 3.5H17.5Q20 3.5 20 6V18Q20 20.5 17.5 20.5H6.5Q4 20.5 4 18V6Q4 3.5 6.5 3.5Z"), Layer::line("M4 9H20M8 12.7H16V16.7H8ZM8 6.3H8.1M12 6.3H12.1M15.9 6.3H16").width(1.8).cut()]);
+/// Strategy.
+pub const STRATEGY: Icon = Icon::line("Strategy", "M3.3 17.5A2.7 2.7 0 1 0 8.7 17.5A2.7 2.7 0 1 0 3.3 17.5ZM4 4L8 8M8 4L4 8M11.8 17.5H14Q18 17.5 18 13.5V4.5M14.8 7.7L18 4.5L21.2 7.7");
 /// Strawberry.
 pub const STRAWBERRY: Icon = Icon::line("Strawberry", "M12 8C9 5.9 4.6 7.3 4.6 11.3C4.6 15.5 8.8 20.8 12 20.8C15.2 20.8 19.4 15.5 19.4 11.3C19.4 7.3 15 5.9 12 8ZM8.7 11.8H8.8M15.2 11.8H15.3M12 15.7H12.1M12 7.4Q11.7 4.2 8.3 3.4M12 7.4Q12.3 4.2 15.7 3.4");
 /// Strawberry, filled.
 pub const STRAWBERRY_SOLID: Icon = Icon::layers("Strawberry, filled", &[Layer::solid("M12 8C9 5.9 4.6 7.3 4.6 11.3C4.6 15.5 8.8 20.8 12 20.8C15.2 20.8 19.4 15.5 19.4 11.3C19.4 7.3 15 5.9 12 8Z"), Layer::line("M12 8C9 5.9 4.6 7.3 4.6 11.3C4.6 15.5 8.8 20.8 12 20.8C15.2 20.8 19.4 15.5 19.4 11.3C19.4 7.3 15 5.9 12 8Z"), Layer::line("M8.7 11.8H8.8M15.2 11.8H15.3M12 15.7H12.1").width(1.8).cut(), Layer::line("M12 7.4Q11.7 4.2 8.3 3.4M12 7.4Q12.3 4.2 15.7 3.4")]);
 /// Strikethrough.
 pub const STRIKETHROUGH: Icon = Icon::line("Strikethrough", "M4 12H20M17 7.5Q16 4.3 12 4.3Q7 4.3 7 8Q7 10.5 10 12M7 16Q7.5 19.7 12.3 19.7Q17 19.7 17 16Q17 14 15.5 12.8");
+/// Stroller.
+pub const STROLLER: Icon = Icon::layers("Stroller", &[Layer::line("M4.5 11.5H12V4Q19.5 4 19.5 11.5Q19.5 17 14.5 17H9.5Q4.5 17 4.5 11.5ZM12 11.5H19.5M4.5 11.5L3 7.5"), Layer::solid("M6.9 20.2A1.6 1.6 0 1 0 10.1 20.2A1.6 1.6 0 1 0 6.9 20.2ZM13.9 20.2A1.6 1.6 0 1 0 17.1 20.2A1.6 1.6 0 1 0 13.9 20.2Z")]);
+/// Stroller, filled.
+pub const STROLLER_SOLID: Icon = Icon::layers("Stroller, filled", &[Layer::solid("M4.5 11.5H12V4Q19.5 4 19.5 11.5Q19.5 17 14.5 17H9.5Q4.5 17 4.5 11.5Z"), Layer::line("M4.5 11.5H12V4Q19.5 4 19.5 11.5Q19.5 17 14.5 17H9.5Q4.5 17 4.5 11.5Z"), Layer::line("M12 11.5H19.5").width(1.8).cut(), Layer::line("M4.5 11.5L3 7.5"), Layer::solid("M6.9 20.2A1.6 1.6 0 1 0 10.1 20.2A1.6 1.6 0 1 0 6.9 20.2ZM13.9 20.2A1.6 1.6 0 1 0 17.1 20.2A1.6 1.6 0 1 0 13.9 20.2Z")]);
 /// Submarine.
 pub const SUBMARINE: Icon = Icon::line("Submarine", "M7.2 10.5H16.8Q21 10.5 21 14.7V14.8Q21 19 16.8 19H7.2Q3 19 3 14.8V14.7Q3 10.5 7.2 10.5ZM7.6 14.7H7.7M12 14.7H12.1M16.3 14.7H16.4M9.5 10.5V7H14V10.5M12 7V3.7H14.7");
 /// Submarine, filled.
@@ -3710,6 +4448,10 @@ pub const SUBTITLES: Icon = Icon::line("Subtitles", "M5.5 5H18.5Q21 5 21 7.5V16.
 pub const SUBTITLES_OFF: Icon = Icon::layers("Subtitles, off", &[Layer::line("M5.5 5H18.5Q21 5 21 7.5V16.5Q21 19 18.5 19H5.5Q3 19 3 16.5V7.5Q3 5 5.5 5ZM6.7 11H9M12 11H17.3M6.7 15H12M15 15H17.3"), Layer::line("M4 4L20 20").width(4.5).cut(), Layer::line("M4 4L20 20")]);
 /// Subtitles, filled.
 pub const SUBTITLES_SOLID: Icon = Icon::layers("Subtitles, filled", &[Layer::solid("M5.5 5H18.5Q21 5 21 7.5V16.5Q21 19 18.5 19H5.5Q3 19 3 16.5V7.5Q3 5 5.5 5Z"), Layer::line("M5.5 5H18.5Q21 5 21 7.5V16.5Q21 19 18.5 19H5.5Q3 19 3 16.5V7.5Q3 5 5.5 5Z"), Layer::line("M6.7 11H9M12 11H17.3M6.7 15H12M15 15H17.3").width(1.8).cut()]);
+/// Subtract shapes.
+pub const SUBTRACT: Icon = Icon::line("Subtract shapes", "M5.5 3.5H13Q15 3.5 15 5.5V9H11Q9 9 9 11V15H5.5Q3.5 15 3.5 13V5.5Q3.5 3.5 5.5 3.5ZM18.5 9Q20.5 9 20.5 11M20.5 15V18.5Q20.5 20.5 18.5 20.5M14.7 20.5H11Q9 20.5 9 18.5");
+/// Subtract shapes, filled.
+pub const SUBTRACT_SOLID: Icon = Icon::layers("Subtract shapes, filled", &[Layer::solid("M5.5 3.5H13Q15 3.5 15 5.5V9H11Q9 9 9 11V15H5.5Q3.5 15 3.5 13V5.5Q3.5 3.5 5.5 3.5Z"), Layer::line("M5.5 3.5H13Q15 3.5 15 5.5V9H11Q9 9 9 11V15H5.5Q3.5 15 3.5 13V5.5Q3.5 3.5 5.5 3.5Z"), Layer::line("M18.5 9Q20.5 9 20.5 11M20.5 15V18.5Q20.5 20.5 18.5 20.5M14.7 20.5H11Q9 20.5 9 18.5")]);
 /// Light.
 pub const SUN: Icon = Icon::line("Light", "M8 12A4 4 0 1 0 16 12A4 4 0 1 0 8 12ZM12 2.5V4.5M12 19.5V21.5M2.5 12H4.5M19.5 12H21.5M5.3 5.3L6.7 6.7M17.3 17.3L18.7 18.7M18.7 5.3L17.3 6.7M6.7 17.3L5.3 18.7");
 /// Light, off.
@@ -3726,10 +4468,18 @@ pub const SUNRISE: Icon = Icon::line("Sunrise", "M3 19.5H21M6.5 16A5.5 5.5 0 0 1
 pub const SUNSET: Icon = Icon::line("Sunset", "M3 19.5H21M6.5 16A5.5 5.5 0 0 1 17.5 16M12 3V8M9.5 5.5L12 8L14.5 5.5M4 10L5 11M20 10L19 11");
 /// Superscript.
 pub const SUPERSCRIPT: Icon = Icon::line("Superscript", "M3.5 8L13 19M13 8L3.5 19M16.6 5Q16.6 3.2 18.5 3.2T20.4 5Q20.4 6.4 16.6 9.2H20.7");
+/// Surfboard.
+pub const SURFBOARD: Icon = Icon::line("Surfboard", "M19.8 4.2Q14 4 9 9T4.2 19.8Q10 20 15 15T19.8 4.2ZM15.5 8.5L8.5 15.5");
+/// Surfboard, filled.
+pub const SURFBOARD_SOLID: Icon = Icon::layers("Surfboard, filled", &[Layer::solid("M19.8 4.2Q14 4 9 9T4.2 19.8Q10 20 15 15T19.8 4.2Z"), Layer::line("M19.8 4.2Q14 4 9 9T4.2 19.8Q10 20 15 15T19.8 4.2Z"), Layer::line("M15.5 8.5L8.5 15.5").width(1.8).cut()]);
 /// Surprised.
 pub const SURPRISED: Icon = Icon::line("Surprised", "M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12ZM10.4 15.3A1.6 1.6 0 1 0 13.6 15.3A1.6 1.6 0 1 0 10.4 15.3ZM9 9.5H9.1M15 9.5H15.1");
 /// Surprised, filled.
 pub const SURPRISED_SOLID: Icon = Icon::layers("Surprised, filled", &[Layer::solid("M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12Z"), Layer::line("M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12Z"), Layer::line("M10.4 15.3A1.6 1.6 0 1 0 13.6 15.3A1.6 1.6 0 1 0 10.4 15.3ZM9 9.5H9.1M15 9.5H15.1").width(1.8).cut()]);
+/// Sushi.
+pub const SUSHI: Icon = Icon::line("Sushi", "M5 8Q12 3.5 19 8Q21 9.5 20.5 12H3.5Q3 9.5 5 8ZM9.5 6.3L8 12M14.5 6.3L16 12M5 12V16.5Q5 18.5 7 18.5H17Q19 18.5 19 16.5V12");
+/// Sushi, filled.
+pub const SUSHI_SOLID: Icon = Icon::layers("Sushi, filled", &[Layer::solid("M5 8Q12 3.5 19 8Q21 9.5 20.5 12H3.5Q3 9.5 5 8Z"), Layer::line("M5 8Q12 3.5 19 8Q21 9.5 20.5 12H3.5Q3 9.5 5 8Z"), Layer::line("M9.5 6.3L8 12M14.5 6.3L16 12").width(1.8).cut(), Layer::line("M5 12V16.5Q5 18.5 7 18.5H17Q19 18.5 19 16.5V12")]);
 /// Swap.
 pub const SWAP: Icon = Icon::line("Swap", "M4 7.5H20M16.5 4L20 7.5L16.5 11M20 16.5H4M7.5 13L4 16.5L7.5 20");
 /// Swimming.
@@ -3790,6 +4540,14 @@ pub const TABLE_USER: Icon = Icon::layers("Table, person", &[Layer::line("M4.18 
 pub const TABLET: Icon = Icon::line("Tablet", "M7.2 3H16.8Q19 3 19 5.2V18.8Q19 21 16.8 21H7.2Q5 21 5 18.8V5.2Q5 3 7.2 3ZM11 17.8H13");
 /// Tablet, filled.
 pub const TABLET_SOLID: Icon = Icon::layers("Tablet, filled", &[Layer::solid("M7.2 3H16.8Q19 3 19 5.2V18.8Q19 21 16.8 21H7.2Q5 21 5 18.8V5.2Q5 3 7.2 3Z"), Layer::line("M7.2 3H16.8Q19 3 19 5.2V18.8Q19 21 16.8 21H7.2Q5 21 5 18.8V5.2Q5 3 7.2 3Z"), Layer::line("M11 17.8H13").width(1.8).cut()]);
+/// Tabs.
+pub const TABS: Icon = Icon::line("Tabs", "M5.5 4H18.5Q21 4 21 6.5V17.5Q21 20 18.5 20H5.5Q3 20 3 17.5V6.5Q3 4 5.5 4ZM3 9.5H21M9 4V9.5M15 4V9.5");
+/// Tabs, filled.
+pub const TABS_SOLID: Icon = Icon::layers("Tabs, filled", &[Layer::solid("M5.5 4H18.5Q21 4 21 6.5V17.5Q21 20 18.5 20H5.5Q3 20 3 17.5V6.5Q3 4 5.5 4Z"), Layer::line("M5.5 4H18.5Q21 4 21 6.5V17.5Q21 20 18.5 20H5.5Q3 20 3 17.5V6.5Q3 4 5.5 4Z"), Layer::line("M3 9.5H21M9 4V9.5M15 4V9.5").width(1.8).cut()]);
+/// Taco.
+pub const TACO: Icon = Icon::line("Taco", "M3 18A9 8.7 0 0 1 21 18Q21 19 20 19H4Q3 19 3 18ZM9 15H9.1M12.5 12.8H12.6M15 15.7H15.1M4.5 10.5Q3.8 7.8 6.8 7.3Q8 4.8 10.6 5.6Q12.8 4 14.8 5.8Q17.8 5.2 18.2 8Q20 8.8 19.5 10.8");
+/// Taco, filled.
+pub const TACO_SOLID: Icon = Icon::layers("Taco, filled", &[Layer::solid("M3 18A9 8.7 0 0 1 21 18Q21 19 20 19H4Q3 19 3 18Z"), Layer::line("M3 18A9 8.7 0 0 1 21 18Q21 19 20 19H4Q3 19 3 18Z"), Layer::line("M9 15H9.1M12.5 12.8H12.6M15 15.7H15.1").width(1.8).cut(), Layer::line("M4.5 10.5Q3.8 7.8 6.8 7.3Q8 4.8 10.6 5.6Q12.8 4 14.8 5.8Q17.8 5.2 18.2 8Q20 8.8 19.5 10.8")]);
 /// Tag.
 pub const TAG: Icon = Icon::line("Tag", "M3.5 5.5Q3.5 3.5 5.5 3.5H11.5L20 12Q21.3 13.3 20 14.6L14.6 20Q13.3 21.3 12 20L3.5 11.5ZM8 8H8.1");
 /// Tag, problem.
@@ -3834,6 +4592,10 @@ pub const TAG_SPARKLE: Icon = Icon::layers("Tag, smart", &[Layer::line("M2.5 4.1
 pub const TAG_UPLOAD: Icon = Icon::layers("Tag, upload", &[Layer::line("M2.5 4.18Q2.5 2.5 4.18 2.5L9.22 2.5L16.36 9.64Q17.45 10.73 16.36 11.82L11.82 16.36Q10.73 17.45 9.64 16.36L2.5 9.22ZM6.28 6.28L6.36 6.28"), Layer::solid("M12.7 18A5.3 5.3 0 1 0 23.3 18A5.3 5.3 0 1 0 12.7 18Z").cut(), Layer::line("M18 21.3V15.1M15.2 17.6L18 14.8L20.8 17.6")]);
 /// Tag, person.
 pub const TAG_USER: Icon = Icon::layers("Tag, person", &[Layer::line("M2.5 4.18Q2.5 2.5 4.18 2.5L9.22 2.5L16.36 9.64Q17.45 10.73 16.36 11.82L11.82 16.36Q10.73 17.45 9.64 16.36L2.5 9.22ZM6.28 6.28L6.36 6.28"), Layer::solid("M12.7 18A5.3 5.3 0 1 0 23.3 18A5.3 5.3 0 1 0 12.7 18Z").cut(), Layer::solid("M16.2 15.9A1.8 1.8 0 1 0 19.8 15.9A1.8 1.8 0 1 0 16.2 15.9ZM14.7 21.1Q14.9 18.6 18 18.6T21.3 21.1Q21.3 22 20.4 22H15.6Q14.7 22 14.7 21.1Z")]);
+/// Tape measure.
+pub const TAPE_MEASURE: Icon = Icon::line("Tape measure", "M12 4A7.5 7.5 0 0 1 19.5 11.5V18.5H11.5A7.2 7.2 0 0 1 12 4ZM9 11.3A3 3 0 1 0 15 11.3A3 3 0 1 0 9 11.3ZM19.5 18.5H21.3V20.7");
+/// Tape measure, filled.
+pub const TAPE_MEASURE_SOLID: Icon = Icon::layers("Tape measure, filled", &[Layer::solid("M12 4A7.5 7.5 0 0 1 19.5 11.5V18.5H11.5A7.2 7.2 0 0 1 12 4Z"), Layer::line("M12 4A7.5 7.5 0 0 1 19.5 11.5V18.5H11.5A7.2 7.2 0 0 1 12 4Z"), Layer::line("M9 11.3A3 3 0 1 0 15 11.3A3 3 0 1 0 9 11.3Z").width(1.8).cut(), Layer::line("M19.5 18.5H21.3V20.7")]);
 /// Target.
 pub const TARGET: Icon = Icon::line("Target", "M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12ZM7 12A5 5 0 1 0 17 12A5 5 0 1 0 7 12ZM12 12H12.1");
 /// Taxi.
@@ -3846,6 +4608,10 @@ pub const TEAM: Icon = Icon::solid("People", "M5 8A3.6 3.6 0 1 0 12.2 8A3.6 3.6 
 pub const TEAPOT: Icon = Icon::line("Teapot", "M6.5 10H17.5C18.3 14 17.5 17 15.5 19.8H8.5C6.5 17 5.7 14 6.5 10ZM6.2 14.5L3 11M17.8 11.5H19Q21 11.5 21 13.4Q21 16 17 16.5M8.3 10Q8.7 6.8 12 6.8T15.7 10M12 6.8V4.3");
 /// Teapot, filled.
 pub const TEAPOT_SOLID: Icon = Icon::layers("Teapot, filled", &[Layer::solid("M6.5 10H17.5C18.3 14 17.5 17 15.5 19.8H8.5C6.5 17 5.7 14 6.5 10Z"), Layer::line("M6.5 10H17.5C18.3 14 17.5 17 15.5 19.8H8.5C6.5 17 5.7 14 6.5 10Z"), Layer::line("M6.2 14.5L3 11M17.8 11.5H19Q21 11.5 21 13.4Q21 16 17 16.5M8.3 10Q8.7 6.8 12 6.8T15.7 10M12 6.8V4.3")]);
+/// Telescope.
+pub const TELESCOPE: Icon = Icon::line("Telescope", "M3.5 13L15.5 5.5L18 10L5.5 16ZM17 3.5L20.7 10M11.5 13.3V15.5M11.5 15.5L7.5 21M11.5 15.5L15.5 21");
+/// Telescope, filled.
+pub const TELESCOPE_SOLID: Icon = Icon::layers("Telescope, filled", &[Layer::solid("M3.5 13L15.5 5.5L18 10L5.5 16Z"), Layer::line("M3.5 13L15.5 5.5L18 10L5.5 16Z"), Layer::line("M17 3.5L20.7 10M11.5 13.3V15.5M11.5 15.5L7.5 21M11.5 15.5L15.5 21")]);
 /// Television.
 pub const TELEVISION: Icon = Icon::line("Television", "M5.2 6.5H18.8Q21 6.5 21 8.7V16.3Q21 18.5 18.8 18.5H5.2Q3 18.5 3 16.3V8.7Q3 6.5 5.2 6.5ZM8 2.8L12 6.5L16 2.8M7.5 21.2H16.5");
 /// Television, filled.
@@ -3854,6 +4620,8 @@ pub const TELEVISION_SOLID: Icon = Icon::layers("Television, filled", &[Layer::s
 pub const TEMPLE: Icon = Icon::line("Temple", "M11.61 5.25Q12 4.8 12.39 5.25L16.04 9.5Q16.3 9.8 16.7 9.8L17.4 9.8Q18 9.8 18.3 10.32L20.4 13.98Q20.7 14.5 20.1 14.5L18.7 14.5Q18.5 14.5 18.5 14.7L18.5 19.7Q18.5 20.5 17.7 20.5L6.3 20.5Q5.5 20.5 5.5 19.7L5.5 14.7Q5.5 14.5 5.3 14.5L3.9 14.5Q3.3 14.5 3.6 13.98L5.7 10.32Q6 9.8 6.6 9.8L7.3 9.8Q7.7 9.8 7.96 9.5ZM7.7 9.8H16.3M5.5 14.5H18.5M10 20.5V17.7H14V20.5M12 5V2.8");
 /// Temple, filled.
 pub const TEMPLE_SOLID: Icon = Icon::layers("Temple, filled", &[Layer::solid("M11.61 5.25Q12 4.8 12.39 5.25L16.04 9.5Q16.3 9.8 16.7 9.8L17.4 9.8Q18 9.8 18.3 10.32L20.4 13.98Q20.7 14.5 20.1 14.5L18.7 14.5Q18.5 14.5 18.5 14.7L18.5 19.7Q18.5 20.5 17.7 20.5L6.3 20.5Q5.5 20.5 5.5 19.7L5.5 14.7Q5.5 14.5 5.3 14.5L3.9 14.5Q3.3 14.5 3.6 13.98L5.7 10.32Q6 9.8 6.6 9.8L7.3 9.8Q7.7 9.8 7.96 9.5Z"), Layer::line("M11.61 5.25Q12 4.8 12.39 5.25L16.04 9.5Q16.3 9.8 16.7 9.8L17.4 9.8Q18 9.8 18.3 10.32L20.4 13.98Q20.7 14.5 20.1 14.5L18.7 14.5Q18.5 14.5 18.5 14.7L18.5 19.7Q18.5 20.5 17.7 20.5L6.3 20.5Q5.5 20.5 5.5 19.7L5.5 14.7Q5.5 14.5 5.3 14.5L3.9 14.5Q3.3 14.5 3.6 13.98L5.7 10.32Q6 9.8 6.6 9.8L7.3 9.8Q7.7 9.8 7.96 9.5Z"), Layer::line("M7.7 9.8H16.3M5.5 14.5H18.5M10 20.5V17.7H14V20.5").width(1.8).cut(), Layer::line("M12 5V2.8")]);
+/// Tenge.
+pub const TENGE: Icon = Icon::line("Tenge", "M5 4.5H19M5 9H19M12 9V20");
 /// Tennis ball.
 pub const TENNIS_BALL: Icon = Icon::line("Tennis ball", "M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12ZM3.2 10.5C7.5 10.5 10.5 7.5 10.5 3.2M13.5 20.8C13.5 16.5 16.5 13.5 20.8 13.5");
 /// Tennis ball, filled.
@@ -3874,14 +4642,32 @@ pub const TEST_TUBE_SOLID: Icon = Icon::layers("Test tube, filled", &[Layer::sol
 pub const TEXT: Icon = Icon::line("Text", "M5 7.5V5H19V7.5M12 5V19.5M9 19.5H15");
 /// Text cursor.
 pub const TEXT_CURSOR: Icon = Icon::line("Text cursor", "M8.3 3.7Q12 3.7 12 7.2V16.8Q12 20.3 8.3 20.3M15.7 3.7Q12 3.7 12 7.2M12 16.8Q12 20.3 15.7 20.3M9.8 12H14.2");
+/// Text field.
+pub const TEXT_FIELD: Icon = Icon::line("Text field", "M5 7H19Q21.5 7 21.5 9.5V14.5Q21.5 17 19 17H5Q2.5 17 2.5 14.5V9.5Q2.5 7 5 7ZM6.5 10V14M10 12H14");
+/// Text field, filled.
+pub const TEXT_FIELD_SOLID: Icon = Icon::layers("Text field, filled", &[Layer::solid("M5 7H19Q21.5 7 21.5 9.5V14.5Q21.5 17 19 17H5Q2.5 17 2.5 14.5V9.5Q2.5 7 5 7Z"), Layer::line("M5 7H19Q21.5 7 21.5 9.5V14.5Q21.5 17 19 17H5Q2.5 17 2.5 14.5V9.5Q2.5 7 5 7Z"), Layer::line("M6.5 10V14M10 12H14").width(1.8).cut()]);
 /// Text size.
 pub const TEXT_SIZE: Icon = Icon::line("Text size", "M3 7V5H15V7M9 5V19M7 19H11M14.5 13.5V12H21.5V13.5M18 12V19");
+/// Wrap text.
+pub const TEXT_WRAP: Icon = Icon::line("Wrap text", "M3.5 5.5H20.5M3.5 12H17.3A3.2 3.2 0 0 1 17.3 18.4H13.5M15.8 16L13.4 18.4L15.8 20.8M3.5 18.4H9");
+/// Theater.
+pub const THEATER_MASK: Icon = Icon::line("Theater", "M4.5 4.5Q12 7.5 19.5 4.5V11Q19.5 18 12 20.7Q4.5 18 4.5 11ZM7.7 11Q9 9.7 10.3 11M13.7 11Q15 9.7 16.3 11M8.7 14.3Q12 17.5 15.3 14.3");
+/// Theater, filled.
+pub const THEATER_MASK_SOLID: Icon = Icon::layers("Theater, filled", &[Layer::solid("M4.5 4.5Q12 7.5 19.5 4.5V11Q19.5 18 12 20.7Q4.5 18 4.5 11Z"), Layer::line("M4.5 4.5Q12 7.5 19.5 4.5V11Q19.5 18 12 20.7Q4.5 18 4.5 11Z"), Layer::line("M7.7 11Q9 9.7 10.3 11M13.7 11Q15 9.7 16.3 11M8.7 14.3Q12 17.5 15.3 14.3").width(1.8).cut()]);
 /// Temperature.
 pub const THERMOMETER: Icon = Icon::line("Temperature", "M9.3 14V5.5A2.7 2.7 0 0 1 14.7 5.5V14A4.5 4.5 0 1 1 9.3 14ZM12 9V17.5");
 /// Temperature, filled.
 pub const THERMOMETER_SOLID: Icon = Icon::layers("Temperature, filled", &[Layer::solid("M9.3 14V5.5A2.7 2.7 0 0 1 14.7 5.5V14A4.5 4.5 0 1 1 9.3 14Z"), Layer::line("M9.3 14V5.5A2.7 2.7 0 0 1 14.7 5.5V14A4.5 4.5 0 1 1 9.3 14Z"), Layer::line("M12 9V17.5").width(1.8).cut()]);
+/// Thermostat.
+pub const THERMOSTAT: Icon = Icon::line("Thermostat", "M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12ZM8 16A5.6 5.6 0 1 1 16 16M12 12.3L13.9 9.7");
+/// Thermostat, filled.
+pub const THERMOSTAT_SOLID: Icon = Icon::layers("Thermostat, filled", &[Layer::solid("M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12Z"), Layer::line("M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12Z"), Layer::line("M8 16A5.6 5.6 0 1 1 16 16M12 12.3L13.9 9.7").width(1.8).cut()]);
 /// Theta.
 pub const THETA: Icon = Icon::line("Theta", "M6 12A6 8.8 0 1 0 18 12A6 8.8 0 1 0 6 12ZM6 12H18");
+/// Thread.
+pub const THREAD: Icon = Icon::line("Thread", "M7.5 4.5H16.5V19.5H7.5ZM7.5 9L16.5 7.5M7.5 13L16.5 11.5M7.5 17L16.5 15.5M5.3 4H18.7M5.3 20H18.7");
+/// Thread, filled.
+pub const THREAD_SOLID: Icon = Icon::layers("Thread, filled", &[Layer::solid("M7.5 4.5H16.5V19.5H7.5Z"), Layer::line("M7.5 4.5H16.5V19.5H7.5Z"), Layer::line("M7.5 9L16.5 7.5M7.5 13L16.5 11.5M7.5 17L16.5 15.5").width(1.8).cut(), Layer::line("M5.3 4H18.7M5.3 20H18.7")]);
 /// Bad.
 pub const THUMBS_DOWN: Icon = Icon::line("Bad", "M4.4 13.5L6.6 13.5Q7.5 13.5 7.95 14.28L11.05 19.72Q11.5 20.5 12.39 20.41Q14.42 19.92 14 17L13.68 15.38Q13.5 14.5 14.4 14.5L18.5 14.5Q20.8 14.5 20.4 12.2L19.2 6Q18.8 4 16.8 4L4.4 4Q3.5 4 3.5 4.9L3.5 12.6Q3.5 13.5 4.4 13.5ZM7.5 13.5V4");
 /// Bad, filled.
@@ -3914,6 +4700,10 @@ pub const TOGGLE_SOLID: Icon = Icon::layers("Switch, filled", &[Layer::solid("M8
 pub const TOILET: Icon = Icon::line("Toilet", "M6 3.3H9Q10 3.3 10 4.3V11Q10 12 9 12H6Q5 12 5 11V4.3Q5 3.3 6 3.3ZM5 12H19.5C19.5 15.5 17.2 17.2 14.6 17.6L15.2 20.7H8L8.5 17.6C6.3 16.7 5 14.8 5 12ZM5 12H19.5");
 /// Toilet, filled.
 pub const TOILET_SOLID: Icon = Icon::layers("Toilet, filled", &[Layer::solid("M6 3.3H9Q10 3.3 10 4.3V11Q10 12 9 12H6Q5 12 5 11V4.3Q5 3.3 6 3.3ZM5 12H19.5C19.5 15.5 17.2 17.2 14.6 17.6L15.2 20.7H8L8.5 17.6C6.3 16.7 5 14.8 5 12Z"), Layer::line("M6 3.3H9Q10 3.3 10 4.3V11Q10 12 9 12H6Q5 12 5 11V4.3Q5 3.3 6 3.3ZM5 12H19.5C19.5 15.5 17.2 17.2 14.6 17.6L15.2 20.7H8L8.5 17.6C6.3 16.7 5 14.8 5 12Z"), Layer::line("M5 12H19.5").width(1.8).cut()]);
+/// Tomato.
+pub const TOMATO: Icon = Icon::line("Tomato", "M3.7 13.5A8.3 7 0 1 0 20.3 13.5A8.3 7 0 1 0 3.7 13.5ZM8 8.7L12 10.5L16 8.7M12 10.5V7M12 6.5V3.5");
+/// Tomato, filled.
+pub const TOMATO_SOLID: Icon = Icon::layers("Tomato, filled", &[Layer::solid("M3.7 13.5A8.3 7 0 1 0 20.3 13.5A8.3 7 0 1 0 3.7 13.5Z"), Layer::line("M3.7 13.5A8.3 7 0 1 0 20.3 13.5A8.3 7 0 1 0 3.7 13.5Z"), Layer::line("M8 8.7L12 10.5L16 8.7M12 10.5V7").width(1.8).cut(), Layer::line("M12 6.5V3.5")]);
 /// Tongue out.
 pub const TONGUE: Icon = Icon::line("Tongue out", "M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12ZM9 9.5H9.1M14.9 9.5H15M8 13.5H16M12.5 13.5V15.7A1.6 1.6 0 0 0 15.7 15.7V13.5");
 /// Tongue out, filled.
@@ -3922,12 +4712,30 @@ pub const TONGUE_SOLID: Icon = Icon::layers("Tongue out, filled", &[Layer::solid
 pub const TOOLBOX: Icon = Icon::line("Tools", "M5 8H19Q21 8 21 10V18Q21 20 19 20H5Q3 20 3 18V10Q3 8 5 8ZM8.5 8V5.5Q8.5 4 10 4H14Q15.5 4 15.5 5.5V8M3 13.5H21M8.5 12V15M15.5 12V15");
 /// Tools, filled.
 pub const TOOLBOX_SOLID: Icon = Icon::layers("Tools, filled", &[Layer::solid("M5 8H19Q21 8 21 10V18Q21 20 19 20H5Q3 20 3 18V10Q3 8 5 8Z"), Layer::line("M5 8H19Q21 8 21 10V18Q21 20 19 20H5Q3 20 3 18V10Q3 8 5 8Z"), Layer::line("M3 13.5H21M8.5 12V15M15.5 12V15").width(1.8).cut(), Layer::line("M8.5 8V5.5Q8.5 4 10 4H14Q15.5 4 15.5 5.5V8")]);
+/// Tooltip.
+pub const TOOLTIP: Icon = Icon::line("Tooltip", "M5.5 5H18.5Q21 5 21 7.5V13.5Q21 16 18.5 16H14.5L12 19L9.5 16H5.5Q3 16 3 13.5V7.5Q3 5 5.5 5ZM7.5 10.5H16.5");
+/// Tooltip, filled.
+pub const TOOLTIP_SOLID: Icon = Icon::layers("Tooltip, filled", &[Layer::solid("M5.5 5H18.5Q21 5 21 7.5V13.5Q21 16 18.5 16H14.5L12 19L9.5 16H5.5Q3 16 3 13.5V7.5Q3 5 5.5 5Z"), Layer::line("M5.5 5H18.5Q21 5 21 7.5V13.5Q21 16 18.5 16H14.5L12 19L9.5 16H5.5Q3 16 3 13.5V7.5Q3 5 5.5 5Z"), Layer::line("M7.5 10.5H16.5").width(1.8).cut()]);
 /// Dentist.
 pub const TOOTH: Icon = Icon::line("Dentist", "M7.5 3.5Q10 3.5 12 4.8Q14 3.5 16.5 3.5Q20 4 19.5 8.5Q19 11 18 13Q17.5 20.5 15.5 20.5T13.5 15.5Q12 13.5 10.5 15.5T8.5 20.5Q6.5 20.5 6 13Q5 11 4.5 8.5Q4 4 7.5 3.5Z");
 /// Dentist, filled.
 pub const TOOTH_SOLID: Icon = Icon::layers("Dentist, filled", &[Layer::solid("M7.5 3.5Q10 3.5 12 4.8Q14 3.5 16.5 3.5Q20 4 19.5 8.5Q19 11 18 13Q17.5 20.5 15.5 20.5T13.5 15.5Q12 13.5 10.5 15.5T8.5 20.5Q6.5 20.5 6 13Q5 11 4.5 8.5Q4 4 7.5 3.5Z"), Layer::line("M7.5 3.5Q10 3.5 12 4.8Q14 3.5 16.5 3.5Q20 4 19.5 8.5Q19 11 18 13Q17.5 20.5 15.5 20.5T13.5 15.5Q12 13.5 10.5 15.5T8.5 20.5Q6.5 20.5 6 13Q5 11 4.5 8.5Q4 4 7.5 3.5Z")]);
+/// Toothbrush.
+pub const TOOTHBRUSH: Icon = Icon::line("Toothbrush", "M4.7 14H19.3Q21.2 14 21.2 15.9V15.9Q21.2 17.8 19.3 17.8H4.7Q2.8 17.8 2.8 15.9V15.9Q2.8 14 4.7 14ZM5 14V8.5M8 14V8.5M11 14V8.5");
+/// Toothbrush, filled.
+pub const TOOTHBRUSH_SOLID: Icon = Icon::layers("Toothbrush, filled", &[Layer::solid("M4.7 14H19.3Q21.2 14 21.2 15.9V15.9Q21.2 17.8 19.3 17.8H4.7Q2.8 17.8 2.8 15.9V15.9Q2.8 14 4.7 14Z"), Layer::line("M4.7 14H19.3Q21.2 14 21.2 15.9V15.9Q21.2 17.8 19.3 17.8H4.7Q2.8 17.8 2.8 15.9V15.9Q2.8 14 4.7 14Z"), Layer::line("M5 14V8.5M8 14V8.5M11 14V8.5")]);
+/// Top hat.
+pub const TOP_HAT: Icon = Icon::line("Top hat", "M7 4H17L16 16.5H8ZM7.7 12.5H16.3M3 16.5Q3.5 20 12 20T21 16.5");
+/// Top hat, filled.
+pub const TOP_HAT_SOLID: Icon = Icon::layers("Top hat, filled", &[Layer::solid("M7 4H17L16 16.5H8Z"), Layer::line("M7 4H17L16 16.5H8Z"), Layer::line("M7.7 12.5H16.3").width(1.8).cut(), Layer::line("M3 16.5Q3.5 20 12 20T21 16.5")]);
+/// Shrine.
+pub const TORII_GATE: Icon = Icon::line("Shrine", "M3 4.5Q12 7 21 4.5M4.5 10.5H19.5M7.5 6V20.5M16.5 6V20.5M12 6.3V10.5");
 /// Storm.
 pub const TORNADO: Icon = Icon::line("Storm", "M4 4.5H20M6 8.6H18M9 12.7H17M11 16.8H15M12.5 20.8H12.6");
+/// Tractor.
+pub const TRACTOR: Icon = Icon::line("Tractor", "M2.7 16A4.3 4.3 0 1 0 11.3 16A4.3 4.3 0 1 0 2.7 16ZM15.8 18A2.4 2.4 0 1 0 20.6 18A2.4 2.4 0 1 0 15.8 18ZM7 16H7.1M5.5 11.7V4.5H12.5L14.5 10.5H20.5V15M11.5 17H15.5M17.5 10.5V7");
+/// Tractor, filled.
+pub const TRACTOR_SOLID: Icon = Icon::layers("Tractor, filled", &[Layer::solid("M2.7 16A4.3 4.3 0 1 0 11.3 16A4.3 4.3 0 1 0 2.7 16ZM15.8 18A2.4 2.4 0 1 0 20.6 18A2.4 2.4 0 1 0 15.8 18Z"), Layer::line("M2.7 16A4.3 4.3 0 1 0 11.3 16A4.3 4.3 0 1 0 2.7 16ZM15.8 18A2.4 2.4 0 1 0 20.6 18A2.4 2.4 0 1 0 15.8 18Z"), Layer::line("M7 16H7.1").width(1.8).cut(), Layer::line("M5.5 11.7V4.5H12.5L14.5 10.5H20.5V15M11.5 17H15.5M17.5 10.5V7")]);
 /// Traffic cone.
 pub const TRAFFIC_CONE: Icon = Icon::line("Traffic cone", "M10.6 4.3Q11 3.2 12 3.2T13.4 4.3L18.3 20H5.7ZM8.9 9.5H15.1M7.3 14.7H16.7M3.3 20H20.7");
 /// Traffic cone, filled.
@@ -3962,6 +4770,14 @@ pub const TREASURE_CHEST_SOLID: Icon = Icon::layers("Treasure chest, filled", &[
 pub const TREE: Icon = Icon::line("Tree", "M12.67 3.57L17.38 9.7C17.74 10.17 17.58 10.5 16.99 10.5L16.81 10.5C16.2 10.5 16.04 10.83 16.39 11.32L19.86 16.11C20.24 16.64 20.06 17 19.4 17L4.6 17C3.94 17 3.76 16.64 4.14 16.11L7.61 11.32C7.96 10.83 7.8 10.5 7.19 10.5L7.01 10.5C6.42 10.5 6.26 10.17 6.62 9.7L11.33 3.57Q12 2.7 12.67 3.57ZM12 17V21.3");
 /// Tree, filled.
 pub const TREE_SOLID: Icon = Icon::layers("Tree, filled", &[Layer::solid("M12.67 3.57L17.38 9.7C17.74 10.17 17.58 10.5 16.99 10.5L16.81 10.5C16.2 10.5 16.04 10.83 16.39 11.32L19.86 16.11C20.24 16.64 20.06 17 19.4 17L4.6 17C3.94 17 3.76 16.64 4.14 16.11L7.61 11.32C7.96 10.83 7.8 10.5 7.19 10.5L7.01 10.5C6.42 10.5 6.26 10.17 6.62 9.7L11.33 3.57Q12 2.7 12.67 3.57Z"), Layer::line("M12.67 3.57L17.38 9.7C17.74 10.17 17.58 10.5 16.99 10.5L16.81 10.5C16.2 10.5 16.04 10.83 16.39 11.32L19.86 16.11C20.24 16.64 20.06 17 19.4 17L4.6 17C3.94 17 3.76 16.64 4.14 16.11L7.61 11.32C7.96 10.83 7.8 10.5 7.19 10.5L7.01 10.5C6.42 10.5 6.26 10.17 6.62 9.7L11.33 3.57Q12 2.7 12.67 3.57Z"), Layer::line("M12 17V21.3")]);
+/// Tree view.
+pub const TREE_VIEW: Icon = Icon::line("Tree view", "M13.3 7.5H19.2Q20.5 7.5 20.5 8.8V11.2Q20.5 12.5 19.2 12.5H13.3Q12 12.5 12 11.2V8.8Q12 7.5 13.3 7.5ZM13.3 15.5H19.2Q20.5 15.5 20.5 16.8V19.2Q20.5 20.5 19.2 20.5H13.3Q12 20.5 12 19.2V16.8Q12 15.5 13.3 15.5ZM4.5 3.5V18H12M4.5 10H12");
+/// Tree view, filled.
+pub const TREE_VIEW_SOLID: Icon = Icon::layers("Tree view, filled", &[Layer::solid("M13.3 7.5H19.2Q20.5 7.5 20.5 8.8V11.2Q20.5 12.5 19.2 12.5H13.3Q12 12.5 12 11.2V8.8Q12 7.5 13.3 7.5ZM13.3 15.5H19.2Q20.5 15.5 20.5 16.8V19.2Q20.5 20.5 19.2 20.5H13.3Q12 20.5 12 19.2V16.8Q12 15.5 13.3 15.5Z"), Layer::line("M13.3 7.5H19.2Q20.5 7.5 20.5 8.8V11.2Q20.5 12.5 19.2 12.5H13.3Q12 12.5 12 11.2V8.8Q12 7.5 13.3 7.5ZM13.3 15.5H19.2Q20.5 15.5 20.5 16.8V19.2Q20.5 20.5 19.2 20.5H13.3Q12 20.5 12 19.2V16.8Q12 15.5 13.3 15.5Z"), Layer::line("M4.5 3.5V18H12M4.5 10H12")]);
+/// Treemap.
+pub const TREEMAP: Icon = Icon::line("Treemap", "M6 3.5H18Q20.5 3.5 20.5 6V18Q20.5 20.5 18 20.5H6Q3.5 20.5 3.5 18V6Q3.5 3.5 6 3.5ZM11 3.5V20.5M11 9.5H20.5M16 9.5V20.5");
+/// Treemap, filled.
+pub const TREEMAP_SOLID: Icon = Icon::layers("Treemap, filled", &[Layer::solid("M6 3.5H18Q20.5 3.5 20.5 6V18Q20.5 20.5 18 20.5H6Q3.5 20.5 3.5 18V6Q3.5 3.5 6 3.5Z"), Layer::line("M6 3.5H18Q20.5 3.5 20.5 6V18Q20.5 20.5 18 20.5H6Q3.5 20.5 3.5 18V6Q3.5 3.5 6 3.5Z"), Layer::line("M11 3.5V20.5M11 9.5H20.5M16 9.5V20.5").width(1.8).cut()]);
 /// Falling.
 pub const TREND_DOWN: Icon = Icon::line("Falling", "M3.5 7L9 12.5L13 8.5L20.5 16M15 16.5H20.5V11");
 /// Rising.
@@ -4048,12 +4864,20 @@ pub const TURN_RIGHT_UP: Icon = Icon::line("Turn right and up", "M4 19.3L10.5 19
 pub const TURN_UP_LEFT: Icon = Icon::line("Turn up and left", "M19.3 20L19.3 13.5Q19.3 9 14.8 9L4.7 9M9.3 13.8L4.5 9L9.3 4.2");
 /// Turn up and right.
 pub const TURN_UP_RIGHT: Icon = Icon::line("Turn up and right", "M4.7 20L4.7 13.5Q4.7 9 9.2 9L19.3 9M14.7 13.8L19.5 9L14.7 4.2");
+/// Turntable.
+pub const TURNTABLE: Icon = Icon::line("Turntable", "M5.5 4H18.5Q21 4 21 6.5V17.5Q21 20 18.5 20H5.5Q3 20 3 17.5V6.5Q3 4 5.5 4ZM5.5 12A4.5 4.5 0 1 0 14.5 12A4.5 4.5 0 1 0 5.5 12ZM10 12H10.1M18 7.5V13L16.5 16");
+/// Turntable, filled.
+pub const TURNTABLE_SOLID: Icon = Icon::layers("Turntable, filled", &[Layer::solid("M5.5 4H18.5Q21 4 21 6.5V17.5Q21 20 18.5 20H5.5Q3 20 3 17.5V6.5Q3 4 5.5 4Z"), Layer::line("M5.5 4H18.5Q21 4 21 6.5V17.5Q21 20 18.5 20H5.5Q3 20 3 17.5V6.5Q3 4 5.5 4Z"), Layer::line("M5.5 12A4.5 4.5 0 1 0 14.5 12A4.5 4.5 0 1 0 5.5 12ZM10 12H10.1M18 7.5V13L16.5 16").width(1.8).cut()]);
 /// Turtle.
 pub const TURTLE: Icon = Icon::line("Turtle", "M4 15.5C4 11 7 7.5 10.8 7.5C14.6 7.5 17.4 11 17.4 15.5ZM8 15.5L9.2 11.5H12.4L13.6 15.5M6.8 15.5V18.5M14.6 15.5V18.5M16.6 11.8Q17 9.2 19 9.2Q21 9.2 21 11.2Q21 14.3 17.4 14.6");
 /// Turtle, filled.
 pub const TURTLE_SOLID: Icon = Icon::layers("Turtle, filled", &[Layer::solid("M4 15.5C4 11 7 7.5 10.8 7.5C14.6 7.5 17.4 11 17.4 15.5Z"), Layer::line("M4 15.5C4 11 7 7.5 10.8 7.5C14.6 7.5 17.4 11 17.4 15.5Z"), Layer::line("M8 15.5L9.2 11.5H12.4L13.6 15.5").width(1.8).cut(), Layer::line("M6.8 15.5V18.5M14.6 15.5V18.5M16.6 11.8Q17 9.2 19 9.2Q21 9.2 21 11.2Q21 14.3 17.4 14.6")]);
 /// Turn around.
 pub const U_TURN: Icon = Icon::line("Turn around", "M18.5 20V9.8A5.8 5.8 0 0 0 6.9 9.8V17.3M3 13.5L6.9 17.5L10.8 13.5");
+/// Flying saucer.
+pub const UFO: Icon = Icon::line("Flying saucer", "M2.5 13.3A9.5 3.9 0 1 0 21.5 13.3A9.5 3.9 0 1 0 2.5 13.3ZM7.5 13.3H7.6M12 14H12.1M16.5 13.3H16.6M7.3 9.8A4.8 4.8 0 0 1 16.7 9.8M6.5 19.5L5.5 21M12 20V21.3M17.5 19.5L18.5 21");
+/// Flying saucer, filled.
+pub const UFO_SOLID: Icon = Icon::layers("Flying saucer, filled", &[Layer::solid("M2.5 13.3A9.5 3.9 0 1 0 21.5 13.3A9.5 3.9 0 1 0 2.5 13.3Z"), Layer::line("M2.5 13.3A9.5 3.9 0 1 0 21.5 13.3A9.5 3.9 0 1 0 2.5 13.3Z"), Layer::line("M7.5 13.3H7.6M12 14H12.1M16.5 13.3H16.6").width(1.8).cut(), Layer::line("M7.3 9.8A4.8 4.8 0 0 1 16.7 9.8M6.5 19.5L5.5 21M12 20V21.3M17.5 19.5L18.5 21")]);
 /// Umbrella.
 pub const UMBRELLA: Icon = Icon::line("Umbrella", "M3.03 11.7C3.44 7.1 7.3 3.5 12 3.5C16.7 3.5 20.56 7.1 20.97 11.7Q21 12.5 20.2 12.5L3.8 12.5Q3 12.5 3.03 11.7ZM12 12.5V18.5A2 2 0 0 0 16 18.5");
 /// Umbrella, off.
@@ -4064,10 +4888,18 @@ pub const UMBRELLA_SOLID: Icon = Icon::layers("Umbrella, filled", &[Layer::solid
 pub const UNDERLINE: Icon = Icon::line("Underline", "M6.5 4V10.5A5.5 5.5 0 0 0 17.5 10.5V4M5 20.5H19");
 /// Undo.
 pub const UNDO: Icon = Icon::line("Undo", "M8 4.5L3.5 9L8 13.5M3.5 9H14.5A5.5 5.5 0 0 1 14.5 20H8.5");
+/// Unite shapes.
+pub const UNION: Icon = Icon::line("Unite shapes", "M5.5 3.5H13Q15 3.5 15 5.5V9H18.5Q20.5 9 20.5 11V18.5Q20.5 20.5 18.5 20.5H11Q9 20.5 9 18.5V15H5.5Q3.5 15 3.5 13V5.5Q3.5 3.5 5.5 3.5Z");
+/// Unite shapes, filled.
+pub const UNION_SOLID: Icon = Icon::layers("Unite shapes, filled", &[Layer::solid("M5.5 3.5H13Q15 3.5 15 5.5V9H18.5Q20.5 9 20.5 11V18.5Q20.5 20.5 18.5 20.5H11Q9 20.5 9 18.5V15H5.5Q3.5 15 3.5 13V5.5Q3.5 3.5 5.5 3.5Z"), Layer::line("M5.5 3.5H13Q15 3.5 15 5.5V9H18.5Q20.5 9 20.5 11V18.5Q20.5 20.5 18.5 20.5H11Q9 20.5 9 18.5V15H5.5Q3.5 15 3.5 13V5.5Q3.5 3.5 5.5 3.5Z")]);
 /// Unlocked.
 pub const UNLOCK: Icon = Icon::line("Unlocked", "M7 10.5H17Q19 10.5 19 12.5V18.5Q19 20.5 17 20.5H7Q5 20.5 5 18.5V12.5Q5 10.5 7 10.5ZM8 10.5V7A4 4 0 0 1 15.6 5.3");
 /// Unlocked, filled.
 pub const UNLOCK_SOLID: Icon = Icon::layers("Unlocked, filled", &[Layer::solid("M7 10.5H17Q19 10.5 19 12.5V18.5Q19 20.5 17 20.5H7Q5 20.5 5 18.5V12.5Q5 10.5 7 10.5Z"), Layer::line("M7 10.5H17Q19 10.5 19 12.5V18.5Q19 20.5 17 20.5H7Q5 20.5 5 18.5V12.5Q5 10.5 7 10.5Z"), Layer::line("M8 10.5V7A4 4 0 0 1 15.6 5.3")]);
+/// Unsure.
+pub const UNSURE: Icon = Icon::line("Unsure", "M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12ZM8.5 9.5H8.6M15.4 9.5H15.5M9 16L15.2 14.3");
+/// Unsure, filled.
+pub const UNSURE_SOLID: Icon = Icon::layers("Unsure, filled", &[Layer::solid("M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12Z"), Layer::line("M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12Z"), Layer::line("M8.5 9.5H8.6M15.4 9.5H15.5M9 16L15.2 14.3").width(1.8).cut()]);
 /// Upload.
 pub const UPLOAD: Icon = Icon::line("Upload", "M12 15.5V4M7.5 8.2L12 3.8L16.5 8.2M4.5 20H19.5");
 /// USB.
@@ -4122,10 +4954,22 @@ pub const USER_SPARKLE: Icon = Icon::layers("Person, smart", &[Layer::solid("M5.
 pub const USER_STAR: Icon = Icon::layers("Person, with a star", &[Layer::solid("M5.86 5.86A3.36 3.36 0 1 0 12.58 5.86A3.36 3.36 0 1 0 5.86 5.86ZM2.5 15.69C2.5 12.83 5.44 10.9 9.22 10.9S15.94 12.83 15.94 15.69Q15.94 17.03 14.6 17.03L3.84 17.03Q2.5 17.03 2.5 15.69Z"), Layer::solid("M12.7 18A5.3 5.3 0 1 0 23.3 18A5.3 5.3 0 1 0 12.7 18Z").cut(), Layer::solid("M18.59 14.46L18.92 15.13Q19.51 16.33 20.83 16.52L21.58 16.63C22.35 16.74 22.5 17.21 21.95 17.75L21.4 18.28Q20.45 19.21 20.68 20.53L20.8 21.27C20.93 22.03 20.54 22.32 19.85 21.96L19.18 21.61Q18 20.99 16.82 21.61L16.15 21.96C15.46 22.32 15.07 22.03 15.2 21.27L15.32 20.53Q15.55 19.21 14.6 18.28L14.05 17.75C13.5 17.21 13.65 16.74 14.42 16.63L15.17 16.52Q16.49 16.33 17.08 15.13L17.41 14.46C17.76 13.76 18.24 13.76 18.59 14.46Z")]);
 /// Person, upload.
 pub const USER_UPLOAD: Icon = Icon::layers("Person, upload", &[Layer::solid("M5.86 5.86A3.36 3.36 0 1 0 12.58 5.86A3.36 3.36 0 1 0 5.86 5.86ZM2.5 15.69C2.5 12.83 5.44 10.9 9.22 10.9S15.94 12.83 15.94 15.69Q15.94 17.03 14.6 17.03L3.84 17.03Q2.5 17.03 2.5 15.69Z"), Layer::solid("M12.7 18A5.3 5.3 0 1 0 23.3 18A5.3 5.3 0 1 0 12.7 18Z").cut(), Layer::line("M18 21.3V15.1M15.2 17.6L18 14.8L20.8 17.6")]);
+/// Vacuum cleaner.
+pub const VACUUM_CLEANER: Icon = Icon::line("Vacuum cleaner", "M3 15.3A5 5 0 0 1 13 15.3V19.5H3ZM8 15.3H8.1M12 12.3Q13 4 16.3 4T19 8V19.5M16.3 19.5H21");
+/// Vacuum cleaner, filled.
+pub const VACUUM_CLEANER_SOLID: Icon = Icon::layers("Vacuum cleaner, filled", &[Layer::solid("M3 15.3A5 5 0 0 1 13 15.3V19.5H3Z"), Layer::line("M3 15.3A5 5 0 0 1 13 15.3V19.5H3Z"), Layer::line("M8 15.3H8.1").width(1.8).cut(), Layer::line("M12 12.3Q13 4 16.3 4T19 8V19.5M16.3 19.5H21")]);
 /// Van.
 pub const VAN: Icon = Icon::layers("Van", &[Layer::line("M3 7.5Q3 6 4.5 6H14.2Q15.3 6 16 6.8L20 11.2Q21 12.3 21 13.6V15.7Q21 17.2 19.5 17.2H4.5Q3 17.2 3 15.7ZM13 6V11.5H20.2"), Layer::solid("M4.55 17.2A2.95 2.95 0 1 0 10.45 17.2A2.95 2.95 0 1 0 4.55 17.2Z").cut(), Layer::solid("M13.55 17.2A2.95 2.95 0 1 0 19.45 17.2A2.95 2.95 0 1 0 13.55 17.2Z").cut(), Layer::line("M5.5 17.2A2 2 0 1 0 9.5 17.2A2 2 0 1 0 5.5 17.2ZM14.5 17.2A2 2 0 1 0 18.5 17.2A2 2 0 1 0 14.5 17.2Z")]);
 /// Van, filled.
 pub const VAN_SOLID: Icon = Icon::layers("Van, filled", &[Layer::solid("M3 7.5Q3 6 4.5 6H14.2Q15.3 6 16 6.8L20 11.2Q21 12.3 21 13.6V15.7Q21 17.2 19.5 17.2H4.5Q3 17.2 3 15.7Z"), Layer::line("M3 7.5Q3 6 4.5 6H14.2Q15.3 6 16 6.8L20 11.2Q21 12.3 21 13.6V15.7Q21 17.2 19.5 17.2H4.5Q3 17.2 3 15.7Z"), Layer::line("M13 6V11.5H20.2").width(1.8).cut(), Layer::solid("M3.3 17.2A4.2 4.2 0 1 0 11.7 17.2A4.2 4.2 0 1 0 3.3 17.2Z").cut(), Layer::solid("M12.3 17.2A4.2 4.2 0 1 0 20.7 17.2A4.2 4.2 0 1 0 12.3 17.2Z").cut(), Layer::line("M5.5 17.2A2 2 0 1 0 9.5 17.2A2 2 0 1 0 5.5 17.2ZM14.5 17.2A2 2 0 1 0 18.5 17.2A2 2 0 1 0 14.5 17.2Z")]);
+/// Vase.
+pub const VASE: Icon = Icon::line("Vase", "M8.5 3.5H15.5Q14 7 16.5 10Q19.5 15 15 20.5H9Q4.5 15 7.5 10Q10 7 8.5 3.5ZM6.5 13H17.5");
+/// Vase, filled.
+pub const VASE_SOLID: Icon = Icon::layers("Vase, filled", &[Layer::solid("M8.5 3.5H15.5Q14 7 16.5 10Q19.5 15 15 20.5H9Q4.5 15 7.5 10Q10 7 8.5 3.5Z"), Layer::line("M8.5 3.5H15.5Q14 7 16.5 10Q19.5 15 15 20.5H9Q4.5 15 7.5 10Q10 7 8.5 3.5Z"), Layer::line("M6.5 13H17.5").width(1.8).cut()]);
+/// Vending machine.
+pub const VENDING_MACHINE: Icon = Icon::line("Vending machine", "M6.5 2.8H17.5Q19.5 2.8 19.5 4.8V17.8Q19.5 19.8 17.5 19.8H6.5Q4.5 19.8 4.5 17.8V4.8Q4.5 2.8 6.5 2.8ZM8.3 5.8H11.7Q12.5 5.8 12.5 6.6V12Q12.5 12.8 11.7 12.8H8.3Q7.5 12.8 7.5 12V6.6Q7.5 5.8 8.3 5.8ZM16 7H16.1M16 10H16.1M8 16.4H16M7.5 19.8V21.2M16.5 19.8V21.2");
+/// Vending machine, filled.
+pub const VENDING_MACHINE_SOLID: Icon = Icon::layers("Vending machine, filled", &[Layer::solid("M6.5 2.8H17.5Q19.5 2.8 19.5 4.8V17.8Q19.5 19.8 17.5 19.8H6.5Q4.5 19.8 4.5 17.8V4.8Q4.5 2.8 6.5 2.8Z"), Layer::line("M6.5 2.8H17.5Q19.5 2.8 19.5 4.8V17.8Q19.5 19.8 17.5 19.8H6.5Q4.5 19.8 4.5 17.8V4.8Q4.5 2.8 6.5 2.8Z"), Layer::line("M8.3 5.8H11.7Q12.5 5.8 12.5 6.6V12Q12.5 12.8 11.7 12.8H8.3Q7.5 12.8 7.5 12V6.6Q7.5 5.8 8.3 5.8ZM16 7H16.1M16 10H16.1M8 16.4H16").width(1.8).cut(), Layer::line("M7.5 19.8V21.2M16.5 19.8V21.2")]);
 /// Overlap.
 pub const VENN_DIAGRAM: Icon = Icon::line("Overlap", "M3 12A6 6 0 1 0 15 12A6 6 0 1 0 3 12ZM9 12A6 6 0 1 0 21 12A6 6 0 1 0 9 12Z");
 /// Video.
@@ -4250,6 +5094,10 @@ pub const WALLET_USER: Icon = Icon::layers("Wallet, person", &[Layer::line("M4.1
 pub const WAND: Icon = Icon::line("Magic", "M4.09 17.91L13.71 8.29Q14.2 7.8 14.69 8.29L15.71 9.31Q16.2 9.8 15.71 10.29L6.09 19.91Q5.6 20.4 5.11 19.91L4.09 18.89Q3.6 18.4 4.09 17.91ZM18.3 3V6.6M16.5 4.8H20.1M20 12.2V14.8M18.7 13.5H21.3M8.5 3.4V6M7.2 4.7H9.8");
 /// Magic, filled.
 pub const WAND_SOLID: Icon = Icon::layers("Magic, filled", &[Layer::solid("M4.09 17.91L13.71 8.29Q14.2 7.8 14.69 8.29L15.71 9.31Q16.2 9.8 15.71 10.29L6.09 19.91Q5.6 20.4 5.11 19.91L4.09 18.89Q3.6 18.4 4.09 17.91Z"), Layer::line("M4.09 17.91L13.71 8.29Q14.2 7.8 14.69 8.29L15.71 9.31Q16.2 9.8 15.71 10.29L6.09 19.91Q5.6 20.4 5.11 19.91L4.09 18.89Q3.6 18.4 4.09 17.91Z"), Layer::line("M18.3 3V6.6M16.5 4.8H20.1M20 12.2V14.8M18.7 13.5H21.3M8.5 3.4V6M7.2 4.7H9.8")]);
+/// Wardrobe.
+pub const WARDROBE: Icon = Icon::line("Wardrobe", "M6.5 3H17.5Q19.5 3 19.5 5V17.5Q19.5 19.5 17.5 19.5H6.5Q4.5 19.5 4.5 17.5V5Q4.5 3 6.5 3ZM12 3V19.5M9.3 10.5V12.5M14.7 10.5V12.5M7.5 19.5V21.2M16.5 19.5V21.2");
+/// Wardrobe, filled.
+pub const WARDROBE_SOLID: Icon = Icon::layers("Wardrobe, filled", &[Layer::solid("M6.5 3H17.5Q19.5 3 19.5 5V17.5Q19.5 19.5 17.5 19.5H6.5Q4.5 19.5 4.5 17.5V5Q4.5 3 6.5 3Z"), Layer::line("M6.5 3H17.5Q19.5 3 19.5 5V17.5Q19.5 19.5 17.5 19.5H6.5Q4.5 19.5 4.5 17.5V5Q4.5 3 6.5 3Z"), Layer::line("M12 3V19.5M9.3 10.5V12.5M14.7 10.5V12.5").width(1.8).cut(), Layer::line("M7.5 19.5V21.2M16.5 19.5V21.2")]);
 /// Warehouse.
 pub const WAREHOUSE: Icon = Icon::line("Warehouse", "M11.17 4.05Q12 3.5 12.83 4.05L19.87 8.75Q20.7 9.3 20.7 10.3L20.7 19.3Q20.7 20.3 19.7 20.3L4.3 20.3Q3.3 20.3 3.3 19.3L3.3 10.3Q3.3 9.3 4.13 8.75ZM7.5 20.3V12.3H16.5V20.3M7.5 16.3H16.5");
 /// Warehouse, filled.
@@ -4266,6 +5114,18 @@ pub const WASHING_MACHINE_SOLID: Icon = Icon::layers("Laundry, filled", &[Layer:
 pub const WATCH: Icon = Icon::line("Watch", "M9.5 6.5H14.5Q17.5 6.5 17.5 9.5V14.5Q17.5 17.5 14.5 17.5H9.5Q6.5 17.5 6.5 14.5V9.5Q6.5 6.5 9.5 6.5ZM8.5 6.5L9.3 3H14.7L15.5 6.5M8.5 17.5L9.3 21H14.7L15.5 17.5M12 9.7V12L13.7 13");
 /// Watch, filled.
 pub const WATCH_SOLID: Icon = Icon::layers("Watch, filled", &[Layer::solid("M9.5 6.5H14.5Q17.5 6.5 17.5 9.5V14.5Q17.5 17.5 14.5 17.5H9.5Q6.5 17.5 6.5 14.5V9.5Q6.5 6.5 9.5 6.5Z"), Layer::line("M9.5 6.5H14.5Q17.5 6.5 17.5 9.5V14.5Q17.5 17.5 14.5 17.5H9.5Q6.5 17.5 6.5 14.5V9.5Q6.5 6.5 9.5 6.5Z"), Layer::line("M12 9.7V12L13.7 13").width(1.8).cut(), Layer::line("M8.5 6.5L9.3 3H14.7L15.5 6.5M8.5 17.5L9.3 21H14.7L15.5 17.5")]);
+/// Waterfall chart.
+pub const WATERFALL_CHART: Icon = Icon::line("Waterfall chart", "M3.6 13.7H6.4Q7 13.7 7 14.3V19.9Q7 20.5 6.4 20.5H3.6Q3 20.5 3 19.9V14.3Q3 13.7 3.6 13.7ZM10.6 8.6H13.4Q14 8.6 14 9.2V14.8Q14 15.4 13.4 15.4H10.6Q10 15.4 10 14.8V9.2Q10 8.6 10.6 8.6ZM17.6 3.5H20.4Q21 3.5 21 4.1V9.7Q21 10.3 20.4 10.3H17.6Q17 10.3 17 9.7V4.1Q17 3.5 17.6 3.5ZM7 14.7H10M14 9.6H17");
+/// Waterfall chart, filled.
+pub const WATERFALL_CHART_SOLID: Icon = Icon::layers("Waterfall chart, filled", &[Layer::solid("M3.6 13.7H6.4Q7 13.7 7 14.3V19.9Q7 20.5 6.4 20.5H3.6Q3 20.5 3 19.9V14.3Q3 13.7 3.6 13.7ZM10.6 8.6H13.4Q14 8.6 14 9.2V14.8Q14 15.4 13.4 15.4H10.6Q10 15.4 10 14.8V9.2Q10 8.6 10.6 8.6ZM17.6 3.5H20.4Q21 3.5 21 4.1V9.7Q21 10.3 20.4 10.3H17.6Q17 10.3 17 9.7V4.1Q17 3.5 17.6 3.5Z"), Layer::line("M3.6 13.7H6.4Q7 13.7 7 14.3V19.9Q7 20.5 6.4 20.5H3.6Q3 20.5 3 19.9V14.3Q3 13.7 3.6 13.7ZM10.6 8.6H13.4Q14 8.6 14 9.2V14.8Q14 15.4 13.4 15.4H10.6Q10 15.4 10 14.8V9.2Q10 8.6 10.6 8.6ZM17.6 3.5H20.4Q21 3.5 21 4.1V9.7Q21 10.3 20.4 10.3H17.6Q17 10.3 17 9.7V4.1Q17 3.5 17.6 3.5Z"), Layer::line("M7 14.7H10M14 9.6H17")]);
+/// Watering can.
+pub const WATERING_CAN: Icon = Icon::line("Watering can", "M8 10H17V18.5Q17 20.5 15 20.5H10Q8 20.5 8 18.5ZM8 16.5L4.2 9.5M2.8 10.5L5.7 8.5M9.3 10Q9.3 4.5 13.8 4.5Q20.7 4.5 20.7 10.3Q20.7 14.3 17 15.5");
+/// Watering can, filled.
+pub const WATERING_CAN_SOLID: Icon = Icon::layers("Watering can, filled", &[Layer::solid("M8 10H17V18.5Q17 20.5 15 20.5H10Q8 20.5 8 18.5Z"), Layer::line("M8 10H17V18.5Q17 20.5 15 20.5H10Q8 20.5 8 18.5Z"), Layer::line("M8 16.5L4.2 9.5M2.8 10.5L5.7 8.5M9.3 10Q9.3 4.5 13.8 4.5Q20.7 4.5 20.7 10.3Q20.7 14.3 17 15.5")]);
+/// Watermelon.
+pub const WATERMELON: Icon = Icon::line("Watermelon", "M2.8 9.5H21.2A9.2 9.2 0 0 1 2.8 9.5ZM8 12.7H8.1M12 15H12.1M15.9 12.7H16");
+/// Watermelon, filled.
+pub const WATERMELON_SOLID: Icon = Icon::layers("Watermelon, filled", &[Layer::solid("M2.8 9.5H21.2A9.2 9.2 0 0 1 2.8 9.5Z"), Layer::line("M2.8 9.5H21.2A9.2 9.2 0 0 1 2.8 9.5Z"), Layer::line("M8 12.7H8.1M12 15H12.1M15.9 12.7H16").width(1.8).cut()]);
 /// Water.
 pub const WAVES: Icon = Icon::line("Water", "M3 7Q6 4 9 7T15 7T21 7M3 12.5Q6 9.5 9 12.5T15 12.5T21 12.5M3 18Q6 15 9 18T15 18T21 18");
 /// Webcam.
@@ -4280,8 +5140,18 @@ pub const WHALE: Icon = Icon::line("Whale", "M3 12.5C3 9.8 5 8.2 7.5 8.2C11.5 8.
 pub const WHALE_SOLID: Icon = Icon::layers("Whale, filled", &[Layer::solid("M3 12.5C3 9.8 5 8.2 7.5 8.2C11.5 8.2 12.5 13.2 15.6 13.2C17 13.2 17 11.5 17 9.7C15.2 9.4 14.5 8 14.6 5.8Q16.6 5.9 18 7.2Q19.4 5.9 21.2 5.8C21.3 8 20.7 9.4 19 9.7V12.5C19 16.8 15.6 19.7 11 19.7C6.3 19.7 3 16.8 3 12.5Z"), Layer::line("M3 12.5C3 9.8 5 8.2 7.5 8.2C11.5 8.2 12.5 13.2 15.6 13.2C17 13.2 17 11.5 17 9.7C15.2 9.4 14.5 8 14.6 5.8Q16.6 5.9 18 7.2Q19.4 5.9 21.2 5.8C21.3 8 20.7 9.4 19 9.7V12.5C19 16.8 15.6 19.7 11 19.7C6.3 19.7 3 16.8 3 12.5Z"), Layer::line("M7 12.6H7.1").width(1.8).cut()]);
 /// Wheat.
 pub const WHEAT: Icon = Icon::line("Wheat", "M12 21V3.5M12 9.5Q8 9.5 7.3 5.7M12 9.5Q16 9.5 16.7 5.7M12 14Q8 14 7.3 10.2M12 14Q16 14 16.7 10.2M12 18.5Q8 18.5 7.3 14.7M12 18.5Q16 18.5 16.7 14.7");
+/// Wheel.
+pub const WHEEL: Icon = Icon::line("Wheel", "M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12ZM7.3 12A4.7 4.7 0 1 0 16.7 12A4.7 4.7 0 1 0 7.3 12ZM12 12H12.1M12 7.3V3M12 21V16.7M7.3 12H3M21 12H16.7");
+/// Wheel, filled.
+pub const WHEEL_SOLID: Icon = Icon::layers("Wheel, filled", &[Layer::solid("M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12Z"), Layer::line("M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12Z"), Layer::line("M7.3 12A4.7 4.7 0 1 0 16.7 12A4.7 4.7 0 1 0 7.3 12ZM12 12H12.1M12 7.3V3M12 21V16.7M7.3 12H3M21 12H16.7").width(1.8).cut()]);
+/// Wheelbarrow.
+pub const WHEELBARROW: Icon = Icon::layers("Wheelbarrow", &[Layer::line("M4.5 7.5H18.3L15.7 14.5H8.5ZM18.3 7.5L21 6M14.5 14.5L16.7 20"), Layer::solid("M6.4 18.7A2.3 2.3 0 1 0 11 18.7A2.3 2.3 0 1 0 6.4 18.7Z")]);
+/// Wheelbarrow, filled.
+pub const WHEELBARROW_SOLID: Icon = Icon::layers("Wheelbarrow, filled", &[Layer::solid("M4.5 7.5H18.3L15.7 14.5H8.5Z"), Layer::line("M4.5 7.5H18.3L15.7 14.5H8.5Z"), Layer::line("M18.3 7.5L21 6M14.5 14.5L16.7 20"), Layer::solid("M6.4 18.7A2.3 2.3 0 1 0 11 18.7A2.3 2.3 0 1 0 6.4 18.7Z")]);
 /// Wheelchair.
 pub const WHEELCHAIR: Icon = Icon::line("Wheelchair", "M8.2 4.3A1.8 1.8 0 1 0 11.8 4.3A1.8 1.8 0 1 0 8.2 4.3ZM10 9V14.5H15L17.5 19.5H19.5M10 11.5H14.5M7.7 12A5 5 0 1 0 14.3 17.8");
+/// Whisk.
+pub const WHISK: Icon = Icon::line("Whisk", "M6.3 8.7A5.7 5.7 0 1 0 17.7 8.7A5.7 5.7 0 1 0 6.3 8.7ZM9.9 8.7A2.1 5.7 0 1 0 14.1 8.7A2.1 5.7 0 1 0 9.9 8.7ZM12 14.4V21");
 /// Whistle.
 pub const WHISTLE: Icon = Icon::line("Whistle", "M10 7.5H20.5V11.7H15.1A5.9 5.9 0 1 1 10 7.5ZM7.9 13.3A1.5 1.5 0 1 0 10.9 13.3A1.5 1.5 0 1 0 7.9 13.3ZM14.5 4.5V3");
 /// Whistle, filled.
@@ -4296,6 +5166,10 @@ pub const WIND: Icon = Icon::line("Wind", "M3 9H13A2.7 2.7 0 1 0 10.3 6.3M3 13H1
 pub const WIND_TURBINE: Icon = Icon::line("Wind turbine", "M12 9C10.7 7 10.9 4.5 12 2.8C13.1 4.5 13.3 7 12 9ZM12.87 10.5C15.25 10.37 17.31 11.8 18.24 13.6C16.21 13.7 13.95 12.63 12.87 10.5ZM11.13 10.5C10.05 12.63 7.79 13.7 5.76 13.6C6.69 11.8 8.75 10.37 11.13 10.5ZM12 12.5V21M9 21H15");
 /// Wind turbine, filled.
 pub const WIND_TURBINE_SOLID: Icon = Icon::layers("Wind turbine, filled", &[Layer::solid("M12 9C10.7 7 10.9 4.5 12 2.8C13.1 4.5 13.3 7 12 9ZM12.87 10.5C15.25 10.37 17.31 11.8 18.24 13.6C16.21 13.7 13.95 12.63 12.87 10.5ZM11.13 10.5C10.05 12.63 7.79 13.7 5.76 13.6C6.69 11.8 8.75 10.37 11.13 10.5Z"), Layer::line("M12 9C10.7 7 10.9 4.5 12 2.8C13.1 4.5 13.3 7 12 9ZM12.87 10.5C15.25 10.37 17.31 11.8 18.24 13.6C16.21 13.7 13.95 12.63 12.87 10.5ZM11.13 10.5C10.05 12.63 7.79 13.7 5.76 13.6C6.69 11.8 8.75 10.37 11.13 10.5Z"), Layer::line("M12 12.5V21M9 21H15")]);
+/// Windmill.
+pub const WINDMILL: Icon = Icon::line("Windmill", "M9.7 12.5H14.3L16 20.7H8ZM12 17.3V20.7M12 9L6 3.5M12 9L18 3.5M12 9L6 14.5M12 9L18 14.5");
+/// Windmill, filled.
+pub const WINDMILL_SOLID: Icon = Icon::layers("Windmill, filled", &[Layer::solid("M9.7 12.5H14.3L16 20.7H8Z"), Layer::line("M9.7 12.5H14.3L16 20.7H8Z"), Layer::line("M12 17.3V20.7").width(1.8).cut(), Layer::line("M12 9L6 3.5M12 9L18 3.5M12 9L6 14.5M12 9L18 14.5")]);
 /// Window.
 pub const WINDOW: Icon = Icon::line("Window", "M5.5 4.5H18.5Q21 4.5 21 7V17Q21 19.5 18.5 19.5H5.5Q3 19.5 3 17V7Q3 4.5 5.5 4.5ZM3 9H21");
 /// Window, problem.
@@ -4352,8 +5226,18 @@ pub const WON: Icon = Icon::line("Won", "M3.7 5L7.8 19L12 7.5L16.2 19L20.3 5M3.5
 pub const WRENCH: Icon = Icon::line("Repair", "M19.71 7.74L17.59 9.66Q17 10.2 16.43 9.63L14.37 7.57Q13.8 7 14.34 6.41L16.26 4.29C16.62 3.9 16.54 3.64 16.02 3.52C14.36 3.28 12.66 3.83 11.47 5.05C10.27 6.26 9.74 7.97 10.01 9.62Q10.2 10.4 9.63 10.97L3.9 16.7C2.96 17.64 2.96 19.16 3.9 20.1C4.84 21.04 6.36 21.04 7.3 20.1L13.03 14.37Q13.6 13.8 14.38 13.99C16.03 14.26 17.74 13.73 18.95 12.53C20.17 11.34 20.72 9.64 20.48 7.98C20.36 7.46 20.1 7.38 19.71 7.74Z");
 /// Repair, filled.
 pub const WRENCH_SOLID: Icon = Icon::layers("Repair, filled", &[Layer::solid("M19.71 7.74L17.59 9.66Q17 10.2 16.43 9.63L14.37 7.57Q13.8 7 14.34 6.41L16.26 4.29C16.62 3.9 16.54 3.64 16.02 3.52C14.36 3.28 12.66 3.83 11.47 5.05C10.27 6.26 9.74 7.97 10.01 9.62Q10.2 10.4 9.63 10.97L3.9 16.7C2.96 17.64 2.96 19.16 3.9 20.1C4.84 21.04 6.36 21.04 7.3 20.1L13.03 14.37Q13.6 13.8 14.38 13.99C16.03 14.26 17.74 13.73 18.95 12.53C20.17 11.34 20.72 9.64 20.48 7.98C20.36 7.46 20.1 7.38 19.71 7.74Z"), Layer::line("M19.71 7.74L17.59 9.66Q17 10.2 16.43 9.63L14.37 7.57Q13.8 7 14.34 6.41L16.26 4.29C16.62 3.9 16.54 3.64 16.02 3.52C14.36 3.28 12.66 3.83 11.47 5.05C10.27 6.26 9.74 7.97 10.01 9.62Q10.2 10.4 9.63 10.97L3.9 16.7C2.96 17.64 2.96 19.16 3.9 20.1C4.84 21.04 6.36 21.04 7.3 20.1L13.03 14.37Q13.6 13.8 14.38 13.99C16.03 14.26 17.74 13.73 18.95 12.53C20.17 11.34 20.72 9.64 20.48 7.98C20.36 7.46 20.1 7.38 19.71 7.74Z")]);
+/// X-ray.
+pub const X_RAY: Icon = Icon::line("X-ray", "M6.5 3H17.5Q20 3 20 5.5V18.5Q20 21 17.5 21H6.5Q4 21 4 18.5V5.5Q4 3 6.5 3ZM12 6.5V17.5M8 8.5H16M8 12H16M9 15.5H15");
+/// X-ray, filled.
+pub const X_RAY_SOLID: Icon = Icon::layers("X-ray, filled", &[Layer::solid("M6.5 3H17.5Q20 3 20 5.5V18.5Q20 21 17.5 21H6.5Q4 21 4 18.5V5.5Q4 3 6.5 3Z"), Layer::line("M6.5 3H17.5Q20 3 20 5.5V18.5Q20 21 17.5 21H6.5Q4 21 4 18.5V5.5Q4 3 6.5 3Z"), Layer::line("M12 6.5V17.5M8 8.5H16M8 12H16M9 15.5H15").width(1.8).cut()]);
+/// Yarn.
+pub const YARN: Icon = Icon::line("Yarn", "M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12ZM3.7 9Q12 8 15.5 20M7.5 4.5Q16.5 7 20 15.5M3.4 14.5Q8 14 10 20.5");
+/// Yarn, filled.
+pub const YARN_SOLID: Icon = Icon::layers("Yarn, filled", &[Layer::solid("M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12Z"), Layer::line("M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12Z"), Layer::line("M3.7 9Q12 8 15.5 20M7.5 4.5Q16.5 7 20 15.5M3.4 14.5Q8 14 10 20.5").width(1.8).cut()]);
 /// Yen.
 pub const YEN: Icon = Icon::line("Yen", "M6 4.5L12 12L18 4.5M12 12V20M7.5 12.5H16.5M7.5 16.2H16.5");
+/// Yoga.
+pub const YOGA: Icon = Icon::layers("Yoga", &[Layer::line("M12 9.8V15M12 10.3Q8 10.8 4.8 15M12 10.3Q16 10.8 19.2 15M4.5 20H19.5Q18.5 15.8 12 15.8T4.5 20Z"), Layer::solid("M9.4 5A2.6 2.6 0 1 0 14.6 5A2.6 2.6 0 1 0 9.4 5Z")]);
 /// Zoom in.
 pub const ZOOM_IN: Icon = Icon::line("Zoom in", "M4 10.5A6.5 6.5 0 1 0 17 10.5A6.5 6.5 0 1 0 4 10.5ZM15.4 15.4L20.5 20.5M10.5 7.8V13.2M7.8 10.5H13.2");
 /// Zoom out.
@@ -4361,6 +5245,8 @@ pub const ZOOM_OUT: Icon = Icon::line("Zoom out", "M4 10.5A6.5 6.5 0 1 0 17 10.5
 
 /// All icons with their names, sorted by name. A program that uses this holds them all.
 pub const ALL: &[(&str, Icon)] = &[
+    ("ABACUS", ABACUS),
+    ("ABACUS_SOLID", ABACUS_SOLID),
     ("ACCESSIBILITY", ACCESSIBILITY),
     ("AIR_CONDITIONER", AIR_CONDITIONER),
     ("AIR_CONDITIONER_SOLID", AIR_CONDITIONER_SOLID),
@@ -4368,6 +5254,8 @@ pub const ALL: &[(&str, Icon)] = &[
     ("AIRPLANE_OFF", AIRPLANE_OFF),
     ("ALARM", ALARM),
     ("ALARM_SOLID", ALARM_SOLID),
+    ("ALIEN", ALIEN),
+    ("ALIEN_SOLID", ALIEN_SOLID),
     ("ALIGN_CENTER", ALIGN_CENTER),
     ("ALIGN_JUSTIFY", ALIGN_JUSTIFY),
     ("ALIGN_LEFT", ALIGN_LEFT),
@@ -4376,11 +5264,16 @@ pub const ALL: &[(&str, Icon)] = &[
     ("AMBULANCE", AMBULANCE),
     ("AMBULANCE_SOLID", AMBULANCE_SOLID),
     ("ANCHOR", ANCHOR),
+    ("ANGEL", ANGEL),
+    ("ANGEL_SOLID", ANGEL_SOLID),
     ("ANGRY", ANGRY),
     ("ANGRY_SOLID", ANGRY_SOLID),
+    ("ANVIL", ANVIL),
+    ("ANVIL_SOLID", ANVIL_SOLID),
     ("APPLE", APPLE),
     ("APPLE_SOLID", APPLE_SOLID),
     ("APPS", APPS),
+    ("ARCHERY", ARCHERY),
     ("ARCHIVE", ARCHIVE),
     ("ARCHIVE_SOLID", ARCHIVE_SOLID),
     ("AREA_CHART", AREA_CHART),
@@ -4400,6 +5293,8 @@ pub const ALL: &[(&str, Icon)] = &[
     ("ARROWS_HORIZONTAL", ARROWS_HORIZONTAL),
     ("ARROWS_VERTICAL", ARROWS_VERTICAL),
     ("ASTERISK", ASTERISK),
+    ("ASTRONAUT", ASTRONAUT),
+    ("ASTRONAUT_SOLID", ASTRONAUT_SOLID),
     ("AT", AT),
     ("ATOM", ATOM),
     ("ATTACH", ATTACH),
@@ -4418,12 +5313,16 @@ pub const ALL: &[(&str, Icon)] = &[
     ("BACKSPACE", BACKSPACE),
     ("BACKSPACE_SOLID", BACKSPACE_SOLID),
     ("BACKWARD", BACKWARD),
+    ("BACTERIA", BACTERIA),
+    ("BACTERIA_SOLID", BACTERIA_SOLID),
     ("BAG", BAG),
     ("BAG_SOLID", BAG_SOLID),
     ("BAHT", BAHT),
     ("BALANCE", BALANCE),
     ("BALLOON", BALLOON),
     ("BALLOON_SOLID", BALLOON_SOLID),
+    ("BALLOT_BOX", BALLOT_BOX),
+    ("BALLOT_BOX_SOLID", BALLOT_BOX_SOLID),
     ("BAN", BAN),
     ("BANANA", BANANA),
     ("BANANA_SOLID", BANANA_SOLID),
@@ -4435,12 +5334,16 @@ pub const ALL: &[(&str, Icon)] = &[
     ("BANKNOTE_SOLID", BANKNOTE_SOLID),
     ("BAR_CHART", BAR_CHART),
     ("BARCODE", BARCODE),
+    ("BARN", BARN),
+    ("BARN_SOLID", BARN_SOLID),
     ("BASEBALL", BASEBALL),
     ("BASEBALL_SOLID", BASEBALL_SOLID),
     ("BASKET", BASKET),
     ("BASKET_SOLID", BASKET_SOLID),
     ("BASKETBALL", BASKETBALL),
     ("BASKETBALL_SOLID", BASKETBALL_SOLID),
+    ("BAT", BAT),
+    ("BAT_SOLID", BAT_SOLID),
     ("BATH", BATH),
     ("BATH_SOLID", BATH_SOLID),
     ("BATTERY", BATTERY),
@@ -4450,11 +5353,17 @@ pub const ALL: &[(&str, Icon)] = &[
     ("BATTERY_LOW", BATTERY_LOW),
     ("BATTERY_OFF", BATTERY_OFF),
     ("BATTERY_SOLID", BATTERY_SOLID),
+    ("BEACH", BEACH),
+    ("BEACH_SOLID", BEACH_SOLID),
+    ("BEAKER", BEAKER),
+    ("BEAKER_SOLID", BEAKER_SOLID),
     ("BEAR", BEAR),
     ("BEAR_SOLID", BEAR_SOLID),
     ("BED", BED),
     ("BEE", BEE),
     ("BEE_SOLID", BEE_SOLID),
+    ("BEEHIVE", BEEHIVE),
+    ("BEEHIVE_SOLID", BEEHIVE_SOLID),
     ("BEER", BEER),
     ("BEER_SOLID", BEER_SOLID),
     ("BELL", BELL),
@@ -4490,8 +5399,21 @@ pub const ALL: &[(&str, Icon)] = &[
     ("BIG_ARROW_RIGHT_SOLID", BIG_ARROW_RIGHT_SOLID),
     ("BIG_ARROW_UP", BIG_ARROW_UP),
     ("BIG_ARROW_UP_SOLID", BIG_ARROW_UP_SOLID),
+    ("BIG_WAVE", BIG_WAVE),
+    ("BILLIARD_BALL", BILLIARD_BALL),
+    ("BILLIARD_BALL_SOLID", BILLIARD_BALL_SOLID),
     ("BIRD", BIRD),
+    ("BIRD_HOUSE", BIRD_HOUSE),
+    ("BIRD_HOUSE_SOLID", BIRD_HOUSE_SOLID),
     ("BIRD_SOLID", BIRD_SOLID),
+    ("BITCOIN", BITCOIN),
+    ("BLENDER", BLENDER),
+    ("BLENDER_SOLID", BLENDER_SOLID),
+    ("BLINDS", BLINDS),
+    ("BLOCKCHAIN", BLOCKCHAIN),
+    ("BLOCKCHAIN_SOLID", BLOCKCHAIN_SOLID),
+    ("BLOCKS", BLOCKS),
+    ("BLOCKS_SOLID", BLOCKS_SOLID),
     ("BLOOD", BLOOD),
     ("BLOOD_SOLID", BLOOD_SOLID),
     ("BLUETOOTH", BLUETOOTH),
@@ -4557,16 +5479,23 @@ pub const ALL: &[(&str, Icon)] = &[
     ("BOOKMARK_USER", BOOKMARK_USER),
     ("BOOKSHELF", BOOKSHELF),
     ("BOOKSHELF_SOLID", BOOKSHELF_SOLID),
+    ("BOOT", BOOT),
+    ("BOOT_SOLID", BOOT_SOLID),
     ("BOTTLE", BOTTLE),
     ("BOTTLE_SOLID", BOTTLE_SOLID),
+    ("BOW_TIE", BOW_TIE),
+    ("BOW_TIE_SOLID", BOW_TIE_SOLID),
     ("BOWLING", BOWLING),
     ("BOWLING_SOLID", BOWLING_SOLID),
+    ("BOXING_GLOVE", BOXING_GLOVE),
+    ("BOXING_GLOVE_SOLID", BOXING_GLOVE_SOLID),
     ("BRACES", BRACES),
     ("BRACKETS", BRACKETS),
     ("BRAIN", BRAIN),
     ("BRAIN_SOLID", BRAIN_SOLID),
     ("BREAD", BREAD),
     ("BREAD_SOLID", BREAD_SOLID),
+    ("BREADCRUMB", BREADCRUMB),
     ("BRIDGE", BRIDGE),
     ("BRIEFCASE", BRIEFCASE),
     ("BRIEFCASE_ALERT", BRIEFCASE_ALERT),
@@ -4591,18 +5520,26 @@ pub const ALL: &[(&str, Icon)] = &[
     ("BRIEFCASE_STAR", BRIEFCASE_STAR),
     ("BRIEFCASE_UPLOAD", BRIEFCASE_UPLOAD),
     ("BRIEFCASE_USER", BRIEFCASE_USER),
+    ("BRING_FORWARD", BRING_FORWARD),
     ("BROADCAST", BROADCAST),
     ("BROADCAST_SOLID", BROADCAST_SOLID),
     ("BROOM", BROOM),
     ("BROOM_SOLID", BROOM_SOLID),
     ("BRUSH", BRUSH),
     ("BRUSH_SOLID", BRUSH_SOLID),
+    ("BUBBLE_CHART", BUBBLE_CHART),
+    ("BUBBLE_CHART_SOLID", BUBBLE_CHART_SOLID),
+    ("BUBBLE_TEA", BUBBLE_TEA),
+    ("BUBBLE_TEA_SOLID", BUBBLE_TEA_SOLID),
     ("BUCKET", BUCKET),
     ("BUCKET_SOLID", BUCKET_SOLID),
     ("BUG", BUG),
     ("BUG_SOLID", BUG_SOLID),
     ("BUILDING", BUILDING),
     ("BUILDING_SOLID", BUILDING_SOLID),
+    ("BULLET_TRAIN", BULLET_TRAIN),
+    ("BULLET_TRAIN_SOLID", BULLET_TRAIN_SOLID),
+    ("BUNK_BED", BUNK_BED),
     ("BURGER", BURGER),
     ("BURGER_SOLID", BURGER_SOLID),
     ("BUS", BUS),
@@ -4648,12 +5585,18 @@ pub const ALL: &[(&str, Icon)] = &[
     ("CAMERA", CAMERA),
     ("CAMERA_OFF", CAMERA_OFF),
     ("CAMERA_SOLID", CAMERA_SOLID),
+    ("CAMPER", CAMPER),
+    ("CAMPER_SOLID", CAMPER_SOLID),
     ("CAMPFIRE", CAMPFIRE),
     ("CAMPFIRE_SOLID", CAMPFIRE_SOLID),
+    ("CAN", CAN),
+    ("CAN_SOLID", CAN_SOLID),
     ("CANDLE", CANDLE),
     ("CANDLE_SOLID", CANDLE_SOLID),
     ("CANDLES", CANDLES),
     ("CANDLES_SOLID", CANDLES_SOLID),
+    ("CANDLESTICK_CHART", CANDLESTICK_CHART),
+    ("CANDLESTICK_CHART_SOLID", CANDLESTICK_CHART_SOLID),
     ("CANDY", CANDY),
     ("CANDY_SOLID", CANDY_SOLID),
     ("CAP", CAP),
@@ -4661,8 +5604,12 @@ pub const ALL: &[(&str, Icon)] = &[
     ("CAPS_LOCK", CAPS_LOCK),
     ("CAPS_LOCK_SOLID", CAPS_LOCK_SOLID),
     ("CAR", CAR),
+    ("CAR_BATTERY", CAR_BATTERY),
+    ("CAR_BATTERY_SOLID", CAR_BATTERY_SOLID),
     ("CAR_OFF", CAR_OFF),
     ("CAR_SOLID", CAR_SOLID),
+    ("CAROUSEL", CAROUSEL),
+    ("CAROUSEL_SOLID", CAROUSEL_SOLID),
     ("CARROT", CARROT),
     ("CARROT_SOLID", CARROT_SOLID),
     ("CART", CART),
@@ -4686,6 +5633,8 @@ pub const ALL: &[(&str, Icon)] = &[
     ("CART_SPARKLE", CART_SPARKLE),
     ("CART_UPLOAD", CART_UPLOAD),
     ("CART_USER", CART_USER),
+    ("CASH_REGISTER", CASH_REGISTER),
+    ("CASH_REGISTER_SOLID", CASH_REGISTER_SOLID),
     ("CASSETTE", CASSETTE),
     ("CASSETTE_SOLID", CASSETTE_SOLID),
     ("CAST", CAST),
@@ -4693,6 +5642,8 @@ pub const ALL: &[(&str, Icon)] = &[
     ("CASTLE_SOLID", CASTLE_SOLID),
     ("CAT", CAT),
     ("CAT_SOLID", CAT_SOLID),
+    ("CEILING_LAMP", CEILING_LAMP),
+    ("CEILING_LAMP_SOLID", CEILING_LAMP_SOLID),
     ("CENT", CENT),
     ("CHAIR", CHAIR),
     ("CHAIR_SOLID", CHAIR_SOLID),
@@ -4750,6 +5701,10 @@ pub const ALL: &[(&str, Icon)] = &[
     ("CHEVRONS_UP", CHEVRONS_UP),
     ("CHILI", CHILI),
     ("CHILI_SOLID", CHILI_SOLID),
+    ("CHOCOLATE", CHOCOLATE),
+    ("CHOCOLATE_SOLID", CHOCOLATE_SOLID),
+    ("CHURCH", CHURCH),
+    ("CHURCH_SOLID", CHURCH_SOLID),
     ("CIGARETTE", CIGARETTE),
     ("CIGARETTE_OFF", CIGARETTE_OFF),
     ("CIGARETTE_SOLID", CIGARETTE_SOLID),
@@ -4866,12 +5821,15 @@ pub const ALL: &[(&str, Icon)] = &[
     ("CIRCLE_WON_SOLID", CIRCLE_WON_SOLID),
     ("CIRCLE_YEN", CIRCLE_YEN),
     ("CIRCLE_YEN_SOLID", CIRCLE_YEN_SOLID),
+    ("CIRCUS_TENT", CIRCUS_TENT),
+    ("CIRCUS_TENT_SOLID", CIRCUS_TENT_SOLID),
     ("CITRUS", CITRUS),
     ("CITRUS_SOLID", CITRUS_SOLID),
     ("CITY", CITY),
     ("CITY_SOLID", CITY_SOLID),
     ("CLAPPERBOARD", CLAPPERBOARD),
     ("CLAPPERBOARD_SOLID", CLAPPERBOARD_SOLID),
+    ("CLEAR_FORMAT", CLEAR_FORMAT),
     ("CLIPBOARD", CLIPBOARD),
     ("CLIPBOARD_ALERT", CLIPBOARD_ALERT),
     ("CLIPBOARD_BOLT", CLIPBOARD_BOLT),
@@ -4898,6 +5856,8 @@ pub const ALL: &[(&str, Icon)] = &[
     ("CLOCK", CLOCK),
     ("CLOCK_SOLID", CLOCK_SOLID),
     ("CLOSE", CLOSE),
+    ("CLOTHES_BUTTON", CLOTHES_BUTTON),
+    ("CLOTHES_BUTTON_SOLID", CLOTHES_BUTTON_SOLID),
     ("CLOUD", CLOUD),
     ("CLOUD_ALERT", CLOUD_ALERT),
     ("CLOUD_BOLT", CLOUD_BOLT),
@@ -4916,6 +5876,8 @@ pub const ALL: &[(&str, Icon)] = &[
     ("CLOUD_LINK", CLOUD_LINK),
     ("CLOUD_LOCK", CLOUD_LOCK),
     ("CLOUD_MINUS", CLOUD_MINUS),
+    ("CLOUD_MOON", CLOUD_MOON),
+    ("CLOUD_MOON_SOLID", CLOUD_MOON_SOLID),
     ("CLOUD_OFF", CLOUD_OFF),
     ("CLOUD_PLUS", CLOUD_PLUS),
     ("CLOUD_RAIN", CLOUD_RAIN),
@@ -4946,8 +5908,12 @@ pub const ALL: &[(&str, Icon)] = &[
     ("COINS", COINS),
     ("COINS_SOLID", COINS_SOLID),
     ("COLLAPSE", COLLAPSE),
+    ("COLUMN_PLUS", COLUMN_PLUS),
+    ("COLUMN_PLUS_SOLID", COLUMN_PLUS_SOLID),
     ("COLUMNS", COLUMNS),
     ("COLUMNS_SOLID", COLUMNS_SOLID),
+    ("COMB", COMB),
+    ("COMB_SOLID", COMB_SOLID),
     ("COMET", COMET),
     ("COMET_SOLID", COMET_SOLID),
     ("COMMAND", COMMAND),
@@ -4957,14 +5923,30 @@ pub const ALL: &[(&str, Icon)] = &[
     ("CONE_SOLID", CONE_SOLID),
     ("CONFUSED", CONFUSED),
     ("CONFUSED_SOLID", CONFUSED_SOLID),
+    ("CONTACTLESS", CONTACTLESS),
+    ("CONTAINER", CONTAINER),
+    ("CONTAINER_SOLID", CONTAINER_SOLID),
+    ("CONTRACT", CONTRACT),
+    ("CONTRACT_SOLID", CONTRACT_SOLID),
     ("CONTRAST", CONTRAST),
+    ("CONVEYOR", CONVEYOR),
+    ("CONVEYOR_SOLID", CONVEYOR_SOLID),
     ("COOKIE", COOKIE),
     ("COOKIE_SOLID", COOKIE_SOLID),
+    ("COOL", COOL),
+    ("COOL_SOLID", COOL_SOLID),
     ("COPY", COPY),
     ("COPY_SOLID", COPY_SOLID),
     ("COPYRIGHT", COPYRIGHT),
     ("COPYRIGHT_SOLID", COPYRIGHT_SOLID),
+    ("CORN", CORN),
+    ("CORN_SOLID", CORN_SOLID),
     ("CORNER_RADIUS", CORNER_RADIUS),
+    ("COW", COW),
+    ("COW_SOLID", COW_SOLID),
+    ("CRAB", CRAB),
+    ("CRAB_SOLID", CRAB_SOLID),
+    ("CRANE", CRANE),
     ("CREDIT_CARD", CREDIT_CARD),
     ("CREDIT_CARD_ALERT", CREDIT_CARD_ALERT),
     ("CREDIT_CARD_BOLT", CREDIT_CARD_BOLT),
@@ -4998,9 +5980,13 @@ pub const ALL: &[(&str, Icon)] = &[
     ("CUPCAKE_SOLID", CUPCAKE_SOLID),
     ("CURSOR", CURSOR),
     ("CURSOR_SOLID", CURSOR_SOLID),
+    ("CURTAIN", CURTAIN),
+    ("CURTAIN_SOLID", CURTAIN_SOLID),
     ("CURVE", CURVE),
     ("CURVE_SOLID", CURVE_SOLID),
     ("CUT", CUT),
+    ("CUTTING_BOARD", CUTTING_BOARD),
+    ("CUTTING_BOARD_SOLID", CUTTING_BOARD_SOLID),
     ("CYLINDER", CYLINDER),
     ("CYLINDER_SOLID", CYLINDER_SOLID),
     ("DASHBOARD", DASHBOARD),
@@ -5107,15 +6093,21 @@ pub const ALL: &[(&str, Icon)] = &[
     ("DOLLAR", DOLLAR),
     ("DOMINO", DOMINO),
     ("DOMINO_SOLID", DOMINO_SOLID),
+    ("DONG", DONG),
     ("DONUT", DONUT),
     ("DONUT_CHART", DONUT_CHART),
     ("DONUT_SOLID", DONUT_SOLID),
     ("DOOR", DOOR),
     ("DOOR_SOLID", DOOR_SOLID),
+    ("DOORBELL", DOORBELL),
+    ("DOORBELL_SOLID", DOORBELL_SOLID),
     ("DOWNLOAD", DOWNLOAD),
+    ("DRAFTING_COMPASS", DRAFTING_COMPASS),
     ("DRAG", DRAG),
     ("DRESS", DRESS),
     ("DRESS_SOLID", DRESS_SOLID),
+    ("DRESSER", DRESSER),
+    ("DRESSER_SOLID", DRESSER_SOLID),
     ("DRILL", DRILL),
     ("DRILL_SOLID", DRILL_SOLID),
     ("DRIVE", DRIVE),
@@ -5123,25 +6115,48 @@ pub const ALL: &[(&str, Icon)] = &[
     ("DRONE", DRONE),
     ("DRONE_SOLID", DRONE_SOLID),
     ("DROP", DROP),
+    ("DROP_CAP", DROP_CAP),
     ("DROP_LINE", DROP_LINE),
     ("DROP_OFF", DROP_OFF),
+    ("DROPDOWN", DROPDOWN),
+    ("DROPDOWN_SOLID", DROPDOWN_SOLID),
     ("DROPS", DROPS),
     ("DROPS_SOLID", DROPS_SOLID),
     ("DRUM", DRUM),
     ("DRUM_SOLID", DRUM_SOLID),
+    ("DUCK", DUCK),
+    ("DUCK_SOLID", DUCK_SOLID),
     ("DUMBBELL", DUMBBELL),
     ("DUMBBELL_SOLID", DUMBBELL_SOLID),
+    ("DUMPLING", DUMPLING),
+    ("DUMPLING_SOLID", DUMPLING_SOLID),
+    ("DURIAN", DURIAN),
+    ("DURIAN_SOLID", DURIAN_SOLID),
     ("EAR", EAR),
+    ("ECG_MONITOR", ECG_MONITOR),
+    ("ECG_MONITOR_SOLID", ECG_MONITOR_SOLID),
+    ("ECLIPSE", ECLIPSE),
+    ("ECLIPSE_SOLID", ECLIPSE_SOLID),
     ("EGG", EGG),
     ("EGG_SOLID", EGG_SOLID),
+    ("EGGPLANT", EGGPLANT),
+    ("EGGPLANT_SOLID", EGGPLANT_SOLID),
     ("EJECT", EJECT),
+    ("ELEPHANT", ELEPHANT),
+    ("ELEPHANT_SOLID", ELEPHANT_SOLID),
     ("ELEVATOR", ELEVATOR),
     ("ELEVATOR_SOLID", ELEVATOR_SOLID),
+    ("ELLIPSE", ELLIPSE),
+    ("ELLIPSE_SOLID", ELLIPSE_SOLID),
+    ("ENGINE", ENGINE),
+    ("ENGINE_SOLID", ENGINE_SOLID),
     ("ENTER", ENTER),
     ("EQUAL", EQUAL),
     ("ERASER", ERASER),
     ("ERASER_OFF", ERASER_OFF),
     ("ERASER_SOLID", ERASER_SOLID),
+    ("ETHEREUM", ETHEREUM),
+    ("ETHEREUM_SOLID", ETHEREUM_SOLID),
     ("ETHERNET", ETHERNET),
     ("ETHERNET_SOLID", ETHERNET_SOLID),
     ("EURO", EURO),
@@ -5166,6 +6181,7 @@ pub const ALL: &[(&str, Icon)] = &[
     ("FEMALE", FEMALE),
     ("FENCE", FENCE),
     ("FENCE_SOLID", FENCE_SOLID),
+    ("FERRIS_WHEEL", FERRIS_WHEEL),
     ("FILING_CABINET", FILING_CABINET),
     ("FILING_CABINET_SOLID", FILING_CABINET_SOLID),
     ("FILM", FILM),
@@ -5175,12 +6191,20 @@ pub const ALL: &[(&str, Icon)] = &[
     ("FILTER_SOLID", FILTER_SOLID),
     ("FINGERPRINT", FINGERPRINT),
     ("FINGERPRINT_OFF", FINGERPRINT_OFF),
+    ("FINISH_FLAG", FINISH_FLAG),
+    ("FINISH_FLAG_SOLID", FINISH_FLAG_SOLID),
     ("FIRE_EXTINGUISHER", FIRE_EXTINGUISHER),
     ("FIRE_EXTINGUISHER_SOLID", FIRE_EXTINGUISHER_SOLID),
+    ("FIREWALL", FIREWALL),
+    ("FIREWALL_SOLID", FIREWALL_SOLID),
     ("FIRST_AID", FIRST_AID),
     ("FIRST_AID_SOLID", FIRST_AID_SOLID),
     ("FISH", FISH),
+    ("FISH_BOWL", FISH_BOWL),
+    ("FISH_BOWL_SOLID", FISH_BOWL_SOLID),
     ("FISH_SOLID", FISH_SOLID),
+    ("FISHBONE", FISHBONE),
+    ("FISHBONE_SOLID", FISHBONE_SOLID),
     ("FLAG", FLAG),
     ("FLAG_OFF", FLAG_OFF),
     ("FLAG_SOLID", FLAG_SOLID),
@@ -5227,9 +6251,16 @@ pub const ALL: &[(&str, Icon)] = &[
     ("FOLDERS_SOLID", FOLDERS_SOLID),
     ("FOOTBALL", FOOTBALL),
     ("FOOTBALL_SOLID", FOOTBALL_SOLID),
+    ("FORKLIFT", FORKLIFT),
+    ("FORKLIFT_SOLID", FORKLIFT_SOLID),
+    ("FORM", FORM),
+    ("FORM_SOLID", FORM_SOLID),
     ("FORWARD", FORWARD),
     ("FORWARD_MESSAGE", FORWARD_MESSAGE),
+    ("FOX", FOX),
+    ("FOX_SOLID", FOX_SOLID),
     ("FRAME", FRAME),
+    ("FRANC", FRANC),
     ("FRIDGE", FRIDGE),
     ("FRIDGE_SOLID", FRIDGE_SOLID),
     ("FRIES", FRIES),
@@ -5239,12 +6270,21 @@ pub const ALL: &[(&str, Icon)] = &[
     ("FUEL", FUEL),
     ("FUEL_OFF", FUEL_OFF),
     ("FUEL_SOLID", FUEL_SOLID),
+    ("FULL_MOON", FULL_MOON),
+    ("FULL_MOON_SOLID", FULL_MOON_SOLID),
     ("FULL_SCREEN", FULL_SCREEN),
     ("FULL_SCREEN_EXIT", FULL_SCREEN_EXIT),
     ("FUNCTION", FUNCTION),
+    ("FUNNEL_CHART", FUNNEL_CHART),
+    ("FUNNEL_CHART_SOLID", FUNNEL_CHART_SOLID),
     ("GAMEPAD", GAMEPAD),
     ("GAMEPAD_OFF", GAMEPAD_OFF),
     ("GAMEPAD_SOLID", GAMEPAD_SOLID),
+    ("GANTT_CHART", GANTT_CHART),
+    ("GARAGE", GARAGE),
+    ("GARAGE_SOLID", GARAGE_SOLID),
+    ("GAS_TANK", GAS_TANK),
+    ("GAS_TANK_SOLID", GAS_TANK_SOLID),
     ("GAUGE", GAUGE),
     ("GAUGE_SOLID", GAUGE_SOLID),
     ("GAVEL", GAVEL),
@@ -5252,6 +6292,8 @@ pub const ALL: &[(&str, Icon)] = &[
     ("GEAR", GEAR),
     ("GEAR_OFF", GEAR_OFF),
     ("GEAR_SOLID", GEAR_SOLID),
+    ("GEARS", GEARS),
+    ("GEARS_SOLID", GEARS_SOLID),
     ("GEM", GEM),
     ("GEM_SOLID", GEM_SOLID),
     ("GHOST", GHOST),
@@ -5283,6 +6325,8 @@ pub const ALL: &[(&str, Icon)] = &[
     ("GIT_BRANCH_SOLID", GIT_BRANCH_SOLID),
     ("GIT_COMMIT", GIT_COMMIT),
     ("GIT_COMMIT_SOLID", GIT_COMMIT_SOLID),
+    ("GIT_FORK", GIT_FORK),
+    ("GIT_FORK_SOLID", GIT_FORK_SOLID),
     ("GIT_MERGE", GIT_MERGE),
     ("GIT_MERGE_SOLID", GIT_MERGE_SOLID),
     ("GIT_PULL_REQUEST", GIT_PULL_REQUEST),
@@ -5314,8 +6358,11 @@ pub const ALL: &[(&str, Icon)] = &[
     ("GLOBE_STAR", GLOBE_STAR),
     ("GLOBE_UPLOAD", GLOBE_UPLOAD),
     ("GLOBE_USER", GLOBE_USER),
+    ("GOAL_NET", GOAL_NET),
     ("GOGGLES", GOGGLES),
     ("GOGGLES_SOLID", GOGGLES_SOLID),
+    ("GOLD_BARS", GOLD_BARS),
+    ("GOLD_BARS_SOLID", GOLD_BARS_SOLID),
     ("GOLF", GOLF),
     ("GOLF_SOLID", GOLF_SOLID),
     ("GRADUATION_CAP", GRADUATION_CAP),
@@ -5327,13 +6374,18 @@ pub const ALL: &[(&str, Icon)] = &[
     ("GREATER_THAN", GREATER_THAN),
     ("GRID", GRID),
     ("GRID_LINE", GRID_LINE),
+    ("GROUP", GROUP),
     ("GUITAR", GUITAR),
     ("GUITAR_SOLID", GUITAR_SOLID),
+    ("HAIR_DRYER", HAIR_DRYER),
+    ("HAIR_DRYER_SOLID", HAIR_DRYER_SOLID),
     ("HAMMER", HAMMER),
     ("HAMMER_SOLID", HAMMER_SOLID),
     ("HAND", HAND),
     ("HAND_OFF", HAND_OFF),
     ("HAND_SOLID", HAND_SOLID),
+    ("HANDCUFFS", HANDCUFFS),
+    ("HANDSHAKE", HANDSHAKE),
     ("HANGER", HANGER),
     ("HARD_HAT", HARD_HAT),
     ("HARD_HAT_SOLID", HARD_HAT_SOLID),
@@ -5348,6 +6400,8 @@ pub const ALL: &[(&str, Icon)] = &[
     ("HEART", HEART),
     ("HEART_BROKEN", HEART_BROKEN),
     ("HEART_BROKEN_SOLID", HEART_BROKEN_SOLID),
+    ("HEART_EYES", HEART_EYES),
+    ("HEART_EYES_SOLID", HEART_EYES_SOLID),
     ("HEART_LINE", HEART_LINE),
     ("HEART_OFF", HEART_OFF),
     ("HEART_PULSE", HEART_PULSE),
@@ -5358,8 +6412,12 @@ pub const ALL: &[(&str, Icon)] = &[
     ("HELP_SOLID", HELP_SOLID),
     ("HEXAGON", HEXAGON),
     ("HEXAGON_SOLID", HEXAGON_SOLID),
+    ("HIGH_HEEL", HIGH_HEEL),
+    ("HIGH_HEEL_SOLID", HIGH_HEEL_SOLID),
     ("HIGHLIGHTER", HIGHLIGHTER),
     ("HIGHLIGHTER_SOLID", HIGHLIGHTER_SOLID),
+    ("HISTOGRAM", HISTOGRAM),
+    ("HISTOGRAM_SOLID", HISTOGRAM_SOLID),
     ("HISTORY", HISTORY),
     ("HOME", HOME),
     ("HOME_ALERT", HOME_ALERT),
@@ -5384,30 +6442,55 @@ pub const ALL: &[(&str, Icon)] = &[
     ("HOME_STAR", HOME_STAR),
     ("HOME_UPLOAD", HOME_UPLOAD),
     ("HOME_USER", HOME_USER),
+    ("HONEY", HONEY),
+    ("HONEY_SOLID", HONEY_SOLID),
+    ("HOOK", HOOK),
     ("HOSPITAL", HOSPITAL),
+    ("HOSPITAL_BED", HOSPITAL_BED),
     ("HOSPITAL_SOLID", HOSPITAL_SOLID),
     ("HOT_AIR_BALLOON", HOT_AIR_BALLOON),
     ("HOT_AIR_BALLOON_SOLID", HOT_AIR_BALLOON_SOLID),
+    ("HOT_DOG", HOT_DOG),
+    ("HOT_DOG_SOLID", HOT_DOG_SOLID),
     ("HOURGLASS", HOURGLASS),
     ("HOURGLASS_SOLID", HOURGLASS_SOLID),
     ("ICE_CREAM", ICE_CREAM),
     ("ICE_CREAM_SOLID", ICE_CREAM_SOLID),
+    ("ICE_SKATE", ICE_SKATE),
+    ("ICE_SKATE_SOLID", ICE_SKATE_SOLID),
+    ("ID_BADGE", ID_BADGE),
+    ("ID_BADGE_SOLID", ID_BADGE_SOLID),
     ("ID_CARD", ID_CARD),
     ("ID_CARD_SOLID", ID_CARD_SOLID),
+    ("IGLOO", IGLOO),
+    ("IGLOO_SOLID", IGLOO_SOLID),
     ("INBOX", INBOX),
     ("INBOX_SOLID", INBOX_SOLID),
+    ("INCOGNITO", INCOGNITO),
+    ("INCOGNITO_SOLID", INCOGNITO_SOLID),
     ("INDENT_LESS", INDENT_LESS),
     ("INDENT_MORE", INDENT_MORE),
     ("INFINITY", INFINITY),
     ("INFO", INFO),
     ("INFO_SOLID", INFO_SOLID),
+    ("INTERSECT", INTERSECT),
     ("IRON", IRON),
     ("IRON_SOLID", IRON_SOLID),
     ("ITALIC", ITALIC),
+    ("IV_BAG", IV_BAG),
+    ("IV_BAG_SOLID", IV_BAG_SOLID),
+    ("JACKET", JACKET),
+    ("JACKET_SOLID", JACKET_SOLID),
+    ("JELLYFISH", JELLYFISH),
+    ("JELLYFISH_SOLID", JELLYFISH_SOLID),
     ("JOYSTICK", JOYSTICK),
     ("JOYSTICK_SOLID", JOYSTICK_SOLID),
     ("JUICE", JUICE),
     ("JUICE_SOLID", JUICE_SOLID),
+    ("KETTLE", KETTLE),
+    ("KETTLE_SOLID", KETTLE_SOLID),
+    ("KETTLEBELL", KETTLEBELL),
+    ("KETTLEBELL_SOLID", KETTLEBELL_SOLID),
     ("KEY", KEY),
     ("KEY_ALERT", KEY_ALERT),
     ("KEY_BOLT", KEY_BOLT),
@@ -5434,11 +6517,20 @@ pub const ALL: &[(&str, Icon)] = &[
     ("KEY_USER", KEY_USER),
     ("KEYBOARD", KEYBOARD),
     ("KEYBOARD_SOLID", KEYBOARD_SOLID),
+    ("KEYPAD", KEYPAD),
+    ("KEYPAD_SOLID", KEYPAD_SOLID),
+    ("KIP", KIP),
+    ("KISS", KISS),
+    ("KISS_SOLID", KISS_SOLID),
     ("KITE", KITE),
     ("KITE_SOLID", KITE_SOLID),
     ("KNIFE", KNIFE),
     ("KNIFE_SOLID", KNIFE_SOLID),
+    ("KOALA", KOALA),
+    ("KOALA_SOLID", KOALA_SOLID),
     ("LADDER", LADDER),
+    ("LADYBUG", LADYBUG),
+    ("LADYBUG_SOLID", LADYBUG_SOLID),
     ("LAMP", LAMP),
     ("LAMP_OFF", LAMP_OFF),
     ("LAMP_SOLID", LAMP_SOLID),
@@ -5446,6 +6538,7 @@ pub const ALL: &[(&str, Icon)] = &[
     ("LANTERN_SOLID", LANTERN_SOLID),
     ("LAPTOP", LAPTOP),
     ("LAPTOP_SOLID", LAPTOP_SOLID),
+    ("LASSO", LASSO),
     ("LAUGH", LAUGH),
     ("LAUGH_SOLID", LAUGH_SOLID),
     ("LAYERS", LAYERS),
@@ -5455,6 +6548,7 @@ pub const ALL: &[(&str, Icon)] = &[
     ("LEAF", LEAF),
     ("LEAF_SOLID", LEAF_SOLID),
     ("LESS_THAN", LESS_THAN),
+    ("LETTER_SPACING", LETTER_SPACING),
     ("LIBRARY", LIBRARY),
     ("LIBRARY_SOLID", LIBRARY_SOLID),
     ("LIFEBUOY", LIFEBUOY),
@@ -5462,11 +6556,16 @@ pub const ALL: &[(&str, Icon)] = &[
     ("LIGHT_BULB", LIGHT_BULB),
     ("LIGHT_BULB_OFF", LIGHT_BULB_OFF),
     ("LIGHT_BULB_SOLID", LIGHT_BULB_SOLID),
+    ("LIGHT_SWITCH", LIGHT_SWITCH),
+    ("LIGHT_SWITCH_SOLID", LIGHT_SWITCH_SOLID),
     ("LIGHTHOUSE", LIGHTHOUSE),
     ("LIGHTHOUSE_SOLID", LIGHTHOUSE_SOLID),
     ("LINE_CHART", LINE_CHART),
+    ("LINE_HEIGHT", LINE_HEIGHT),
     ("LINK", LINK),
     ("LINK_OFF", LINK_OFF),
+    ("LION", LION),
+    ("LION_SOLID", LION_SOLID),
     ("LIPSTICK", LIPSTICK),
     ("LIPSTICK_SOLID", LIPSTICK_SOLID),
     ("LIRA", LIRA),
@@ -5522,12 +6621,16 @@ pub const ALL: &[(&str, Icon)] = &[
     ("LOCK_SOLID", LOCK_SOLID),
     ("LOLLIPOP", LOLLIPOP),
     ("LOLLIPOP_SOLID", LOLLIPOP_SOLID),
+    ("LOTION", LOTION),
+    ("LOTION_SOLID", LOTION_SOLID),
     ("LOTUS", LOTUS),
     ("LOTUS_SOLID", LOTUS_SOLID),
     ("LOUDSPEAKER", LOUDSPEAKER),
     ("LOUDSPEAKER_SOLID", LOUDSPEAKER_SOLID),
     ("LUGGAGE", LUGGAGE),
     ("LUGGAGE_SOLID", LUGGAGE_SOLID),
+    ("LUNGS", LUNGS),
+    ("LUNGS_SOLID", LUNGS_SOLID),
     ("MAGNET", MAGNET),
     ("MAGNET_SOLID", MAGNET_SOLID),
     ("MAIL", MAIL),
@@ -5561,16 +6664,22 @@ pub const ALL: &[(&str, Icon)] = &[
     ("MALE", MALE),
     ("MAP", MAP),
     ("MAP_SOLID", MAP_SOLID),
+    ("MASONRY", MASONRY),
+    ("MASONRY_SOLID", MASONRY_SOLID),
     ("MAXIMIZE", MAXIMIZE),
     ("MAXIMIZE_SOLID", MAXIMIZE_SOLID),
     ("MEDAL", MEDAL),
     ("MEDAL_SOLID", MEDAL_SOLID),
+    ("MEDICAL_CROSS", MEDICAL_CROSS),
+    ("MEDICAL_CROSS_SOLID", MEDICAL_CROSS_SOLID),
     ("MEGAPHONE", MEGAPHONE),
     ("MEGAPHONE_SOLID", MEGAPHONE_SOLID),
     ("MEMORY", MEMORY),
     ("MEMORY_SOLID", MEMORY_SOLID),
     ("MENU", MENU),
     ("MERGE", MERGE),
+    ("METRONOME", METRONOME),
+    ("METRONOME_SOLID", METRONOME_SOLID),
     ("MICROPHONE", MICROPHONE),
     ("MICROPHONE_OFF", MICROPHONE_OFF),
     ("MICROPHONE_SOLID", MICROPHONE_SOLID),
@@ -5583,6 +6692,8 @@ pub const ALL: &[(&str, Icon)] = &[
     ("MINUS", MINUS),
     ("MIRROR", MIRROR),
     ("MIRROR_SOLID", MIRROR_SOLID),
+    ("MITTEN", MITTEN),
+    ("MITTEN_SOLID", MITTEN_SOLID),
     ("MIXER", MIXER),
     ("MOBILE", MOBILE),
     ("MOBILE_ALERT", MOBILE_ALERT),
@@ -5606,12 +6717,18 @@ pub const ALL: &[(&str, Icon)] = &[
     ("MOBILE_SPARKLE", MOBILE_SPARKLE),
     ("MOBILE_UPLOAD", MOBILE_UPLOAD),
     ("MOBILE_USER", MOBILE_USER),
+    ("MODAL", MODAL),
+    ("MODAL_SOLID", MODAL_SOLID),
     ("MONEY_BAG", MONEY_BAG),
     ("MONEY_BAG_SOLID", MONEY_BAG_SOLID),
+    ("MONKEY", MONKEY),
+    ("MONKEY_SOLID", MONKEY_SOLID),
     ("MOON", MOON),
     ("MOON_LINE", MOON_LINE),
     ("MORE", MORE),
     ("MORE_VERTICAL", MORE_VERTICAL),
+    ("MOSQUE", MOSQUE),
+    ("MOSQUE_SOLID", MOSQUE_SOLID),
     ("MOTORCYCLE", MOTORCYCLE),
     ("MOUNTAIN", MOUNTAIN),
     ("MOUNTAIN_SOLID", MOUNTAIN_SOLID),
@@ -5622,6 +6739,14 @@ pub const ALL: &[(&str, Icon)] = &[
     ("MUSHROOM_SOLID", MUSHROOM_SOLID),
     ("MUSIC", MUSIC),
     ("MUSIC_OFF", MUSIC_OFF),
+    ("NAIL", NAIL),
+    ("NAIL_POLISH", NAIL_POLISH),
+    ("NAIL_POLISH_SOLID", NAIL_POLISH_SOLID),
+    ("NAIRA", NAIRA),
+    ("NECKLACE", NECKLACE),
+    ("NECKLACE_SOLID", NECKLACE_SOLID),
+    ("NERD", NERD),
+    ("NERD_SOLID", NERD_SOLID),
     ("NETWORK", NETWORK),
     ("NETWORK_SOLID", NETWORK_SOLID),
     ("NEUTRAL", NEUTRAL),
@@ -5677,10 +6802,19 @@ pub const ALL: &[(&str, Icon)] = &[
     ("OBJECTS_TOP_SOLID", OBJECTS_TOP_SOLID),
     ("OCTAGON", OCTAGON),
     ("OCTAGON_SOLID", OCTAGON_SOLID),
+    ("OCTOPUS", OCTOPUS),
+    ("OCTOPUS_SOLID", OCTOPUS_SOLID),
+    ("OIL_BARREL", OIL_BARREL),
+    ("OIL_BARREL_SOLID", OIL_BARREL_SOLID),
     ("OMEGA", OMEGA),
+    ("ONION", ONION),
+    ("ONION_SOLID", ONION_SOLID),
     ("OPEN_OUTSIDE", OPEN_OUTSIDE),
+    ("OPTION_KEY", OPTION_KEY),
     ("ORG_CHART", ORG_CHART),
     ("ORG_CHART_SOLID", ORG_CHART_SOLID),
+    ("OUTLET", OUTLET),
+    ("OUTLET_SOLID", OUTLET_SOLID),
     ("OWL", OWL),
     ("OWL_SOLID", OWL_SOLID),
     ("PACKAGE", PACKAGE),
@@ -5706,23 +6840,36 @@ pub const ALL: &[(&str, Icon)] = &[
     ("PACKAGE_STAR", PACKAGE_STAR),
     ("PACKAGE_UPLOAD", PACKAGE_UPLOAD),
     ("PACKAGE_USER", PACKAGE_USER),
+    ("PAGODA", PAGODA),
     ("PAINT_BUCKET", PAINT_BUCKET),
     ("PAINT_BUCKET_SOLID", PAINT_BUCKET_SOLID),
     ("PAINT_ROLLER", PAINT_ROLLER),
     ("PAINT_ROLLER_SOLID", PAINT_ROLLER_SOLID),
     ("PALETTE", PALETTE),
     ("PALETTE_SOLID", PALETTE_SOLID),
+    ("PALLET", PALLET),
+    ("PALLET_SOLID", PALLET_SOLID),
     ("PALM_TREE", PALM_TREE),
     ("PAN", PAN),
     ("PAN_SOLID", PAN_SOLID),
+    ("PANCAKES", PANCAKES),
+    ("PANCAKES_SOLID", PANCAKES_SOLID),
+    ("PANDA", PANDA),
+    ("PANDA_SOLID", PANDA_SOLID),
     ("PANEL_BOTTOM", PANEL_BOTTOM),
     ("PANEL_BOTTOM_SOLID", PANEL_BOTTOM_SOLID),
     ("PANTS", PANTS),
     ("PANTS_SOLID", PANTS_SOLID),
+    ("PARACHUTE", PARACHUTE),
+    ("PARACHUTE_SOLID", PARACHUTE_SOLID),
     ("PARAGRAPH", PARAGRAPH),
     ("PARALLELOGRAM", PARALLELOGRAM),
     ("PARALLELOGRAM_SOLID", PARALLELOGRAM_SOLID),
     ("PARKING", PARKING),
+    ("PARKING_METER", PARKING_METER),
+    ("PARKING_METER_SOLID", PARKING_METER_SOLID),
+    ("PARTY_POPPER", PARTY_POPPER),
+    ("PARTY_POPPER_SOLID", PARTY_POPPER_SOLID),
     ("PASSPORT", PASSPORT),
     ("PASSPORT_SOLID", PASSPORT_SOLID),
     ("PASSWORD", PASSWORD),
@@ -5744,6 +6891,11 @@ pub const ALL: &[(&str, Icon)] = &[
     ("PENTAGON", PENTAGON),
     ("PENTAGON_SOLID", PENTAGON_SOLID),
     ("PERCENT", PERCENT),
+    ("PERFUME", PERFUME),
+    ("PERFUME_SOLID", PERFUME_SOLID),
+    ("PESO", PESO),
+    ("PET_BOWL", PET_BOWL),
+    ("PET_BOWL_SOLID", PET_BOWL_SOLID),
     ("PHONE", PHONE),
     ("PHONE_ALERT", PHONE_ALERT),
     ("PHONE_CALL", PHONE_CALL),
@@ -5793,13 +6945,17 @@ pub const ALL: &[(&str, Icon)] = &[
     ("PICKAXE", PICKAXE),
     ("PICTURE_IN_PICTURE", PICTURE_IN_PICTURE),
     ("PICTURE_IN_PICTURE_SOLID", PICTURE_IN_PICTURE_SOLID),
+    ("PIE", PIE),
     ("PIE_CHART", PIE_CHART),
     ("PIE_CHART_SOLID", PIE_CHART_SOLID),
+    ("PIE_SOLID", PIE_SOLID),
     ("PIG", PIG),
     ("PIG_SOLID", PIG_SOLID),
     ("PIGGY_BANK", PIGGY_BANK),
     ("PIGGY_BANK_SOLID", PIGGY_BANK_SOLID),
     ("PILL", PILL),
+    ("PILL_BOTTLE", PILL_BOTTLE),
+    ("PILL_BOTTLE_SOLID", PILL_BOTTLE_SOLID),
     ("PILL_SOLID", PILL_SOLID),
     ("PIN", PIN),
     ("PIN_OFF", PIN_OFF),
@@ -5807,6 +6963,8 @@ pub const ALL: &[(&str, Icon)] = &[
     ("PINE_TREE_SOLID", PINE_TREE_SOLID),
     ("PINEAPPLE", PINEAPPLE),
     ("PINEAPPLE_SOLID", PINEAPPLE_SOLID),
+    ("PING_PONG", PING_PONG),
+    ("PING_PONG_SOLID", PING_PONG_SOLID),
     ("PIPETTE", PIPETTE),
     ("PIZZA", PIZZA),
     ("PIZZA_SOLID", PIZZA_SOLID),
@@ -5826,8 +6984,14 @@ pub const ALL: &[(&str, Icon)] = &[
     ("PLUS_MINUS", PLUS_MINUS),
     ("PODCAST", PODCAST),
     ("PODCAST_SOLID", PODCAST_SOLID),
+    ("PODIUM", PODIUM),
+    ("PODIUM_SOLID", PODIUM_SOLID),
     ("POINTING_HAND", POINTING_HAND),
     ("POINTING_HAND_SOLID", POINTING_HAND_SOLID),
+    ("POLL", POLL),
+    ("POLL_SOLID", POLL_SOLID),
+    ("POPCORN", POPCORN),
+    ("POPCORN_SOLID", POPCORN_SOLID),
     ("POPSICLE", POPSICLE),
     ("POPSICLE_SOLID", POPSICLE_SOLID),
     ("POT", POT),
@@ -5835,6 +6999,8 @@ pub const ALL: &[(&str, Icon)] = &[
     ("POUND", POUND),
     ("POWER", POWER),
     ("POWER_OFF", POWER_OFF),
+    ("POWER_PLANT", POWER_PLANT),
+    ("POWER_PLANT_SOLID", POWER_PLANT_SOLID),
     ("PRESENTATION", PRESENTATION),
     ("PRESENTATION_SOLID", PRESENTATION_SOLID),
     ("PRINT", PRINT),
@@ -5861,11 +7027,20 @@ pub const ALL: &[(&str, Icon)] = &[
     ("PRINT_STAR", PRINT_STAR),
     ("PRINT_UPLOAD", PRINT_UPLOAD),
     ("PRINT_USER", PRINT_USER),
+    ("PRINTER_3D", PRINTER_3D),
+    ("PRINTER_3D_SOLID", PRINTER_3D_SOLID),
     ("PROCESSOR", PROCESSOR),
     ("PROCESSOR_SOLID", PROCESSOR_SOLID),
+    ("PROGRESS_BAR", PROGRESS_BAR),
+    ("PROGRESS_BAR_SOLID", PROGRESS_BAR_SOLID),
     ("PROJECTOR", PROJECTOR),
     ("PROJECTOR_SOLID", PROJECTOR_SOLID),
+    ("PROTRACTOR", PROTRACTOR),
+    ("PROTRACTOR_SOLID", PROTRACTOR_SOLID),
     ("PULSE", PULSE),
+    ("PUMPKIN", PUMPKIN),
+    ("PUMPKIN_SOLID", PUMPKIN_SOLID),
+    ("PYLON", PYLON),
     ("PYRAMID", PYRAMID),
     ("PYRAMID_SOLID", PYRAMID_SOLID),
     ("QR_CODE", QR_CODE),
@@ -5874,12 +7049,17 @@ pub const ALL: &[(&str, Icon)] = &[
     ("RABBIT_SOLID", RABBIT_SOLID),
     ("RACKET", RACKET),
     ("RACKET_SOLID", RACKET_SOLID),
+    ("RADAR_CHART", RADAR_CHART),
+    ("RADAR_CHART_SOLID", RADAR_CHART_SOLID),
     ("RADIATION", RADIATION),
     ("RADIATION_SOLID", RADIATION_SOLID),
     ("RADIO", RADIO),
+    ("RADIO_BUTTON", RADIO_BUTTON),
+    ("RADIO_BUTTON_SOLID", RADIO_BUTTON_SOLID),
     ("RADIO_OFF", RADIO_OFF),
     ("RADIO_SOLID", RADIO_SOLID),
     ("RAINBOW", RAINBOW),
+    ("RAKE", RAKE),
     ("RECEIPT", RECEIPT),
     ("RECEIPT_SOLID", RECEIPT_SOLID),
     ("RECORD", RECORD),
@@ -5887,6 +7067,8 @@ pub const ALL: &[(&str, Icon)] = &[
     ("RECYCLE", RECYCLE),
     ("REDO", REDO),
     ("REFRESH", REFRESH),
+    ("RELIEVED", RELIEVED),
+    ("RELIEVED_SOLID", RELIEVED_SOLID),
     ("REMOTE", REMOTE),
     ("REMOTE_SOLID", REMOTE_SOLID),
     ("REPEAT", REPEAT),
@@ -5894,6 +7076,8 @@ pub const ALL: &[(&str, Icon)] = &[
     ("REPLY_ALL", REPLY_ALL),
     ("RESTAURANT", RESTAURANT),
     ("RESTAURANT_OFF", RESTAURANT_OFF),
+    ("RHOMBUS", RHOMBUS),
+    ("RHOMBUS_SOLID", RHOMBUS_SOLID),
     ("RICE", RICE),
     ("RICE_BALL", RICE_BALL),
     ("RICE_BALL_SOLID", RICE_BALL_SOLID),
@@ -5904,18 +7088,28 @@ pub const ALL: &[(&str, Icon)] = &[
     ("ROBOT", ROBOT),
     ("ROBOT_OFF", ROBOT_OFF),
     ("ROBOT_SOLID", ROBOT_SOLID),
+    ("ROBOT_VACUUM", ROBOT_VACUUM),
+    ("ROBOT_VACUUM_SOLID", ROBOT_VACUUM_SOLID),
     ("ROCKET", ROCKET),
     ("ROCKET_SOLID", ROCKET_SOLID),
+    ("ROLLER_SKATE", ROLLER_SKATE),
+    ("ROLLER_SKATE_SOLID", ROLLER_SKATE_SOLID),
+    ("ROLLING_PIN", ROLLING_PIN),
+    ("ROLLING_PIN_SOLID", ROLLING_PIN_SOLID),
     ("ROTATE_LEFT", ROTATE_LEFT),
     ("ROUTE", ROUTE),
     ("ROUTE_SOLID", ROUTE_SOLID),
     ("ROUTER", ROUTER),
     ("ROUTER_OFF", ROUTER_OFF),
     ("ROUTER_SOLID", ROUTER_SOLID),
+    ("ROW_PLUS", ROW_PLUS),
+    ("ROW_PLUS_SOLID", ROW_PLUS_SOLID),
     ("ROWS", ROWS),
     ("ROWS_SOLID", ROWS_SOLID),
     ("RSS", RSS),
     ("RUBLE", RUBLE),
+    ("RUGBY", RUGBY),
+    ("RUGBY_SOLID", RUGBY_SOLID),
     ("RULER", RULER),
     ("RULER_SOLID", RULER_SOLID),
     ("RUN", RUN),
@@ -5926,28 +7120,41 @@ pub const ALL: &[(&str, Icon)] = &[
     ("SAFE_SOLID", SAFE_SOLID),
     ("SAILBOAT", SAILBOAT),
     ("SAILBOAT_SOLID", SAILBOAT_SOLID),
+    ("SALT", SALT),
+    ("SALT_SOLID", SALT_SOLID),
+    ("SANDWICH", SANDWICH),
+    ("SANDWICH_SOLID", SANDWICH_SOLID),
     ("SATELLITE", SATELLITE),
     ("SATELLITE_DISH", SATELLITE_DISH),
     ("SATELLITE_DISH_SOLID", SATELLITE_DISH_SOLID),
     ("SATELLITE_SOLID", SATELLITE_SOLID),
     ("SAVE", SAVE),
     ("SAVE_SOLID", SAVE_SOLID),
+    ("SAW_BLADE", SAW_BLADE),
+    ("SAW_BLADE_SOLID", SAW_BLADE_SOLID),
     ("SCALE", SCALE),
     ("SCALE_SOLID", SCALE_SOLID),
     ("SCAN", SCAN),
     ("SCATTER_CHART", SCATTER_CHART),
+    ("SCHOOL", SCHOOL),
+    ("SCHOOL_SOLID", SCHOOL_SOLID),
     ("SCOOTER", SCOOTER),
     ("SCREW", SCREW),
     ("SCREW_SOLID", SCREW_SOLID),
     ("SCREWDRIVER", SCREWDRIVER),
     ("SCREWDRIVER_SOLID", SCREWDRIVER_SOLID),
+    ("SCROLL", SCROLL),
+    ("SCROLL_SOLID", SCROLL_SOLID),
     ("SD_CARD", SD_CARD),
     ("SD_CARD_SOLID", SD_CARD_SOLID),
     ("SEARCH", SEARCH),
     ("SECURITY_CAMERA", SECURITY_CAMERA),
     ("SECURITY_CAMERA_OFF", SECURITY_CAMERA_OFF),
     ("SECURITY_CAMERA_SOLID", SECURITY_CAMERA_SOLID),
+    ("SEMICIRCLE", SEMICIRCLE),
+    ("SEMICIRCLE_SOLID", SEMICIRCLE_SOLID),
     ("SEND", SEND),
+    ("SEND_BACKWARD", SEND_BACKWARD),
     ("SEND_SOLID", SEND_SOLID),
     ("SERVER", SERVER),
     ("SERVER_ALERT", SERVER_ALERT),
@@ -5971,9 +7178,14 @@ pub const ALL: &[(&str, Icon)] = &[
     ("SERVER_SPARKLE", SERVER_SPARKLE),
     ("SERVER_UPLOAD", SERVER_UPLOAD),
     ("SERVER_USER", SERVER_USER),
+    ("SET_SQUARE", SET_SQUARE),
+    ("SET_SQUARE_SOLID", SET_SQUARE_SOLID),
     ("SHAPES", SHAPES),
     ("SHAPES_SOLID", SHAPES_SOLID),
     ("SHARE", SHARE),
+    ("SHEKEL", SHEKEL),
+    ("SHELL", SHELL),
+    ("SHELL_SOLID", SHELL_SOLID),
     ("SHIELD", SHIELD),
     ("SHIELD_ALERT", SHIELD_ALERT),
     ("SHIELD_ALERT_SOLID", SHIELD_ALERT_SOLID),
@@ -6005,12 +7217,18 @@ pub const ALL: &[(&str, Icon)] = &[
     ("SHIRT_SOLID", SHIRT_SOLID),
     ("SHOE", SHOE),
     ("SHOE_SOLID", SHOE_SOLID),
+    ("SHORTS", SHORTS),
+    ("SHORTS_SOLID", SHORTS_SOLID),
     ("SHOVEL", SHOVEL),
     ("SHOVEL_SOLID", SHOVEL_SOLID),
     ("SHOWER", SHOWER),
     ("SHOWER_OFF", SHOWER_OFF),
     ("SHOWER_SOLID", SHOWER_SOLID),
     ("SHUFFLE", SHUFFLE),
+    ("SHUTTLECOCK", SHUTTLECOCK),
+    ("SHUTTLECOCK_SOLID", SHUTTLECOCK_SOLID),
+    ("SICK", SICK),
+    ("SICK_SOLID", SICK_SOLID),
     ("SIDEBAR", SIDEBAR),
     ("SIDEBAR_RIGHT", SIDEBAR_RIGHT),
     ("SIDEBAR_RIGHT_SOLID", SIDEBAR_RIGHT_SOLID),
@@ -6022,33 +7240,53 @@ pub const ALL: &[(&str, Icon)] = &[
     ("SIGNATURE", SIGNATURE),
     ("SIGNPOST", SIGNPOST),
     ("SIGNPOST_SOLID", SIGNPOST_SOLID),
+    ("SILENT", SILENT),
+    ("SILENT_SOLID", SILENT_SOLID),
     ("SIM_CARD", SIM_CARD),
     ("SIM_CARD_SOLID", SIM_CARD_SOLID),
     ("SIREN", SIREN),
     ("SIREN_OFF", SIREN_OFF),
     ("SIREN_SOLID", SIREN_SOLID),
     ("SKATEBOARD", SKATEBOARD),
+    ("SKEWER", SKEWER),
+    ("SKEWER_SOLID", SKEWER_SOLID),
     ("SKIP_NEXT", SKIP_NEXT),
     ("SKIP_PREVIOUS", SKIP_PREVIOUS),
+    ("SKIRT", SKIRT),
+    ("SKIRT_SOLID", SKIRT_SOLID),
     ("SKULL", SKULL),
     ("SKULL_SOLID", SKULL_SOLID),
     ("SLEEPING", SLEEPING),
     ("SLEEPING_SOLID", SLEEPING_SOLID),
+    ("SLIDER", SLIDER),
+    ("SLIDER_SOLID", SLIDER_SOLID),
     ("SLIDERS", SLIDERS),
+    ("SLOT_MACHINE", SLOT_MACHINE),
+    ("SLOT_MACHINE_SOLID", SLOT_MACHINE_SOLID),
+    ("SMART_HOME", SMART_HOME),
+    ("SMART_HOME_SOLID", SMART_HOME_SOLID),
     ("SMARTWATCH", SMARTWATCH),
     ("SMARTWATCH_OFF", SMARTWATCH_OFF),
     ("SMARTWATCH_SOLID", SMARTWATCH_SOLID),
     ("SMILE", SMILE),
     ("SMILE_SOLID", SMILE_SOLID),
+    ("SNACKBAR", SNACKBAR),
+    ("SNACKBAR_SOLID", SNACKBAR_SOLID),
     ("SNAIL", SNAIL),
     ("SNAIL_SOLID", SNAIL_SOLID),
+    ("SNAKE", SNAKE),
+    ("SNAKE_SOLID", SNAKE_SOLID),
     ("SNOWFLAKE", SNOWFLAKE),
+    ("SNOWMAN", SNOWMAN),
+    ("SNOWMAN_SOLID", SNOWMAN_SOLID),
     ("SOAP", SOAP),
     ("SOAP_SOLID", SOAP_SOLID),
     ("SOCK", SOCK),
     ("SOCK_SOLID", SOCK_SOLID),
     ("SOFA", SOFA),
     ("SOFA_SOLID", SOFA_SOLID),
+    ("SOLAR_PANEL", SOLAR_PANEL),
+    ("SOLAR_PANEL_SOLID", SOLAR_PANEL_SOLID),
     ("SORT", SORT),
     ("SOUND_WAVE", SOUND_WAVE),
     ("SOUP", SOUP),
@@ -6069,11 +7307,15 @@ pub const ALL: &[(&str, Icon)] = &[
     ("SPHERE_SOLID", SPHERE_SOLID),
     ("SPIDER", SPIDER),
     ("SPIDER_SOLID", SPIDER_SOLID),
+    ("SPIRAL", SPIRAL),
+    ("SPIRIT_LEVEL", SPIRIT_LEVEL),
+    ("SPIRIT_LEVEL_SOLID", SPIRIT_LEVEL_SOLID),
     ("SPLIT", SPLIT),
     ("SPOON", SPOON),
     ("SPOON_SOLID", SPOON_SOLID),
     ("SPRAY_BOTTLE", SPRAY_BOTTLE),
     ("SPRAY_BOTTLE_SOLID", SPRAY_BOTTLE_SOLID),
+    ("SPRING", SPRING),
     ("SPROUT", SPROUT),
     ("SPROUT_SOLID", SPROUT_SOLID),
     ("SQUARE", SQUARE),
@@ -6194,27 +7436,40 @@ pub const ALL: &[(&str, Icon)] = &[
     ("STAMP", STAMP),
     ("STAMP_SOLID", STAMP_SOLID),
     ("STAR", STAR),
+    ("STAR_EYES", STAR_EYES),
+    ("STAR_EYES_SOLID", STAR_EYES_SOLID),
+    ("STAR_FOUR", STAR_FOUR),
+    ("STAR_FOUR_SOLID", STAR_FOUR_SOLID),
     ("STAR_HALF", STAR_HALF),
     ("STAR_LINE", STAR_LINE),
     ("STAR_OFF", STAR_OFF),
+    ("STEAK", STEAK),
+    ("STEAK_SOLID", STEAK_SOLID),
     ("STEERING_WHEEL", STEERING_WHEEL),
     ("STEERING_WHEEL_SOLID", STEERING_WHEEL_SOLID),
     ("STETHOSCOPE", STETHOSCOPE),
+    ("STOMACH", STOMACH),
+    ("STOMACH_SOLID", STOMACH_SOLID),
     ("STOP", STOP),
     ("STOP_LINE", STOP_LINE),
     ("STORE", STORE),
     ("STORE_SOLID", STORE_SOLID),
     ("STOVE", STOVE),
     ("STOVE_SOLID", STOVE_SOLID),
+    ("STRATEGY", STRATEGY),
     ("STRAWBERRY", STRAWBERRY),
     ("STRAWBERRY_SOLID", STRAWBERRY_SOLID),
     ("STRIKETHROUGH", STRIKETHROUGH),
+    ("STROLLER", STROLLER),
+    ("STROLLER_SOLID", STROLLER_SOLID),
     ("SUBMARINE", SUBMARINE),
     ("SUBMARINE_SOLID", SUBMARINE_SOLID),
     ("SUBSCRIPT", SUBSCRIPT),
     ("SUBTITLES", SUBTITLES),
     ("SUBTITLES_OFF", SUBTITLES_OFF),
     ("SUBTITLES_SOLID", SUBTITLES_SOLID),
+    ("SUBTRACT", SUBTRACT),
+    ("SUBTRACT_SOLID", SUBTRACT_SOLID),
     ("SUN", SUN),
     ("SUN_OFF", SUN_OFF),
     ("SUN_SOLID", SUN_SOLID),
@@ -6223,8 +7478,12 @@ pub const ALL: &[(&str, Icon)] = &[
     ("SUNRISE", SUNRISE),
     ("SUNSET", SUNSET),
     ("SUPERSCRIPT", SUPERSCRIPT),
+    ("SURFBOARD", SURFBOARD),
+    ("SURFBOARD_SOLID", SURFBOARD_SOLID),
     ("SURPRISED", SURPRISED),
     ("SURPRISED_SOLID", SURPRISED_SOLID),
+    ("SUSHI", SUSHI),
+    ("SUSHI_SOLID", SUSHI_SOLID),
     ("SWAP", SWAP),
     ("SWIMMING", SWIMMING),
     ("SWORD", SWORD),
@@ -6255,6 +7514,10 @@ pub const ALL: &[(&str, Icon)] = &[
     ("TABLE_USER", TABLE_USER),
     ("TABLET", TABLET),
     ("TABLET_SOLID", TABLET_SOLID),
+    ("TABS", TABS),
+    ("TABS_SOLID", TABS_SOLID),
+    ("TACO", TACO),
+    ("TACO_SOLID", TACO_SOLID),
     ("TAG", TAG),
     ("TAG_ALERT", TAG_ALERT),
     ("TAG_BOLT", TAG_BOLT),
@@ -6277,16 +7540,21 @@ pub const ALL: &[(&str, Icon)] = &[
     ("TAG_SPARKLE", TAG_SPARKLE),
     ("TAG_UPLOAD", TAG_UPLOAD),
     ("TAG_USER", TAG_USER),
+    ("TAPE_MEASURE", TAPE_MEASURE),
+    ("TAPE_MEASURE_SOLID", TAPE_MEASURE_SOLID),
     ("TARGET", TARGET),
     ("TAXI", TAXI),
     ("TAXI_SOLID", TAXI_SOLID),
     ("TEAM", TEAM),
     ("TEAPOT", TEAPOT),
     ("TEAPOT_SOLID", TEAPOT_SOLID),
+    ("TELESCOPE", TELESCOPE),
+    ("TELESCOPE_SOLID", TELESCOPE_SOLID),
     ("TELEVISION", TELEVISION),
     ("TELEVISION_SOLID", TELEVISION_SOLID),
     ("TEMPLE", TEMPLE),
     ("TEMPLE_SOLID", TEMPLE_SOLID),
+    ("TENGE", TENGE),
     ("TENNIS_BALL", TENNIS_BALL),
     ("TENNIS_BALL_SOLID", TENNIS_BALL_SOLID),
     ("TENT", TENT),
@@ -6297,10 +7565,19 @@ pub const ALL: &[(&str, Icon)] = &[
     ("TEST_TUBE_SOLID", TEST_TUBE_SOLID),
     ("TEXT", TEXT),
     ("TEXT_CURSOR", TEXT_CURSOR),
+    ("TEXT_FIELD", TEXT_FIELD),
+    ("TEXT_FIELD_SOLID", TEXT_FIELD_SOLID),
     ("TEXT_SIZE", TEXT_SIZE),
+    ("TEXT_WRAP", TEXT_WRAP),
+    ("THEATER_MASK", THEATER_MASK),
+    ("THEATER_MASK_SOLID", THEATER_MASK_SOLID),
     ("THERMOMETER", THERMOMETER),
     ("THERMOMETER_SOLID", THERMOMETER_SOLID),
+    ("THERMOSTAT", THERMOSTAT),
+    ("THERMOSTAT_SOLID", THERMOSTAT_SOLID),
     ("THETA", THETA),
+    ("THREAD", THREAD),
+    ("THREAD_SOLID", THREAD_SOLID),
     ("THUMBS_DOWN", THUMBS_DOWN),
     ("THUMBS_DOWN_SOLID", THUMBS_DOWN_SOLID),
     ("THUMBS_UP", THUMBS_UP),
@@ -6317,13 +7594,24 @@ pub const ALL: &[(&str, Icon)] = &[
     ("TOGGLE_SOLID", TOGGLE_SOLID),
     ("TOILET", TOILET),
     ("TOILET_SOLID", TOILET_SOLID),
+    ("TOMATO", TOMATO),
+    ("TOMATO_SOLID", TOMATO_SOLID),
     ("TONGUE", TONGUE),
     ("TONGUE_SOLID", TONGUE_SOLID),
     ("TOOLBOX", TOOLBOX),
     ("TOOLBOX_SOLID", TOOLBOX_SOLID),
+    ("TOOLTIP", TOOLTIP),
+    ("TOOLTIP_SOLID", TOOLTIP_SOLID),
     ("TOOTH", TOOTH),
     ("TOOTH_SOLID", TOOTH_SOLID),
+    ("TOOTHBRUSH", TOOTHBRUSH),
+    ("TOOTHBRUSH_SOLID", TOOTHBRUSH_SOLID),
+    ("TOP_HAT", TOP_HAT),
+    ("TOP_HAT_SOLID", TOP_HAT_SOLID),
+    ("TORII_GATE", TORII_GATE),
     ("TORNADO", TORNADO),
+    ("TRACTOR", TRACTOR),
+    ("TRACTOR_SOLID", TRACTOR_SOLID),
     ("TRAFFIC_CONE", TRAFFIC_CONE),
     ("TRAFFIC_CONE_SOLID", TRAFFIC_CONE_SOLID),
     ("TRAFFIC_LIGHT", TRAFFIC_LIGHT),
@@ -6341,6 +7629,10 @@ pub const ALL: &[(&str, Icon)] = &[
     ("TREASURE_CHEST_SOLID", TREASURE_CHEST_SOLID),
     ("TREE", TREE),
     ("TREE_SOLID", TREE_SOLID),
+    ("TREE_VIEW", TREE_VIEW),
+    ("TREE_VIEW_SOLID", TREE_VIEW_SOLID),
+    ("TREEMAP", TREEMAP),
+    ("TREEMAP_SOLID", TREEMAP_SOLID),
     ("TREND_DOWN", TREND_DOWN),
     ("TREND_UP", TREND_UP),
     ("TRIANGLE", TRIANGLE),
@@ -6384,16 +7676,24 @@ pub const ALL: &[(&str, Icon)] = &[
     ("TURN_RIGHT_UP", TURN_RIGHT_UP),
     ("TURN_UP_LEFT", TURN_UP_LEFT),
     ("TURN_UP_RIGHT", TURN_UP_RIGHT),
+    ("TURNTABLE", TURNTABLE),
+    ("TURNTABLE_SOLID", TURNTABLE_SOLID),
     ("TURTLE", TURTLE),
     ("TURTLE_SOLID", TURTLE_SOLID),
     ("U_TURN", U_TURN),
+    ("UFO", UFO),
+    ("UFO_SOLID", UFO_SOLID),
     ("UMBRELLA", UMBRELLA),
     ("UMBRELLA_OFF", UMBRELLA_OFF),
     ("UMBRELLA_SOLID", UMBRELLA_SOLID),
     ("UNDERLINE", UNDERLINE),
     ("UNDO", UNDO),
+    ("UNION", UNION),
+    ("UNION_SOLID", UNION_SOLID),
     ("UNLOCK", UNLOCK),
     ("UNLOCK_SOLID", UNLOCK_SOLID),
+    ("UNSURE", UNSURE),
+    ("UNSURE_SOLID", UNSURE_SOLID),
     ("UPLOAD", UPLOAD),
     ("USB", USB),
     ("USB_DRIVE", USB_DRIVE),
@@ -6421,8 +7721,14 @@ pub const ALL: &[(&str, Icon)] = &[
     ("USER_SPARKLE", USER_SPARKLE),
     ("USER_STAR", USER_STAR),
     ("USER_UPLOAD", USER_UPLOAD),
+    ("VACUUM_CLEANER", VACUUM_CLEANER),
+    ("VACUUM_CLEANER_SOLID", VACUUM_CLEANER_SOLID),
     ("VAN", VAN),
     ("VAN_SOLID", VAN_SOLID),
+    ("VASE", VASE),
+    ("VASE_SOLID", VASE_SOLID),
+    ("VENDING_MACHINE", VENDING_MACHINE),
+    ("VENDING_MACHINE_SOLID", VENDING_MACHINE_SOLID),
     ("VENN_DIAGRAM", VENN_DIAGRAM),
     ("VIDEO", VIDEO),
     ("VIDEO_ALERT", VIDEO_ALERT),
@@ -6485,6 +7791,8 @@ pub const ALL: &[(&str, Icon)] = &[
     ("WALLET_USER", WALLET_USER),
     ("WAND", WAND),
     ("WAND_SOLID", WAND_SOLID),
+    ("WARDROBE", WARDROBE),
+    ("WARDROBE_SOLID", WARDROBE_SOLID),
     ("WAREHOUSE", WAREHOUSE),
     ("WAREHOUSE_SOLID", WAREHOUSE_SOLID),
     ("WARNING", WARNING),
@@ -6493,6 +7801,12 @@ pub const ALL: &[(&str, Icon)] = &[
     ("WASHING_MACHINE_SOLID", WASHING_MACHINE_SOLID),
     ("WATCH", WATCH),
     ("WATCH_SOLID", WATCH_SOLID),
+    ("WATERFALL_CHART", WATERFALL_CHART),
+    ("WATERFALL_CHART_SOLID", WATERFALL_CHART_SOLID),
+    ("WATERING_CAN", WATERING_CAN),
+    ("WATERING_CAN_SOLID", WATERING_CAN_SOLID),
+    ("WATERMELON", WATERMELON),
+    ("WATERMELON_SOLID", WATERMELON_SOLID),
     ("WAVES", WAVES),
     ("WEBCAM", WEBCAM),
     ("WEBCAM_OFF", WEBCAM_OFF),
@@ -6500,7 +7814,12 @@ pub const ALL: &[(&str, Icon)] = &[
     ("WHALE", WHALE),
     ("WHALE_SOLID", WHALE_SOLID),
     ("WHEAT", WHEAT),
+    ("WHEEL", WHEEL),
+    ("WHEEL_SOLID", WHEEL_SOLID),
+    ("WHEELBARROW", WHEELBARROW),
+    ("WHEELBARROW_SOLID", WHEELBARROW_SOLID),
     ("WHEELCHAIR", WHEELCHAIR),
+    ("WHISK", WHISK),
     ("WHISTLE", WHISTLE),
     ("WHISTLE_SOLID", WHISTLE_SOLID),
     ("WIFI", WIFI),
@@ -6508,6 +7827,8 @@ pub const ALL: &[(&str, Icon)] = &[
     ("WIND", WIND),
     ("WIND_TURBINE", WIND_TURBINE),
     ("WIND_TURBINE_SOLID", WIND_TURBINE_SOLID),
+    ("WINDMILL", WINDMILL),
+    ("WINDMILL_SOLID", WINDMILL_SOLID),
     ("WINDOW", WINDOW),
     ("WINDOW_ALERT", WINDOW_ALERT),
     ("WINDOW_BOLT", WINDOW_BOLT),
@@ -6536,7 +7857,12 @@ pub const ALL: &[(&str, Icon)] = &[
     ("WON", WON),
     ("WRENCH", WRENCH),
     ("WRENCH_SOLID", WRENCH_SOLID),
+    ("X_RAY", X_RAY),
+    ("X_RAY_SOLID", X_RAY_SOLID),
+    ("YARN", YARN),
+    ("YARN_SOLID", YARN_SOLID),
     ("YEN", YEN),
+    ("YOGA", YOGA),
     ("ZOOM_IN", ZOOM_IN),
     ("ZOOM_OUT", ZOOM_OUT),
 ];

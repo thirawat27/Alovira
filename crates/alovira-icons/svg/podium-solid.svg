@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Podium, filled</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" stroke-width="1.8" d="M9 12.5V20M15 14.5V20M12 11.5V16"/></mask>
+  <g mask="url(#a)">
+    <path fill="currentColor" stroke="none" d="M3.5 20V12.5H9V8H15V14.5H20.5V20Z"/>
+    <path d="M3.5 20V12.5H9V8H15V14.5H20.5V20Z"/>
+  </g>
+  <path fill="currentColor" stroke="none" d="M12 1.8L12.65 3.11L14.09 3.32L13.05 4.34L13.29 5.78L12 5.1L10.71 5.78L10.95 4.34L9.91 3.32L11.35 3.11Z"/>
+</svg>

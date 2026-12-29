@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Candlestick chart, filled</title>
+  <path fill="currentColor" stroke="none" d="M5.5 8H8.5Q9.5 8 9.5 9V14Q9.5 15 8.5 15H5.5Q4.5 15 4.5 14V9Q4.5 8 5.5 8ZM15.5 6H18.5Q19.5 6 19.5 7V13Q19.5 14 18.5 14H15.5Q14.5 14 14.5 13V7Q14.5 6 15.5 6Z"/>
+  <path d="M5.5 8H8.5Q9.5 8 9.5 9V14Q9.5 15 8.5 15H5.5Q4.5 15 4.5 14V9Q4.5 8 5.5 8ZM15.5 6H18.5Q19.5 6 19.5 7V13Q19.5 14 18.5 14H15.5Q14.5 14 14.5 13V7Q14.5 6 15.5 6Z"/>
+  <path d="M7 4V8M7 15V19.5M17 3V6M17 14V18"/>
+</svg>

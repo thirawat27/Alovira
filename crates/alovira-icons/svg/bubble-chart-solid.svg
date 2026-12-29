@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Bubble chart, filled</title>
+  <path fill="currentColor" stroke="none" d="M7.7 14A2 2 0 1 0 11.7 14A2 2 0 1 0 7.7 14ZM13.3 8A3.2 3.2 0 1 0 19.7 8A3.2 3.2 0 1 0 13.3 8Z"/>
+  <path d="M7.7 14A2 2 0 1 0 11.7 14A2 2 0 1 0 7.7 14ZM13.3 8A3.2 3.2 0 1 0 19.7 8A3.2 3.2 0 1 0 13.3 8Z"/>
+  <path d="M4 3.5V18Q4 20 6 20H20.5"/>
+</svg>

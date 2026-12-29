@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Fork, filled</title>
+  <path fill="currentColor" stroke="none" d="M4.2 5.3A2.3 2.3 0 1 0 8.8 5.3A2.3 2.3 0 1 0 4.2 5.3ZM15.2 5.3A2.3 2.3 0 1 0 19.8 5.3A2.3 2.3 0 1 0 15.2 5.3ZM9.7 18.7A2.3 2.3 0 1 0 14.3 18.7A2.3 2.3 0 1 0 9.7 18.7Z"/>
+  <path d="M4.2 5.3A2.3 2.3 0 1 0 8.8 5.3A2.3 2.3 0 1 0 4.2 5.3ZM15.2 5.3A2.3 2.3 0 1 0 19.8 5.3A2.3 2.3 0 1 0 15.2 5.3ZM9.7 18.7A2.3 2.3 0 1 0 14.3 18.7A2.3 2.3 0 1 0 9.7 18.7Z"/>
+  <path d="M6.5 7.6V9.5Q6.5 12 9 12H15Q17.5 12 17.5 9.5V7.6M12 12V16.4"/>
+</svg>

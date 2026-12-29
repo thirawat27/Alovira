@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Sushi, filled</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" stroke-width="1.8" d="M9.5 6.3L8 12M14.5 6.3L16 12"/></mask>
+  <g mask="url(#a)">
+    <path fill="currentColor" stroke="none" d="M5 8Q12 3.5 19 8Q21 9.5 20.5 12H3.5Q3 9.5 5 8Z"/>
+    <path d="M5 8Q12 3.5 19 8Q21 9.5 20.5 12H3.5Q3 9.5 5 8Z"/>
+  </g>
+  <path d="M5 12V16.5Q5 18.5 7 18.5H17Q19 18.5 19 16.5V12"/>
+</svg>

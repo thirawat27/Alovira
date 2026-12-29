@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Mitten, filled</title>
+  <path fill="currentColor" stroke="none" d="M8 16.5L7.8 13.7L4.8 11Q4 9 5.8 8.3L8 9.5Q8 3.5 12.8 3.5T17.5 9V16.5Z"/>
+  <path d="M8 16.5L7.8 13.7L4.8 11Q4 9 5.8 8.3L8 9.5Q8 3.5 12.8 3.5T17.5 9V16.5Z"/>
+  <path d="M8 20.3H17.5"/>
+</svg>

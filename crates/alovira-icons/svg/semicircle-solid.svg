@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Half circle, filled</title>
+  <path fill="currentColor" stroke="none" d="M3 16.5A9 9 0 0 1 21 16.5Z"/>
+  <path d="M3 16.5A9 9 0 0 1 21 16.5Z"/>
+</svg>

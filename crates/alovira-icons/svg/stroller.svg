@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Stroller</title>
+  <path d="M4.5 11.5H12V4Q19.5 4 19.5 11.5Q19.5 17 14.5 17H9.5Q4.5 17 4.5 11.5ZM12 11.5H19.5M4.5 11.5L3 7.5"/>
+  <path fill="currentColor" stroke="none" d="M6.9 20.2A1.6 1.6 0 1 0 10.1 20.2A1.6 1.6 0 1 0 6.9 20.2ZM13.9 20.2A1.6 1.6 0 1 0 17.1 20.2A1.6 1.6 0 1 0 13.9 20.2Z"/>
+</svg>

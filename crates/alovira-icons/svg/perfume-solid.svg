@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Perfume, filled</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" stroke-width="1.8" d="M9 15.5H15"/></mask>
+  <g mask="url(#a)">
+    <path fill="currentColor" stroke="none" d="M7.5 10H16.5Q19 10 19 12.5V18.5Q19 21 16.5 21H7.5Q5 21 5 18.5V12.5Q5 10 7.5 10Z"/>
+    <path d="M7.5 10H16.5Q19 10 19 12.5V18.5Q19 21 16.5 21H7.5Q5 21 5 18.5V12.5Q5 10 7.5 10Z"/>
+  </g>
+  <path d="M9.9 3H14.1Q14.7 3 14.7 3.6V5.8Q14.7 6.4 14.1 6.4H9.9Q9.3 6.4 9.3 5.8V3.6Q9.3 3 9.9 3ZM12 6.4V10"/>
+</svg>

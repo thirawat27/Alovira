@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Circus, filled</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" stroke-width="1.8" d="M4.5 11.5Q6.4 13.7 8.2 11.5T12 11.5T15.8 11.5T19.5 11.5M9.8 20.5Q12 18.5 12 15Q12 18.5 14.2 20.5"/></mask>
+  <g mask="url(#a)">
+    <path fill="currentColor" stroke="none" d="M4.5 11.5L12 6L19.5 11.5V20.5H4.5Z"/>
+    <path d="M4.5 11.5L12 6L19.5 11.5V20.5H4.5Z"/>
+  </g>
+  <path d="M12 6V2.8L14.8 3.8L12 4.8"/>
+</svg>

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Steak, filled</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" stroke-width="1.8" d="M12.5 10A2 2 0 1 0 16.5 10A2 2 0 1 0 12.5 10Z"/></mask>
+  <g mask="url(#a)">
+    <path fill="currentColor" stroke="none" d="M5 8Q8 3.5 14 4.5Q21 6 20.5 12Q20 16 15.5 16Q13 16 12 18Q10.5 20.5 7 19.5Q2.5 17.5 5 8Z"/>
+    <path d="M5 8Q8 3.5 14 4.5Q21 6 20.5 12Q20 16 15.5 16Q13 16 12 18Q10.5 20.5 7 19.5Q2.5 17.5 5 8Z"/>
+  </g>
+</svg>

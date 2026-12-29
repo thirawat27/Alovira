@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Tree view, filled</title>
+  <path fill="currentColor" stroke="none" d="M13.3 7.5H19.2Q20.5 7.5 20.5 8.8V11.2Q20.5 12.5 19.2 12.5H13.3Q12 12.5 12 11.2V8.8Q12 7.5 13.3 7.5ZM13.3 15.5H19.2Q20.5 15.5 20.5 16.8V19.2Q20.5 20.5 19.2 20.5H13.3Q12 20.5 12 19.2V16.8Q12 15.5 13.3 15.5Z"/>
+  <path d="M13.3 7.5H19.2Q20.5 7.5 20.5 8.8V11.2Q20.5 12.5 19.2 12.5H13.3Q12 12.5 12 11.2V8.8Q12 7.5 13.3 7.5ZM13.3 15.5H19.2Q20.5 15.5 20.5 16.8V19.2Q20.5 20.5 19.2 20.5H13.3Q12 20.5 12 19.2V16.8Q12 15.5 13.3 15.5Z"/>
+  <path d="M4.5 3.5V18H12M4.5 10H12"/>
+</svg>

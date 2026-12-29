@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Bird house, filled</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" stroke-width="1.8" d="M10 10.5A2 2 0 1 0 14 10.5A2 2 0 1 0 10 10.5ZM12 14.9H12.1"/></mask>
+  <g mask="url(#a)">
+    <path fill="currentColor" stroke="none" d="M12 3.2L18.5 9V17Q18.5 18 17.5 18H6.5Q5.5 18 5.5 17V9Z"/>
+    <path d="M12 3.2L18.5 9V17Q18.5 18 17.5 18H6.5Q5.5 18 5.5 17V9Z"/>
+  </g>
+  <path d="M12 18V21.3"/>
+</svg>

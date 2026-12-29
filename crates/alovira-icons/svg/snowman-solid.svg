@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Snowman, filled</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" stroke-width="1.8" d="M10.7 6.8H10.8M13.2 6.8H13.3M12 13.3H12.1M12 17H12.1"/></mask>
+  <g mask="url(#a)">
+    <path fill="currentColor" stroke="none" d="M9.2 9.7A3.8 3.8 0 1 1 14.8 9.7A6 6 0 1 1 9.2 9.7Z"/>
+    <path d="M9.2 9.7A3.8 3.8 0 1 1 14.8 9.7A6 6 0 1 1 9.2 9.7Z"/>
+  </g>
+  <path d="M6.3 12L3 9.5M17.7 12L21 9.5"/>
+</svg>

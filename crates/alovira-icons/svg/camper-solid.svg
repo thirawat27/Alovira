@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Camper, filled</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" stroke-width="1.8" d="M6.9 8.2H10.7Q11.3 8.2 11.3 8.8V11.2Q11.3 11.8 10.7 11.8H6.9Q6.3 11.8 6.3 11.2V8.8Q6.3 8.2 6.9 8.2ZM14.5 16.5V8.7H17.5V16.5"/></mask>
+  <g mask="url(#a)">
+    <path fill="currentColor" stroke="none" d="M5.5 5H15Q21 5 21 12V16.5H3V7.5Q3 5 5.5 5Z"/>
+    <path d="M5.5 5H15Q21 5 21 12V16.5H3V7.5Q3 5 5.5 5Z"/>
+  </g>
+  <path fill="currentColor" stroke="none" d="M6 18.5A2.3 2.3 0 1 0 10.6 18.5A2.3 2.3 0 1 0 6 18.5Z"/>
+</svg>

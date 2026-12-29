@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Send backward</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" stroke-width="3.4" d="M10.7 8.5H18.8Q21 8.5 21 10.7V18.8Q21 21 18.8 21H10.7Q8.5 21 8.5 18.8V10.7Q8.5 8.5 10.7 8.5Z"/><path fill="#000" stroke="none" d="M10.7 8.5H18.8Q21 8.5 21 10.7V18.8Q21 21 18.8 21H10.7Q8.5 21 8.5 18.8V10.7Q8.5 8.5 10.7 8.5Z"/></mask>
+  <g mask="url(#a)">
+    <path d="M15 5.5Q15 3.5 13 3.5H5.5Q3.5 3.5 3.5 5.5V13Q3.5 15 5.5 15"/>
+  </g>
+  <path fill="currentColor" stroke="none" d="M10.7 8.5H18.8Q21 8.5 21 10.7V18.8Q21 21 18.8 21H10.7Q8.5 21 8.5 18.8V10.7Q8.5 8.5 10.7 8.5Z"/>
+</svg>

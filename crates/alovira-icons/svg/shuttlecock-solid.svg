@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Badminton, filled</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" stroke-width="1.8" d="M12 3.5V15"/></mask>
+  <g mask="url(#a)">
+    <path fill="currentColor" stroke="none" d="M9 15H15L18.5 4L15.2 5.5L12 3.5L8.8 5.5L5.5 4Z"/>
+    <path d="M9 15H15L18.5 4L15.2 5.5L12 3.5L8.8 5.5L5.5 4Z"/>
+  </g>
+  <path d="M9 15V17.7A3 3 0 0 0 15 17.7V15"/>
+</svg>

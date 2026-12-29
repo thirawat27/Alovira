@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Skewer, filled</title>
+  <path fill="currentColor" stroke="none" d="M6 15.3A2.7 2.7 0 1 0 11.4 15.3A2.7 2.7 0 1 0 6 15.3ZM12.6 8.7A2.7 2.7 0 1 0 18 8.7A2.7 2.7 0 1 0 12.6 8.7Z"/>
+  <path d="M6 15.3A2.7 2.7 0 1 0 11.4 15.3A2.7 2.7 0 1 0 6 15.3ZM12.6 8.7A2.7 2.7 0 1 0 18 8.7A2.7 2.7 0 1 0 12.6 8.7Z"/>
+  <path d="M3.5 20.5L6.8 17.2M10.6 13.4L13.4 10.6M17.2 6.8L20.5 3.5"/>
+</svg>

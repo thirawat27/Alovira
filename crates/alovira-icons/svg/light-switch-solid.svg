@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Light switch, filled</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" stroke-width="1.8" d="M10.5 7.5H13.5Q14.5 7.5 14.5 8.5V15.5Q14.5 16.5 13.5 16.5H10.5Q9.5 16.5 9.5 15.5V8.5Q9.5 7.5 10.5 7.5ZM9.5 12H14.5"/></mask>
+  <g mask="url(#a)">
+    <path fill="currentColor" stroke="none" d="M8 3H16Q18.5 3 18.5 5.5V18.5Q18.5 21 16 21H8Q5.5 21 5.5 18.5V5.5Q5.5 3 8 3Z"/>
+    <path d="M8 3H16Q18.5 3 18.5 5.5V18.5Q18.5 21 16 21H8Q5.5 21 5.5 18.5V5.5Q5.5 3 8 3Z"/>
+  </g>
+</svg>

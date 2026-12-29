@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Church, filled</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" stroke-width="1.8" d="M10 20.7V17Q10 15 12 15T14 17V20.7"/></mask>
+  <g mask="url(#a)">
+    <path fill="currentColor" stroke="none" d="M12 7.5L18.5 12V20.7H5.5V12Z"/>
+    <path d="M12 7.5L18.5 12V20.7H5.5V12Z"/>
+  </g>
+  <path d="M12 7.5V2.8M9.8 4.8H14.2"/>
+</svg>

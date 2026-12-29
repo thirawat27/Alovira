@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Duck, filled</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" stroke-width="1.8" d="M9 7.3H9.1"/></mask>
+  <g mask="url(#a)">
+    <path fill="currentColor" stroke="none" d="M8.5 3.5A4 4 0 0 1 12.5 7.5Q12.5 9.5 11.3 11.3Q16 12.5 20.5 10Q21 20 12.5 20H9.5Q4 20 4 15.7Q4 13 6.2 11Q4.5 9.5 4.5 7.5A4 4 0 0 1 8.5 3.5Z"/>
+    <path d="M8.5 3.5A4 4 0 0 1 12.5 7.5Q12.5 9.5 11.3 11.3Q16 12.5 20.5 10Q21 20 12.5 20H9.5Q4 20 4 15.7Q4 13 6.2 11Q4.5 9.5 4.5 7.5A4 4 0 0 1 8.5 3.5Z"/>
+  </g>
+  <path d="M4.5 6.8L2.7 8.7L5 9.5"/>
+</svg>

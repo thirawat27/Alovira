@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Add a row, filled</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" stroke-width="1.8" d="M12 3.5V11"/></mask>
+  <g mask="url(#a)">
+    <path fill="currentColor" stroke="none" d="M5.5 3.5H18.5Q20.5 3.5 20.5 5.5V9Q20.5 11 18.5 11H5.5Q3.5 11 3.5 9V5.5Q3.5 3.5 5.5 3.5Z"/>
+    <path d="M5.5 3.5H18.5Q20.5 3.5 20.5 5.5V9Q20.5 11 18.5 11H5.5Q3.5 11 3.5 9V5.5Q3.5 3.5 5.5 3.5Z"/>
+  </g>
+  <path d="M12 14.5V21M8.75 17.75H15.25"/>
+</svg>

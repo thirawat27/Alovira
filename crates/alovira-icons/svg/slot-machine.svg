@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Slot machine</title>
+  <path d="M5.5 4.5H15Q17.5 4.5 17.5 7V17Q17.5 19.5 15 19.5H5.5Q3 19.5 3 17V7Q3 4.5 5.5 4.5ZM6.8 8.5H13.7Q14.7 8.5 14.7 9.5V13.5Q14.7 14.5 13.7 14.5H6.8Q5.8 14.5 5.8 13.5V9.5Q5.8 8.5 6.8 8.5ZM10.2 8.5V14.5M17.5 14H20.3V8.5"/>
+  <path fill="currentColor" stroke="none" d="M18.6 6.8A1.7 1.7 0 1 0 22 6.8A1.7 1.7 0 1 0 18.6 6.8Z"/>
+</svg>

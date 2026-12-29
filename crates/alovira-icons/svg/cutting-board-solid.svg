@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Cutting board, filled</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" stroke-width="1.8" d="M7 10V14M10.5 10V14"/></mask>
+  <g mask="url(#a)">
+    <path fill="currentColor" stroke="none" d="M5.5 6.5H15Q17 6.5 17 8.5V10.3H19.8Q21.3 10.3 21.3 12T19.8 13.7H17V15.5Q17 17.5 15 17.5H5.5Q3 17.5 3 15V9Q3 6.5 5.5 6.5Z"/>
+    <path d="M5.5 6.5H15Q17 6.5 17 8.5V10.3H19.8Q21.3 10.3 21.3 12T19.8 13.7H17V15.5Q17 17.5 15 17.5H5.5Q3 17.5 3 15V9Q3 6.5 5.5 6.5Z"/>
+  </g>
+</svg>

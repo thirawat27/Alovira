@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Funnel chart, filled</title>
+  <path fill="currentColor" stroke="none" d="M3.5 4H20.5L18.8 8H5.2ZM7 12H17L15.6 16H8.4Z"/>
+  <path d="M3.5 4H20.5L18.8 8H5.2ZM7 12H17L15.6 16H8.4Z"/>
+  <path d="M10.8 20H13.2"/>
+</svg>

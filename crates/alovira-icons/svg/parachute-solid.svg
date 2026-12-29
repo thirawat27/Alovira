@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Parachute, filled</title>
+  <path fill="currentColor" stroke="none" d="M3 12A9 8.7 0 0 1 21 12Q18 10.3 15 12Q12 10.3 9 12Q6 10.3 3 12Z"/>
+  <path d="M3 12A9 8.7 0 0 1 21 12Q18 10.3 15 12Q12 10.3 9 12Q6 10.3 3 12Z"/>
+  <path d="M3 12L12 20.7L21 12M9 12L12 20.7L15 12"/>
+</svg>

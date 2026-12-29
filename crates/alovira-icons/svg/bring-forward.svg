@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Bring forward</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" stroke-width="3.4" d="M5.2 3H13.3Q15.5 3 15.5 5.2V13.3Q15.5 15.5 13.3 15.5H5.2Q3 15.5 3 13.3V5.2Q3 3 5.2 3Z"/><path fill="#000" stroke="none" d="M5.2 3H13.3Q15.5 3 15.5 5.2V13.3Q15.5 15.5 13.3 15.5H5.2Q3 15.5 3 13.3V5.2Q3 3 5.2 3Z"/></mask>
+  <g mask="url(#a)">
+    <path d="M18.5 9Q20.5 9 20.5 11V18.5Q20.5 20.5 18.5 20.5H11Q9 20.5 9 18.5"/>
+  </g>
+  <path fill="currentColor" stroke="none" d="M5.2 3H13.3Q15.5 3 15.5 5.2V13.3Q15.5 15.5 13.3 15.5H5.2Q3 15.5 3 13.3V5.2Q3 3 5.2 3Z"/>
+</svg>

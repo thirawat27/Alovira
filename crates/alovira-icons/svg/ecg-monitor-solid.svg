@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Heart monitor, filled</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" stroke-width="1.8" d="M5.5 10.5H8.5L10.5 7.5L13 13.5L14.8 10.5H18.5"/></mask>
+  <g mask="url(#a)">
+    <path fill="currentColor" stroke="none" d="M5 4H19Q21.5 4 21.5 6.5V14.5Q21.5 17 19 17H5Q2.5 17 2.5 14.5V6.5Q2.5 4 5 4Z"/>
+    <path d="M5 4H19Q21.5 4 21.5 6.5V14.5Q21.5 17 19 17H5Q2.5 17 2.5 14.5V6.5Q2.5 4 5 4Z"/>
+  </g>
+  <path d="M8.5 20.5H15.5M12 17V20.5"/>
+</svg>

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Sandwich, filled</title>
+  <path fill="currentColor" stroke="none" d="M12 3.5L21 9.5H3Z"/>
+  <path d="M12 3.5L21 9.5H3Z"/>
+  <path d="M3 13.5Q5.2 15.5 7.5 13.5T12 13.5T16.5 13.5T21 13.5M4 17H20Q21 17 21 18V19.2Q21 20.2 20 20.2H4Q3 20.2 3 19.2V18Q3 17 4 17Z"/>
+</svg>

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Pallet, filled</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" stroke-width="1.8" d="M10 3.5V8H14V3.5"/></mask>
+  <g mask="url(#a)">
+    <path fill="currentColor" stroke="none" d="M6.2 3.5H17.8Q19 3.5 19 4.7V12.8Q19 14 17.8 14H6.2Q5 14 5 12.8V4.7Q5 3.5 6.2 3.5Z"/>
+    <path d="M6.2 3.5H17.8Q19 3.5 19 4.7V12.8Q19 14 17.8 14H6.2Q5 14 5 12.8V4.7Q5 3.5 6.2 3.5Z"/>
+  </g>
+  <path d="M3 17.3H21M4 17.3V20.7M12 17.3V20.7M20 17.3V20.7"/>
+</svg>

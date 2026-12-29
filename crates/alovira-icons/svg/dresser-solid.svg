@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Dresser, filled</title>
+  <mask id="a" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path fill="#fff" stroke="none" d="M0 0H24V24H0Z"/><path stroke="#000" stroke-width="1.8" d="M3.5 11.5H20.5M11 7.7H13M11 15.3H13"/></mask>
+  <g mask="url(#a)">
+    <path fill="currentColor" stroke="none" d="M5.5 4H18.5Q20.5 4 20.5 6V17Q20.5 19 18.5 19H5.5Q3.5 19 3.5 17V6Q3.5 4 5.5 4Z"/>
+    <path d="M5.5 4H18.5Q20.5 4 20.5 6V17Q20.5 19 18.5 19H5.5Q3.5 19 3.5 17V6Q3.5 4 5.5 4Z"/>
+  </g>
+  <path d="M6.5 19V21M17.5 19V21"/>
+</svg>
