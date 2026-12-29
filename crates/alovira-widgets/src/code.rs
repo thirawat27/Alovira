@@ -1,6 +1,8 @@
 //! Code on a page.
 
 mod diff;
+mod editor;
+mod syntax;
 
 use std::ops::RangeInclusive;
 use std::sync::Arc;
@@ -11,6 +13,8 @@ use alovira_core::{
 };
 
 pub use self::diff::DiffView;
+pub use self::editor::CodeEditor;
+pub use self::syntax::Syntax;
 use crate::exchange::copies;
 use crate::press::press;
 use crate::scroll::Scroll;

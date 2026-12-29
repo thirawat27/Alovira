@@ -90,7 +90,7 @@ pub use canvas::{Canvas, CanvasView, Link, Node, NodeEditor, NodeEvent, Nodes, S
 pub use cards::{ChoiceCards, PriceCard, ToggleGroup};
 pub use chart::Chart;
 pub use choice::{Segmented, Toggle};
-pub use code::{CodeBlock, DiffView};
+pub use code::{CodeBlock, CodeEditor, DiffView, Syntax};
 pub use color::ColorPicker;
 pub use combo::{Autocomplete, ComboBox, MultiSelect};
 pub use compare::Compare;
