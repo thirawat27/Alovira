@@ -38,6 +38,17 @@ pub enum Align {
     End,
 }
 
+impl Align {
+    /// How far in something starts that leaves this much `room`.
+    fn offset(self, room: f32) -> f32 {
+        match self {
+            Self::Start => 0.0,
+            Self::Center => (room * 0.5).max(0.0),
+            Self::End => room.max(0.0),
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Direction {
     Down,
@@ -234,12 +245,7 @@ impl<'a> Ui<'a> {
         }
         let r = match self.direction {
             Direction::Down => {
-                let room = self.available_width() - size.x;
-                let x = match self.align {
-                    Align::Start => 0.0,
-                    Align::Center => (room * 0.5).max(0.0),
-                    Align::End => room.max(0.0),
-                };
+                let x = self.align.offset(self.available_width() - size.x);
                 let r = Rect::from_min_size(self.cursor + vec2(x, 0.0), size);
                 self.cursor.y = r.max.y + self.spacing;
                 r

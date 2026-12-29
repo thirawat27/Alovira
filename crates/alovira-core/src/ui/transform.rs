@@ -1,7 +1,7 @@
 //! Parts that are turned, scaled or moved as a whole.
 
 use super::{Align, Direction, Placed, Ui};
-use crate::geometry::{Rect, Vec2, vec2};
+use crate::geometry::{Rect, vec2};
 use crate::paint::Limits;
 use crate::transform::Transform;
 
@@ -27,14 +27,7 @@ impl Ui<'_> {
         let id = self.name("transformed");
         let before = self.remembered(id).unwrap_or_default();
         let offset = match self.direction {
-            Direction::Down => {
-                let room = (self.available_width() - before.x).max(0.0);
-                match self.align {
-                    Align::Start => Vec2::ZERO,
-                    Align::Center => vec2(room * 0.5, 0.0),
-                    Align::End => vec2(room, 0.0),
-                }
-            }
+            Direction::Down => vec2(self.align.offset(self.available_width() - before.x), 0.0),
             Direction::Right => vec2(0.0, ((self.row_height - before.y) * 0.5).max(0.0)),
         };
         // As in a row, the contents may take all of the width.

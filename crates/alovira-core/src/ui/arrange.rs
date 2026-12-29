@@ -11,12 +11,7 @@ impl Ui<'_> {
     ) -> Placed<R> {
         let id = self.name("row");
         let before = self.remembered(id).unwrap_or_default();
-        let room = (self.available_width() - before.x).max(0.0);
-        let offset = match align {
-            Align::Start => 0.0,
-            Align::Center => room * 0.5,
-            Align::End => room,
-        };
+        let offset = align.offset(self.available_width() - before.x);
         // Inside of a row, a row is centered like any other widget.
         let y = match self.direction {
             Direction::Down => 0.0,
