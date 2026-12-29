@@ -101,22 +101,7 @@ impl Weather {
     pub fn ui(&mut self, ui: &mut Ui) {
         let city = &CITIES[self.city];
         over_wallpaper(ui, |ui| {
-            ui.row(|ui| {
-                ui.list(
-                    "cities",
-                    &self.saved,
-                    |i| **i,
-                    |ui, i| {
-                        let b = Button::new(CITIES[*i].name).selected(*i == self.city);
-                        if ui.add(b).clicked() {
-                            self.city = *i;
-                        }
-                    },
-                );
-                let add = ui.add(Button::icon_only(Icon::Plus)).tooltip(ui, "Add a city");
-                self.adding |= add.clicked();
-                ui.row_right(|ui| ui.segmented(&mut self.unit, &["°C", "°F"]));
-            });
+            self.choose_city(ui);
             let material = ui.ctx.theme.thick;
             ui.glass_card(material, |ui| self.today(ui, city));
             ui.glass_card(material, |ui| {
@@ -147,6 +132,26 @@ impl Weather {
             });
         });
         self.add_city(ui);
+    }
+
+    /// The cities that are saved, and the unit.
+    fn choose_city(&mut self, ui: &mut Ui) {
+        ui.row(|ui| {
+            ui.list(
+                "cities",
+                &self.saved,
+                |i| **i,
+                |ui, i| {
+                    let b = Button::new(CITIES[*i].name).selected(*i == self.city);
+                    if ui.add(b).clicked() {
+                        self.city = *i;
+                    }
+                },
+            );
+            let add = ui.add(Button::icon_only(Icon::Plus)).tooltip(ui, "Add a city");
+            self.adding |= add.clicked();
+            ui.row_right(|ui| ui.segmented(&mut self.unit, &["°C", "°F"]));
+        });
     }
 
     fn today(&self, ui: &mut Ui, city: &City) {
