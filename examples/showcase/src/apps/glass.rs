@@ -177,14 +177,19 @@ impl Studio {
                 }
             });
         });
-        let p = &ui.ctx.performance;
-        let gpu = p.gpu_ms.map_or("not measured".into(), |t| format!("{t:.1} ms"));
-        let text = format!(
-            "UI {:.2} ms, graphics {gpu}\n{} passes, {} pieces of glass",
-            p.ui_ms, p.passes, p.glass
-        );
-        ui.caption(text);
+        show_cost(ui);
     }
+}
+
+/// Tells what the last frame cost.
+fn show_cost(ui: &mut Ui) {
+    let p = &ui.ctx.performance;
+    let gpu = p.gpu_ms.map_or("not measured".into(), |t| format!("{t:.1} ms"));
+    let text = format!(
+        "UI {:.2} ms, graphics {gpu}\n{} passes, {} pieces of glass",
+        p.ui_ms, p.passes, p.glass
+    );
+    ui.caption(text);
 }
 
 fn slider(ui: &mut Ui, name: &str, value: &mut f32, from: f32, to: f32) {
