@@ -1,17 +1,19 @@
 //! Bubbles that grow out of a control, and the menus made of them.
 
+mod item;
+
 use alovira_core::access::{AccessNode, Role};
 use alovira_core::input::Key;
 use alovira_core::spring::{Spring, SpringRect};
 use alovira_core::{
-    Context, Corners, Icon, Id, Motion, Order, Rect, Response, Sense, Ui, Vec2, Widget, vec2,
+    Context, Corners, Icon, Id, Motion, Order, Rect, Response, Sense, Ui, Vec2, vec2,
 };
 
+pub use self::item::MenuItem;
 use crate::press::press;
-use crate::scroll::{fitted, start_at};
+use crate::scroll::fitted;
 use crate::util::{
-    Text, fade, glass, keep_inside, medium, mix, offer_hand, on_glass, one_line, room, semibold,
-    smoothstep,
+    Text, glass, keep_inside, mix, offer_hand, on_glass, one_line, room, semibold, smoothstep,
 };
 
 #[derive(Clone, Copy)]
@@ -278,131 +280,6 @@ fn noted<R>(ui: &mut Ui, shown: Shown, f: impl FnOnce(&mut Ui) -> R) -> (R, Show
         ui.ctx.set(shown_key(), b);
     }
     (result, after)
-}
-
-/// One line of a menu. Clicking it closes the menu.
-#[must_use = "a menu item only appears with `ui.add`"]
-pub struct MenuItem<'a> {
-    label: Text<'a>,
-    icon: Option<Icon>,
-    shortcut: Text<'a>,
-    checked: bool,
-    destructive: bool,
-    keeps_open: bool,
-}
-
-impl<'a> MenuItem<'a> {
-    /// An item with a label.
-    pub fn new(label: impl Into<Text<'a>>) -> Self {
-        Self {
-            label: label.into(),
-            icon: None,
-            shortcut: "".into(),
-            checked: false,
-            destructive: false,
-            keeps_open: false,
-        }
-    }
-
-    /// Puts an icon before the label.
-    pub fn icon(mut self, icon: Icon) -> Self {
-        self.icon = Some(icon);
-        self
-    }
-
-    /// Shows a shortcut. The program has to react to the keys itself.
-    pub fn shortcut(mut self, keys: impl Into<Text<'a>>) -> Self {
-        self.shortcut = keys.into();
-        self
-    }
-
-    /// Shows a check mark.
-    pub fn checked(mut self, on: bool) -> Self {
-        self.checked = on;
-        self
-    }
-
-    /// Shows it in red, for actions that destroy something.
-    pub fn destructive(mut self) -> Self {
-        self.destructive = true;
-        self
-    }
-
-    /// Leaves the menu open after a click, for items that are switched on and off.
-    pub fn keep_open(mut self) -> Self {
-        self.keeps_open = true;
-        self
-    }
-}
-
-impl Widget for MenuItem<'_> {
-    fn show(self, ui: &mut Ui) -> Response {
-        let id = ui.name(("item", &*self.label));
-        let mut r = ui.allocate_response(id, vec2(ui.available_width(), 36.0), Sense::Click);
-        ui.focusable(&r);
-        offer_hand(ui, &r);
-        let menu = ui.ctx.try_get::<Shown>(shown_key());
-        if r.pressed
-            && let Some(m) = menu
-        {
-            ui.ctx.set(shown_key(), Shown { slides: true, ..m });
-        }
-        // Press on the menu button, slide to an item and let go there.
-        if ui.is_enabled()
-            && ui.ctx.input.released
-            && !ui.ctx.input.canceled
-            && !r.clicked
-            && ui.ctx.may_lift()
-            && menu.is_some_and(|m| m.ready && m.slides)
-            && let Some(p) = ui.ctx.input.pointer
-            && r.rect.intersect(ui.clip()).contains(p)
-        {
-            let start = ui.ctx.input.press_origin;
-            r.clicked = !r.rect.contains(start) && start.distance(p) > 12.0;
-        }
-        if r.clicked
-            && !self.keeps_open
-            && let Some(m) = menu
-        {
-            ui.ctx.set_open(m.id, false);
-        }
-        if self.checked && menu.is_some_and(|m| m.new) {
-            start_at(ui, r.rect);
-        }
-
-        let hover = fade(ui.ctx, id.with("hover"), r.hovered);
-        let s = ui.surface;
-        let ink = if self.destructive { ui.ctx.theme.danger } else { s.text() };
-        let (style, small) = (medium(ui.ctx.theme.body_size), ui.ctx.theme.caption());
-        let keys = ui.layout_text(&self.shortcut, &small, None);
-        let taken = 24.0
-            + if self.icon.is_some() { 30.0 } else { 0.0 }
-            + if self.checked { 24.0 } else { 0.0 }
-            + if self.shortcut.is_empty() { 0.0 } else { keys.size.x + 12.0 };
-        let label = one_line(ui, &self.label, &style, r.rect.width() - taken);
-        let (y, mut x) = (r.rect.center().y, r.rect.min.x + 12.0);
-        let corners = ui.ctx.theme.corners(14.0, r.rect.size());
-        let mut painter = ui.painter();
-        painter.fill(r.rect, corners, s.fill().fade(hover));
-        if let Some(icon) = self.icon {
-            painter.icon(vec2(x + 9.0, y), 18.0, icon, ink);
-            x += 30.0;
-        }
-        painter.text(vec2(x, y - label.size.y * 0.5), &label, ink);
-        let mut end = r.rect.max.x - 12.0;
-        if self.checked {
-            painter.icon(vec2(end - 8.0, y), 16.0, Icon::Check, ink);
-            end -= 24.0;
-        }
-        painter.text(vec2(end - keys.size.x, y - keys.size.y * 0.5), &keys, s.secondary());
-        let corners = ui.ctx.theme.corners(10.5, r.rect.size());
-        ui.focus_ring(id, r.rect.shrink(3.5), corners);
-        ui.describe(|| {
-            let node = AccessNode::new(id, Role::MenuItem, r.rect, self.label);
-            if self.checked { node.selected(true) } else { node }
-        });
-        r
-    }
 }
 
 /// A button that opens a menu.
