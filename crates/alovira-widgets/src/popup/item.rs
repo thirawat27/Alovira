@@ -1,7 +1,7 @@
 //! The items of a menu.
 
 use alovira_core::access::{AccessNode, Role};
-use alovira_core::{Icon, Response, Sense, Ui, Widget, vec2};
+use alovira_core::{Icon, Rect, Response, Sense, Ui, Widget, vec2};
 
 use super::{Shown, shown_key};
 use crate::scroll::start_at;
@@ -62,6 +62,16 @@ impl<'a> MenuItem<'a> {
     }
 }
 
+/// Whether the user pressed elsewhere, such as on the button of the menu, slid to this place and
+/// let go there.
+fn slid_to(ui: &Ui, place: Rect) -> bool {
+    let input = &ui.ctx.input;
+    let (start, lets_go) = (input.press_origin, input.released && !input.canceled);
+    let seen = place.intersect(ui.clip());
+    let there = input.pointer.is_some_and(|p| seen.contains(p) && start.distance(p) > 12.0);
+    ui.is_enabled() && lets_go && ui.ctx.may_lift() && there && !place.contains(start)
+}
+
 impl Widget for MenuItem<'_> {
     fn show(self, ui: &mut Ui) -> Response {
         let id = ui.name(("item", &*self.label));
@@ -74,19 +84,7 @@ impl Widget for MenuItem<'_> {
         {
             ui.ctx.set(shown_key(), Shown { slides: true, ..m });
         }
-        // Press on the menu button, slide to an item and let go there.
-        if ui.is_enabled()
-            && ui.ctx.input.released
-            && !ui.ctx.input.canceled
-            && !r.clicked
-            && ui.ctx.may_lift()
-            && menu.is_some_and(|m| m.ready && m.slides)
-            && let Some(p) = ui.ctx.input.pointer
-            && r.rect.intersect(ui.clip()).contains(p)
-        {
-            let start = ui.ctx.input.press_origin;
-            r.clicked = !r.rect.contains(start) && start.distance(p) > 12.0;
-        }
+        r.clicked |= menu.is_some_and(|m| m.ready && m.slides) && slid_to(ui, r.rect);
         if r.clicked
             && !self.keeps_open
             && let Some(m) = menu
