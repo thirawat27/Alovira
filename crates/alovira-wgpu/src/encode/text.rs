@@ -33,6 +33,77 @@ fn find_letter(glyph: GlyphKey, env: &mut Surroundings<'_>) -> Result<Option<(Sl
     Ok(slot.map(|slot| (slot, i.colored)))
 }
 
+/// How a text is shown.
+struct Pose {
+    /// Where it begins, in pixels.
+    origin: Vec2,
+    /// Pixels per point.
+    dots: f32,
+    /// How much larger it is than it was laid out.
+    scale: f32,
+    /// How far it is turned around its origin: sine and cosine.
+    turn: (f32, f32),
+    turned: bool,
+}
+
+impl Pose {
+    fn new(origin: Vec2, dots: f32, scale: f32, turn: f32) -> Self {
+        let turned = turn != 0.0;
+        Self { origin: origin * dots, dots, scale, turn: turn.sin_cos(), turned }
+    }
+
+    /// Whether its letters are as they were laid out, each on whole pixels.
+    fn is_resting(&self) -> bool {
+        (self.scale - 1.0).abs() < 1e-3 && !self.turned
+    }
+
+    /// Where something is after the text was turned.
+    fn turn(&self, p: Vec2) -> Vec2 {
+        let (v, (sin, cos)) = (p - self.origin, self.turn);
+        self.origin + vec2(v.x * cos - v.y * sin, v.x * sin + v.y * cos)
+    }
+
+    /// Cheap test before anything is drawn: long texts are mostly out of sight.
+    fn is_out_of_sight(&self, glyph: &Glyph, clip: [f32; 4]) -> bool {
+        let k = self.dots * self.scale;
+        let (p, far) = (self.turn(self.origin + glyph.position * k), 2.0 * glyph.size * k);
+        p.y + far < clip[1] || p.y - far > clip[3] || p.x + far < clip[0] || p.x - far > clip[2]
+    }
+
+    /// The size in pixels in which a letter is drawn. Growing and shrinking text uses letters of
+    /// the next half pixel size and stretches them.
+    fn drawn_size(&self, glyph: &Glyph) -> f32 {
+        let size = glyph.size * self.dots;
+        if self.is_resting() { size } else { (size * self.scale * 2.0).round().max(2.0) * 0.5 }
+    }
+
+    /// The picture of a letter, and the pixel at which it goes while the text rests.
+    fn picture(&self, glyph: &Glyph) -> (GlyphKey, [i32; 2]) {
+        if self.is_resting() {
+            glyph.place(self.origin, self.dots)
+        } else {
+            (glyph.key(self.drawn_size(glyph) / glyph.size), [0, 0])
+        }
+    }
+
+    /// Where the picture of a letter goes, and its size there. All letters of text that grows move
+    /// away from where they rest.
+    fn place(&self, glyph: &Glyph, slot: Slot, pixel: [i32; 2]) -> (Vec2, Vec2) {
+        let size = vec2(slot.width as f32, slot.height as f32);
+        let offset = vec2(slot.offset[0] as f32, slot.offset[1] as f32);
+        if self.is_resting() {
+            return (vec2(pixel[0] as f32, pixel[1] as f32) + offset, size);
+        }
+        let stretch = glyph.size * self.dots * self.scale / self.drawn_size(glyph);
+        let exact = glyph.position.y * self.dots;
+        let y = self.origin.y;
+        let line = if self.turned { exact } else { (y + exact).round() - y };
+        let at = self.origin + vec2(glyph.position.x * self.dots, line) * self.scale;
+        let (min, size) = (at + offset * stretch, size * stretch);
+        (self.turn(min + size * 0.5) - size * 0.5, size)
+    }
+}
+
 impl Encoded {
     /// Every line is an item of its own, so typing only draws its line again. Lines out of sight
     /// are skipped at once, with room for letters that lean out.
@@ -121,59 +192,23 @@ impl Encoded {
         (base, ink): (GpuShape, &dyn Fn(Color) -> [f32; 4]),
         env: &mut Surroundings<'_>,
     ) -> Result<(), Full> {
-        let origin = origin * env.scale;
-        let turned = base.turn != 0.0;
-        let resting = (scale - 1.0).abs() < 1e-3 && !turned;
-        let (sin, cos) = base.turn.sin_cos();
-        // Where something is after the text was turned around its origin.
-        let turn = |p: Vec2| {
-            let v = p - origin;
-            origin + vec2(v.x * cos - v.y * sin, v.x * sin + v.y * cos)
-        };
-        let clip = base.clip;
+        let pose = Pose::new(origin, env.scale, scale, base.turn);
         for glyph in glyphs {
-            // Cheap test before anything is drawn: long texts are mostly out of sight.
-            let size = glyph.size * env.scale * scale;
-            let p = turn(origin + glyph.position * (env.scale * scale));
-            let far = 2.0 * size;
-            if p.y + far < clip[1]
-                || p.y - far > clip[3]
-                || p.x + far < clip[0]
-                || p.x - far > clip[2]
-            {
+            if pose.is_out_of_sight(glyph, base.clip) {
                 continue;
             }
-            // Growing and shrinking text uses letters of the next half pixel size and
-            // stretches them. All letters move away from where they rest.
-            let rest = glyph.size * env.scale;
-            let drawn = if resting { rest } else { (size * 2.0).round().max(2.0) * 0.5 };
-            let place = if resting {
-                glyph.place(origin, env.scale)
-            } else {
-                (glyph.key(drawn / glyph.size), [0, 0])
-            };
-            let Some((slot, colored)) = find_letter(place.0, env)? else { continue };
-            let size = vec2(slot.width as f32, slot.height as f32);
-            let offset = vec2(slot.offset[0] as f32, slot.offset[1] as f32);
-            let (min, size) = if resting {
-                (vec2(place.1[0] as f32, place.1[1] as f32) + offset, size)
-            } else {
-                let stretch = glyph.size * env.scale * scale / drawn;
-                let exact = glyph.position.y * env.scale;
-                let line = if turned { exact } else { (origin.y + exact).round() - origin.y };
-                let at = origin + vec2(glyph.position.x * env.scale, line) * scale;
-                let (min, size) = (at + offset * stretch, size * stretch);
-                (turn(min + size * 0.5) - size * 0.5, size)
-            };
+            let (key, pixel) = pose.picture(glyph);
+            let Some((slot, colored)) = find_letter(key, env)? else { continue };
+            let (min, size) = pose.place(glyph, slot, pixel);
             let (kind, side) = if colored {
                 (COLORED_LETTER, env.colored.size)
             } else {
                 (LETTER, env.letters.size)
             };
             // Its corners reach further once it is turned.
-            let room = if turned { size.length() } else { 0.0 };
+            let room = if pose.turned { size.length() } else { 0.0 };
             let quad = [min.x, min.y, min.x + size.x, min.y + size.y];
-            if outer(cut(grown(quad, room), clip)).is_empty() {
+            if outer(cut(grown(quad, room), base.clip)).is_empty() {
                 continue;
             }
             let color = glyph.color.map_or(base.color, ink);
