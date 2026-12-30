@@ -259,13 +259,13 @@ impl Editor {
         self.redo.clear();
         let caret = part.start + with.len();
         let mark = self.next_mark(&part);
+        self.version += u64::from(text[part.clone()] != *with);
         text.replace_range(part.clone(), with);
         if !self.marks.is_empty() || mark != Mark::PLAIN {
             styled::replaced(text, &mut self.marks, &part, with.len(), mark);
         }
         self.go(caret, false);
         self.known.clone_from(text);
-        self.version += 1;
         // A space ends the word, so undo takes back one word at a time.
         let ends = edit == Edit::Insert && with.chars().all(char::is_whitespace);
         self.last = (!ends).then_some((edit, time, caret));

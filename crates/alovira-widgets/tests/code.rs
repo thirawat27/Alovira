@@ -99,6 +99,17 @@ impl Sim<Page> {
 }
 
 #[test]
+fn the_same_text_again_is_no_change() {
+    let mut s = page("one");
+    s.with(false, true, Key::Char('a'));
+    s.frame([Event::Paste("one".into())]);
+    s.idle(2);
+    assert_eq!((s.state.code.as_str(), s.state.changes), ("one", 0));
+    s.write("!");
+    assert_eq!((s.state.code.as_str(), s.state.changes), ("one!", 1));
+}
+
+#[test]
 fn lines_move_in_and_out() {
     let mut s = page("a\nb\n\nc");
     s.with(false, true, Key::Char('a'));
