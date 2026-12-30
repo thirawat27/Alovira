@@ -2,13 +2,17 @@
 
 mod cascade;
 mod complete;
+mod mention;
 mod multi;
+mod tree;
 
 use alovira_core::{Id, Rect, Response, Ui, Vec2, Widget, vec2};
 
 pub use self::cascade::Cascade;
 pub use self::complete::Autocomplete;
+pub use self::mention::MentionField;
 pub use self::multi::MultiSelect;
+pub use self::tree::TreeSelect;
 use crate::field::TextField;
 use crate::palette::{Keys, say_empty, scroll_to_row};
 use crate::popup::{MenuButton, MenuItem, close_shown};
