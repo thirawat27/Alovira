@@ -14,6 +14,7 @@ Added:
 - `JsonView`, `Terminal` with `TerminalView`, `Sunburst` and `Watermark`.
 - `Animation` and `Film` play pictures that move, also from GIF files.
 - `DataGrid::written`, for cells that are written into with something else than what they show.
+- `Rewind` keeps the states of a program while you develop it, goes back through them, and goes on from any.
 
 ## 0.12.0
 

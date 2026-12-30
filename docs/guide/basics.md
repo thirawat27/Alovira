@@ -231,6 +231,32 @@ alovira-live
 last frame cost. It sees what screen readers get, so a widget that is missing there is missing for
 them as well.
 
+`Rewind` keeps every state of your program, so you can go back through them one by one and see what the window
+showed. Your state needs `Clone` and `PartialEq`:
+
+```rust
+use alovira::prelude::*;
+
+#[derive(Clone, Default, PartialEq)]
+struct Notes {
+    lines: Vec<String>,
+}
+
+fn window(ui: &mut Ui, past: &mut Rewind<Notes>, notes: &mut Notes) {
+    if ui.ctx.input.take_shortcut('r') {
+        past.set_open(!past.is_open());
+    }
+    past.show(ui, notes, |ui, notes| {
+        if ui.button("Add a line").clicked {
+            notes.lines.push(String::new());
+        }
+    });
+}
+```
+
+The arrow keys go from one state to the next, Escape leaves, and "Go on here" continues with the state that is
+shown. Leave it out of the program that you give to others: it compares and copies the state.
+
 | | |
 |---|---|
 | The window does not open | `run` returns an error that says why, and `Error::kind` tells it to the program. Most often the driver of the graphics card is too old |
