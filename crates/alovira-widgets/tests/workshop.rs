@@ -199,13 +199,14 @@ fn a_shortcut_is_taken_by_the_field_and_works() {
     assert_eq!(s.state, (Some(Shortcut::new(command, Key::Char('k'))), 0), "it is only set");
     s.key(Key::Char('k'));
     assert_eq!(s.state.1, 1);
-    // On Windows and Linux the system tells of Control as well.
+    // On Windows and Linux the system tells of Control as well. On macOS it is a key of its own.
+    let worked = if cfg!(target_os = "macos") { 1 } else { 2 };
     s.frame([Event::Modifiers(Modifiers { ctrl: true, ..command })]);
     s.key(Key::Char('k'));
-    assert_eq!(s.state.1, 2);
+    assert_eq!(s.state.1, worked);
     s.frame([Event::Modifiers(Modifiers { shift: true, ..command })]);
     s.key(Key::Char('k'));
-    assert_eq!(s.state.1, 2, "other keys are held");
+    assert_eq!(s.state.1, worked, "other keys are held");
     s.frame([Event::Modifiers(Modifiers::default())]);
     s.click_on("Search");
     s.key(Key::Escape);
