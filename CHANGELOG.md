@@ -79,6 +79,8 @@ Fixed:
 - The up key moves a tile of a `Dashboard` past a tall one.
 - `Crop` does not change what is only held, a line of a `SignaturePad` that was taken away does not go on in the one
   before it, and a `Sparkline` says only numbers.
+- A `Marquee` that is out of sight no longer keeps the window drawing, and a dialog that closes no longer gets pale
+  at once.
 
 ## 0.12.0
 

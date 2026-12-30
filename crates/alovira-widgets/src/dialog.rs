@@ -69,7 +69,7 @@ pub(crate) fn modal<R>(
         ui.surface = ui.glass(id, g, false);
         let area = (place.shrink(PADDING), PADDING);
         let content = |ui: &mut Ui| fitted(ui, id.with("content"), place, area, content);
-        let (inner, new) = ui.faded(seen, |ui| ui.enabled(usable, content));
+        let (inner, new) = ui.faded(seen, |ui| ui.reachable(usable, content));
         ui.painter().blur(panel.shrink(2.0), corners, 10.0 * (1.0 - seen), k);
         if (new - height).abs() > 0.5 {
             ui.ctx.set(height_id, new);
