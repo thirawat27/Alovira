@@ -16,6 +16,9 @@ use crate::util::{Text, medium};
 const GAP: f32 = 18.0;
 /// The widest a page gets without zooming in.
 const WIDEST: f32 = 860.0;
+/// How much a button or a key zooms.
+const ZOOM_IN: f32 = 1.25;
+const ZOOM_OUT: f32 = 0.8;
 
 /// A document that a [`PageView`] shows: a [`PdfFile`](crate::PdfFile), what is about to be printed, or
 /// one of your own.
@@ -117,6 +120,42 @@ fn current(places: &Places, middle: f32) -> usize {
     after.saturating_sub(1)
 }
 
+/// Where to scroll to when the pages get `k` times as large, from the places `before` to those `now`.
+/// What is at `center` of the view stays there. The gaps do not grow with the pages.
+fn zoomed(offset: Vec2, center: Vec2, (before, now): (&Places, &Places), k: f32) -> Vec2 {
+    let at = offset + center;
+    let page = current(before, at.y);
+    match (before.pages.get(page), now.pages.get(page)) {
+        (Some(a), Some(b)) => b.min + (at - a.min) * k - center,
+        _ => offset,
+    }
+}
+
+/// What the keys ask for.
+#[derive(Default)]
+struct Keys {
+    /// Points to scroll down, and pages to turn.
+    by: f32,
+    turn: isize,
+    /// Where to scroll to instead, for one of the two ends.
+    end: Option<f32>,
+    text: String,
+}
+
+impl Keys {
+    fn take(ui: &mut Ui) -> Self {
+        let by = 60.0 * steps(ui, [Key::Down, Key::Up]) as f32;
+        let turn = steps(ui, [Key::PageDown, Key::PageUp]) as isize;
+        let mut end = None;
+        for (key, to) in [(Key::Home, 0.0), (Key::End, f32::MAX)] {
+            if ui.ctx.input.take_key(key) {
+                end = Some(to);
+            }
+        }
+        Self { by, turn, end, text: std::mem::take(&mut ui.ctx.input.text) }
+    }
+}
+
 /// What the bar was asked for.
 enum Ask {
     Page(isize),
@@ -157,9 +196,9 @@ impl PageView<'_> {
                 if room > 0.0 {
                     ui.space(room);
                 }
-                button(ui, Icon::Minus, words.zoom_out, zoom > 0.25, Ask::Zoom(0.8));
+                button(ui, Icon::Minus, words.zoom_out, zoom > 0.25, Ask::Zoom(ZOOM_OUT));
                 says(ui, &format!("{:.0}%", zoom * 100.0), 52.0);
-                button(ui, Icon::Plus, words.zoom_in, zoom < 6.0, Ask::Zoom(1.25));
+                button(ui, Icon::Plus, words.zoom_in, zoom < 6.0, Ask::Zoom(ZOOM_IN));
                 button(ui, Icon::Maximize, words.show_all, zoom != 1.0, Ask::Fit);
             });
         });
@@ -223,22 +262,14 @@ impl Widget for PageView<'_> {
             factor = p.scale;
             center = p.center - area.min;
         }
-        let (mut by, mut turn, mut end) = (0.0, 0isize, None);
-        if r.focused {
-            by = 60.0 * steps(ui, [Key::Down, Key::Up]) as f32;
-            turn = steps(ui, [Key::PageDown, Key::PageUp]) as isize;
-            for (key, to) in [(Key::Home, 0.0), (Key::End, f32::MAX)] {
-                if ui.ctx.input.take_key(key) {
-                    end = Some(to);
-                }
-            }
-            for key in std::mem::take(&mut ui.ctx.input.text).chars() {
-                match key {
-                    '+' | '=' => factor *= 1.25,
-                    '-' => factor *= 0.8,
-                    '0' => factor = 1.0 / s.zoom,
-                    _ => {}
-                }
+        let keys = if r.focused { Keys::take(ui) } else { Keys::default() };
+        let mut turn = keys.turn;
+        for key in keys.text.chars() {
+            match key {
+                '+' | '=' => factor *= ZOOM_IN,
+                '-' => factor *= ZOOM_OUT,
+                '0' => factor = 1.0 / s.zoom,
+                _ => {}
             }
         }
         ui.at(id.with("pages"), area, |ui| {
@@ -261,23 +292,16 @@ impl Widget for PageView<'_> {
             let still = (scale - s.scale).abs() < 1e-4 * scale;
             let mut to = offset;
             if !still && s.scale > 0.0 {
-                // What is at the pointer stays there. The gaps do not grow with the pages.
-                let y = offset.y + center.y;
-                let at = current(&known, y);
-                if let (Some(a), Some(b)) = (known.pages.get(at), now.pages.get(at)) {
-                    let k = scale / s.scale;
-                    to.y = b.min.y + (y - a.min.y) * k - center.y;
-                    to.x = b.min.x + (offset.x + center.x - a.min.x) * k - center.x;
-                }
+                to = zoomed(offset, center, (&known, &now), scale / s.scale);
                 ui.ctx.request_repaint();
             }
             s.scale = scale;
-            to.y += by;
+            to.y += keys.by;
             if turn != 0 && !now.pages.is_empty() {
                 let page = page.saturating_add_signed(turn).min(now.pages.len() - 1);
                 to.y = now.pages[page].min.y - GAP;
             }
-            to.y = end.unwrap_or(to.y);
+            to.y = keys.end.unwrap_or(to.y);
             if to != offset || goal.is_some() {
                 let most = (now.size - area.size()).max(Vec2::ZERO);
                 let to = vec2(to.x.clamp(0.0, most.x), to.y.clamp(0.0, most.y));
