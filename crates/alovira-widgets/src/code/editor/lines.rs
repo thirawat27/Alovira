@@ -99,9 +99,9 @@ impl Lines {
         let changed = if before > 0 { self.line_at(same) } else { 0 };
         // Only the lines that changed are read again. In another language that is all of them.
         let (mut first, mut kept) = (0, before);
+        let after = old.len() - same_end(&old[same..], &new[same..]);
         if before > 0 && self.syntax == Some(*syntax) {
             first = changed;
-            let after = old.len() - same_end(&old[same..], &new[same..]);
             // The break before a line has to be the same as well.
             kept = self.starts.partition_point(|s| *s <= after).max(first + 1);
         }
@@ -121,6 +121,13 @@ impl Lines {
             open = syntax.after(line, open);
         }
         let tail = first + starts.len();
+        let now = tail + before - kept;
+        // Lines behind the change move with it, and those that are gone take their folds along.
+        let moved = |i: usize| match self.starts.get(i) {
+            Some(s) if *s >= after => (i + now).checked_sub(before),
+            _ => (i <= changed).then_some(i),
+        };
+        let folded: Vec<usize> = self.folded.iter().filter_map(|i| moved(*i)).collect();
         for s in &mut self.starts[kept..] {
             *s = shift(*s);
         }
@@ -136,11 +143,9 @@ impl Lines {
             self.open[i] = open;
             open = syntax.after(&text[self.range(i)], open);
         }
-        let now = self.starts.len();
         self.ends = blocks(&self.forms);
-        let moved = |i: usize| if i <= changed { Some(i) } else { (i + now).checked_sub(before) };
-        let folded = self.folded.iter().filter_map(|i| moved(*i));
-        self.folded = folded.filter(|i| self.ends.get(*i).is_some_and(|e| e > i)).collect();
+        self.folded =
+            folded.into_iter().filter(|i| self.ends.get(*i).is_some_and(|e| e > i)).collect();
         let longest = (0..now).max_by_key(|i| (self.forms[*i].letters, usize::MAX - i));
         self.longest = longest.unwrap_or(0);
         self.syntax = Some(*syntax);
@@ -268,6 +273,15 @@ mod tests {
     }
 
     #[test]
+    fn a_fold_goes_with_its_line() {
+        let mut l = lines("a {\n  b\n}\nc\nd {\n  e\n}\nend");
+        l.turn(4);
+        assert_eq!(l.rows(), 7);
+        l.update("a {\n  b\n}\nend", &Syntax::PLAIN);
+        assert_eq!((l.block(0), l.rows()), (Some(false), 4), "another block stays open");
+    }
+
+    #[test]
     fn folds_follow_their_lines() {
         let mut l = lines(CODE);
         l.turn(1);
@@ -278,6 +292,10 @@ mod tests {
         // Something is written behind it.
         l.update(&format!("{CODE}\nz"), &Syntax::PLAIN);
         assert_eq!(l.block(1), Some(true));
+        // A line comes right before it.
+        l.update(CODE, &Syntax::PLAIN);
+        l.update(&CODE.replacen("  b {", "\n  b {", 1), &Syntax::PLAIN);
+        assert_eq!(l.block(2), Some(true));
         l.update("a", &Syntax::PLAIN);
         assert_eq!((l.rows(), l.len()), (1, 1));
         l.update("", &Syntax::PLAIN);
