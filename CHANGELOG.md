@@ -37,6 +37,26 @@ Changed, after `ScreenCheck` looked at the showcase:
 - Links, short tasks in a `Gantt` and the ports of a `NodeEditor` can be hit in at least 24 by 24 points.
 - Long names in a `Gantt` and at the ports of a node use the room that is free.
 
+Fixed:
+
+- A text with line breaks ends at its limit of lines, instead of going on below it.
+- A font whose range of weights is the wrong way around no longer ends the program, and corners with a huge or
+  endless radius are drawn as round as they can be.
+- A page that is too large for the graphics card is printed as a whole. A part of it was missing before.
+- After `MapTiles::reload` a picture that was asked for before it no longer shows up, and those that failed and
+  went out of sight are forgotten.
+- A `Map` keeps the point below the pointer where it is when it cannot zoom out any further.
+- A `Board` moves the card that is held, also when the program changes the lists meanwhile. A `Dashboard` may get
+  fewer columns while a tile is held, and a seat that was taken meanwhile cannot be chosen with the keys.
+- `FilterRule` and the filters of a `DataGrid` find the number in texts such as `5-pack` or `2024-01-05`, and take
+  `>1,000`. `FilterTest::Is` only compares numbers when the whole text is one.
+- Cells with tabs or line breaks are copied so that they are pasted as one cell.
+- A `Sparkline` with more values than points shows its peaks, and costs less.
+- A task that begins after the last day of a `Gantt` no longer leaves something to click beside it.
+- The same people of an `OrgChart` stay folded when others come or go.
+- A long `DiffView` only lays out the lines that are seen.
+- `HexView::chosen` can also be used with the keys.
+
 ## 0.12.0
 
 Seven styles, one theme for a whole project, and larger pieces for work: a code editor, nodes, maps, dashboards,
