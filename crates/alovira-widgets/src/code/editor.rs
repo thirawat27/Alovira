@@ -66,6 +66,8 @@ pub struct CodeEditor<'a> {
 struct State {
     editor: Editor,
     lines: Lines,
+    /// The version of the text that the lines belong to.
+    fitted: u64,
     find: Option<Find>,
     /// Where the caret was when it began to go up or down.
     goal: Option<f32>,
@@ -77,6 +79,16 @@ struct State {
     double: bool,
     /// When the caret moved, for its blinking.
     active: f64,
+}
+
+impl State {
+    /// Fits the lines to the text, if the editor changed it or found it changed.
+    fn follow_text(&mut self, text: &str, syntax: &Syntax) {
+        if self.fitted != self.editor.version() || self.lines.syntax() != Some(*syntax) {
+            self.lines.update(text, syntax);
+            self.fitted = self.editor.version();
+        }
+    }
 }
 
 /// Places in the editor.
@@ -464,7 +476,8 @@ impl Widget for CodeEditor<'_> {
         let whole = ui.allocate(vec2(ui.available_width(), height));
         let mut s: State = ui.ctx.take(id).unwrap_or_default();
         s.editor.sync(self.text, &[]);
-        s.lines.update(self.text, self.syntax);
+        s.follow_text(self.text, self.syntax);
+        let before = s.editor.version();
 
         let corners = ui.ctx.theme.corners(12.0, whole.size());
         let fill = ui.surface.fill();
@@ -483,7 +496,7 @@ impl Widget for CodeEditor<'_> {
             self.take_pointer(ui, &mut s, &mut r, &form, shown);
             let page = (form.view.height() / form.row) as usize;
             let composition = self.take_text(ui, &mut s, &r, page.max(2) - 1);
-            r.changed = s.lines.update(self.text, self.syntax);
+            s.follow_text(self.text, self.syntax);
             self.follow_caret(ui, &mut s, &form, &scroll);
             let f =
                 ui.ctx.animate(id.with("focus"), if r.focused { 1.0 } else { 0.0 }, Motion::SMOOTH);
@@ -493,13 +506,12 @@ impl Widget for CodeEditor<'_> {
         if bar > 0.0 {
             let place = rect(whole.min.x, whole.min.y, whole.width(), bar);
             self.show_find(ui, id, &mut s, place);
-            // It may have replaced something.
-            r.changed |= !s.lines.fit(self.text);
             let line = rect(whole.min.x, place.max.y - 1.0, whole.width(), 1.0);
             let ink = ui.surface.separator();
             ui.painter().fill(line, Corners::Sharp, ink);
         }
 
+        r.changed = s.editor.version() != before;
         if r.changed || s.follow {
             ui.ctx.request_repaint();
         }

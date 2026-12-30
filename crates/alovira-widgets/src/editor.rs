@@ -84,6 +84,8 @@ pub(crate) struct Editor {
     typing: Option<Mark>,
     /// Text as this editor left it, to notice changes by the program.
     known: String,
+    /// Another number with every change of the text.
+    version: u64,
     undo: Vec<Snapshot>,
     redo: Vec<Snapshot>,
     last: Option<(Edit, f64, usize)>,
@@ -110,6 +112,7 @@ impl Editor {
     pub fn sync(&mut self, text: &str, marks: &[Span]) {
         if self.known != text || self.marks != marks {
             text.clone_into(&mut self.known);
+            self.version += 1;
             self.marks = marks.into();
             self.undo.clear();
             self.redo.clear();
@@ -121,6 +124,11 @@ impl Editor {
                 *i -= 1;
             }
         }
+    }
+
+    /// Tells whether the text changed since another time, without a look at all of it.
+    pub fn version(&self) -> u64 {
+        self.version
     }
 
     pub fn before(text: &str, at: usize, step: Step) -> usize {
@@ -257,6 +265,7 @@ impl Editor {
         }
         self.go(caret, false);
         self.known.clone_from(text);
+        self.version += 1;
         // A space ends the word, so undo takes back one word at a time.
         let ends = edit == Edit::Insert && with.chars().all(char::is_whitespace);
         self.last = (!ends).then_some((edit, time, caret));
@@ -314,6 +323,7 @@ impl Editor {
         (self.marks, self.typing) = (s.marks, None);
         *text = s.text.whole(text);
         self.known.clone_from(text);
+        self.version += 1;
         self.last = None;
         true
     }

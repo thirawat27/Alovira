@@ -88,16 +88,15 @@ fn blocks(lines: &[Form]) -> Vec<usize> {
 }
 
 impl Lines {
-    /// Whether this belongs to the text, as it was at the last [`Lines::update`].
-    pub(super) fn fit(&self, text: &str) -> bool {
-        !self.starts.is_empty() && self.known == text
+    /// The language that this was made for, if it was made.
+    pub(super) fn syntax(&self) -> Option<Syntax> {
+        self.syntax
     }
 
-    /// Fits to a text that may have changed, and returns whether it did. What is folded stays so where
-    /// the text is the same.
-    pub(super) fn update(&mut self, text: &str, syntax: &Syntax) -> bool {
-        if self.fit(text) && self.syntax == Some(*syntax) {
-            return false;
+    /// Fits to a text that may have changed. What is folded stays so where the text is the same.
+    pub(super) fn update(&mut self, text: &str, syntax: &Syntax) {
+        if !self.starts.is_empty() && self.known == text && self.syntax == Some(*syntax) {
+            return;
         }
         let (old, new) = (self.known.as_bytes(), text.as_bytes());
         let before = self.starts.len();
@@ -156,7 +155,6 @@ impl Lines {
         self.longest = longest.unwrap_or(0);
         self.syntax = Some(*syntax);
         self.find_rows();
-        true
     }
 
     fn find_rows(&mut self) {

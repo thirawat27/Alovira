@@ -19,7 +19,7 @@ impl CodeEditor<'_> {
         let (m, time) = (ui.ctx.input.modifiers, ui.ctx.time());
         let step = if m.ctrl || m.alt { Step::Word } else { Step::Letter };
         for key in ui.ctx.input.take_keys() {
-            s.lines.update(self.text, self.syntax);
+            s.follow_text(self.text, self.syntax);
             let (e, writes) = (&mut s.editor, !self.read_only);
             let chosen = e.selection();
             let goal = s.goal.take();
