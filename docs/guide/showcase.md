@@ -2,8 +2,8 @@
 
 [The guide](README.md)
 
-Twelve small apps in one window: music, messages, weather, photos, tasks, files, a
-plant nursery, a club, a bakery, waterworks, settings and a studio to play with the glass. [Their code](../../examples/showcase/src/apps) is a good place to copy
+Thirteen small apps in one window: music, messages, weather, photos, tasks, files, a
+plant nursery, a club, a bakery, waterworks, a cinema, settings and a studio to play with the glass. [Their code](../../examples/showcase/src/apps) is a good place to copy
 from.
 
 ```sh
@@ -32,7 +32,7 @@ cargo run --release -p showcase -- --float
 cargo run --release -p showcase -- --bench bench.txt
 ```
 
-## The twelve apps
+## The thirteen apps
 
 | | |
 |---|---|
@@ -41,7 +41,8 @@ cargo run --release -p showcase -- --bench bench.txt
 | **Tasks**<br><img src="https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/pictures/tasks.webp" width="400" alt="Cards in the columns of a board"> | **Files**<br><img src="https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/pictures/files.webp" width="400" alt="A long list of files, and what is known about one of them"> |
 | **Nursery**<br><img src="https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/motion/nursery.webp" width="400" alt="A large table, an order, panes to arrange and a guide"> | **Club**<br><img src="https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/pictures/club.webp" width="400" alt="The calendar of a rowing club"> |
 | **Bakery**<br><img src="https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/pictures/bakery.webp" width="400" alt="Rings, a funnel and a map of what is sold"> | **Waterworks**<br><img src="https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/pictures/nodes.webp" width="400" alt="Pumps, tanks and filters as nodes that are linked"> |
-| **Settings**<br><img src="https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/motion/settings.webp" width="400" alt="Switches, a color, and everything turns dark"> | **Glass**<br><img src="https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/motion/glass.webp" width="400" alt="Glass that bends more, magnifies and turns thick"> |
+| **Cinema**<br><img src="https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/pictures/cinema.webp" width="400" alt="Seats of a hall, two of them chosen"> | **Settings**<br><img src="https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/motion/settings.webp" width="400" alt="Switches, a color, and everything turns dark"> |
+| **Glass**<br><img src="https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/motion/glass.webp" width="400" alt="Glass that bends more, magnifies and turns thick"> | |
 
 ## For work
 
@@ -50,6 +51,7 @@ cargo run --release -p showcase -- --bench bench.txt
 | **Dashboard**<br><img src="https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/pictures/dashboard.webp" width="400" alt="A dashboard with lines, prices, a histogram and dots"> | **Map**<br><img src="https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/pictures/map.webp" width="400" alt="Bangkok on a map of OpenStreetMap, with pins and pipes"> |
 | **Table and properties**<br><img src="https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/pictures/pumps.webp" width="400" alt="A table with filters and sums, and the properties of a row"> | **Code**<br><img src="https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/pictures/code.webp" width="400" alt="Code with colors, numbers and blocks that fold"> |
 | **Form and print**<br><img src="https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/pictures/report.webp" width="400" alt="A form, and the page that it prints"> | **Charts and lists**<br><img src="https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/pictures/greenhouse.png" width="400" alt="A list with a row pulled aside, beside a picture of a plant and two charts"> |
+| **Where money goes**<br><img src="https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/pictures/takings.webp" width="400" alt="Bands from what came in to where it went, goals, sums by day and waiting times"> | **Counter with codes**<br><img src="https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/pictures/counter.webp" width="400" alt="A keyboard on the screen, a square code and a barcode"> |
 
 ## Up close
 

@@ -13,4 +13,4 @@ Every example is compiled by the tests. The [documentation of every type](https:
 | [Keyboard and touch](input.md) | Shortcuts, focus, fingers and touch pads |
 | [Windows and the desktop](desktop.md) | Icon and size, several windows, menus, file dialogs, the tray and messages |
 | [Own widgets and tests](own.md) | Widgets of your own, and tests without a window |
-| [Showcase](showcase.md) | Twelve small apps to try and to copy from |
+| [Showcase](showcase.md) | Thirteen small apps to try and to copy from |

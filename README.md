@@ -21,8 +21,8 @@ layout, motion, text, input and screen readers.
 
 - **Real glass** that refracts, blurs and tints what lies behind it. Or paper, ceramic, fabric, flat, and more.
 - **One theme for a whole project:** seven ready styles, your own colors, corners and lines, in code or in a file.
-- **More than 90 widgets:** tables for any number of rows, charts, forms, a code editor, nodes, maps, calendars,
-  boards, docks and dialogs.
+- **More than 100 widgets:** tables for any number of rows, charts, forms, a code editor, nodes, maps, calendars,
+  boards, docks, dialogs, QR codes and a keyboard for the screen of a shop.
 - **Text in every script**, with input methods, emoji, and words that wrap right in Thai, Lao, Khmer and Burmese.
 - **Motion on springs** that can be interrupted at any time. A window that rests draws no frames.
 - **For everyone:** screen readers, the keyboard, touch, and layouts that fit every width.
@@ -84,7 +84,7 @@ changed. There are no messages and no widget objects to keep.
 | [Keyboard and touch](https://github.com/thirawat27/Alovira/blob/main/docs/guide/input.md) | Shortcuts, focus, fingers and touch pads |
 | [Windows and the desktop](https://github.com/thirawat27/Alovira/blob/main/docs/guide/desktop.md) | Icon and size, several windows, menus, file dialogs, the tray and messages |
 | [Own widgets and tests](https://github.com/thirawat27/Alovira/blob/main/docs/guide/own.md) | Widgets of your own, and tests without a window |
-| [Showcase](https://github.com/thirawat27/Alovira/blob/main/docs/guide/showcase.md) | Twelve small apps to try and to copy from |
+| [Showcase](https://github.com/thirawat27/Alovira/blob/main/docs/guide/showcase.md) | Thirteen small apps to try and to copy from |
 
 [docs.rs](https://docs.rs/alovira) has every type, and the
 [changelog](https://github.com/thirawat27/Alovira/blob/main/CHANGELOG.md) what is new.
@@ -102,7 +102,7 @@ changed. There are no messages and no widget objects to keep.
 
 ## Showcase
 
-[Twelve small apps](https://github.com/thirawat27/Alovira/blob/main/docs/guide/showcase.md) in one window. Their code is a good place to copy from:
+[Thirteen small apps](https://github.com/thirawat27/Alovira/blob/main/docs/guide/showcase.md) in one window. Their code is a good place to copy from:
 
 ```sh
 git clone https://github.com/thirawat27/Alovira
