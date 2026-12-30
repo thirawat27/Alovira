@@ -122,8 +122,13 @@ impl DataGrid<'_> {
                 let room = (place.width() - 2.0 * Self::PAD - arrow).max(8.0);
                 let layout = ui.layout_text(&c.title, &semibold(12.0).max_lines(1), Some(room));
                 let (wide, y) = (layout.size.x, place.center().y);
-                let x =
-                    if c.at_end { place.max.x - Self::PAD - wide } else { place.min.x + Self::PAD };
+                let x = if self.looks.is_some() {
+                    place.center().x - 0.5 * wide
+                } else if c.at_end {
+                    place.max.x - Self::PAD - wide
+                } else {
+                    place.min.x + Self::PAD
+                };
                 let mut painter = ui.painter();
                 painter.text(vec2(x, y - layout.size.y * 0.5), &layout, ink);
                 if let Some(s) = sorted {

@@ -41,7 +41,7 @@ impl GridRange {
 }
 
 /// A cell of a table in text, as other programs put it on the clipboard.
-fn quoted(text: Cow<'_, str>) -> Cow<'_, str> {
+pub(crate) fn quoted(text: Cow<'_, str>) -> Cow<'_, str> {
     if text.contains(['\t', '\n', '\r']) || text.starts_with('"') {
         return format!("\"{}\"", text.replace('"', "\"\"")).into();
     }

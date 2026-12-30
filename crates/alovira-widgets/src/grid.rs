@@ -19,6 +19,7 @@ pub use self::column::Column;
 use self::column::{Places, Slide};
 use self::editor::Edit;
 pub use self::range::GridRange;
+pub(crate) use self::range::quoted;
 use self::rows::Origin;
 use crate::scroll::Scroll;
 use crate::util::{Text, asked};
@@ -92,7 +93,19 @@ pub enum GridEvent {
 }
 
 type Summary<'a> = Box<dyn Fn(usize) -> Text<'a> + 'a>;
+type Written<'a> = Box<dyn Fn(GridCell) -> Text<'a> + 'a>;
 type Draw<'a> = Box<dyn FnMut(&mut Ui, GridCell) -> bool + 'a>;
+
+/// How a single cell looks in a [`Spreadsheet`](crate::Spreadsheet).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum CellLook {
+    /// A text, which begins at the left.
+    Text,
+    /// A number, which ends at the right.
+    Number,
+    /// The number of the row.
+    Head,
+}
 
 /// A table that only asks for the rows that are visible, so it can have any number of them.
 ///
@@ -153,6 +166,8 @@ pub struct DataGrid<'a> {
     range: Option<&'a mut Option<GridRange>>,
     filters: Option<&'a mut Vec<String>>,
     summary: Option<Summary<'a>>,
+    written: Option<Written<'a>>,
+    looks: Option<Box<dyn Fn(GridCell) -> CellLook + 'a>>,
 }
 
 #[derive(Clone, Default)]
@@ -229,6 +244,8 @@ impl<'a> DataGrid<'a> {
             range: None,
             filters: None,
             summary: None,
+            written: None,
+            looks: None,
         }
     }
 
@@ -328,6 +345,35 @@ impl<'a> DataGrid<'a> {
     /// each column of it.
     pub fn summary(mut self, text: impl Fn(usize) -> Text<'a> + 'a) -> Self {
         self.summary = Some(Box::new(text));
+        self
+    }
+
+    /// What a cell is written into with, where that is not what it shows, such as the formula of a
+    /// result.
+    ///
+    /// ```
+    /// use alovira_core::Ui;
+    /// use alovira_widgets::{Column, DataGrid, GridCell, GridEvent};
+    ///
+    /// fn prices(ui: &mut Ui, prices: &mut [f64], at: &mut Option<GridCell>) {
+    ///     let columns = [Column::new("Price").editable()];
+    ///     let now = prices.to_vec();
+    ///     let grid = DataGrid::new("Prices", &columns).selected(at).by_cell();
+    ///     let grid = grid.written(|c| now[c.row].to_string().into());
+    ///     let event = grid.show(ui, now.len(), |c| format!("{:.2} €", now[c.row]).into());
+    ///     if let Some(GridEvent::Edited(c, text)) = event {
+    ///         prices[c.row] = text.parse().unwrap_or(prices[c.row]);
+    ///     }
+    /// }
+    /// ```
+    pub fn written(mut self, text: impl Fn(GridCell) -> Text<'a> + 'a) -> Self {
+        self.written = Some(Box::new(text));
+        self
+    }
+
+    /// Lets every cell look for itself, with lines between the columns.
+    pub(crate) fn looks(mut self, look: impl Fn(GridCell) -> CellLook + 'a) -> Self {
+        self.looks = Some(Box::new(look));
         self
     }
 

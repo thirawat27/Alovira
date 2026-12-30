@@ -268,7 +268,8 @@ impl DataGrid<'_> {
         table: &Table,
     ) -> Option<GridEvent> {
         if self.writes(Some(cell)) {
-            self.start_edit(s, cell, (table.text)(cell).into_owned());
+            let text = self.written.as_ref().map(|w| w(cell).into_owned());
+            self.start_edit(s, cell, text.unwrap_or_else(|| (table.text)(cell).into_owned()));
             ui.ctx.request_repaint();
             return None;
         }

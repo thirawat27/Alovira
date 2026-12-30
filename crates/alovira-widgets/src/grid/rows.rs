@@ -3,7 +3,7 @@
 use alovira_core::access::{AccessNode, Role};
 use alovira_core::{Corners, Id, Rect, Ui, Vec2, rect, vec2};
 
-use super::{DataGrid, GridCell, Nesting, Shown, Table};
+use super::{CellLook, DataGrid, GridCell, Nesting, Shown, Table};
 use crate::util::{fade, turning_arrow};
 
 /// Where the first row that is shown begins. Far down in a long table, the way from the first of
@@ -132,9 +132,20 @@ impl DataGrid<'_> {
         }
         let (text, style) = ((table.text)(cell), ui.ctx.theme.body().max_lines(1));
         let layout = ui.layout_text(&text, &style, Some(inner.width().max(8.0)));
-        let at_end = self.columns[cell.column].at_end;
-        let x = if at_end { inner.max.x - layout.size.x } else { inner.min.x };
-        let ink = ui.surface.text();
+        let look = self.looks.as_ref().map(|look| look(cell));
+        let at_end = look.map_or(self.columns[cell.column].at_end, |l| l == CellLook::Number);
+        let (x, ink) = if look == Some(CellLook::Head) {
+            (inner.center().x - 0.5 * layout.size.x, ui.surface.secondary())
+        } else if at_end {
+            (inner.max.x - layout.size.x, ui.surface.text())
+        } else {
+            (inner.min.x, ui.surface.text())
+        };
+        if look.is_some() {
+            let line = rect(place.max.x - 1.0, place.min.y, 1.0, place.height());
+            let color = ui.surface.separator().fade(0.6);
+            ui.painter().fill(line, Corners::Sharp, color);
+        }
         ui.painter().text(vec2(x, inner.center().y - layout.size.y * 0.5), &layout, ink);
     }
 
