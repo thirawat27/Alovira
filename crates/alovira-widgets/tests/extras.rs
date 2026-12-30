@@ -546,3 +546,22 @@ fn a_tour_ends_by_escape_and_where_there_is_no_stop() {
     assert_eq!(s.state.0, None);
     s.rests();
 }
+
+#[test]
+fn a_line_that_was_taken_away_does_not_go_on_in_another() {
+    let mut s = Sim::new(Vec::new(), |ui, lines| {
+        on_page(ui, |ui| _ = ui.add(SignaturePad::new("Signature", lines)));
+    });
+    let at = s.rect("Signature").min;
+    s.drag(at + vec2(40.0, 90.0), at + vec2(140.0, 40.0));
+    let first = s.state.clone();
+    s.key(Key::Tab);
+    s.pull(at + vec2(60.0, 90.0), at + vec2(200.0, 90.0));
+    s.key(Key::Backspace);
+    assert_eq!(s.state, first);
+    s.frame([Event::PointerMoved(at + vec2(300.0, 50.0))]);
+    s.frame([Event::PointerUp]);
+    assert_eq!(s.state, first, "the hand still moves");
+    s.drag(at + vec2(60.0, 90.0), at + vec2(200.0, 90.0));
+    assert_eq!(s.state.len(), 2);
+}

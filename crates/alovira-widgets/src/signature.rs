@@ -55,16 +55,21 @@ impl<'a> SignaturePad<'a> {
     }
 
     /// Follows the hand. Returns whether there is something new.
-    fn draw_on(&mut self, r: &Response) -> bool {
+    fn draw_on(&mut self, ui: &mut Ui, r: &Response) -> bool {
         /// Points closer together than this say nothing new.
         const LEAST: f32 = 1.2;
         let Some(p) = r.pointer.filter(|_| r.pressed || r.held) else { return false };
         let at = r.rect.clamp(p) - r.rect.min;
         if r.pressed {
             self.lines.push(vec![at]);
+            ui.ctx.set(r.id, self.lines.len());
             return true;
         }
-        // The program may have taken the line away under the hand.
+        // The line may have been taken away under the hand, and the one before it is done.
+        if ui.ctx.try_get(r.id) != Some(self.lines.len()) {
+            ui.ctx.take::<usize>(r.id);
+            return false;
+        }
         let Some(line) = self.lines.last_mut() else { return false };
         let new = line.last().is_none_or(|last| last.distance(at) >= LEAST);
         if new {
@@ -134,7 +139,7 @@ impl Widget for SignaturePad<'_> {
         if r.hovered || r.held {
             ui.ctx.set_cursor(Cursor::Crosshair);
         }
-        let mut new = self.draw_on(&r);
+        let mut new = self.draw_on(ui, &r);
         if r.focused {
             for key in [Key::Backspace, Key::Delete] {
                 while ui.ctx.input.take_key(key) {
