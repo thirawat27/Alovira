@@ -5,23 +5,16 @@ use alovira_core::{Id, Rect, Ui};
 use super::DataGrid;
 use super::column::Places;
 use crate::field::TextField;
+use crate::numbers::{in_text, written};
 use crate::util::Text;
-
-/// The number in a text such as `1,250.50 USD`.
-fn number(text: &str) -> Option<f64> {
-    let digits = |c: &char| c.is_ascii_digit() || matches!(c, '.' | '-');
-    let start = text.find(|c: char| digits(&c))?;
-    let part = text[start..].chars().filter(|c| *c != ',').take_while(digits);
-    part.collect::<String>().parse().ok()
-}
 
 /// Whether a text fits what was written into a filter.
 fn fits(filter: &str, text: &str) -> bool {
     let filter = filter.trim();
     if let Some((from, to)) = filter.split_once("..")
-        && let (Ok(from), Ok(to)) = (from.trim().parse::<f64>(), to.trim().parse::<f64>())
+        && let (Some(from), Some(to)) = (written(from), written(to))
     {
-        return number(text).is_some_and(|n| (from..=to).contains(&n));
+        return in_text(text).is_some_and(|n| (from..=to).contains(&n));
     }
     type Test = fn(f64, f64) -> bool;
     let signs: [(&str, Test); 5] = [
@@ -34,8 +27,8 @@ fn fits(filter: &str, text: &str) -> bool {
     for (sign, test) in signs {
         let Some(rest) = filter.strip_prefix(sign) else { continue };
         let rest = rest.trim();
-        if let Ok(than) = rest.parse::<f64>() {
-            return number(text).is_some_and(|n| test(n, than));
+        if let Some(than) = written(rest) {
+            return in_text(text).is_some_and(|n| test(n, than));
         }
         if sign == "=" {
             return text.trim().to_lowercase() == rest.to_lowercase();
@@ -109,19 +102,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn numbers_are_found_in_texts() {
-        assert_eq!(number("1,250.50 USD"), Some(1250.5));
-        assert_eq!(number("฿ -3"), Some(-3.0));
-        assert_eq!((number("none"), number("-")), (None, None));
-    }
-
-    #[test]
     fn filters_look_for_words_and_numbers() {
         assert!(fits("ri", "Rice") && fits(" RICE ", "rice") && !fits("rye", "Rice"));
         assert!(fits(">=10", "10") && !fits("> 10", "10") && fits("<10", "9.5"));
         assert!(fits("=7", "7.0") && !fits("=7", "17") && fits("= rice", "Rice"));
         assert!(fits("10..20", "15 g") && !fits("10..20", "none"));
         assert!(fits(">", "a > b") && fits("..", "wait.."));
+        assert!(fits(">4", "5-pack") && fits(">1,000", "1,250.50 USD") && fits("3..5", "No. 4"));
         assert!(fits("ข้าว", "ข้าวหอม"));
     }
 }

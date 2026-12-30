@@ -6,6 +6,7 @@ use alovira_core::{Icon, Length, Response, Room, Ui, Widget, Words};
 use crate::button::Button;
 use crate::combo::ComboBox;
 use crate::field::TextField;
+use crate::numbers::{in_text, written};
 use crate::util::{Text, changed};
 
 /// What a [`FilterRule`] looks for.
@@ -41,8 +42,9 @@ impl FilterTest {
 
     fn fits(self, found: &str, wanted: &str) -> bool {
         let (found, wanted) = (found.trim(), wanted.trim());
-        let numbers = || Some((number(found)?, number(wanted)?));
-        let same = || match numbers() {
+        // `1,250 USD` is more than 100, but it is not the same as 1250.
+        let numbers = || Some((in_text(found)?, written(wanted)?));
+        let same = || match written(found).zip(written(wanted)) {
             Some((a, b)) => a == b,
             None => found.to_lowercase() == wanted.to_lowercase(),
         };
@@ -55,11 +57,6 @@ impl FilterTest {
             Self::IsEmpty => found.is_empty(),
         }
     }
-}
-
-/// A number as people write it, also with commas.
-fn number(text: &str) -> Option<f64> {
-    text.replace(',', "").parse().ok().filter(|v: &f64| v.is_finite())
 }
 
 /// One condition of a [`FilterSet`].
@@ -323,6 +320,9 @@ mod tests {
             (Contains, "ข้าวหอมมะลิ", "หอม", true),
             (MoreThan, "9", "10", false),
             (MoreThan, "1,000", "10", true),
+            (MoreThan, "1,250 USD", "100", true),
+            (Is, "Room 5", "5", false),
+            (Is, "Room 5", "House 5", false),
             (LessThan, "-5", "0", true),
             (LessThan, "abc", "0", false),
             (IsEmpty, "  ", "", true),

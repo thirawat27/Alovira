@@ -3,6 +3,7 @@
 use alovira_core::input::{Event, Key};
 use alovira_core::{Response, Ui, Vec2, vec2};
 
+use super::range::quoted;
 use super::{DataGrid, GridCell, GridEvent, GridRange, State, Table};
 use crate::field::take_pasted;
 use crate::scroll::Scroll;
@@ -253,9 +254,12 @@ impl DataGrid<'_> {
     /// What is copied of a cell, or of its whole row.
     pub(super) fn copied(&self, c: GridCell, table: &Table) -> String {
         if self.by_cell {
-            return (table.text)(c).into_owned();
+            // Where cells are pasted, a line break in one of them must not begin another row.
+            let text = (table.text)(c);
+            return if self.range.is_some() { quoted(text) } else { text }.into_owned();
         }
-        let texts = (0..self.columns.len()).map(|column| (table.text)(GridCell { column, ..c }));
+        let text = |column| quoted((table.text)(GridCell { column, ..c }));
+        let texts = (0..self.columns.len()).map(text);
         texts.collect::<Vec<_>>().join("\t")
     }
 

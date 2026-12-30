@@ -6,6 +6,7 @@ mod knob;
 mod range;
 mod scale;
 mod stepper;
+mod text;
 
 use std::ops::RangeInclusive;
 
@@ -21,6 +22,7 @@ pub use self::knob::Knob;
 pub use self::range::RangeSlider;
 use self::scale::Scale;
 pub use self::stepper::Stepper;
+pub(crate) use self::text::{in_text, written};
 use crate::thumb::{Flex, Goal, Thumb, thumb_glass};
 use crate::util::{Text, sealed, smoothstep, usual_width};
 

@@ -291,3 +291,22 @@ fn odd_ranges_do_no_harm() {
     s.key(Key::Delete);
     s.rests();
 }
+
+#[test]
+fn a_cell_with_several_lines_is_pasted_as_one() {
+    let mut s = sheet(4, 4);
+    s.state.rows[1][1] = "one\ntwo\tthree".into();
+    s.click(s.place(cell(1, 1)));
+    let copied = s.copies().expect("it was copied");
+    s.click(s.place(cell(2, 0)));
+    s.frame([Event::Paste(copied)]);
+    s.idle(3);
+    assert_eq!(s.state.rows[2], ["one two\tthree", "2:1", "2:2", "2:3"], "a cell has one line");
+    assert_eq!(s.state.rows[3][0], "3:0");
+    // Also in a row that is copied as a whole.
+    s.state.by_cell = false;
+    s.state.at = Some(cell(1, 0));
+    s.idle(3);
+    let row = s.copies().expect("it was copied");
+    assert_eq!(row, "1:0\t\"one\ntwo\tthree\"\t1:2\t1:3");
+}
