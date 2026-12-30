@@ -103,7 +103,7 @@ impl<'a, S: AsRef<str>> TabBar<'a, S> {
     pub fn show(self, ui: &mut Ui) -> Response {
         const MARGIN: f32 = 8.0;
         let area = ui.area();
-        let usual = if self.center.is_some() { ui.ctx.screen().width() } else { area.width() };
+        let usual = if self.center.is_some() { ui.ctx.safe_area().width() } else { area.width() };
         let room = self.room.unwrap_or(usual);
         let tabs = Tabs::new(self.tabs.len(), room - 2.0 * MARGIN);
         let size = tabs.size();

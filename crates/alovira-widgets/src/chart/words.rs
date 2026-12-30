@@ -71,7 +71,7 @@ pub(super) fn show_tip(
     // On the side with more room, so it does not cover what it tells about.
     let left = if x + 14.0 + size.x < plot.max.x { x + 14.0 } else { x - 14.0 - size.x };
     let place = Rect::from_min_size(vec2(left, plot.min.y + 4.0), size);
-    let screen = ui.ctx.screen();
+    let screen = ui.ctx.safe_area();
     let place = keep_inside(place, screen.shrink(4.0));
     ui.layer(Order::Tooltip, id.with("tip"), screen, surface, |ui| {
         let thick = ui.ctx.theme.thick;

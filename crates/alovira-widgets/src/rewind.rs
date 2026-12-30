@@ -148,7 +148,7 @@ impl<S: Clone + PartialEq> Rewind<S> {
 
     fn show_bar(&mut self, ui: &mut Ui, state: &mut S) {
         const PADDING: f32 = 14.0;
-        let (id, screen) = (Id::new("rewind"), ui.ctx.screen());
+        let (id, screen) = (Id::new("rewind"), ui.ctx.safe_area());
         let height: f32 = ui.ctx.try_get(id).unwrap_or(96.0);
         let width = 520.0_f32.min(screen.width() - 24.0);
         let center = vec2(screen.center().x, screen.max.y - 16.0 - height * 0.5);

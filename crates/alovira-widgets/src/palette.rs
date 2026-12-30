@@ -127,7 +127,7 @@ impl<'a> CommandPalette<'a> {
     /// Shows it. Returns the place of the item that was chosen, and closes then.
     pub fn show(self, ui: &mut Ui, items: &[PaletteItem]) -> Option<usize> {
         let id = Id::new(("command palette", &*self.hint));
-        let screen = ui.ctx.screen();
+        let screen = ui.ctx.safe_area();
         let width = self.width.min(screen.width() - 32.0);
         let open = self.open;
         let usable = *open;

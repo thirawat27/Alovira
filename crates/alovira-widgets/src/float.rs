@@ -172,7 +172,7 @@ impl<'a> Bubble<'a> {
         }
         let id = Id::new(("bubble", &*self.name));
         let popup_id = id.with("popup");
-        let screen = ui.ctx.screen();
+        let screen = ui.ctx.safe_area();
         let room = screen.shrink(Self::MARGIN + 0.5 * self.size);
         let mut s = ui.ctx.try_get(id).unwrap_or_else(|| self.first_state(room));
         let inner = ui.layer(Order::Window, id, screen, ui.surface, |ui| {

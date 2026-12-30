@@ -129,7 +129,7 @@ impl<'a> Island<'a> {
         let mut is_open = *self.open;
         let open = &mut is_open;
         let id = Id::new(("island", &*self.name));
-        let screen = ui.ctx.screen();
+        let screen = ui.ctx.safe_area();
         let now = ui.ctx.time();
         let (compact, expanded) = self.sizes(screen);
         if ui.ctx.is_hidden() {
@@ -143,7 +143,7 @@ impl<'a> Island<'a> {
         }
         let before = *open;
         let place = |size: Vec2| {
-            let min = vec2(screen.center().x - size.x * 0.5, self.top);
+            let min = vec2(screen.center().x - size.x * 0.5, screen.min.y + self.top);
             Rect::from_min_size(min, size)
         };
         let result = ui.layer(Order::Window, id, screen, ui.surface, |ui| {

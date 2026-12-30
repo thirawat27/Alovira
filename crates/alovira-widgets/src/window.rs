@@ -147,7 +147,7 @@ impl<'a> Window<'a> {
         let mut s = self.load(ui, id, kept.as_deref().filter(is_place));
         let goal = if s.folded { 1.0 } else { 0.0 };
         let fold = ui.ctx.animate(id.with("fold"), goal, Motion::new(0.40, 0.80));
-        let screen = ui.ctx.screen();
+        let screen = ui.ctx.safe_area();
         let material = self.material.unwrap_or(ui.ctx.theme.material_of(Part::Window));
         let surface = ui.ctx.theme.surface_of(&material.finish);
         let result = ui.layer(Order::Window, id, screen, surface, |ui| {
@@ -191,14 +191,14 @@ impl<'a> Window<'a> {
     fn pull_edges(&self, ui: &mut Ui, id: Id, s: &mut State) -> bool {
         let Some(least) = self.least.filter(|_| !s.folded) else { return false };
         let least = least.max(vec2(120.0, Self::TITLE + 2.0 * Self::PADDING));
-        let screen = ui.ctx.screen();
+        let screen = ui.ctx.safe_area();
         resize(ui, id, s, least, screen)
     }
 
     /// Moves and folds the window, which has this `height`, by its title bar. Returns what happened
     /// to the bar, and where it is now.
     fn use_bar(&self, ui: &mut Ui, id: Id, s: &mut State, height: f32) -> (Response, Rect) {
-        let (screen, ppp) = (ui.ctx.screen(), ui.ctx.pixels_per_point());
+        let (screen, ppp) = (ui.ctx.safe_area(), ui.ctx.pixels_per_point());
         let size = vec2(s.width, Self::TITLE);
         let bar = ui.interact(id.with("bar"), Rect::from_min_size(s.min, size), Sense::Drag);
         if let Some(p) = bar.pointer.filter(|_| bar.held) {
@@ -265,7 +265,7 @@ impl<'a> Window<'a> {
         s.min = p - s.grab;
         if self.snaps {
             let free = Rect::from_min_size(s.min, vec2(s.width, height));
-            let pull = snap(free, &targets(ui, id, ui.ctx.screen()));
+            let pull = snap(free, &targets(ui, id, ui.ctx.safe_area()));
             // What the window jumps is taken back, and then made up for smoothly.
             s.slide.x.value -= pull.x - s.pull.x;
             s.slide.y.value -= pull.y - s.pull.y;
@@ -352,7 +352,7 @@ fn show_content<R>(
     (title, body): (Rect, Rect),
     content: impl FnOnce(&mut Ui) -> R,
 ) -> R {
-    let screen = ui.ctx.screen();
+    let screen = ui.ctx.safe_area();
     let place = s.content_area(title, screen);
     let below = s.open_height(screen) - title.height();
     let panel = rect(title.min.x, title.max.y, s.width, below);

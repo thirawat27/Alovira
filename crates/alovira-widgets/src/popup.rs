@@ -119,7 +119,7 @@ fn popup_at<R>(
     let mut s = State::load(ui.ctx, id, source, anchor)?;
     let open = s.open;
 
-    let full = full_place(ui.ctx.screen(), anchor, vec2(width, s.height), beside);
+    let full = full_place(ui.ctx.safe_area(), anchor, vec2(width, s.height), beside);
     let moving = s.step(ui.ctx, open, if open { full } else { source });
     let t = s.t.value.clamp(0.0, 1.0);
     if !open && (!moving || t < 0.01) {

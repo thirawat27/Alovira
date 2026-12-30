@@ -9,7 +9,7 @@ use super::response::Cursor;
 use super::windows::NewWindow;
 use crate::access::AccessNode;
 use crate::color::Color;
-use crate::geometry::{Rect, Vec2, vec2};
+use crate::geometry::{Insets, Rect, Vec2, vec2};
 use crate::id::Id;
 use crate::paint::{DrawList, ImageId};
 
@@ -96,20 +96,34 @@ pub struct Viewport {
     pub size: Vec2,
     /// Physical pixels per point.
     pub pixels_per_point: f32,
+    /// What the bars, the camera and the keyboard of a phone cover at the edges, in points.
+    pub insets: Insets,
 }
 
 impl Viewport {
     /// A window with a size in points.
     pub const fn new(size: Vec2, pixels_per_point: f32) -> Self {
-        Self { size, pixels_per_point }
+        Self { size, pixels_per_point, insets: Insets::all(0.0) }
+    }
+
+    /// Leaves out what the system covers at the edges.
+    pub const fn with_insets(mut self, insets: Insets) -> Self {
+        self.insets = insets;
+        self
     }
 
     /// One that can be laid out, also when the window has no size or scale yet.
     pub(super) fn usable(self) -> Self {
         let side = |v: f32| if v.is_finite() { v.max(0.0) } else { 0.0 };
         let scale = self.pixels_per_point;
+        let size = vec2(side(self.size.x), side(self.size.y));
+        let i = self.insets;
+        let (left, top) = (side(i.left).min(size.x), side(i.top).min(size.y));
+        let right = side(i.right).min(size.x - left);
+        let bottom = side(i.bottom).min(size.y - top);
         Self {
-            size: vec2(side(self.size.x), side(self.size.y)),
+            size,
+            insets: Insets { left, top, right, bottom },
             pixels_per_point: if scale.is_finite() && scale > 0.0 { scale } else { 1.0 },
         }
     }

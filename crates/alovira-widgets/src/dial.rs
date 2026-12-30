@@ -65,7 +65,7 @@ impl<'a> SpeedDial<'a> {
             return None;
         }
         let id = Id::new(("speed dial", &*self.name));
-        let screen = ui.ctx.screen();
+        let screen = ui.ctx.safe_area();
         let end = screen.max - self.inset;
         let place = Rect::from_min_max(end - Vec2::splat(SIZE), end);
         let mut open = ui.ctx.is_open(id);

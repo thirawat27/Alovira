@@ -49,7 +49,7 @@ pub(crate) fn modal<R>(
     let t = appears(ui, id, *open, [Motion::new(0.42, 0.72), Motion::new(0.28, 1.0)])?;
     let k = t.clamp(0.0, 1.0);
     let seen = smoothstep(0.35, 1.0, k);
-    let screen = ui.ctx.screen();
+    let screen = ui.ctx.safe_area();
     let height_id = id.with("height");
     let height: f32 = ui.ctx.try_get(height_id).unwrap_or(80.0);
     let most = screen.shrink(MARGIN).size().max(Vec2::splat(3.0 * PADDING));
@@ -206,7 +206,7 @@ pub(crate) fn sheet<R>(
     if ui.ctx.is_hidden() {
         return None;
     }
-    let screen = ui.ctx.screen();
+    let screen = ui.ctx.safe_area();
     let size = size.min(screen.shrink(MARGIN).size()).max(Vec2::splat(80.0));
     let id = Id::new(("sheet", Id::new(key)));
     let travel = size.y + 40.0;

@@ -104,7 +104,7 @@ impl<'a, S: AsRef<str>> Gallery<'a, S> {
             return;
         };
         ui.ctx.set(last, i);
-        let (screen, usable, seen) = (ui.ctx.screen(), large.is_some(), t.clamp(0.0, 1.0));
+        let (screen, usable, seen) = (ui.ctx.safe_area(), large.is_some(), t.clamp(0.0, 1.0));
         let count = self.pictures.len();
         let id = id.with("large");
         ui.layer(Order::Dialog, id, screen, Surface::glass(1.0), |ui| {

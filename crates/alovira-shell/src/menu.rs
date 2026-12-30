@@ -174,7 +174,7 @@ fn width_of(ui: &mut Ui, items: &[Entry]) -> f32 {
             width = width.max(text + ui.layout_text(&keys, &small, None).size.x + SPACE);
         }
     }
-    width.min(ui.ctx.screen().width() - 16.0)
+    width.min(ui.ctx.safe_area().width() - 16.0)
 }
 
 /// What an item shows for its shortcut.

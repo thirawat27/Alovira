@@ -122,9 +122,9 @@ pub struct Ui<'a> {
 }
 
 impl<'a> Ui<'a> {
-    /// Runs code that places widgets into the whole window.
+    /// Runs code that places widgets into the window, except where the system covers it.
     pub fn root<R>(ctx: &'a mut Context, f: impl FnOnce(&mut Ui) -> R) -> R {
-        let area = ctx.screen();
+        let area = ctx.safe_area();
         let surface = ctx.theme.content();
         let id = Id::new("root");
         f(&mut Self::new(ctx, id, area, surface, Limits::default(), true))

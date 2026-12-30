@@ -74,7 +74,7 @@ impl<'a> Drawer<'a> {
         let id = Id::new(("drawer", &*self.title));
         let usable = *self.open;
         let t = appears(ui, id, usable, [Motion::new(0.38, 0.9); 2])?;
-        let (screen, surface) = (ui.ctx.screen(), on_glass(&ui.ctx.theme));
+        let (screen, surface) = (ui.ctx.safe_area(), on_glass(&ui.ctx.theme));
         let body = self.place(screen, t);
         let placed = ui.layer(Order::Dialog, id, screen, surface, |ui| {
             let beside = cover(ui, id.with("beside"), usable, 0.22 * t.clamp(0.0, 1.0));

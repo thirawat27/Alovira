@@ -457,6 +457,15 @@ impl Context {
         self.turned.map_or(whole, |t| t.to.undo_area(whole))
     }
 
+    /// The part of the window that the system does not cover, in points. On phones it leaves out the bars,
+    /// the camera and the keyboard. Elsewhere it is the whole window. The program begins there, and
+    /// dialogs, menus and messages stay in it.
+    pub fn safe_area(&self) -> Rect {
+        let v = self.viewport;
+        let part = rect(0.0, 0.0, v.size.x, v.size.y).inset(v.insets);
+        self.turned.map_or(part, |t| t.to.undo_area(part))
+    }
+
     /// Physical pixels per point.
     pub fn pixels_per_point(&self) -> f32 {
         self.viewport.pixels_per_point

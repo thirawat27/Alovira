@@ -128,7 +128,7 @@ impl<'a> Tour<'a> {
         let place = self.stops[now].place;
         let there = (!place.is_empty()).then(|| place.expand(AROUND));
         // It grows out of the middle, and moves from one stop to the next.
-        let goal = there.unwrap_or(Rect::from_center_size(screen.center(), Vec2::ZERO));
+        let goal = there.unwrap_or(Rect::from_center_size(ui.ctx.safe_area().center(), Vec2::ZERO));
         let hole = ui.ctx.animate_rect(id.with("hole"), goal, Motion::new(0.42, 0.9));
         let corners = ui.ctx.theme.corners(14.0, hole.size());
         let dark = Color::BLACK.alpha(0.46 * k);
@@ -151,7 +151,7 @@ impl<'a> Tour<'a> {
     ) -> Option<usize> {
         const WIDTH: f32 = 300.0;
         const PADDING: f32 = 18.0;
-        let (screen, card) = (ui.ctx.screen(), id.with("card"));
+        let (screen, card) = (ui.ctx.safe_area(), id.with("card"));
         let height: f32 = ui.ctx.try_get(card).unwrap_or(140.0);
         let size = vec2(WIDTH, height);
         let place = match hole {

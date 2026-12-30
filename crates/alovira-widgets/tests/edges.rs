@@ -5,10 +5,10 @@ mod common;
 mod person;
 
 use alovira_core::access::{AccessRequest, NumericValue};
-use alovira_core::context::{FrameOutput, Repaint};
+use alovira_core::context::{FrameOutput, Repaint, Viewport};
 use alovira_core::input::{Event, Key};
 use alovira_core::paint::Op;
-use alovira_core::{Color, Context, Icon, Id, Rect, Ui, rect, vec2};
+use alovira_core::{Color, Context, Icon, Id, Insets, Rect, Ui, rect, vec2};
 use alovira_widgets::{
     Bubble, Button, Chart, Column, ComboBox, CommandPalette, DataGrid, Date, DatePicker,
     DateRangePicker, Dock, DockArea, DragValue, GridCell, GridEvent, Island, PaletteItem,
@@ -1063,4 +1063,60 @@ fn a_press_may_slide_from_one_item_to_another() {
     let (from, to) = (s.rect("Tuesday").center(), s.rect("Friday").center());
     s.drag(from, to);
     assert_eq!(s.state, 4);
+}
+
+// ---- What a phone covers ----
+
+#[test]
+fn a_phone_covers_nothing_of_the_program() {
+    let mut s = Sim::new(Page::default(), |ui, s| {
+        s.rect = ui.area();
+        if ui.button("Open").clicked {
+            s.open = true;
+            ui.toast("Saved");
+        }
+        ui.space(330.0);
+        ui.add(ComboBox::new("Fruit", &mut s.index, &["Apple", "Pear", "Plum", "Fig", "Kiwi"]));
+        ui.modal("Dialog", &mut s.open, 260.0, |ui| ui.label("In the middle"));
+    });
+    // The clock is above, and the keyboard is open below.
+    let insets = Insets { left: 0.0, top: 50.0, right: 0.0, bottom: 300.0 };
+    s.view = Viewport::new(vec2(390.0, 800.0), 1.0).with_insets(insets);
+    s.idle(2);
+    let free = rect(0.0, 50.0, 390.0, 450.0);
+    assert_eq!((s.state.rect, s.ctx.safe_area()), (free, free));
+    assert_eq!(s.ctx.screen(), rect(0.0, 0.0, 390.0, 800.0));
+
+    let seen = |s: &Sim<Page>, text: &str| {
+        assert!(is_drawn(s, text), "{text}");
+        let glass = s.out.draws.draws.iter().filter_map(|d| match &d.op {
+            Op::Glass(g) => Some(g.shapes.iter().map(|(o, _)| o.rect)),
+            _ => None,
+        });
+        let outside: Vec<_> = glass.flatten().filter(|r| r.intersect(free) != *r).collect();
+        assert!(outside.is_empty(), "{text}: {outside:?} is covered");
+    };
+    s.click_on("Fruit");
+    seen(&s, "Kiwi");
+    s.key(Key::Escape);
+    s.click_on("Open");
+    seen(&s, "Saved");
+    seen(&s, "In the middle");
+    let middle = s.rect("In the middle").center();
+    assert!((middle.y - free.center().y).abs() < 20.0, "{middle:?}");
+}
+
+#[test]
+fn insets_that_make_no_sense_leave_a_window() {
+    for bad in [f32::NAN, f32::INFINITY, -20.0, 1e9] {
+        let view = Viewport::new(vec2(200.0, 100.0), 1.0).with_insets(Insets::all(bad));
+        let mut ctx = Context::default();
+        ctx.run(view, 0.0, [], |ctx| {
+            run(ctx, |ui| {
+                let (all, part) = (ui.ctx.screen(), ui.area());
+                assert_eq!(part.intersect(all), part, "{bad}");
+                ui.label("Here");
+            });
+        });
+    }
 }

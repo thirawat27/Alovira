@@ -47,7 +47,7 @@ pub(crate) fn tooltip(ui: &mut Ui, r: &Response, text: &str) {
     let id = r.id.with("tooltip");
     let Some(t) = appears(ui, id, r.held) else { return };
 
-    let screen = ui.ctx.screen().shrink(MARGIN);
+    let screen = ui.ctx.safe_area().shrink(MARGIN);
     let padding = vec2(22.0, 13.0);
     let widest = WIDEST.min(screen.width() - padding.x).max(10.0);
     let layout = ui.layout_text(text, &medium(12.0), Some(widest));

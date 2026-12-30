@@ -86,10 +86,10 @@ pub(crate) fn show(ui: &mut Ui) {
 /// Moves the messages, and returns how they look in this frame.
 fn step(q: &mut Queue, ui: &mut Ui) -> Vec<Piece> {
     let (now, dt) = (ui.ctx.time(), ui.ctx.dt());
-    let (screen, n) = (ui.ctx.screen(), q.toasts.len());
+    let (screen, n) = (ui.ctx.safe_area(), q.toasts.len());
     let motions = [Motion::new(0.46, 0.70), Motion::new(0.30, 1.0), Motion::SMOOTH];
     let [enter, leave, slide] = motions.map(|m| ui.ctx.motion(m));
-    let (mut moving, mut next, mut top) = (false, f64::INFINITY, 24.0);
+    let (mut moving, mut next, mut top) = (false, f64::INFINITY, screen.min.y + 24.0);
     let mut pieces = Vec::new();
     for (i, t) in q.toasts.iter_mut().enumerate() {
         let born = *t.born.get_or_insert(now);
@@ -112,7 +112,7 @@ fn step(q: &mut Queue, ui: &mut Ui) -> Vec<Piece> {
         let p = t.p.value;
         let full = layout.size.x + 40.0 + icon;
         let size = vec2(mix(HEIGHT, full, p), mix(34.0, height, p.min(1.1))).max(vec2(8.0, 8.0));
-        let center = vec2(screen.center().x, mix(-30.0, t.y.value + 0.5 * height, p));
+        let center = vec2(screen.center().x, mix(screen.min.y - 30.0, t.y.value + 0.5 * height, p));
         let place = Rect::from_center_size(center, size);
         pieces.push(Piece { place, layout, space: icon, icon: t.icon, p, number: t.number });
     }
@@ -125,7 +125,7 @@ fn step(q: &mut Queue, ui: &mut Ui) -> Vec<Piece> {
 }
 
 fn draw(ui: &mut Ui, pieces: &[Piece]) {
-    let screen = ui.ctx.screen();
+    let screen = ui.ctx.safe_area();
     let material = with(ui.ctx.theme.thick, |m| {
         m.shadow_radius = 22.0;
         m.blur = 6.0;

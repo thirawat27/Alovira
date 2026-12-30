@@ -84,7 +84,7 @@ pub(crate) fn hover_card<R>(
     }
     let id = target.id.with("hover card");
     let mut s = State::load(ui, id);
-    let place = full_place(ui.ctx.screen(), target.rect, vec2(width, s.height), true);
+    let place = full_place(ui.ctx.safe_area(), target.rect, vec2(width, s.height), true);
     s.follow(ui, target, place);
     ui.ctx.set(id, s);
     let motions = [Motion::new(0.30, 0.86), Motion::new(0.20, 1.0)];

@@ -81,7 +81,7 @@ impl<'a> Cascade<'a> {
         let label = if label.is_empty() { hint.to_owned() } else { label };
         let depth = names.len() + usize::from(!options(&path).is_empty());
         // Where there is no room for all of them, the last ones are the ones to choose from.
-        let fit = ((ui.ctx.screen().width() - 40.0) / COLUMN).max(1.0) as usize;
+        let fit = ((ui.ctx.safe_area().width() - 40.0) / COLUMN).max(1.0) as usize;
         let shown = depth.clamp(1, fit);
         let width = self.width.min(ui.available_width());
         let button = MenuButton::new(label).name(&*self.name).chevron().min_width(width);
