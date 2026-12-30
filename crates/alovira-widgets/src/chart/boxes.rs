@@ -63,6 +63,30 @@ impl Spread {
     }
 }
 
+/// A group that was looked at in the last frame, because comparing it takes much less time than finding
+/// its quarters.
+#[derive(Default)]
+struct Known {
+    values: Vec<f32>,
+    spread: Option<Spread>,
+}
+
+impl Known {
+    fn update(&mut self, values: &[f32]) {
+        // Whole parts are compared much faster than single numbers.
+        const PART: usize = 64;
+        let differs = |(a, b): (&[f32], &[f32])| {
+            a.iter().zip(b).fold(0, |d, (a, b)| d | (a.to_bits() ^ b.to_bits())) != 0
+        };
+        let mut parts = self.values.chunks(PART).zip(values.chunks(PART));
+        if self.values.len() != values.len() || parts.any(differs) {
+            self.values.clear();
+            self.values.extend_from_slice(values);
+            self.spread = Spread::of(values);
+        }
+    }
+}
+
 impl<'a> BoxPlot<'a> {
     /// Without a group yet. Screen readers say its name.
     pub fn new(name: impl Into<Text<'a>>) -> Self {
@@ -101,8 +125,11 @@ impl Widget for BoxPlot<'_> {
         let id = ui.name(("box plot", &*self.name));
         let size = vec2(ui.available_width().max(1.0), self.height);
         let r = ui.allocate_response(id, size, Sense::Hover);
-        let spreads: Vec<_> = self.groups.iter().map(|g| Spread::of(g.1)).collect();
-        let all = || spreads.iter().flatten().flat_map(|s| s.marks.iter().chain(&s.outside));
+        let mut known: Vec<Known> = ui.ctx.take(id).unwrap_or_default();
+        known.resize_with(self.groups.len(), Known::default);
+        known.iter_mut().zip(&self.groups).for_each(|(k, g)| k.update(g.1));
+        let spreads = || known.iter().map(|k| &k.spread);
+        let all = || spreads().flatten().flat_map(|s| s.marks.iter().chain(&s.outside));
         let low = all().copied().fold(f32::INFINITY, f32::min);
         let high = all().copied().fold(f32::NEG_INFINITY, f32::max);
         let (low, high) = if low <= high { (low, high) } else { (0.0, 1.0) };
@@ -114,7 +141,7 @@ impl Widget for BoxPlot<'_> {
         let chosen = near.map(|p| ((p.x - plot.min.x) / step) as usize);
         let (ink, quiet) = (ui.surface.text(), ui.surface.secondary());
         let dark = ui.surface.darkness > 0.5;
-        for (i, ((name, _, tint), spread)) in self.groups.iter().zip(&spreads).enumerate() {
+        for (i, ((name, _, tint), spread)) in self.groups.iter().zip(spreads()).enumerate() {
             let x = plot.min.x + (i as f32 + 0.5) * step;
             let label = one_line(ui, name, &medium(11.0), step - 6.0);
             let at = vec2(x - 0.5 * label.size.x, plot.max.y + 5.0);
@@ -143,7 +170,7 @@ impl Widget for BoxPlot<'_> {
         let digits = axis.decimals() + 1;
         let say = |v: f32| format!("{}{}", number(v, digits), self.unit);
         if let Some(i) = chosen
-            && let Some(Some(s)) = spreads.get(i)
+            && let Some(Some(s)) = spreads().nth(i)
         {
             let color = self.groups[i].2.unwrap_or(usual_color(i, dark));
             // From the upper end down, as they are drawn.
@@ -153,19 +180,20 @@ impl Widget for BoxPlot<'_> {
             show_tip(ui, id, (plot, x), &self.groups[i].0, &lines);
         }
         ui.describe(|| {
-            let said = self.groups.iter().zip(&spreads).filter_map(|((name, ..), s)| {
+            let said = self.groups.iter().zip(spreads()).filter_map(|((name, ..), s)| {
                 Some(format!("{name} {}", say(s.as_ref()?.marks[2])))
             });
             let said = said.collect::<Vec<_>>().join(", ");
             AccessNode::new(id, Role::Image, r.rect, &*self.name).value(said)
         });
+        ui.ctx.set(id, known);
         r
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::Spread;
+    use super::{Known, Spread};
 
     #[test]
     fn values_far_outside_are_on_their_own() {
@@ -175,6 +203,24 @@ mod tests {
         assert_eq!((one.marks, one.outside.len()), ([7.0; 5], 0));
         assert_eq!(Spread::of(&[]), None);
         assert_eq!(Spread::of(&[f32::INFINITY]), None);
+    }
+
+    #[test]
+    fn groups_that_change_are_looked_at_again() {
+        let mut known = Known::default();
+        let mut values: Vec<f32> = (0..300).map(|i| (i % 41) as f32).collect();
+        for i in [0, 63, 64, 299] {
+            for v in [500.0, f32::NAN, -0.0] {
+                values[i] = v;
+                known.update(&values);
+                assert_eq!(known.spread, Spread::of(&values), "{v} at {i}");
+            }
+        }
+        for less in [299, 128, 0] {
+            values.truncate(less);
+            known.update(&values);
+            assert_eq!(known.spread, Spread::of(&values), "{less} values");
+        }
     }
 
     /// Only some values are put in order, and the parts are those of the ordered list.
