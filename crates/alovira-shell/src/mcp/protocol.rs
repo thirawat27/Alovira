@@ -200,6 +200,10 @@ impl<F: Fn(String, Wish) -> Answer> Server<F> {
         let text = |t: &str| format!(r#"{{"type":"text","text":{}}}"#, quote(t));
         let (content, wrong) = match answer {
             Ok(Sight::Text(t)) => (text(&t), false),
+            // The card went away while it drew.
+            Ok(Sight::Picture(p)) if p.rgba.is_empty() => {
+                (text("The graphics card gave no picture. Try again."), true)
+            }
             Ok(Sight::Picture(p)) => {
                 let data = base64(&png(&p));
                 (format!(r#"{{"type":"image","data":"{data}","mimeType":"image/png"}}"#), false)
@@ -546,5 +550,17 @@ mod tests {
             answer(None, &new("tools/call", r#","name":"click","arguments":{"name":"Gone"}"#));
         assert_eq!(at(&v, "result.isError"), &Value::Bool(true));
         assert!(text(&v, "result.content.0.text").contains("Gone"));
+    }
+
+    #[test]
+    fn a_card_that_gives_no_pixels_makes_no_picture() {
+        let ask = |_: String, _: Wish| {
+            Ok(Sight::Picture(Picture { width: 9, height: 9, rgba: Vec::new() }))
+        };
+        let server = Server { title: "A".into(), token: None, ask };
+        let reply = server.answer(&new("tools/call", r#","name":"screenshot""#));
+        let v = read(&reply.body).expect("JSON");
+        assert_eq!(at(&v, "result.isError"), &Value::Bool(true));
+        assert!(text(&v, "result.content.0.text").contains("graphics card"));
     }
 }
