@@ -111,7 +111,10 @@ impl Widget for Histogram<'_> {
         let lines = (self.height / 45.0).clamp(2.0, 6.0).floor().min(most as f32);
         let axis = Axis::around(0.0, most as f32, lines);
         let plot = draw_axis(ui, r.rect, axis, "", 18.0);
-        draw_axis_below(ui, plot, below, &self.unit, false);
+        // An axis has no more numbers than this, and they are round where the steps are not.
+        let names = counts.len().min(Axis::MOST) as f32;
+        let names = Axis::exactly(below.low, below.high, names);
+        draw_axis_below(ui, plot, names, &self.unit, false);
 
         let color = self.color.unwrap_or(usual_color(0, ui.surface.darkness > 0.5));
         let step = plot.width() / counts.len() as f32;

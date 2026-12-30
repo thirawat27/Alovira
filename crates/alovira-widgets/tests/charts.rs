@@ -170,3 +170,17 @@ fn points_say_their_numbers() {
     s.idle(3);
     assert!(s.out.draws.draws.len() < 60_000, "{}", s.out.draws.draws.len());
 }
+
+#[test]
+fn many_steps_have_numbers_up_to_the_end() {
+    let s = Sim::new(vec![1.0, 99.0], |ui, v: &mut Vec<f32>| {
+        ui.at(Id::new("at"), rect(50.0, 50.0, 500.0, 300.0), |ui| {
+            ui.add(Histogram::new("Times", v).range(0.0..=100.0).steps(100).unit(" s"));
+        });
+    });
+    assert!(sees(&s, "0 s") && sees(&s, "96 s"), "{:?}", texts(&s));
+    let s = Sim::new(vec![0.5], |ui, v: &mut Vec<f32>| {
+        ui.add(Histogram::new("Parts", v).range(0.0..=1.0).steps(3));
+    });
+    assert!(!texts(&s).iter().any(|t| t.contains("333")), "{:?}", texts(&s));
+}

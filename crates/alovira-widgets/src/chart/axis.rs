@@ -13,6 +13,9 @@ pub(super) struct Axis {
 }
 
 impl Axis {
+    /// More steps than this have no number.
+    pub(super) const MOST: usize = 50;
+
     /// An axis with round numbers that holds all values, with about `count` steps.
     pub(super) fn around(low: f32, high: f32, count: f32) -> Self {
         // One value alone gets some space around it.
@@ -45,7 +48,8 @@ impl Axis {
 
     pub(super) fn ticks(self) -> impl Iterator<Item = f32> {
         let first = (self.low / self.step - 1e-3).ceil();
-        let count = ((self.high / self.step + 1e-3).floor() - first).clamp(0.0, 50.0) as u32;
+        let count =
+            ((self.high / self.step + 1e-3).floor() - first).clamp(0.0, Self::MOST as f32) as u32;
         (0..=count).map(move |i| (first + i as f32) * self.step)
     }
 

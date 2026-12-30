@@ -74,6 +74,7 @@ Fixed:
   it is beside a new comment, all places are replaced however many there are, and a Greek word is found in capitals.
 - A `Sankey` leaves out only what flows back, and not all that comes after it.
 - A `ColorPicker` without `alpha` keeps the opacity when a color of its palette is chosen.
+- A `Histogram` with many steps has numbers up to its end, and they are round.
 
 ## 0.12.0
 
