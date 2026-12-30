@@ -180,8 +180,8 @@ struct State {
     /// The press that goes on is the second of a double click.
     double: bool,
     edit: Option<Edit>,
-    /// A title that was clicked while a cell was written into.
-    sort: Option<Sort>,
+    /// What a click did that also ended the writing into a cell.
+    late: Option<GridEvent>,
     /// Keys that wait for the next frame, because the rows change through the one before them.
     keys: Vec<Key>,
     /// The other end of several cells that are selected.
@@ -587,7 +587,7 @@ impl<'a> DataGrid<'a> {
 
         let places = Places::new(self.columns, &s.widths, area.width());
         let shown = scroll.shown(ui);
-        let waiting = s.sort.take();
+        let late = s.late.take();
         let sorted = self.use_titles(ui, id, &mut s, head, &places, shown.x);
         let places = Places::new(self.columns, &s.widths, area.width());
         let filtered = self.show_filters(ui, id, fields, &places, shown.x);
@@ -622,13 +622,15 @@ impl<'a> DataGrid<'a> {
         draw_edge(ui, area, &table, shown.x);
         ui.focus_ring(id, area.shrink(3.5), 8.5);
         self.keep(&s, at);
-        let sorted = sorted.or(waiting);
-        // Leaving a cell for a title keeps its text, and the rows are sorted one frame later.
-        if edited.is_some() && sorted.is_some() {
-            s.sort = sorted;
-            ui.ctx.request_repaint();
-        }
-        let event = edited.or(sorted.map(GridEvent::Sorted)).or(event);
+        let event = sorted.map(GridEvent::Sorted).or(late).or(event);
+        // Leaving a cell for a title or an arrow keeps its text, and what that does comes one frame later.
+        let event = if edited.is_some() {
+            let waits = |e: &GridEvent| matches!(e, GridEvent::Sorted(_) | GridEvent::Turned(_));
+            s.late = event.filter(waits);
+            edited
+        } else {
+            event
+        };
         let event = event.or(filtered.then_some(GridEvent::Filtered));
         // The rows were shown before the program does what it is told, and what is before the grid
         // was shown with the old selection.

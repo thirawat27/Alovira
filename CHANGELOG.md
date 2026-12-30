@@ -68,6 +68,8 @@ Fixed:
 - The weave and the edge of a finish grow with what is made of it.
 - A theme with a font that is not there no longer looks for it in every frame, and finds it when it comes later.
 - A `MaskField` whose form has digits of its own, such as `+66 ##-###`, no longer takes them for input.
+- Shift and a click in a `DataGrid` go on from the selected cell, also when the keys went there. Pulling over the
+  edge scrolls as fast on any screen, and an arrow that a finger taps while a cell is written still turns its row.
 
 ## 0.12.0
 

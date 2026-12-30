@@ -736,3 +736,27 @@ fn rows_far_down_lie_one_below_the_other() {
         s.frame([Event::PointerMoved(vec2(100.0, 200.0)), Event::Scroll(vec2(0.0, 51.0))]);
     }
 }
+
+#[test]
+fn a_finger_turns_a_row_while_a_cell_is_written() {
+    use alovira_core::input::Touch;
+    struct State {
+        at: Option<GridCell>,
+        events: Vec<GridEvent>,
+    }
+    let mut s = Sim::new(State { at: None, events: Vec::new() }, |ui, s| {
+        let columns = [Column::new("Name").width(200.0), Column::new("Size").editable()];
+        let grid = DataGrid::new("Shelves", &columns).by_cell().selected(&mut s.at);
+        let grid = grid.nested(|_| Nesting::branch(0, false));
+        s.events.extend(grid.show(ui, 3, |c| format!("{}:{}", c.row, c.column).into()));
+    });
+    s.double_click(vec2(300.0, first(0).y));
+    s.write("new");
+    assert!(s.state.events.is_empty());
+    let arrow = vec2(16.0, first(1).y);
+    s.frame([Event::Touch(Touch::Down, arrow)]);
+    s.frame([Event::Touch(Touch::Up, arrow)]);
+    s.idle(5);
+    let written = GridEvent::Edited(GridCell { row: 0, column: 1 }, "0:1new".into());
+    assert_eq!(s.state.events, [written, GridEvent::Turned(1)]);
+}
