@@ -5,6 +5,7 @@ What to change in a program when it moves to a new version. The
 
 | From | What to do |
 |---|---|
+| [0.12](#from-012-to-013) | Nothing. Some texts have more contrast, and a narrow `TabBar` shows icons |
 | [0.11](#from-011-to-012) | Nothing. Thai wraps between words, and two fingers zoom |
 | [0.10](#from-010-to-011) | Nothing. A few keys and presses do something else |
 | [0.9](#from-09-to-010) | Add `.changed()` or `.clicked()` to some widgets, and follow a few new names |
@@ -12,6 +13,24 @@ What to change in a program when it moves to a new version. The
 
 Go one version at a time, from the bottom of the table to the top. The compiler points at every place, and
 where a name is only deprecated, its warning tells the new one.
+
+## From 0.12 to 0.13
+
+```sh
+cargo add alovira@0.13
+```
+
+No code has to change. Look at these once:
+
+- Hints in fields, options that are not chosen, and letters on colored buttons have more contrast. Pictures that
+  your tests compare come out a little different.
+- A `TabBar` with too little room for its names shows only the icons, and a tip tells the name.
+- With `controls` in a theme file, what is held is made of the same as in a `Style`. On a flat style it may be glass
+  now.
+- `FilterTest::Is` only compares numbers when the whole text is one, and `>1,000` is a number too.
+- A `ColorPicker` without `alpha` keeps the opacity of the color. It took that of a color of the palette before.
+
+To go back, ask for the old version with `cargo add alovira@0.12`. Nothing that a program saves has changed.
 
 ## From 0.11 to 0.12
 
