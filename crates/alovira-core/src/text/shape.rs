@@ -2,6 +2,7 @@
 
 use std::borrow::Cow;
 use std::ops::{Range, RangeInclusive};
+use std::sync::Arc;
 
 use cosmic_text::{
     Attrs, Buffer, Ellipsize, EllipsizeHeightLimit, Family, FeatureTag, FontFeatures, LayoutGlyph,
@@ -183,6 +184,7 @@ impl TextEngine {
                 .collect();
             let last = self.shape_lines(&text[start..], &rest, &style.max_lines(1), width);
             out.add_lines(&last, 0..last.lines.len().min(1), |i| i + start);
+            out.shortened = true;
         }
         out.decorate(parts, mark::letters(style.size));
         out
@@ -218,6 +220,9 @@ impl TextEngine {
             let breaks = breaks.as_ref().map(|b| (b, b.to_new(base)));
             out.add_run(&run, base, parts, (size, style.spacing()), breaks);
         }
+        if style.max_lines == 1 && width.is_some() {
+            out.shortened = self.ends_in_dots(&buffer);
+        }
         // Long texts are rare, and would keep much memory.
         self.buffer = (text.len() < 1024).then_some(buffer);
         // Text that is empty or ends in a line break still has a line for the caret.
@@ -228,6 +233,19 @@ impl TextEngine {
         }
         out.decorate(parts, size);
         out
+    }
+
+    /// Whether the shaper put dots in the place of letters.
+    fn ends_in_dots(&mut self, buffer: &Buffer) -> bool {
+        const DOTS: char = '\u{2026}';
+        buffer.layout_runs().any(|run| {
+            run.glyphs.iter().any(|g| {
+                let is_dots =
+                    |f: Arc<cosmic_text::Font>| f.as_swash().charmap().map(DOTS) == g.glyph_id;
+                run.text.get(g.start..g.end) != Some("\u{2026}")
+                    && self.fonts.get_font(g.font_id, g.font_weight).is_some_and(is_dots)
+            })
+        })
     }
 
     /// Size and height of a line, which is a whole number of physical pixels.

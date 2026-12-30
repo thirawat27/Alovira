@@ -2,6 +2,7 @@
 
 use super::Context;
 use crate::access::{AccessNode, AccessRequest};
+use crate::geometry::Rect;
 use crate::id::Id;
 
 impl Context {
@@ -53,6 +54,19 @@ impl Context {
     /// Descriptions of this frame so far.
     pub fn access_nodes(&self) -> &[AccessNode] {
         &self.access_nodes
+    }
+
+    /// Tells that the content of an area can be moved into sight sideways, and up and down.
+    pub fn describe_scrolling(&mut self, area: Rect, moves: [bool; 2]) {
+        if self.access_on && self.hidden == 0 {
+            let area = self.in_window(area);
+            self.scrolled.push((area, moves));
+        }
+    }
+
+    /// Areas of this frame that scroll sideways, and up and down.
+    pub fn scrolling_areas(&self) -> &[(Rect, [bool; 2])] {
+        &self.scrolled
     }
 
     /// Hands a request of a screen reader to the next frame.

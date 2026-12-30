@@ -146,6 +146,8 @@ pub struct TextLayout {
     /// No line starts or ends before the one above it. The shaper breaks that rule when it takes
     /// the letters of a word from several fonts and the word does not fit into a line.
     pub(super) ordered: bool,
+    /// It ends in dots, because there was no room for all of it.
+    pub(super) shortened: bool,
 }
 
 impl TextLayout {
@@ -157,7 +159,13 @@ impl TextLayout {
             decorations: Vec::new(),
             text: text.to_owned(),
             ordered: true,
+            shortened: false,
         }
+    }
+
+    /// Whether it ends in dots, because there was no room for all of it.
+    pub fn is_shortened(&self) -> bool {
+        self.shortened
     }
 
     /// The empty lines of a text for which there is no font. The shaper cannot work without any.

@@ -1,6 +1,7 @@
 //! Runs Alovira programs in a window, or without one for tests and pictures.
 
 mod access;
+mod check;
 mod clipboard;
 #[cfg(feature = "dialogs")]
 mod dialogs;
@@ -22,6 +23,7 @@ use std::path::PathBuf;
 use alovira_core::context::Viewport;
 use alovira_core::{Color, Context, NewWindow, Theme, Ui, vec2};
 pub use alovira_wgpu::{Power, Quality, Stats};
+pub use check::{Finding, Flaw, ScreenCheck};
 #[cfg(feature = "unstable")]
 pub use embedded::{Embedded, Painted};
 #[cfg(feature = "unstable")]

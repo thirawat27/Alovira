@@ -57,6 +57,8 @@ pub struct TextEngine {
     long: Vec<Long>,
     /// Physical pixels per point.
     pixels: f32,
+    /// By how much of its length a text gets longer.
+    longer: f32,
     family: Option<String>,
     mono_family: Option<String>,
     /// The fonts of the theme, for text and for code, and what they replaced.
@@ -102,6 +104,7 @@ impl TextEngine {
             fallbacks: Vec::new(),
             chosen: HashMap::new(),
             pixels: 1.0,
+            longer: 0.0,
             frame: 0,
             now: 0.0,
             retention: (240, 30.0),
@@ -126,6 +129,8 @@ impl TextEngine {
         width: Option<f32>,
     ) -> Arc<TextLayout> {
         let width = width.filter(|w| w.is_finite()).map(|w| w.max(1.0));
+        let long = (self.longer > 0.0).then(|| longer(text, style, self.longer)).flatten();
+        let text = long.as_deref().unwrap_or(text);
         let parts = mark::parts(text, spans);
         let look = LayoutLook::new(style, width);
         let key = look.key(text, &parts);
@@ -155,6 +160,35 @@ impl TextEngine {
             self.kept = self.kept.saturating_sub(old.layout.bytes());
         }
         layout
+    }
+}
+
+/// Stands before what was added to a text. It has no width and is not seen.
+pub(crate) const ADDED: char = '\u{2060}';
+
+/// A label that is longer by a share, as it may be in another language. Numbers, code and whole
+/// paragraphs stay as they are.
+fn longer(text: &str, style: &TextStyle, share: f32) -> Option<String> {
+    let letters = text.chars().filter(|c| c.is_alphabetic()).count();
+    if style.monospace || !(3..200).contains(&letters) || text.contains('\n') {
+        return None;
+    }
+    let more = (letters as f32 * share).ceil() as usize;
+    let words = text.chars().filter(|c| c.is_alphanumeric() || *c == ' ');
+    let more: String = words.cycle().take(more).collect();
+    Some(format!("{text}{ADDED}{}", more.to_lowercase().trim_end()))
+}
+
+impl TextEngine {
+    /// Makes every label longer by a share of its length, to see whether there is room for other
+    /// languages. German needs about 0.35 more than English.
+    pub fn set_longer(&mut self, share: f32) {
+        self.longer = if share.is_finite() { share.clamp(0.0, 3.0) } else { 0.0 };
+    }
+
+    /// The text without what [`TextEngine::set_longer`] added.
+    pub fn without_added(text: &str) -> &str {
+        text.split(ADDED).next().unwrap_or(text)
     }
 }
 
@@ -823,5 +857,33 @@ mod tests {
             t.layout("x", &TextStyle::new(size), Some(-1.0));
             t.layout_marked("x", &[Span::new(0..1, Mark::scale(size))], &BODY, None);
         }
+    }
+
+    #[test]
+    fn a_text_knows_that_it_was_shortened() {
+        let mut t = TextEngine::new();
+        let one = BODY.max_lines(1);
+        let whole = t.layout("Assistant", &one, None).size.x;
+        assert!(!t.layout("Assistant", &one, Some(whole + 1.0)).is_shortened());
+        for less in [2.0, 20.0, 40.0] {
+            assert!(t.layout("Assistant", &one, Some(whole - less)).is_shortened(), "{less}");
+        }
+        assert!(!t.layout("Wait\u{2026}", &one, Some(400.0)).is_shortened(), "its own dots");
+        let two = BODY.max_lines(2);
+        assert!(t.layout("one two three four five", &two, Some(50.0)).is_shortened());
+        assert!(!t.layout("one two", &two, Some(50.0)).is_shortened());
+    }
+
+    #[test]
+    fn labels_get_longer_and_numbers_do_not() {
+        let mut t = TextEngine::new();
+        t.set_longer(0.5);
+        let label = t.layout("Settings", &BODY, None);
+        assert_eq!(TextEngine::without_added(label.text()), "Settings");
+        assert!(label.text().ends_with("sett"));
+        assert!(label.glyphs.iter().all(|g| g.index != 0), "the mark has no box");
+        assert_eq!(t.layout("1,204", &BODY, None).text(), "1,204");
+        t.set_longer(f32::NAN);
+        assert_eq!(t.layout("Settings", &BODY, None).text(), "Settings");
     }
 }

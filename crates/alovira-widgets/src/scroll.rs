@@ -214,6 +214,7 @@ impl Scroll {
         let most = s.most(view);
         let around: Around = ui.ctx.get(around_key());
         let moves = [0, 1].map(|axis| scrolls[axis] && part(most, axis) > 0.0);
+        ui.ctx.describe_scrolling(view, moves);
         if ui.is_enabled() {
             s.take_wheel(ui, id, view, (scrolls, moves), around);
         }

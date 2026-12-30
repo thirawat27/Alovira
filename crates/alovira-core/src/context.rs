@@ -138,6 +138,8 @@ pub struct Context {
     access_on: bool,
     inspecting: bool,
     access_nodes: Vec<AccessNode>,
+    /// Parts of the window that scroll sideways, and up and down.
+    scrolled: Vec<(Rect, [bool; 2])>,
     access_requests: Vec<(Id, AccessRequest)>,
 }
 
@@ -227,6 +229,7 @@ impl Context {
             access_on: false,
             inspecting: false,
             access_nodes: Vec::new(),
+            scrolled: Vec::new(),
             access_requests: Vec::new(),
         }
     }
@@ -331,6 +334,7 @@ impl Context {
         self.tab_for = None;
         self.closes[1].clear();
         self.access_nodes.clear();
+        self.scrolled.clear();
         self.cursor = Cursor::Arrow;
         self.text_caret = None;
         self.current = Self::root();

@@ -4,6 +4,7 @@ use std::time::Instant;
 
 use alovira_core::context::{Command, FrameOutput, Repaint, Viewport};
 use alovira_core::input::Event;
+use alovira_core::paint::Op;
 use alovira_core::{Color, Context, TextEngine};
 use alovira_wgpu::{Gpu, Power, Quality, Renderer, Stats, read_pixels, wgpu};
 
@@ -113,6 +114,25 @@ impl Headless {
     pub fn resize(&mut self, width: u32, height: u32, scale: f32) {
         self.target = Self::target(&self.gpu, width, height);
         self.viewport = viewport((self.target.width(), self.target.height()), scale);
+    }
+
+    /// Width and height in pixels, and pixels per point.
+    pub(crate) fn size(&self) -> ((u32, u32), f32) {
+        ((self.target.width(), self.target.height()), self.scale())
+    }
+
+    pub(crate) fn scale(&self) -> f32 {
+        self.viewport.pixels_per_point
+    }
+
+    /// The pixels of a frame as they are behind its text.
+    pub(crate) fn picture_without_text(&mut self, out: &mut FrameOutput) -> Picture {
+        let whole = out.draws.clone();
+        out.draws.draws.retain(|d| !matches!(d.op, Op::Text { .. }));
+        let view = self.target.create_view(&wgpu::TextureViewDescriptor::default());
+        self.renderer.render(&view, self.viewport, out, &mut self.ctx.text);
+        out.draws = whole;
+        self.picture()
     }
 
     /// Draws the frames.
