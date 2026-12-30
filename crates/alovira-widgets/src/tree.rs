@@ -121,6 +121,17 @@ impl<'a> Tree<'a> {
         selected: &mut Option<K>,
         content: impl FnOnce(&mut TreeRows<'t, '_, K>),
     ) -> Option<K> {
+        self.show_with_click(ui, selected, content).0
+    }
+
+    /// The same, and whether a leaf was clicked.
+    pub(crate) fn show_with_click<'t, K: Hash + PartialEq + Clone>(
+        self,
+        ui: &mut Ui,
+        selected: &mut Option<K>,
+        content: impl FnOnce(&mut TreeRows<'t, '_, K>),
+    ) -> (Option<K>, bool) {
+        let mut on_leaf = false;
         let id = ui.name(("tree", &*self.name));
         let tall = ui.ctx.theme.dense(Self::ROW);
         let height = self.height.unwrap_or(ui.available_height()).max(tall);
@@ -160,6 +171,7 @@ impl<'a> Tree<'a> {
                         ui.ctx.set_focus(Some(id));
                         ui.ctx.request_repaint();
                     }
+                    on_leaf |= clicked.is_some() && row.open.is_none();
                     if clicked == Some(true) {
                         opened = open(ui.ctx, row).or(opened.take());
                     }
@@ -167,7 +179,7 @@ impl<'a> Tree<'a> {
             });
         });
         ui.focus_ring(id, area.shrink(3.5), 8.5);
-        opened
+        (opened, on_leaf)
     }
 }
 
