@@ -27,7 +27,7 @@ pub struct NumberPad<'a> {
     width: f32,
 }
 
-const BACKSPACE: Icon = Icon::line(
+pub(super) const BACKSPACE: Icon = Icon::line(
     "Delete",
     "M8.5 5H19Q21 5 21 7V17Q21 19 19 19H8.5L2.5 12ZM11.5 9L17 15M17 9L11.5 15",
 );
