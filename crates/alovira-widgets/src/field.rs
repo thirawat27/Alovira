@@ -79,6 +79,8 @@ struct State {
     /// What is on the field pressed it just before too. The word that this selects stays selected
     /// until the pointer has really moved.
     tapped: bool,
+    /// Lines of the text when it was shown last.
+    lines: usize,
     /// What was copied here last with its marks, which the clipboard does not keep.
     copied: (String, Vec<Span>),
 }
@@ -443,6 +445,7 @@ impl Widget for TextField<'_> {
         let composing = !composition.is_empty();
 
         let content = self.lay_out(ui, &s, &form, &composition);
+        s.lines = content.layout.lines.len();
         s.show_caret(&content, inner.size(), many, r.focused);
         let origin = inner.min - s.scroll;
         let focused = r.focused && ui.ctx.focus() == Some(id);
@@ -474,6 +477,14 @@ pub(crate) fn caret_of(ui: &mut Ui, id: alovira_core::Id) -> usize {
     let at = s.editor.caret;
     ui.ctx.set(id, s);
     at
+}
+
+/// How many lines the text of a field had when it was shown last.
+pub(crate) fn lines_of(ui: &mut Ui, id: alovira_core::Id) -> usize {
+    let Some(s) = ui.ctx.take::<State>(id) else { return 1 };
+    let lines = s.lines;
+    ui.ctx.set(id, s);
+    lines
 }
 
 /// Puts the caret of a field somewhere else.
