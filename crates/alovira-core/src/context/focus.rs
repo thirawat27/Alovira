@@ -162,6 +162,8 @@ impl Context {
     /// Moves the focus to a widget and scrolls to it, as the Tab key would. For the first field with a
     /// mistake, for example.
     pub fn move_focus_to(&mut self, id: Id) {
+        // It may come with the next frame.
+        self.kept_focus = id;
         self.focus_from_keyboard(id);
     }
 

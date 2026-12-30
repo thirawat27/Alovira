@@ -735,6 +735,22 @@ mod tests {
         assert!(clicked);
     }
 
+    #[test]
+    fn the_focus_goes_to_a_widget_that_comes_with_the_next_frame() {
+        let mut b = Bench::new();
+        let mut id = None;
+        b.run(&[], |ui| id = Some(ui.name("field")));
+        b.run(&[], |ui| ui.ctx.move_focus_to(id.expect("a name")));
+        let mut shown = false;
+        b.run(&[], |ui| {
+            boxed(ui, "field", 10.0, 10.0);
+            shown = ui.ctx.scroll_target().is_some();
+        });
+        assert_eq!(b.ctx.focus(), id);
+        assert!(shown, "it scrolls into view");
+        b.run(&[], |_| {});
+        assert_eq!(b.ctx.focus(), None, "it is gone");
+    }
 
     #[test]
     fn the_ring_of_the_focus_is_parallel_to_all_corners() {
