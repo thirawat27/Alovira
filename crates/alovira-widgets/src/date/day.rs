@@ -82,6 +82,19 @@ impl Date {
         (self.days() + 3).rem_euclid(7) as u8
     }
 
+    /// The week with this day: the year it belongs to, and its number from 1 on. As in ISO 8601, weeks begin on
+    /// Monday, and belong to the year with their Thursday.
+    pub fn week(self) -> (i32, u8) {
+        let thursday = self.add_days(3 - i64::from(self.weekday()));
+        let first = Self { year: thursday.year, month: 1, day: 1 };
+        (thursday.year, ((thursday.days() - first.days()) / 7 + 1) as u8)
+    }
+
+    /// The quarter of the year with this day, from 1 to 4.
+    pub fn quarter(self) -> u8 {
+        (self.month - 1) / 3 + 1
+    }
+
     /// A day before or after this one.
     pub fn add_days(self, days: i64) -> Self {
         Self::from_days(self.days().saturating_add(days))
@@ -151,6 +164,21 @@ mod tests {
         assert_eq!(date(2000, 2, 29).days(), 11_016);
         assert_eq!(date(2026, 12, 20).weekday(), 6, "a Sunday");
         assert_eq!(date(2026, 12, 20).to_string(), "2026-12-20");
+    }
+
+    #[test]
+    fn weeks_belong_to_the_year_of_their_thursday() {
+        for (y, m, d, week) in [
+            (2026, 12, 30, (2026, 53)),
+            (2027, 1, 3, (2026, 53)),
+            (2027, 1, 4, (2027, 1)),
+            (2024, 12, 30, (2025, 1)),
+            (2026, 1, 1, (2026, 1)),
+        ] {
+            assert_eq!(date(y, m, d).week(), week, "{y}-{m}-{d}");
+        }
+        assert_eq!((Date::MIN.week(), Date::MAX.week().0), ((1, 1), 9999));
+        assert_eq!([1, 3, 4, 12].map(|m| date(2026, m, 1).quarter()), [1, 1, 2, 4]);
     }
 
     #[test]
