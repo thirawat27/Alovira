@@ -59,6 +59,7 @@ Fixed:
 - A line under or through a text is drawn once where a long word breaks, and a link there is only where its
   letters are.
 - `controls` in a theme file also changes what is held, as a `Style` does.
+- The ring around what has the focus is parallel to cut and scooped corners too.
 - A theme with a font that is not there no longer looks for it in every frame, and finds it when it comes later.
 
 ## 0.12.0

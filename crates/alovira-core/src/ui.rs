@@ -503,15 +503,13 @@ impl<'a> Ui<'a> {
     /// Draws a ring around a widget that got the focus from the keyboard.
     pub fn focus_ring(&mut self, id: Id, r: Rect, corners: impl Into<Corners>) {
         if self.ctx.shows_focus(id) {
-            let corners = match corners.into() {
-                Corners::Round(c) => Corners::Round(c + 3.5),
-                Corners::Smooth(c) => Corners::Smooth(c + 3.5),
-                other => other,
-            };
+            /// Between the widget and the middle of the ring.
+            const GAP: f32 = 3.5;
+            let corners = corners.into().concentric(-GAP);
             let strong = self.ctx.theme.increase_contrast;
             let color = self.ctx.theme.accent.alpha(if strong { 1.0 } else { 0.85 });
             let width = if strong { 3.5 } else { 2.5 };
-            self.painter().stroke(r.expand(3.5), corners, width, color);
+            self.painter().stroke(r.expand(GAP), corners, width, color);
         }
     }
 
@@ -737,6 +735,27 @@ mod tests {
         assert!(clicked);
     }
 
+
+    #[test]
+    fn the_ring_of_the_focus_is_parallel_to_all_corners() {
+        use crate::paint::Op;
+
+        let all = [Corners::Cut(8.0), Corners::Each([0.0, 4.0, 8.0, 12.0]), Corners::Round(6.0)];
+        for corners in all {
+            let mut b = Bench::new();
+            let ring = |ui: &mut Ui| {
+                let r = boxed(ui, "a", 60.0, 40.0);
+                ui.focus_ring(r.id, r.rect, corners);
+            };
+            b.run(&[], ring);
+            let out = b.run(&[Event::Key(Key::Tab)], ring);
+            let rings = out.draws.draws.iter().filter_map(|d| match &d.op {
+                Op::Stroke { outline, .. } => Some(outline.corners),
+                _ => None,
+            });
+            assert_eq!(rings.collect::<Vec<_>>(), [corners.concentric(-3.5)]);
+        }
+    }
     #[test]
     fn disabled_and_hidden_widgets_do_not_react() {
         let mut b = Bench::new();
