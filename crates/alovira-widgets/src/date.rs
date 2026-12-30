@@ -3,6 +3,7 @@
 mod calendar;
 mod day;
 mod month;
+mod period;
 mod range;
 
 use std::ops::RangeInclusive;
@@ -14,6 +15,7 @@ use self::calendar::{Calendar, Look};
 pub use self::day::Date;
 pub(crate) use self::day::say;
 pub use self::month::MonthView;
+pub use self::period::{QuarterPicker, WeekPicker};
 pub use self::range::DateRangePicker;
 use crate::popup::close_shown;
 use crate::util::{Text, changed};
