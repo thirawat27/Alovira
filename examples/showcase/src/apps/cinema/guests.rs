@@ -45,7 +45,7 @@ impl Guests {
             ui.space(6.0);
             let found = GUESTS.iter().filter(|g| self.set.fits(|field| g[field].into()));
             let found: Vec<_> = found.collect();
-            ui.strong(&format!("{} of {}", found.len(), GUESTS.len()));
+            ui.strong(format!("{} of {}", found.len(), GUESTS.len()));
             Masonry::new("Found", 200.0).gap(10.0).show(ui, found.len(), |ui, i| {
                 let [name, kind, visits, paid] = found[i];
                 ui.card(|ui| {
@@ -54,7 +54,7 @@ impl Guests {
                     if *kind == "Friend" {
                         ui.secondary("Gets the news first, and a drink with each film.");
                     }
-                    ui.label(&format!("{visits} visits, {paid} ฿"));
+                    ui.label(format!("{visits} visits, {paid} ฿"));
                 });
             });
             ui.space(30.0);

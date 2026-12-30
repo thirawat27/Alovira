@@ -41,7 +41,7 @@ impl Posters {
                 ui.add(ComboBox::new("Shape", &mut self.shape, &names).width(200.0));
                 ui.add(Toggle::new("Round", &mut self.round));
                 let [_, _, width, height] = Crop::pixels(self.part, PICTURE);
-                ui.caption(&format!("{width} × {height} pixels"));
+                ui.caption(format!("{width} × {height} pixels"));
                 ui.space(6.0);
                 Masonry::new("Pictures", 76.0).gap(8.0).show(ui, covers.len(), |ui, i| {
                     let wide = ui.available_width();
