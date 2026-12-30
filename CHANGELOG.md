@@ -15,6 +15,18 @@ Added:
 - `Animation` and `Film` play pictures that move, also from GIF files.
 - `DataGrid::written`, for cells that are written into with something else than what they show.
 - `Rewind` keeps the states of a program while you develop it, goes back through them, and goes on from any.
+- `ScreenCheck` draws a program in windows of several sizes, light and dark, also with longer labels, and finds
+  texts that are shortened, cut off, covered or faint, and what is too small to press or has no name. It opens no
+  window, so it fits into the tests of a program.
+
+Changed, after `ScreenCheck` looked at the showcase:
+
+- Hints in fields and other quiet text have more contrast, and so have the options of `Segmented` that are not
+  chosen, the chosen name in a `TabBar`, and the letters on buttons in a color.
+- A `TabBar` with too little room for its names shows only the icons, and a tip tells the name. The names ended in
+  dots before.
+- Links, short tasks in a `Gantt` and the ports of a `NodeEditor` can be hit in at least 24 by 24 points.
+- Long names in a `Gantt` and at the ports of a node use the room that is free.
 
 ## 0.12.0
 

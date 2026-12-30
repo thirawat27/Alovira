@@ -75,3 +75,37 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 ```
 
 `settle` returns `false` when a program never stops drawing, which is worth a test of its own.
+
+### Can everything be read and hit?
+
+`ScreenCheck` draws a program in a small and a large window, light and dark, and with labels that are 35%
+longer, as they may be in another language. It finds what people would stumble over there:
+
+| `Flaw` | |
+|---|---|
+| `Shortened` | A text ends in dots |
+| `CutOff` | A text goes beyond the window, and nothing scrolls it into sight |
+| `Overlapping` | Two texts lie on each other |
+| `Faint` | The contrast of a text is less than 3, measured in the picture. `contrast(4.5)` asks for more |
+| `Small` | Something to press is less than 24 points wide or high |
+| `Nameless` | Something to press has no name for screen readers |
+
+```rust,no_run
+use alovira::{Flaw, ScreenCheck};
+use alovira::prelude::*;
+
+#[test]
+fn everything_can_be_read_and_hit() {
+    let mut program = |ui: &mut Ui| _ = ui.button("Save");
+    let check = ScreenCheck::new().sizes([(480, 640), (1280, 800)]);
+    let mut found = check.run(&mut program).unwrap();
+    // The names of files may be of any length.
+    found.retain(|f| f.flaw != Flaw::Shortened || !f.what.ends_with(".pdf"));
+    assert!(found.is_empty(), "{found:#?}");
+}
+```
+
+Each `Finding` tells what is wrong with which text or widget, where it is, and in which window. `run_in`
+looks at a program that runs already, such as one in which a test opened a dialog. No window opens, and a
+graphics card that is only simulated, as on most servers, is enough. The showcase checks itself this way
+with `cargo run --release -p showcase -- --check`.

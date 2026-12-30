@@ -69,6 +69,13 @@ If something looks different, save pictures of every page and look at them, also
 cargo run --release -p showcase -- --capture captures
 ```
 
+This draws the same pages small and large, light and dark, and with longer labels, and finds what cannot be read
+or hit there:
+
+```sh
+cargo run --release -p showcase -- --check
+```
+
 If you changed how windows open, close or draw, this checks a real one. It needs Python:
 
 ```sh
