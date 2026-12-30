@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 
 use alovira_core::access::{AccessNode, Role};
-use alovira_core::{Color, Rect, Response, Sense, TextStyle, Ui, Widget, rect, vec2};
+use alovira_core::{Color, Id, Rect, Response, Sense, TextStyle, Ui, Widget, rect, vec2};
 
 use crate::numbers::{digits, with_commas};
 use crate::scroll::Scroll;
@@ -162,6 +162,29 @@ impl<S> Pivot<'_, S> {
     }
 }
 
+/// Draws what is in a cell, at its right side.
+fn draw_number(ui: &mut Ui, cell: Rect, text: &str, style: &TextStyle, color: Color) {
+    let text = one_line(ui, text, style, cell.width() - 12.0);
+    let at = vec2(cell.max.x - 10.0 - text.size.x, cell.center().y - 0.5 * text.size.y);
+    ui.painter().text(at, &text, color);
+}
+
+impl<S: AsRef<str>> Pivot<'_, S> {
+    /// The name of a row at its left, which also says all its numbers.
+    fn show_name(&self, ui: &mut Ui, id: Id, place: Rect, sums: &Sums, row: usize) {
+        let total = ui.ctx.theme.words.total;
+        let name = sums.rows.get(row).copied().unwrap_or(total);
+        let text = one_line(ui, name, &semibold(13.0), place.width() - 14.0);
+        let at = vec2(place.min.x + 4.0, place.center().y - 0.5 * text.size.y);
+        let ink = ui.surface.text();
+        ui.painter().text(at, &text, ink);
+        ui.describe(|| {
+            let said = self.row_in_words(sums, row, total);
+            AccessNode::new(id, Role::ListItem, place, name).value(said)
+        });
+    }
+}
+
 impl<S: AsRef<str>> Widget for Pivot<'_, S> {
     fn show(self, ui: &mut Ui) -> Response {
         let id = ui.name(("pivot", &*self.name));
@@ -189,15 +212,8 @@ impl<S: AsRef<str>> Widget for Pivot<'_, S> {
         let top = r.rect.min;
         let (ink, quiet) = (ui.surface.text(), ui.surface.secondary());
         for row in 0..rows + more {
-            let name = sums.rows.get(row).copied().unwrap_or(words.total);
-            let text = one_line(ui, name, &bold, names - 14.0);
             let place = rect(top.x, top.y + line * (row + 1) as f32, names, line);
-            let at = vec2(place.min.x + 4.0, place.center().y - 0.5 * text.size.y);
-            ui.painter().text(at, &text, ink);
-            ui.describe(|| {
-                let said = self.row_in_words(&sums, row, words.total);
-                AccessNode::new(id.with(row), Role::ListItem, place, name).value(said)
-            });
+            self.show_name(ui, id.with(row), place, &sums, row);
         }
         let (least, most) = sums.ends(self.average);
         let accent = ui.ctx.theme.accent;
@@ -212,15 +228,9 @@ impl<S: AsRef<str>> Widget for Pivot<'_, S> {
                     if x + wide < seen.min.x || x > seen.max.x {
                         continue;
                     }
-                    let show =
-                        |ui: &mut Ui, row: usize, text: &str, bold_one: bool, color: Color| {
-                            let style = if bold_one { &bold } else { &plain };
-                            let text = one_line(ui, text, style, wide - 12.0);
-                            let y = all.min.y + line * (row as f32 + 0.5) - 0.5 * text.size.y;
-                            ui.painter().text(vec2(x + wide - 10.0 - text.size.x, y), &text, color);
-                        };
+                    let cell = |row: usize| rect(x, all.min.y + line * row as f32, wide, line);
                     let head = sums.columns.get(column).copied().unwrap_or(words.total);
-                    show(ui, 0, head, false, quiet);
+                    draw_number(ui, cell(0), head, &plain, quiet);
                     for row in 0..rows + more {
                         let sum = sums.at(row, column);
                         let Some(text) = sum.and_then(|s| self.say(s)) else { continue };
@@ -228,12 +238,12 @@ impl<S: AsRef<str>> Widget for Pivot<'_, S> {
                         if self.shaded && inside && most > least {
                             let v = sum.and_then(|s| s.value(self.average)).unwrap_or(least);
                             let part = ((v - least) / (most - least)) as f32;
-                            let cell = rect(x, all.min.y + line * (row + 1) as f32, wide, line);
-                            let corners = ui.ctx.theme.corners(6.0, cell.size());
+                            let corners = ui.ctx.theme.corners(6.0, vec2(wide, line));
                             let color = accent.fade(0.05 + 0.3 * part);
-                            ui.painter().fill(cell.shrink(1.0), corners, color);
+                            ui.painter().fill(cell(row + 1).shrink(1.0), corners, color);
                         }
-                        show(ui, row + 1, &text, !inside, ink);
+                        let style = if inside { &plain } else { &bold };
+                        draw_number(ui, cell(row + 1), &text, style, ink);
                     }
                 }
             });
