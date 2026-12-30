@@ -2,12 +2,10 @@
 
 mod read;
 
-use std::sync::Arc;
-
 use alovira_core::access::{AccessNode, Role};
 use alovira_core::{Corners, Icon, Rect, TextStyle, Ui, Weight, rect, vec2};
 
-use self::read::{Block, Bullet, blocks};
+use self::read::{Block, Bullet, Page};
 use crate::rich::RichText;
 use crate::scroll::Scroll;
 use crate::util::Text;
@@ -32,12 +30,6 @@ pub struct Markdown<'a> {
     text: Text<'a>,
 }
 
-/// Blocks of a text that was shown before.
-struct Kept {
-    text: String,
-    blocks: Arc<[Block]>,
-}
-
 impl<'a> Markdown<'a> {
     /// Text to show.
     pub fn new(text: impl Into<Text<'a>>) -> Self {
@@ -47,14 +39,11 @@ impl<'a> Markdown<'a> {
     /// Shows it. Returns the address of a link that was clicked.
     pub fn show(self, ui: &mut Ui) -> Option<String> {
         let id = ui.name("markdown");
-        let kept = ui.ctx.take::<Kept>(id).filter(|k| k.text == *self.text);
-        let kept = kept.unwrap_or_else(|| Kept {
-            blocks: blocks(&self.text.lines().collect::<Vec<_>>(), 0).into(),
-            text: self.text.into_owned(),
-        });
-        let all = kept.blocks.clone();
-        ui.ctx.set(id, kept);
-        ui.keyed("text", |ui| show_blocks(ui, &all)).inner
+        let mut page: Page = ui.ctx.take(id).unwrap_or_default();
+        page.update(&self.text);
+        let clicked = ui.keyed("text", |ui| show_blocks(ui, page.blocks())).inner;
+        ui.ctx.set(id, page);
+        clicked
     }
 }
 

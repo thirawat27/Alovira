@@ -7,6 +7,8 @@ Changed:
 - A `LogView` that leaves lines out needs much less time and memory with very many lines.
 - A `Pivot` adds up a long list several times faster, and only draws the rows that can be seen.
 - A long text, such as a file with 2,000 lines, appears in half the time.
+- `Markdown` that gets longer, such as an answer that is still being written, is only read again at its end.
+- A `CodeEditor` needs less time and memory in a long file, and a `BoxPlot` with many values less time.
 
 ## 0.13.0
 

@@ -180,8 +180,51 @@ fn table(titles: &str, lines: &[&str], i: &mut usize) -> Block {
     Block::Table(rows)
 }
 
-pub(super) fn blocks(lines: &[&str], depth: usize) -> Vec<Block> {
+/// A text that was read. It stays from frame to frame.
+#[derive(Default)]
+pub(super) struct Page {
+    text: String,
+    blocks: Vec<Block>,
+    /// The byte behind each block that stays as it is, whatever is written at the end of the text.
+    settled: Vec<usize>,
+}
+
+impl Page {
+    pub(super) fn blocks(&self) -> &[Block] {
+        &self.blocks
+    }
+
+    /// Fits to a text. An answer that is still being written only gets longer, and just its end is read
+    /// again.
+    pub(super) fn update(&mut self, text: &str) {
+        if self.text == text {
+            return;
+        }
+        if !text.starts_with(&self.text) {
+            self.settled.clear();
+        }
+        self.blocks.truncate(self.settled.len());
+        let from = self.settled.last().copied().unwrap_or(0);
+        text.clone_into(&mut self.text);
+        let lines: Vec<&str> = text[from..].lines().collect();
+        read_blocks(&lines, 0, |block, next| {
+            self.blocks.push(block);
+            // A block may depend on the line behind it and on one more. The last line may go on.
+            if next + 2 < lines.len() {
+                self.settled.push(lines[next].as_ptr() as usize - text.as_ptr() as usize);
+            }
+        });
+    }
+}
+
+fn blocks(lines: &[&str], depth: usize) -> Vec<Block> {
     let mut out = Vec::new();
+    read_blocks(lines, depth, |block, _| out.push(block));
+    out
+}
+
+/// Reads all blocks, and tells for each at which line the rest begins.
+fn read_blocks(lines: &[&str], depth: usize, mut found: impl FnMut(Block, usize)) {
     let mut i = 0;
     while let Some(whole) = lines.get(i) {
         let line = whole.trim_start();
@@ -190,7 +233,7 @@ pub(super) fn blocks(lines: &[&str], depth: usize) -> Vec<Block> {
         if line.is_empty() {
             continue;
         }
-        out.push(if let Some(sign) = fence(line) {
+        let block = if let Some(sign) = fence(line) {
             code_block(sign, indent.len(), lines, &mut i)
         } else if let Some((level, text)) = heading(line) {
             Block::Heading(level, inline(text))
@@ -205,9 +248,9 @@ pub(super) fn blocks(lines: &[&str], depth: usize) -> Vec<Block> {
             table(line, lines, &mut i)
         } else {
             Block::Paragraph(flow(line, lines, &mut i))
-        });
+        };
+        found(block, i);
     }
-    out
 }
 
 /// Signs around words, the longer ones first.
@@ -521,6 +564,36 @@ mod tests {
             p("end"),
         ];
         assert_eq!(read_all(text), expected);
+    }
+
+    /// A text that is written letter by letter is read like one that was there at once.
+    #[test]
+    fn a_text_that_gets_longer_is_read_like_a_new_one() {
+        let whole = "# Title\n\nSome **bold\nwords** go on  \nhere\n- one\n  more\n- [x] two\n\n\
+            ```rust\nlet a = 1;\n\n# no title\n```\n> quote\n> > in it\n\na | b\nc | d\n- | -\n1 | 2\n\
+            \n---\r\n1. first\r\n2) second\r\nงานวันนี้ `code`\n~~~\nopen";
+        for step in 1..9 {
+            let mut page = Page::default();
+            for (n, (end, _)) in whole.char_indices().chain([(whole.len(), ' ')]).enumerate() {
+                if n % step == 0 || end == whole.len() {
+                    page.update(&whole[..end]);
+                    assert_eq!(
+                        page.blocks(),
+                        read_all(&whole[..end]),
+                        "{step}: {:?}",
+                        &whole[..end]
+                    );
+                }
+            }
+            // Something else, and shorter.
+            for text in ["# Title\n\nother\n\n\n\nend", "# Title", "", "x"] {
+                page.update(text);
+                assert_eq!(page.blocks(), read_all(text), "{text:?}");
+            }
+        }
+        let mut page = Page::default();
+        page.update(&"- one\n".repeat(100));
+        assert!(page.settled.len() > 90, "most of it is not read again");
     }
 
     #[test]
