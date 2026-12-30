@@ -1,0 +1,178 @@
+//! What is in a file, byte by byte.
+
+use std::fmt::Write as _;
+use std::ops::Range;
+
+use alovira_core::access::{AccessNode, Role};
+use alovira_core::{Color, Response, Sense, Ui, Widget, rect, vec2};
+
+use crate::scroll::Scroll;
+use crate::util::{Text, changed, medium};
+
+/// The bytes of a file as numbers and as letters. Only what can be seen is worked on, so the file can have any
+/// size.
+///
+/// ```
+/// use alovira_core::{Color, Ui};
+/// use alovira_widgets::HexView;
+///
+/// fn file(ui: &mut Ui, bytes: &[u8], chosen: &mut Option<usize>) {
+///     let head = [(0..8, Color::hex(0x257DE0))];
+///     ui.add(HexView::new("picture.png", bytes).marks(&head).chosen(chosen).height(320.0));
+/// }
+/// ```
+#[derive(Debug)]
+#[must_use = "it only appears with `ui.add`"]
+pub struct HexView<'a> {
+    name: Text<'a>,
+    bytes: &'a [u8],
+    marks: &'a [(Range<usize>, Color)],
+    chosen: Option<&'a mut Option<usize>>,
+    height: f32,
+}
+
+impl<'a> HexView<'a> {
+    /// The name is what a screen reader says.
+    pub fn new(name: impl Into<Text<'a>>, bytes: &'a [u8]) -> Self {
+        Self { name: name.into(), bytes, marks: &[], chosen: None, height: 280.0 }
+    }
+
+    /// Colors behind parts of the file, such as its head.
+    pub fn marks(mut self, marks: &'a [(Range<usize>, Color)]) -> Self {
+        self.marks = marks;
+        self
+    }
+
+    /// Lets the user choose a byte with a click.
+    pub fn chosen(mut self, chosen: &'a mut Option<usize>) -> Self {
+        self.chosen = Some(chosen);
+        self
+    }
+
+    /// Height in points.
+    pub fn height(mut self, height: f32) -> Self {
+        self.height = height.max(40.0);
+        self
+    }
+}
+
+/// How many bytes fit into a line, of 4, 8, 16 and 32.
+fn bytes_in_line(room: f32, letter: f32, offset: usize) -> usize {
+    // A number has three letters with its gap, and there is one more gap in the middle.
+    let wide = |n: usize| (offset + 2 + 3 * n + 2 + n) as f32 * letter;
+    [32, 16, 8].into_iter().find(|n| wide(*n) <= room).unwrap_or(4)
+}
+
+impl Widget for HexView<'_> {
+    /// The response tells whether another byte was chosen.
+    fn show(mut self, ui: &mut Ui) -> Response {
+        const LINE: f32 = 20.0;
+        let id = ui.name(("hex view", &*self.name));
+        let style = medium((0.92 * ui.ctx.theme.body_size).round()).monospace();
+        let letter = ui.layout_text("0000000000", &style, None).size.x / 10.0;
+        let last = self.bytes.len().saturating_sub(1);
+        let offset = format!("{last:X}").len().max(4);
+        let n = bytes_in_line(ui.available_width() - 12.0, letter, offset);
+        let lines = self.bytes.len().div_ceil(n);
+        let before = self.chosen.as_deref().copied().flatten();
+        let mut chosen = before;
+        let size = vec2(ui.available_width().max(1.0), self.height);
+        let r = ui.allocate_response(id, size, Sense::Hover);
+        ui.describe(|| {
+            let said = match before.and_then(|i| Some((i, self.bytes.get(i)?))) {
+                Some((i, b)) => format!("{i:X}: {b:02X}"),
+                None => self.bytes.len().to_string(),
+            };
+            AccessNode::new(id, Role::Group, r.rect, &*self.name).value(said)
+        });
+        let usable = self.chosen.is_some();
+        ui.at(id.with("bytes"), r.rect, |ui| {
+            ui.spacing = 0.0;
+            let scroll = Scroll::vertical().id(id).height(self.height);
+            scroll.show_rows(ui, LINE, lines, |ui, rows| {
+                let (ink, quiet) = (ui.surface.text(), ui.surface.secondary());
+                let (accent, faint) = (ui.ctx.theme.accent, ui.surface.tertiary());
+                for row in rows {
+                    let place = ui.allocate(vec2(ui.available_width(), LINE));
+                    let from = row * n;
+                    let part = &self.bytes[from..(from + n).min(self.bytes.len())];
+                    let numbers = place.min.x + (offset + 2) as f32 * letter;
+                    let signs = numbers + (3 * n + 1) as f32 * letter;
+                    let hover = r.pointer.or(ui.ctx.input.pointer).filter(|p| {
+                        place.contains(*p) && ui.clip().contains(*p) && r.rect.contains(*p)
+                    });
+                    let under = hover.and_then(|p| {
+                        let (a, b) = ((p.x - numbers) / letter + 0.5, (p.x - signs) / letter);
+                        let i = if b >= 0.0 { b } else { a / 3.0 };
+                        (a >= 0.0 && (i as usize) < part.len()).then_some(i as usize)
+                    });
+                    let line = id.with(("line", row));
+                    if usable {
+                        let press = ui.interact(line, place, Sense::Click);
+                        if press.clicked && under.is_some() {
+                            chosen = under.map(|i| from + i);
+                        }
+                    }
+                    let spots = |i: usize| {
+                        let x = numbers + (3 * i) as f32 * letter;
+                        [
+                            rect(x - 0.5 * letter, place.min.y, 3.0 * letter, LINE),
+                            rect(signs + i as f32 * letter, place.min.y, letter, LINE),
+                        ]
+                    };
+                    let mut painter = ui.painter();
+                    for (range, color) in self.marks {
+                        let a = range.start.max(from).min(from + part.len());
+                        let b = range.end.max(a).min(from + part.len());
+                        if a < b {
+                            let ([a, c], [b, d]) = (spots(a - from), spots(b - 1 - from));
+                            painter.fill(a.union(b), 0.0, color.fade(0.22));
+                            painter.fill(c.union(d), 0.0, color.fade(0.22));
+                        }
+                    }
+                    for (i, strong) in
+                        [(under, 0.0), (chosen.and_then(|c| c.checked_sub(from)), 1.0)]
+                    {
+                        let Some(i) = i.filter(|i| *i < part.len()) else { continue };
+                        for spot in spots(i) {
+                            let color =
+                                if strong > 0.5 { accent.fade(0.45) } else { accent.fade(0.18) };
+                            painter.fill(spot, 3.0, color);
+                        }
+                    }
+                    let y = |tall: f32| place.center().y - 0.5 * tall;
+                    let at = ui.layout_text(&format!("{from:0offset$X}"), &style, None);
+                    ui.painter().text(vec2(place.min.x, y(at.size.y)), &at, faint);
+                    let mut text = String::with_capacity(3 * n);
+                    for b in part {
+                        let _ = write!(text, "{b:02X} ");
+                    }
+                    let text = ui.layout_text(text.trim_end(), &style, None);
+                    ui.painter().text(vec2(numbers, y(text.size.y)), &text, ink);
+                    let shown =
+                        |b: &u8| if (b' '..=b'~').contains(b) { char::from(*b) } else { '.' };
+                    let text: String = part.iter().map(shown).collect();
+                    let text = ui.layout_text(&text, &style, None);
+                    ui.painter().text(vec2(signs, y(text.size.y)), &text, quiet);
+                }
+            });
+        });
+        if let Some(out) = &mut self.chosen {
+            **out = chosen;
+        }
+        changed(r, chosen != before)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::bytes_in_line;
+
+    #[test]
+    fn as_many_bytes_as_fit_are_in_a_line() {
+        assert_eq!(bytes_in_line(2000.0, 8.0, 4), 32);
+        assert_eq!(bytes_in_line(600.0, 8.0, 4), 16);
+        assert_eq!(bytes_in_line(330.0, 8.0, 4), 8);
+        assert_eq!(bytes_in_line(10.0, 8.0, 4), 4);
+    }
+}
