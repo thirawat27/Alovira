@@ -10,6 +10,7 @@ pub mod messages;
 pub mod music;
 pub mod nursery;
 pub mod photos;
+pub mod pieces;
 pub mod settings;
 pub mod tasks;
 pub mod waterworks;

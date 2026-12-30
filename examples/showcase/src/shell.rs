@@ -8,13 +8,13 @@ use alovira::prelude::*;
 use alovira::{Context, Spring};
 
 use crate::apps::{
-    bakery, cinema, club, files, glass, messages, music, nursery, photos, settings, tasks,
+    bakery, cinema, club, files, glass, messages, music, nursery, photos, pieces, settings, tasks,
     waterworks, weather,
 };
 use crate::art;
 
 /// The apps, in the order of the dock.
-pub const PAGES: [(Icon, &str); 13] = [
+pub const PAGES: [(Icon, &str); 14] = [
     (Icon::Music, "Music"),
     (Icon::Chat, "Messages"),
     (Icon::Cloud, "Weather"),
@@ -26,6 +26,7 @@ pub const PAGES: [(Icon, &str); 13] = [
     (alovira::icons::BREAD, "Bakery"),
     (alovira::icons::FAUCET, "Waterworks"),
     (alovira::icons::TICKET, "Cinema"),
+    (alovira::icons::SHAPES, "Pieces"),
     (Icon::Gear, "Settings"),
     (Icon::Drop, "Glass"),
 ];
@@ -136,6 +137,8 @@ pub struct Showcase {
     pub waterworks: waterworks::Waterworks,
     /// The cinema.
     pub cinema: cinema::Cinema,
+    /// Pieces that are good to know.
+    pub pieces: pieces::Pieces,
     settings: settings::Settings,
     /// Whether the commands are shown.
     pub commands: bool,
@@ -312,7 +315,8 @@ impl Showcase {
                 8 => sheet(ui, |ui| self.bakery.ui(ui, covers)),
                 9 => sheet(ui, |ui| self.waterworks.ui(ui)),
                 10 => sheet(ui, |ui| self.cinema.ui(ui, covers)),
-                11 => self.settings.ui(ui),
+                11 => sheet(ui, |ui| self.pieces.ui(ui)),
+                12 => self.settings.ui(ui),
                 _ => self.glass.ui(ui, self.mark),
             })
         });
