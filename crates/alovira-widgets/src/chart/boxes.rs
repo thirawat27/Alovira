@@ -41,21 +41,25 @@ impl Spread {
     /// `None` without a finite value.
     fn of(values: &[f32]) -> Option<Self> {
         let mut v: Vec<f32> = values.iter().copied().filter(|v| v.is_finite()).collect();
-        v.sort_unstable_by(f32::total_cmp);
         let last = v.len().checked_sub(1)?;
-        let part = |p: f32| {
+        // Only these places are put in order, which takes much less time than all of them.
+        let mut from = 0;
+        let [low, middle, high] = [0.25, 0.5, 0.75].map(|p| {
             let at = p * last as f32;
             let i = (at as usize).min(last);
-            v[i] + (v[(i + 1).min(last)] - v[i]) * at.fract()
-        };
-        let (low, high) = (part(0.25), part(0.75));
+            let (_, here, above) = v[from..].select_nth_unstable_by(i - from, f32::total_cmp);
+            from = i;
+            let next = above.iter().copied().min_by(f32::total_cmp).unwrap_or(*here);
+            *here + (next - *here) * at.fract()
+        });
         // Farther out than one and a half boxes, a value is on its own.
         let room = 1.5 * (high - low);
         let near = |x: &f32| (low - room..=high + room).contains(x);
-        let inside: Vec<f32> = v.iter().copied().filter(near).collect();
-        let ends = [inside.first().copied()?.min(low), inside.last().copied()?.max(high)];
-        let outside = v.iter().copied().filter(|x| !near(x)).collect();
-        Some(Self { marks: [ends[0], low, part(0.5), high, ends[1]], outside })
+        let inside = || v.iter().copied().filter(near);
+        let ends = [inside().reduce(f32::min)?.min(low), inside().reduce(f32::max)?.max(high)];
+        let mut outside: Vec<f32> = v.iter().copied().filter(|x| !near(x)).collect();
+        outside.sort_unstable_by(f32::total_cmp);
+        Some(Self { marks: [ends[0], low, middle, high, ends[1]], outside })
     }
 }
 
@@ -171,5 +175,24 @@ mod tests {
         assert_eq!((one.marks, one.outside.len()), ([7.0; 5], 0));
         assert_eq!(Spread::of(&[]), None);
         assert_eq!(Spread::of(&[f32::INFINITY]), None);
+    }
+
+    /// Only some values are put in order, and the parts are those of the ordered list.
+    #[test]
+    fn parts_are_those_of_the_ordered_list() {
+        for n in 1..200_usize {
+            // The numbers come in another order, some of them twice.
+            let v: Vec<f32> = (0..n).map(|i| (i * 7919 % 211 % 150) as f32).collect();
+            let mut ordered = v.clone();
+            ordered.sort_by(f32::total_cmp);
+            let part = |p: f32| {
+                let at = p * (n - 1) as f32;
+                let (i, next) = (at as usize, (at as usize + 1).min(n - 1));
+                ordered[i] + (ordered[next] - ordered[i]) * at.fract()
+            };
+            let s = Spread::of(&v).expect("there are some");
+            assert_eq!(s.marks[1..4], [0.25, 0.5, 0.75].map(part), "{n} values");
+            assert!(s.marks.is_sorted() && s.outside.is_sorted(), "{n} values: {s:?}");
+        }
     }
 }
