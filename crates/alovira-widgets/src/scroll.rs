@@ -167,6 +167,16 @@ impl Scroll {
         ui.ctx.request_repaint();
     }
 
+    /// Like [`Scroll::scroll_to`], for content of a size that is known before it is shown. Otherwise an
+    /// area that is new would not go farther than what it had before, which is nothing.
+    pub(crate) fn scroll_in(&self, ui: &mut Ui, content: Vec2, offset: Vec2) {
+        let id = ui.id().with(self.id);
+        let mut s: State = ui.ctx.get(id);
+        s.content = content;
+        ui.ctx.set(id, s);
+        self.scroll_to(ui, offset);
+    }
+
     /// Glides to the end of the content, also when that only grows in this frame. Call it
     /// before the area is shown.
     pub fn scroll_to_end(&self, ui: &mut Ui) {
