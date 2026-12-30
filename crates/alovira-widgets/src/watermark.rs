@@ -32,30 +32,37 @@ pub struct Watermark<'a> {
     color: Option<Color>,
 }
 
-/// Where the words begin, so that they cover an area when they are turned by an angle.
-fn places(area: Rect, words: Vec2, gap: Vec2, angle: f32) -> Vec<Vec2> {
+/// Where the words begin that are seen, so that they cover an area when they are turned by an angle.
+fn places(area: Rect, seen: Rect, words: Vec2, gap: Vec2, angle: f32) -> Vec<Vec2> {
     /// More would only be slow, not more to see.
     const MOST: f32 = 60.0;
-    if area.width() <= 0.0 || area.height() <= 0.0 || words.x <= 0.0 {
+    let seen = area.intersect(seen);
+    if seen.width() <= 0.0 || seen.height() <= 0.0 || words.x <= 0.0 {
         return Vec::new();
     }
     let step = (words + gap).max(Vec2::splat(8.0));
     let (along, down) = (vec2(angle.cos(), angle.sin()), vec2(-angle.sin(), angle.cos()));
-    // A turned area reaches this far from its middle.
-    let far = 0.5 * area.size().length();
-    let columns = ((far + 0.5 * words.x) / step.x).ceil().min(MOST) as i32;
-    let rows = ((far + 0.5 * words.y) / step.y).ceil().min(MOST) as i32;
+    // What is turned reaches this far from its middle.
+    let far = 0.5 * seen.size().length();
+    let from_middle = seen.center() - area.center();
+    // The words keep their places while the area is scrolled.
+    let near = |way: Vec2, words: f32, step: f32| {
+        let middle = (from_middle.x * way.x + from_middle.y * way.y) / step;
+        let count = ((far + 0.5 * words) / step).ceil().min(MOST);
+        (middle - count).floor() as i32..=(middle + count).ceil() as i32
+    };
+    let (rows, columns) = (near(down, words.y, step.y), near(along, words.x, step.x));
     let mut out = Vec::new();
-    for row in -rows..=rows {
+    for row in rows {
         // Every other line is moved, or the words would stand in columns.
         let shift = if row % 2 == 0 { 0.0 } else { 0.5 };
-        for column in -columns..=columns {
+        for column in columns.clone() {
             let x = (column as f32 + shift) * step.x - 0.5 * words.x;
             let y = row as f32 * step.y - 0.5 * words.y;
             let at = area.center() + along * x + down * y;
             let middle = at + along * (0.5 * words.x) + down * (0.5 * words.y);
             let reach = 0.5 * words.length();
-            if area.expand(reach).contains(middle) {
+            if seen.expand(reach).contains(middle) {
                 out.push(at);
             }
         }
@@ -102,12 +109,9 @@ impl<'a> Watermark<'a> {
         let color = self.color.unwrap_or(ui.surface.text().fade(0.1));
         let mut painter = ui.painter().clipped(placed.rect);
         let seen = placed.rect.intersect(painter.clip());
-        for origin in places(placed.rect, layout.size, self.gap, self.angle) {
-            let near = Rect::from_center_size(origin, Vec2::splat(2.0 * layout.size.length()));
-            if near.intersects(seen) {
-                let layout = layout.clone();
-                painter.add(Op::Text { origin, layout, color, scale: 1.0, angle: self.angle });
-            }
+        for origin in places(placed.rect, seen, layout.size, self.gap, self.angle) {
+            let layout = layout.clone();
+            painter.add(Op::Text { origin, layout, color, scale: 1.0, angle: self.angle });
         }
         placed
     }
@@ -122,14 +126,16 @@ mod tests {
     fn words_reach_into_every_corner() {
         let area = rect(20.0, 10.0, 500.0, 300.0);
         for angle in [0.0, -0.4, 1.2] {
-            let all = places(area, vec2(80.0, 20.0), vec2(40.0, 40.0), angle);
+            let all = places(area, area, vec2(80.0, 20.0), vec2(40.0, 40.0), angle);
             for corner in [area.min, area.max, vec2(area.min.x, area.max.y)] {
                 let near = all.iter().map(|p| (*p - corner).length()).fold(f32::MAX, f32::min);
                 assert!(near < 160.0, "{angle}: {near}");
             }
         }
-        assert!(places(rect(0.0, 0.0, 0.0, 9.0), vec2(9.0, 9.0), Vec2::ZERO, 0.0).is_empty());
-        let many = places(rect(0.0, 0.0, 1e6, 1e6), vec2(9.0, 9.0), Vec2::ZERO, 0.0);
+        let none = rect(0.0, 0.0, 0.0, 9.0);
+        assert!(places(none, none, vec2(9.0, 9.0), Vec2::ZERO, 0.0).is_empty());
+        let huge = rect(0.0, 0.0, 1e6, 1e6);
+        let many = places(huge, huge, vec2(9.0, 9.0), Vec2::ZERO, 0.0);
         assert!(many.len() < 20_000);
     }
 }

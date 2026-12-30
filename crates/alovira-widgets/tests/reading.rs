@@ -132,3 +132,27 @@ fn clicks_go_through_a_watermark() {
     assert_eq!(s.state, 1);
     s.rests();
 }
+
+#[test]
+fn a_long_page_has_words_everywhere() {
+    use alovira_core::paint::Op;
+    use alovira_core::{Id, rect, vec2};
+    for y in [0.0, -5700.0, -11_400.0] {
+        let s = Sim::new(y, |ui: &mut Ui, y: &mut f32| {
+            // As much of it is seen as in a page that scrolls.
+            ui.clipped(rect(0.0, 0.0, 600.0, 600.0), |ui| {
+                ui.at(Id::new("page"), rect(0.0, *y, 600.0, 12_000.0), |ui| {
+                    Watermark::new("Draft").show(ui, |ui| _ = ui.allocate(vec2(600.0, 12_000.0)));
+                });
+            });
+        });
+        let words = s.out.draws.draws.iter().filter_map(|d| match &d.op {
+            Op::Text { origin, .. } => Some(origin.y),
+            _ => None,
+        });
+        let part = |y: f32| (y / 200.0).floor().clamp(0.0, 2.0) as usize;
+        let mut many = [0; 3];
+        words.for_each(|y| many[part(y)] += 1);
+        assert!(many.iter().all(|n| *n > 3), "{many:?} at {y}");
+    }
+}
