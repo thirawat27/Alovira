@@ -49,7 +49,8 @@ impl<'a> ChatList<'a> {
         let height = self.height.unwrap_or(ui.available_height()).max(BUTTON);
         let place = ui.allocate(vec2(ui.available_width(), height));
         ui.at(id, place, |ui| {
-            let scroll = Scroll::vertical().id("messages").height(height).stick_to_end();
+            let scroll =
+                Scroll::vertical().id("messages").height(height).fade(18.0, 8.0).stick_to_end();
             let result = scroll.clone().show(ui, content);
             let far = scroll.below(ui) > FAR;
             let seen = fade(ui.ctx, id.with("far"), far);
