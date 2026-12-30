@@ -72,6 +72,7 @@ Fixed:
   edge scrolls as fast on any screen, and an arrow that a finger taps while a cell is written still turns its row.
 - `CodeEditor` keeps the breaks of Windows files whole, a deleted block takes its fold along, the caret stays where
   it is beside a new comment, all places are replaced however many there are, and a Greek word is found in capitals.
+- A `Sankey` leaves out only what flows back, and not all that comes after it.
 
 ## 0.12.0
 

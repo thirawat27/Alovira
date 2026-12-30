@@ -82,27 +82,59 @@ impl<'a> Sankey<'a> {
         self
     }
 
-    /// The column of each place: behind all that it gets something from. What goes round in a circle
-    /// stops at the last column.
-    fn columns(&self) -> Vec<usize> {
-        let mut columns = vec![0; self.places.len()];
-        for _ in 1..self.places.len() {
-            let mut moved = false;
-            for (from, to, _) in &self.flows {
-                let wanted = (columns[*from] + 1).min(self.places.len() - 1);
-                if from != to && columns[*to] < wanted {
-                    (columns[*to], moved) = (wanted, true);
+    /// Which flows go back to a place that they come from, over others or at once.
+    fn goes_back(&self) -> Vec<bool> {
+        #[derive(Clone, Copy, PartialEq)]
+        enum Seen {
+            Not,
+            OnTheWay,
+            Done,
+        }
+        let mut back = vec![false; self.flows.len()];
+        let mut seen = vec![Seen::Not; self.places.len()];
+        for first in 0..self.places.len() {
+            if seen[first] != Seen::Not {
+                continue;
+            }
+            seen[first] = Seen::OnTheWay;
+            // The way to a place, and which flow of each one on it comes next.
+            let mut way = vec![(first, 0)];
+            while let Some((place, next)) = way.last_mut() {
+                let Some(i) = self.flows[*next..].iter().position(|f| f.0 == *place) else {
+                    seen[*place] = Seen::Done;
+                    way.pop();
+                    continue;
+                };
+                let i = *next + i;
+                *next = i + 1;
+                let to = self.flows[i].1;
+                match seen[to] {
+                    Seen::Not => {
+                        seen[to] = Seen::OnTheWay;
+                        way.push((to, 0));
+                    }
+                    Seen::OnTheWay => back[i] = true,
+                    Seen::Done => {}
                 }
             }
-            if !moved {
-                break;
+        }
+        back
+    }
+
+    /// The column of each place: behind all that it gets something from, but for what goes back.
+    fn columns(&self) -> Vec<usize> {
+        let mut columns = vec![0; self.places.len()];
+        let back = self.goes_back();
+        let on: Vec<_> = self.flows.iter().zip(back).filter(|(_, back)| !back).collect();
+        let mut moved = true;
+        while std::mem::take(&mut moved) {
+            for ((from, to, _), _) in &on {
+                if columns[*to] <= columns[*from] {
+                    (columns[*to], moved) = (columns[*from] + 1, true);
+                }
             }
         }
-        // Numbers without a place come from circles, and would leave a hole.
-        let mut used = columns.clone();
-        used.sort_unstable();
-        used.dedup();
-        columns.iter().map(|c| used.partition_point(|u| u < c)).collect()
+        columns
     }
 
     /// `gap` is the room between two places in a column.
@@ -292,6 +324,14 @@ mod tests {
         // Both bands leave the first place one below the other.
         let tops = [plan.flows[0][0], plan.flows[2][0]];
         assert!((tops[0] - tops[1]).abs() > 0.3, "{tops:?}");
+    }
+
+    #[test]
+    fn only_what_goes_back_is_left_out() {
+        let s = Sankey::new("").flow("a", "b", 4.0).flow("b", "a", 1.0).flow("b", "c", 3.0);
+        assert_eq!(s.columns(), [0, 1, 2]);
+        let s = s.flow("c", "b", 1.0).flow("d", "a", 1.0).flow("c", "c", 1.0);
+        assert_eq!(s.columns(), [1, 2, 3, 0]);
     }
 
     #[test]
