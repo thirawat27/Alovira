@@ -83,6 +83,7 @@ Fixed:
   at once.
 - The line around a highlighted `PriceCard` has the corners that the theme gives cards.
 - On macOS, Control with Command is no longer taken for Command alone in a `Shortcut`.
+- A `Syntax` with empty signs for texts or comments no longer runs without an end.
 
 ## 0.12.0
 

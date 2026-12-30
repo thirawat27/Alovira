@@ -330,7 +330,7 @@ impl Syntax {
             }
             // Before the ones of a line: in Lua both begin with the same signs.
             if let Some((from, _)) = self.block_comment
-                && rest.starts_with(from)
+                && begins(rest, from)
             {
                 open = Open::Comment(0);
                 at += from.len();
@@ -343,7 +343,7 @@ impl Syntax {
                 found(start..line.len(), Kind::Comment);
                 return Open::Nothing;
             }
-            if let Some(i) = self.long_strings.iter().position(|q| rest.starts_with(q)) {
+            if let Some(i) = self.long_strings.iter().position(|q| begins(rest, q)) {
                 let quote = self.long_strings[i].len();
                 let (len, ends) = text_end(&rest[quote..], self.long_strings[i]);
                 at += quote + len;
@@ -351,7 +351,7 @@ impl Syntax {
                 found(start..at, self.text_kind(&line[at..]));
                 continue;
             }
-            if let Some(quote) = self.strings.iter().find(|q| rest.starts_with(**q)) {
+            if let Some(quote) = self.strings.iter().find(|q| begins(rest, q)) {
                 at += quote.len() + text_end(&rest[quote.len()..], quote).0;
                 found(start..at, self.text_kind(&line[at..]));
                 continue;
@@ -448,6 +448,11 @@ impl Kind {
     }
 }
 
+/// Whether a text begins with a sign. One without a letter would begin again and again at the same place.
+fn begins(text: &str, sign: &str) -> bool {
+    !sign.is_empty() && text.starts_with(sign)
+}
+
 /// How far a text goes to its quote, and whether that is there.
 fn text_end(rest: &str, quote: &str) -> (usize, bool) {
     let mut chars = rest.char_indices();
@@ -540,6 +545,13 @@ mod tests {
                 assert!(spans.windows(2).all(|s| s[0].range.end <= s[1].range.start), "{text}");
             }
         }
+    }
+
+    #[test]
+    fn signs_without_a_letter_begin_nothing() {
+        let odd = Syntax::PLAIN.block_comment("", "").strings(&["", "\""]).long_strings(&[""]);
+        let spans = odd.spans("a \"b\" c", &Theme::default());
+        assert!(spans.len() == 1 && spans[0].range == (2..5));
     }
 
     #[test]
