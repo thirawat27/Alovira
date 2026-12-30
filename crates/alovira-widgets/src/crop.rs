@@ -204,13 +204,10 @@ fn pull(
     }
     let (hold, off) = held.filter(|_| r.held)?;
     ui.ctx.set(r.id, (hold, off));
-    if let Some(p) = r.pointer {
+    // Without a move, rounding would still change it a little.
+    if let Some(p) = r.pointer.filter(|_| r.delta != Vec2::ZERO) {
         let to = to_part(p) + off;
-        if hold == (0, 0) {
-            *part = moved(*part, to);
-        } else if r.delta != Vec2::ZERO {
-            *part = pulled(*part, hold, to, shape);
-        }
+        *part = if hold == (0, 0) { moved(*part, to) } else { pulled(*part, hold, to, shape) };
     }
     Some(hold)
 }

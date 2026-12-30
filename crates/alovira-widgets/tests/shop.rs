@@ -486,3 +486,21 @@ fn everything_also_fits_into_no_room_at_all() {
     }
     s.rests();
 }
+
+#[test]
+fn a_part_that_is_only_held_does_not_change() {
+    let start = rect(0.1, 0.13, 0.37, 0.41);
+    let mut s = Sim::new((start, 0), |ui, (part, changes)| {
+        let image = picture(ui);
+        *changes += usize::from(ui.add(Crop::new("Photo", image, PICTURE, part)).changed);
+    });
+    let place = s.rect("Photo");
+    for i in 0..60 {
+        let p = vec2(0.14 + 0.005 * i as f32, 0.2 + 0.004 * i as f32);
+        s.frame([Event::PointerMoved(place.min + vec2(p.x * place.width(), p.y * place.height()))]);
+        s.frame([Event::PointerDown]);
+        s.idle(3);
+        s.frame([Event::PointerUp]);
+    }
+    assert_eq!(s.state, (start, 0));
+}
