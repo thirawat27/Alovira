@@ -467,7 +467,9 @@ fn office(ui: &mut Ui, s: &mut Office) {
             let questions = [Question::one("How?", &["Bus", "Car"]), Question::words("What?")];
             Questionnaire::new("Visit", &questions, &mut s.answers).show(ui);
             TreeSelect::new("Group", "Choose", &mut s.group).show(ui, |t| {
-                t.branch(1, Icon::Folder, "Fruit", |t| _ = t.leaf(2, Icon::Leaf, "Apple"));
+                t.branch(1, Icon::Folder, "Fruit", |t| {
+                    t.leaf(2, Icon::Leaf, "Apple");
+                });
             });
             ui.add(WeekPicker::new("Week", &mut s.day));
             ui.add(QuarterPicker::new("Quarter", &mut s.day));
