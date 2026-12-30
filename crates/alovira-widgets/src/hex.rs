@@ -5,7 +5,7 @@ use std::ops::Range;
 
 use alovira_core::access::{AccessNode, Role};
 use alovira_core::input::Key;
-use alovira_core::{Color, Response, Sense, Ui, Widget, rect, vec2};
+use alovira_core::{Color, Rect, Response, Sense, TextStyle, Ui, Vec2, Widget, rect, vec2};
 
 use crate::numbers::steps;
 use crate::scroll::Scroll;
@@ -58,6 +58,67 @@ impl<'a> HexView<'a> {
     }
 }
 
+/// Height of a line in points.
+const LINE: f32 = 20.0;
+
+/// Where the parts of a line are.
+#[derive(Clone, Copy)]
+struct Line {
+    place: Rect,
+    /// Width of a letter.
+    letter: f32,
+    /// Where the bytes begin as numbers, and as letters.
+    numbers: f32,
+    signs: f32,
+}
+
+impl Line {
+    /// With `n` bytes behind a place in the file of `offset` letters.
+    fn new(place: Rect, letter: f32, offset: usize, n: usize) -> Self {
+        let numbers = place.min.x + (offset + 2) as f32 * letter;
+        let signs = numbers + (3 * n + 1) as f32 * letter;
+        Self { place, letter, numbers, signs }
+    }
+
+    /// Which of so many bytes is at a point.
+    fn at(&self, p: Vec2, count: usize) -> Option<usize> {
+        let (a, b) = ((p.x - self.numbers) / self.letter + 0.5, (p.x - self.signs) / self.letter);
+        let i = if b >= 0.0 { b } else { a / 3.0 };
+        (a >= 0.0 && (i as usize) < count).then_some(i as usize)
+    }
+
+    /// Behind a byte as a number, and as a letter.
+    fn spots(&self, i: usize) -> [Rect; 2] {
+        let (letter, top) = (self.letter, self.place.min.y);
+        let x = self.numbers + (3 * i) as f32 * letter;
+        [
+            rect(x - 0.5 * letter, top, 3.0 * letter, LINE),
+            rect(self.signs + i as f32 * letter, top, letter, LINE),
+        ]
+    }
+
+    /// Draws the place in the file, and the bytes there as numbers and as letters.
+    fn draw(&self, ui: &mut Ui, at: &str, part: &[u8], style: &TextStyle) {
+        let (ink, quiet, faint) =
+            (ui.surface.text(), ui.surface.secondary(), ui.surface.tertiary());
+        let mut numbers = String::with_capacity(3 * part.len());
+        for b in part {
+            let _ = write!(numbers, "{b:02X} ");
+        }
+        let sign = |b: &u8| if (b' '..=b'~').contains(b) { char::from(*b) } else { '.' };
+        let signs: String = part.iter().map(sign).collect();
+        for (x, text, color) in [
+            (self.place.min.x, at, faint),
+            (self.numbers, numbers.trim_end(), ink),
+            (self.signs, &signs, quiet),
+        ] {
+            let text = ui.layout_text(text, style, None);
+            let y = self.place.center().y - 0.5 * text.size.y;
+            ui.painter().text(vec2(x, y), &text, color);
+        }
+    }
+}
+
 /// How many bytes fit into a line, of 4, 8, 16 and 32.
 fn bytes_in_line(room: f32, letter: f32, offset: usize) -> usize {
     // A number has three letters with its gap, and there is one more gap in the middle.
@@ -93,10 +154,38 @@ fn walked(
     to
 }
 
+impl HexView<'_> {
+    /// Draws what is behind the bytes of a line: the marks, and the bytes under the pointer and chosen.
+    fn draw_behind(
+        &self,
+        ui: &mut Ui,
+        line: &Line,
+        bytes: Range<usize>,
+        [under, chosen]: [Option<usize>; 2],
+    ) {
+        let accent = ui.ctx.theme.accent;
+        let mut painter = ui.painter();
+        for (range, color) in self.marks {
+            let a = range.start.max(bytes.start).min(bytes.end);
+            let b = range.end.max(a).min(bytes.end);
+            if a < b {
+                let ([a, c], [b, d]) =
+                    (line.spots(a - bytes.start), line.spots(b - 1 - bytes.start));
+                painter.fill(a.union(b), 0.0, color.fade(0.22));
+                painter.fill(c.union(d), 0.0, color.fade(0.22));
+            }
+        }
+        for (i, color) in [(under, accent.fade(0.18)), (chosen, accent.fade(0.45))] {
+            for spot in i.filter(|i| *i < bytes.len()).into_iter().flat_map(|i| line.spots(i)) {
+                painter.fill(spot, 3.0, color);
+            }
+        }
+    }
+}
+
 impl Widget for HexView<'_> {
     /// The response tells whether another byte was chosen.
     fn show(mut self, ui: &mut Ui) -> Response {
-        const LINE: f32 = 20.0;
         let id = ui.name(("hex view", &*self.name));
         let style = medium((0.92 * ui.ctx.theme.body_size).round()).monospace();
         let letter = ui.layout_text("0000000000", &style, None).size.x / 10.0;
@@ -134,71 +223,25 @@ impl Widget for HexView<'_> {
                 }
             }
             scroll.show_rows(ui, LINE, lines, |ui, rows| {
-                let (ink, quiet) = (ui.surface.text(), ui.surface.secondary());
-                let (accent, faint) = (ui.ctx.theme.accent, ui.surface.tertiary());
                 for row in rows {
                     let place = ui.allocate(vec2(ui.available_width(), LINE));
+                    let line = Line::new(place, letter, offset, n);
                     let from = row * n;
-                    let part = &self.bytes[from..(from + n).min(self.bytes.len())];
-                    let numbers = place.min.x + (offset + 2) as f32 * letter;
-                    let signs = numbers + (3 * n + 1) as f32 * letter;
+                    let bytes = from..(from + n).min(self.bytes.len());
                     let hover = r.pointer.or(ui.ctx.input.pointer).filter(|p| {
                         place.contains(*p) && ui.clip().contains(*p) && r.rect.contains(*p)
                     });
-                    let under = hover.and_then(|p| {
-                        let (a, b) = ((p.x - numbers) / letter + 0.5, (p.x - signs) / letter);
-                        let i = if b >= 0.0 { b } else { a / 3.0 };
-                        (a >= 0.0 && (i as usize) < part.len()).then_some(i as usize)
-                    });
-                    let line = id.with(("line", row));
+                    let under = hover.and_then(|p| line.at(p, bytes.len()));
                     if usable {
-                        let press = ui.interact(line, place, Sense::Click);
+                        let press = ui.interact(id.with(("line", row)), place, Sense::Click);
                         if press.clicked && under.is_some() {
                             chosen = under.map(|i| from + i);
                             ui.ctx.set_focus(Some(id));
                         }
                     }
-                    let spots = |i: usize| {
-                        let x = numbers + (3 * i) as f32 * letter;
-                        [
-                            rect(x - 0.5 * letter, place.min.y, 3.0 * letter, LINE),
-                            rect(signs + i as f32 * letter, place.min.y, letter, LINE),
-                        ]
-                    };
-                    let mut painter = ui.painter();
-                    for (range, color) in self.marks {
-                        let a = range.start.max(from).min(from + part.len());
-                        let b = range.end.max(a).min(from + part.len());
-                        if a < b {
-                            let ([a, c], [b, d]) = (spots(a - from), spots(b - 1 - from));
-                            painter.fill(a.union(b), 0.0, color.fade(0.22));
-                            painter.fill(c.union(d), 0.0, color.fade(0.22));
-                        }
-                    }
-                    for (i, strong) in
-                        [(under, 0.0), (chosen.and_then(|c| c.checked_sub(from)), 1.0)]
-                    {
-                        let Some(i) = i.filter(|i| *i < part.len()) else { continue };
-                        for spot in spots(i) {
-                            let color =
-                                if strong > 0.5 { accent.fade(0.45) } else { accent.fade(0.18) };
-                            painter.fill(spot, 3.0, color);
-                        }
-                    }
-                    let y = |tall: f32| place.center().y - 0.5 * tall;
-                    let at = ui.layout_text(&format!("{from:0offset$X}"), &style, None);
-                    ui.painter().text(vec2(place.min.x, y(at.size.y)), &at, faint);
-                    let mut text = String::with_capacity(3 * n);
-                    for b in part {
-                        let _ = write!(text, "{b:02X} ");
-                    }
-                    let text = ui.layout_text(text.trim_end(), &style, None);
-                    ui.painter().text(vec2(numbers, y(text.size.y)), &text, ink);
-                    let shown =
-                        |b: &u8| if (b' '..=b'~').contains(b) { char::from(*b) } else { '.' };
-                    let text: String = part.iter().map(shown).collect();
-                    let text = ui.layout_text(&text, &style, None);
-                    ui.painter().text(vec2(signs, y(text.size.y)), &text, quiet);
+                    let here = chosen.and_then(|c| c.checked_sub(from));
+                    self.draw_behind(ui, &line, bytes.clone(), [under, here]);
+                    line.draw(ui, &format!("{from:0offset$X}"), &self.bytes[bytes], &style);
                 }
             });
         });
