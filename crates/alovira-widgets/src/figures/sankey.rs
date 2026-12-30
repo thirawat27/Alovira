@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 
 use alovira_core::access::{AccessNode, Role};
-use alovira_core::{Color, Corners, Rect, Response, Sense, Ui, Widget, rect, vec2};
+use alovira_core::{Color, Corners, Rect, Response, Sense, Ui, Vec2, Widget, rect, vec2};
 
 use crate::chart::usual_color;
 use crate::numbers::{digits, with_commas};
@@ -205,100 +205,156 @@ fn down(from: f32, to: f32, part: f32) -> f32 {
     from + (to - from) * smoothstep(0.0, 1.0, part)
 }
 
+/// Width of a place in points, and the least height between two.
+const PLACE: f32 = 12.0;
+const GAP: f32 = 14.0;
+
+/// Where a plan lies in points.
+struct Room {
+    area: Rect,
+    /// From one column to the next.
+    across: f32,
+}
+
+/// The way of a flow, in points.
+struct Band {
+    start: f32,
+    end: f32,
+    /// Its upper edge at both ends.
+    tops: [f32; 2],
+    tall: f32,
+}
+
+impl Room {
+    fn new(area: Rect, columns: usize) -> Self {
+        Self { area, across: (area.width() - PLACE) / columns.saturating_sub(1).max(1) as f32 }
+    }
+
+    fn left(&self, column: usize) -> f32 {
+        self.area.min.x + self.across * column as f32
+    }
+
+    /// The way of a flow between two columns. Those that go back or stay have none, but the places show how
+    /// much it is.
+    fn band(&self, (from, to): (usize, usize), [a, b, thick]: [f32; 3]) -> Option<Band> {
+        let (start, end) = (self.left(from) + PLACE, self.left(to));
+        let y = |part: f32| self.area.min.y + part * self.area.height();
+        let tall = thick * self.area.height();
+        (end > start).then(|| Band { start, end, tops: [y(a), y(b)], tall })
+    }
+}
+
+impl Band {
+    /// How much of the way is done there, from 0 to 1.
+    fn part(&self, x: f32) -> f32 {
+        ((x - self.start) / (self.end - self.start)).clamp(0.0, 1.0)
+    }
+
+    fn top(&self, x: f32) -> f32 {
+        down(self.tops[0], self.tops[1], self.part(x))
+    }
+
+    fn contains(&self, p: Vec2) -> bool {
+        let top = self.top(p.x);
+        (self.start..self.end).contains(&p.x) && (top..top + self.tall).contains(&p.y)
+    }
+
+    /// Draws it from one color to the other, in strips of this width.
+    fn draw(&self, ui: &mut Ui, colors: [Color; 2], strip: f32) {
+        let (ppp, seen) = (ui.ctx.pixels_per_point(), ui.clip());
+        let mut x = ((self.start * ppp).round() / ppp).max(seen.min.x - strip);
+        let tall = self.tall.max(1.0 / ppp);
+        let mut painter = ui.painter();
+        while x < self.end.min(seen.max.x) {
+            let wide = strip.min(self.end - x);
+            let middle = x + 0.5 * wide;
+            let color = Color::lerp(colors[0], colors[1], self.part(middle));
+            painter.fill(rect(x, self.top(middle), wide, tall), 0.0, color);
+            x += strip;
+        }
+    }
+}
+
+impl Sankey<'_> {
+    /// An amount in words.
+    fn say(&self, amount: f32) -> String {
+        let decimals = usize::from((amount - amount.round()).abs() > 0.05);
+        format!("{}{}", with_commas(&digits(f64::from(amount), decimals)), self.unit)
+    }
+
+    /// How much goes through a place.
+    fn through(&self, place: usize) -> f32 {
+        let out: f32 = self.flows.iter().filter(|f| f.0 == place).map(|f| f.2).sum();
+        let into: f32 = self.flows.iter().filter(|f| f.1 == place).map(|f| f.2).sum();
+        out.max(into)
+    }
+
+    /// Draws a place with its name and how much goes through it.
+    fn draw_place(&self, ui: &mut Ui, i: usize, plan: &Plan, room: &Room) {
+        let (column, top, height) = plan.places[i];
+        let (ink, quiet) = (ui.surface.text(), ui.surface.secondary());
+        let (area, dark) = (room.area, ui.surface.darkness > 0.5);
+        let y = area.min.y + top * area.height();
+        let bar = rect(room.left(column), y, PLACE, (height * area.height()).max(1.0));
+        let corners = Corners::Round(3f32.min(0.5 * bar.height()));
+        ui.painter().fill(bar, corners, usual_color(i, dark));
+        // The names of the last column are at its left, where there is room.
+        let last = column + 1 == plan.columns && plan.columns > 1;
+        let room = (room.across - PLACE - 16.0).max(20.0);
+        let name = one_line(ui, &self.places[i], &medium(12.5), room);
+        let amount = one_line(ui, &self.say(self.through(i)), &medium(11.0), room);
+        let x = |width: f32| if last { bar.min.x - 7.0 - width } else { bar.max.x + 7.0 };
+        let both = name.size.y + amount.size.y;
+        let tall = bar.height() >= both;
+        let from = bar.center().y - 0.5 * if tall { both } else { name.size.y };
+        let mut painter = ui.painter();
+        painter.text(vec2(x(name.size.x), from), &name, ink);
+        if tall {
+            painter.text(vec2(x(amount.size.x), from + name.size.y), &amount, quiet);
+        }
+    }
+}
+
 impl Widget for Sankey<'_> {
     fn show(self, ui: &mut Ui) -> Response {
-        const PLACE: f32 = 12.0;
-        const GAP: f32 = 14.0;
+        // One that is a pixel wide has a smooth edge. Very many of them get wider, to stay fast.
+        const MOST_STRIPS: f32 = 12_000.0;
         let id = ui.name(("sankey", &*self.name));
         let size = vec2(ui.available_width().max(1.0), self.height);
         let r = ui.allocate_response(id, size, Sense::Hover);
-        let area = r.rect;
         let plan = self.plan(GAP / self.height);
         let dark = ui.surface.darkness > 0.5;
-        let across = (area.width() - PLACE) / plan.columns.saturating_sub(1).max(1) as f32;
-        let left = |column: usize| area.min.x + across * column as f32;
-        let y = |part: f32| area.min.y + part * area.height();
+        let room = Room::new(r.rect, plan.columns);
         let ppp = ui.ctx.pixels_per_point();
-        // One that is a pixel wide has a smooth edge. Very many of them get wider, to stay fast.
-        const MOST_STRIPS: f32 = 12_000.0;
-        let strips = plan.flows.len() as f32 * across * ppp;
+        let strips = plan.flows.len() as f32 * room.across * ppp;
         let strip = (strips / MOST_STRIPS).ceil().max(1.0) / ppp;
+        let columns = |(from, to, _): (usize, usize, f32)| (plan.places[from].0, plan.places[to].0);
+        let bands = self.flows.iter().zip(&plan.flows).map(|(f, way)| room.band(columns(*f), *way));
+        let bands: Vec<Option<Band>> = bands.collect();
         let pointer = r.pointer.filter(|_| r.hovered);
-        let mut under = None;
-        for (i, ((from, to, _), [a, b, thick])) in self.flows.iter().zip(&plan.flows).enumerate() {
-            let start = left(plan.places[*from].0) + PLACE;
-            let end = left(plan.places[*to].0);
-            // Those that go back or stay are not drawn, but the places show how much it is.
-            if end <= start {
-                continue;
-            }
-            let part = |x: f32| ((x - start) / (end - start)).clamp(0.0, 1.0);
-            if let Some(p) = pointer.filter(|p| (start..end).contains(&p.x)) {
-                let top = y(down(*a, *b, part(p.x)));
-                if (top..top + thick * area.height()).contains(&p.y) {
-                    under = Some(i);
-                }
-            }
-        }
-        for (i, ((from, to, _), [a, b, thick])) in self.flows.iter().zip(&plan.flows).enumerate() {
-            let start = left(plan.places[*from].0) + PLACE;
-            let end = left(plan.places[*to].0);
-            if end <= start {
-                continue;
-            }
-            let colors = [usual_color(*from, dark), usual_color(*to, dark)];
+        let under = pointer.and_then(|p| {
+            bands.iter().rposition(|band| band.as_ref().is_some_and(|b| b.contains(p)))
+        });
+        for (i, (band, flow)) in bands.iter().zip(&self.flows).enumerate() {
+            let Some(band) = band else { continue };
             let shade = if under == Some(i) { 0.55 } else { 0.3 };
-            let seen = ui.clip();
-            let mut x = ((start * ppp).round() / ppp).max(seen.min.x - strip);
-            let tall = (thick * area.height()).max(1.0 / ppp);
-            let mut painter = ui.painter();
-            while x < end.min(seen.max.x) {
-                let wide = strip.min(end - x);
-                let part = ((x + 0.5 * wide - start) / (end - start)).clamp(0.0, 1.0);
-                let color = Color::lerp(colors[0], colors[1], part).fade(shade);
-                painter.fill(rect(x, y(down(*a, *b, part)), wide, tall), 0.0, color);
-                x += strip;
-            }
+            let color = |place: usize| usual_color(place, dark).fade(shade);
+            band.draw(ui, [color(flow.0), color(flow.1)], strip);
         }
-        let (ink, quiet) = (ui.surface.text(), ui.surface.secondary());
-        let say = |amount: f32| {
-            let decimals = usize::from((amount - amount.round()).abs() > 0.05);
-            format!("{}{}", with_commas(&digits(f64::from(amount), decimals)), self.unit)
-        };
-        let sum = |i: usize| {
-            let out: f32 = self.flows.iter().filter(|f| f.0 == i).map(|f| f.2).sum();
-            let into: f32 = self.flows.iter().filter(|f| f.1 == i).map(|f| f.2).sum();
-            out.max(into)
-        };
-        for (i, (column, top, height)) in plan.places.iter().enumerate() {
-            let bar = rect(left(*column), y(*top), PLACE, (height * area.height()).max(1.0));
-            let corners = Corners::Round(3f32.min(0.5 * bar.height()));
-            ui.painter().fill(bar, corners, usual_color(i, dark));
-            // The names of the last column are at its left, where there is room.
-            let last = column + 1 == plan.columns && plan.columns > 1;
-            let room = (across - PLACE - 16.0).max(20.0);
-            let name = one_line(ui, &self.places[i], &medium(12.5), room);
-            let amount = one_line(ui, &say(sum(i)), &medium(11.0), room);
-            let x = |width: f32| if last { bar.min.x - 7.0 - width } else { bar.max.x + 7.0 };
-            let both = name.size.y + amount.size.y;
-            let tall = bar.height() >= both;
-            let from = bar.center().y - 0.5 * if tall { both } else { name.size.y };
-            let mut painter = ui.painter();
-            painter.text(vec2(x(name.size.x), from), &name, ink);
-            if tall {
-                painter.text(vec2(x(amount.size.x), from + name.size.y), &amount, quiet);
-            }
+        for i in 0..plan.places.len() {
+            self.draw_place(ui, i, &plan, &room);
         }
         if let Some((i, p)) = under.zip(pointer) {
             let (from, to, amount) = self.flows[i];
-            let said = format!("{} → {}: {}", &*self.places[from], &*self.places[to], say(amount));
+            let said =
+                format!("{} → {}: {}", &*self.places[from], &*self.places[to], self.say(amount));
             let place = Rect::from_center_size(p, vec2(2.0, 24.0));
             let at = with(r, |r| (r.id, r.rect) = (id.with(i), place));
             tooltip(ui, &at, &said);
         }
         ui.describe(|| {
             let said = self.flows.iter().map(|(from, to, amount)| {
-                format!("{} → {} {}", &*self.places[*from], &*self.places[*to], say(*amount))
+                format!("{} → {} {}", &*self.places[*from], &*self.places[*to], self.say(*amount))
             });
             let said = said.collect::<Vec<_>>().join(", ");
             AccessNode::new(id, Role::Image, r.rect, &*self.name).value(said)
