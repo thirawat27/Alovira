@@ -58,6 +58,7 @@ Fixed:
 - `HexView::chosen` can also be used with the keys.
 - Functions of a `Spreadsheet` read one cell as they read several, so that `AVERAGE(A1, B1)` leaves out an empty
   one. `35%` is the same number as `0.35`.
+- In a `Terminal`, half of a wide letter no longer stays when places are deleted, inserted or cut off.
 - An assistant is told when the graphics card gave no picture, instead of getting an empty one.
 - A line under or through a text is drawn once where a long word breaks, and a link there is only where its
   letters are.

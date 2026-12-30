@@ -131,6 +131,28 @@ pub(super) struct Screen {
     other: Option<(VecDeque<Line>, Saved)>,
 }
 
+/// Half of a wide letter cannot stay when the other half goes.
+fn split_wide(line: &mut Line, column: usize) {
+    if column > 0 && line.get(column).is_some_and(|c| c.letter == '\0') {
+        for place in &mut line[column - 1..=column] {
+            *place = Cell::empty(place.look);
+        }
+    }
+}
+
+/// Gives a line another width.
+fn fit(line: &mut Line, columns: usize) {
+    split_wide(line, columns);
+    // A wide letter that was alone in its line gets the place that it had no room for.
+    if let [only] = line[..]
+        && width(only.letter) == 2
+        && columns > 1
+    {
+        line.push(Cell { letter: '\0', marks: ['\0'; 2], look: only.look });
+    }
+    line.resize(columns, Cell::default());
+}
+
 /// Takes lines away until so many are left, and returns those from the top. Those below the caret go first,
 /// then the oldest ones.
 fn shorten(lines: &mut VecDeque<Line>, caret: &mut usize, rows: usize) -> Vec<Line> {
@@ -185,14 +207,12 @@ impl Screen {
             old = shorten(lines, &mut saved.at.1, rows);
         }
         old.into_iter().for_each(|line| self.keep(line));
-        for line in &mut self.lines {
-            line.resize(columns, Cell::default());
-        }
+        self.lines.iter_mut().for_each(|l| fit(l, columns));
         while self.lines.len() < rows {
             self.lines.push_back(vec![Cell::default(); columns]);
         }
         if let Some((lines, saved)) = &mut self.other {
-            lines.iter_mut().for_each(|l| l.resize(columns, Cell::default()));
+            lines.iter_mut().for_each(|l| fit(l, columns));
             lines.resize_with(rows, || vec![Cell::default(); columns]);
             saved.at = (saved.at.0.min(columns - 1), saved.at.1.min(rows - 1));
         }
@@ -258,14 +278,8 @@ impl Screen {
         self.at.0 = (column + wide).min(self.columns - 1);
     }
 
-    /// Half of a wide letter cannot stay when the other half goes.
     fn split_wide(&mut self, column: usize, row: usize) {
-        let line = &mut self.lines[row];
-        if column > 0 && line.get(column).is_some_and(|c| c.letter == '\0') {
-            for place in &mut line[column - 1..=column] {
-                *place = Cell::empty(place.look);
-            }
-        }
+        split_wide(&mut self.lines[row], column);
     }
 
     fn add_mark(&mut self, c: char) {
@@ -349,8 +363,11 @@ impl Screen {
     pub fn delete_letters(&mut self, by: usize) {
         let (column, row) = self.at;
         let empty = Cell::empty(self.look);
+        let to = (column + by).min(self.columns);
+        self.split_wide(column, row);
+        self.split_wide(to, row);
         let line = &mut self.lines[row];
-        line.drain(column..(column + by).min(self.columns));
+        line.drain(column..to);
         line.resize(self.columns, empty);
         self.full = false;
     }
@@ -358,6 +375,8 @@ impl Screen {
     pub fn insert_letters(&mut self, by: usize) {
         let (column, row) = self.at;
         let by = by.min(self.columns - column);
+        self.split_wide(column, row);
+        self.split_wide(self.columns - by, row);
         let line = &mut self.lines[row];
         line.truncate(self.columns - by);
         line.splice(column..column, std::iter::repeat_n(Cell::empty(self.look), by));

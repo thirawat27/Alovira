@@ -521,6 +521,37 @@ mod tests {
     }
 
     #[test]
+    fn no_half_of_a_wide_letter_stays_when_places_come_or_go() {
+        for (text, now) in [
+            // One half is deleted, and a letter comes where the other one was.
+            ("a漢b\x1B[1;2H\x1B[PX", "aXb"),
+            ("漢bc\x1B[1;2H\x1B[PX", " Xc"),
+            ("a漢b\x1B[1;1H\x1B[2P", " b"),
+            // Places come between the halves, or push one of them out.
+            ("漢b\x1B[1;2H\x1B[@X", " X b"),
+            ("abcd漢\x1B[1;1H\x1B[@", " abcd"),
+        ] {
+            let t = with(6, 1, text);
+            assert_eq!(t.text(), now, "{text:?}");
+            assert_whole(&t);
+        }
+        let mut t = with(6, 1, "abcd漢");
+        t.screen.resize(5, 1);
+        assert_eq!(t.text(), "abcd");
+    }
+
+    /// Every wide letter has both of its places.
+    fn assert_whole(t: &Terminal) {
+        for line in &t.screen.lines {
+            for (i, cell) in line.iter().enumerate() {
+                let behind = line.get(i + 1).is_some_and(|c| c.letter == '\0');
+                let wide = cell.letter != '\0' && screen::width(cell.letter) == 2;
+                assert_eq!(wide && line.len() > 1, behind, "{line:?}");
+            }
+        }
+    }
+
+    #[test]
     fn a_program_may_have_its_own_screen() {
         let mut t = with(10, 3, "one\r\ntwo\r\nthree\r\nfour\x1B[?1049hmenu");
         assert!(t.text().contains("menu") && !t.text().contains("one"));
@@ -596,6 +627,9 @@ mod tests {
                 seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
                 let b = (seed >> 40) as u8;
                 bytes.push(b"\x1B[0123456789;?ABCDHJKLMPSTXr@hlmsu\n\t\x08:"[usize::from(b) % 38]);
+                if b.is_multiple_of(5) {
+                    bytes.extend("m語".as_bytes());
+                }
                 if b > 200 {
                     bytes.extend([b"\x1B[", "語".as_bytes(), &[b]].concat());
                 }
@@ -607,6 +641,7 @@ mod tests {
             assert!(t.screen.at.0 < t.screen.columns && t.screen.at.1 < t.screen.rows);
             assert!(t.screen.lines.len() == t.screen.rows);
             assert!(t.screen.lines.iter().all(|l| l.len() == t.screen.columns));
+            assert_whole(&t);
         }
     }
 }
