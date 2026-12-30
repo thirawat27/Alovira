@@ -63,6 +63,7 @@ impl TextEngine {
         "JetBrains Mono",
         "Noto Sans Mono",
         "DejaVu Sans Mono",
+        "Droid Sans Mono",
     ];
 
     /// Families that the shaper looks for when the main font lacks a character. One that is

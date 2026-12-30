@@ -3,9 +3,36 @@
 use cosmic_text::fontdb;
 
 /// The language of the system and all its fonts.
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "android", target_os = "ios")))]
 pub fn language_and_fonts() -> (String, fontdb::Database) {
     cosmic_text::FontSystem::new().into_locale_and_db()
+}
+
+/// The language of the system and all its fonts. The font database does not know where phones keep
+/// theirs.
+#[cfg(any(target_os = "android", target_os = "ios"))]
+pub fn language_and_fonts() -> (String, fontdb::Database) {
+    let (language, mut db) = cosmic_text::FontSystem::new().into_locale_and_db();
+    let folder = if cfg!(target_os = "ios") { "/System/Library/Fonts" } else { "/system/fonts" };
+    db.load_fonts_dir(folder);
+    #[cfg(target_os = "android")]
+    leave_new_emoji(&mut db);
+    (language, db)
+}
+
+/// The colors of the emoji in newer versions of Android are of a kind that cannot be drawn. Next to
+/// them are the older ones of the same name.
+#[cfg(target_os = "android")]
+fn leave_new_emoji(db: &mut fontdb::Database) {
+    let find = |name: &str| {
+        let mut faces = db.faces();
+        faces
+            .find(|f| matches!(&f.source, fontdb::Source::File(p) if p.ends_with(name)))
+            .map(|f| f.id)
+    };
+    if let (Some(new), Some(_)) = (find("NotoColorEmoji.ttf"), find("NotoColorEmojiLegacy.ttf")) {
+        db.remove_face(new);
+    }
 }
 
 /// The language of the system and all its fonts.
