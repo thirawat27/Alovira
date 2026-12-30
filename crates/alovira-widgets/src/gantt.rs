@@ -1,13 +1,13 @@
 //! Tasks along the days.
 
 use alovira_core::access::{AccessNode, Role};
-use alovira_core::{Color, Corners, Id, Rect, Sense, Ui, rect, vec2};
+use alovira_core::{Color, Corners, Id, Rect, Sense, Ui, Vec2, rect, vec2};
 
 use crate::chart::usual_color;
 use crate::date::{Date, say};
 use crate::scroll::Scroll;
 use crate::tooltip::tooltip;
-use crate::util::{Text, fade, medium, offer_hand, one_line};
+use crate::util::{LEAST_TARGET, Text, fade, medium, offer_hand, one_line};
 
 /// When the tasks of a plan begin and end, and how far they are.
 ///
@@ -43,6 +43,8 @@ struct Task<'a> {
 
 const HEAD: f32 = 30.0;
 const ROW: f32 = 34.0;
+/// Between the names and the plan.
+const BESIDE: f32 = 12.0;
 /// Days shown at most, which is a little more than ten years.
 const MOST: i64 = 3700;
 
@@ -104,10 +106,14 @@ impl<'a> Gantt<'a> {
         let height = HEAD + ROW * self.tasks.len() as f32;
         let all = ui.allocate(vec2(ui.available_width(), height));
         ui.describe(|| AccessNode::new(id, Role::Group, all, &*self.name));
-        let names = (0.3 * all.width()).min(150.0);
+        // Long names get more room, as far as the plan can spare it.
+        let style = medium(13.0);
+        let widest = self.tasks.iter().map(|t| ui.layout_text(&t.name, &style, None).size.x);
+        let widest = widest.fold(0.0, f32::max) + BESIDE;
+        let names = (0.3 * all.width()).min(150.0).max(widest.min(0.4 * all.width()));
         let ink = ui.surface.text();
         for (i, task) in self.tasks.iter().enumerate() {
-            let name = one_line(ui, &task.name, &medium(13.0), names - 12.0);
+            let name = one_line(ui, &task.name, &style, names - BESIDE);
             let y = all.min.y + HEAD + ROW * (i as f32 + 0.5) - 0.5 * name.size.y;
             ui.painter().text(vec2(all.min.x, y), &name, ink);
         }
@@ -166,7 +172,10 @@ impl<'a> Gantt<'a> {
     /// Returns whether it was clicked.
     fn show_task(&self, ui: &mut Ui, id: Id, bar: Rect, i: usize) -> bool {
         let task = &self.tasks[i];
-        let r = ui.interact(id, bar, Sense::Click);
+        // A single day may be too narrow to hit.
+        let reach = Rect::from_center_size(bar.center(), bar.size().max(Vec2::splat(LEAST_TARGET)));
+        let mut r = ui.interact(id, reach, Sense::Click);
+        r.rect = bar;
         ui.focusable(&r);
         offer_hand(ui, &r);
         let hover = fade(ui.ctx, id.with("hover"), r.hovered);
@@ -181,7 +190,7 @@ impl<'a> Gantt<'a> {
         let [from, to] = [task.days.0, task.days.1].map(|d| say(&names, d, &names.short_months));
         let days = format!("{from} \u{2013} {to}, {:.0}%", 100.0 * task.progress);
         tooltip(ui, &r, &format!("{}: {days}", task.name));
-        ui.describe(|| AccessNode::new(id, Role::Button, bar, &*task.name).value(days));
+        ui.describe(|| AccessNode::new(id, Role::Button, reach, &*task.name).value(days));
         r.clicked
     }
 }

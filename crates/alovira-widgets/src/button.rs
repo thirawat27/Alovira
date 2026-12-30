@@ -14,13 +14,15 @@ pub(crate) use self::split::split_button;
 use crate::press::{Press, brighter, press};
 use crate::tooltip::tooltip;
 use crate::util::{
-    Text, fade, glass, medium, offer_hand, one_line, room, semibold, with, wrap_width,
+    LEAST_TARGET, Text, fade, glass, medium, offer_hand, one_line, room, semibold, with, wrap_width,
 };
 
 /// Glass colored like a traffic light behind it.
 pub fn tinted_glass(material: Material, color: Color) -> Material {
     with(material, |m| {
-        m.tint = color.alpha(0.86 * color.a);
+        // White letters have to be read on it, also where the backdrop is bright.
+        m.tint = color.alpha(0.94 * color.a);
+        m.tint_follow = 0.3;
         m.inner_glow = 0.15;
         m.rim = 0.8;
         m.shadow_tint = 0.7;
@@ -327,7 +329,11 @@ pub(crate) fn link(ui: &mut Ui, label: &str) -> Response {
     let id = ui.name(("link", label));
     let wrap = wrap_width(ui, 0.0);
     let layout = ui.layout_text(label, &medium(ui.ctx.theme.body_size), wrap);
-    let r = ui.allocate_response(id, layout.size, Sense::Click);
+    let place = ui.allocate(layout.size);
+    // A line of text is lower than what a finger hits.
+    let reach = place.expand2(vec2(0.0, (0.5 * (LEAST_TARGET - place.height())).max(0.0)));
+    let mut r = ui.interact(id, reach, Sense::Click);
+    r.rect = place;
     ui.focusable(&r);
     offer_hand(ui, &r);
     let accent = ui.ctx.theme.accent;
@@ -339,7 +345,7 @@ pub(crate) fn link(ui: &mut Ui, label: &str) -> Response {
         painter.fill(rect(at.x, at.y, line.rect.width() * u, 1.2), Corners::Sharp, accent.fade(u));
     }
     ui.focus_ring(id, r.rect, 4.0);
-    ui.describe(|| AccessNode::new(id, Role::Link, r.rect, label));
+    ui.describe(|| AccessNode::new(id, Role::Link, reach, label));
     r
 }
 

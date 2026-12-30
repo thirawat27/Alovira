@@ -371,7 +371,8 @@ impl<K: Copy + Eq + Hash + 'static> Nodes<'_, '_, '_, K> {
         let id = id.with((output, port.2));
         let linked = self.link_at(port).is_some();
         let ui = &mut *self.sheet.ui;
-        let r = ui.interact(id, Rect::from_center_size(center, Vec2::splat(PORT)), Sense::Drag);
+        let reach = Rect::from_center_size(center, Vec2::splat(PORT));
+        let r = ui.interact(id, reach, Sense::Drag);
         ui.focusable(&r);
         offer_hand(ui, &r);
         let hover = fade(ui.ctx, id.with("hover"), r.hovered || r.held);
@@ -382,11 +383,17 @@ impl<K: Copy + Eq + Hash + 'static> Nodes<'_, '_, '_, K> {
         let mut painter = ui.painter();
         painter.fill(dot, Corners::Capsule, if linked || output { tint } else { paper });
         painter.stroke(dot, Corners::Capsule, 2.0, if linked || output { paper } else { tint });
-        let label = one_line(ui, name, &medium(12.0), 0.5 * node.width - 16.0);
+        // A name without another one across from it may use the whole width.
+        let across = if output { &node.inputs } else { &node.outputs };
+        let taken = across.get(port.2).map_or(0.0, |other| {
+            let other = ui.layout_text(other, &medium(12.0), None).size.x;
+            other.min(0.5 * node.width - 16.0)
+        });
+        let label = one_line(ui, name, &medium(12.0), node.width - 32.0 - taken);
         let x = if output { center.x - 12.0 - label.size.x } else { center.x + 12.0 };
         ui.painter().text(vec2(x, center.y - 0.5 * label.size.y), &label, s.secondary());
         ui.focus_ring(id, dot.expand(2.0), Corners::Capsule);
-        ui.describe(|| AccessNode::new(id, Role::Button, dot, format!("{title}, {name}")));
+        ui.describe(|| AccessNode::new(id, Role::Button, reach, format!("{title}, {name}")));
         self.pull(&r, port);
     }
 

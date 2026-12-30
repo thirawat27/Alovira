@@ -138,7 +138,7 @@ impl<S: AsRef<str>> Segmented<'_, S> {
         ui.painter().fill(bar, corners, track);
         let mut around = ui.painter().outside(shape);
         for (i, l) in plain.iter().enumerate() {
-            around.text_centered(cells.rect(bar, i), l, s.secondary().fade(0.78), 1.0);
+            around.text_centered(cells.rect(bar, i), l, s.secondary(), 1.0);
         }
         // What is left of the face under the lens keeps the label readable.
         let cover = mix(1.0, mix(0.68, 0.92, ui.ctx.theme.extra_tint()), lift);

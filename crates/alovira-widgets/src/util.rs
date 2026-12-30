@@ -133,6 +133,18 @@ pub(crate) fn readable(ui: &Ui, tint: Color) -> Color {
     tint.lerp(ui.surface.text(), if ui.surface.darkness > 0.5 { 0.35 } else { 0.5 })
 }
 
+/// The least width and height of what is clicked, in points.
+pub(crate) const LEAST_TARGET: f32 = 24.0;
+
+/// A color that is as close to `tint` as it can be and still be read as small text on `paper`.
+pub(crate) fn readable_on(tint: Color, ink: Color, paper: Color) -> Color {
+    /// What WCAG asks of small text.
+    const CONTRAST: f32 = 4.5;
+    const STEPS: u8 = 20;
+    let mix = |i: u8| tint.lerp(ink, f32::from(i) / f32::from(STEPS));
+    (0..STEPS).map(mix).find(|c| c.contrast(paper) >= CONTRAST).unwrap_or(ink)
+}
+
 /// What widgets on glass look like that lies above everything.
 pub(crate) fn on_glass(theme: &Theme) -> Surface {
     Surface::glass(theme.content().darkness)

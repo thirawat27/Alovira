@@ -8,10 +8,11 @@ use alovira_core::{
 
 use crate::choice::choose;
 use crate::thumb::{Flex, Goal, Thumb};
-use crate::util::{follow, glass, mix, offer_hand, on_glass, one_line, semibold, with};
+use crate::tooltip::tooltip;
+use crate::util::{follow, glass, mix, offer_hand, on_glass, readable_on, semibold, with};
 
 /// A floating bar of tabs. The selection lifts into a drop of clear glass while it is held or
-/// on its way.
+/// on its way. Where the names have no room, there are only the icons, and a tip tells the name.
 #[must_use = "it only appears with `show`"]
 pub struct TabBar<'a, S> {
     selected: &'a mut usize,
@@ -55,6 +56,11 @@ impl Tabs {
     /// Center of a tab, from the left end of the bar.
     fn home(&self, i: usize) -> f32 {
         Self::PADDING + self.pill.x * 0.5 + self.pitch * i as f32
+    }
+
+    /// Whether this tab is the closest one.
+    fn is_at(&self, x: f32, i: usize) -> bool {
+        self.nearest(x) == i
     }
 
     /// The tab that is closest.
@@ -137,7 +143,7 @@ impl<'a, S: AsRef<str>> TabBar<'a, S> {
         t.step(&goal, &ui.ctx.theme, ui.ctx.dt());
 
         let body = draw_bar(ui, &r, bar);
-        self.draw_tabs(ui, &t, (bar, tabs), &body);
+        let named = self.draw_tabs(ui, &t, (bar, tabs), &body);
         ui.focus_ring(id, body.rect, ui.ctx.theme.pill(body.rect.size()));
         t.save(ui.ctx, id);
         for (i, (_, label)) in self.tabs.iter().enumerate() {
@@ -145,12 +151,20 @@ impl<'a, S: AsRef<str>> TabBar<'a, S> {
             let cell = Rect::from_center_size(center, tabs.pill);
             let node = || AccessNode::new(id.with(i), Role::Tab, cell, label.as_ref());
             ui.describe(|| node().selected(i == now));
+            if !named
+                && r.pointer.is_some_and(|p| cell.contains(p) && tabs.is_at(p.x - bar.min.x, i))
+            {
+                let mut own = r;
+                (own.id, own.rect) = (node().id, cell);
+                tooltip(ui, &own, label.as_ref());
+            }
         }
         r
     }
 
-    /// Draws the tabs with the drop of glass over the chosen one.
-    fn draw_tabs(&self, ui: &mut Ui, t: &Thumb, (bar, tabs): (Rect, Tabs), body: &Body) {
+    /// Draws the tabs with the drop of glass over the chosen one. Returns whether there was room for
+    /// their names.
+    fn draw_tabs(&self, ui: &mut Ui, t: &Thumb, (bar, tabs): (Rect, Tabs), body: &Body) -> bool {
         let (dark, ink) = (ui.surface.darkness, ui.surface.text());
         let lift = t.lift().clamp(0.0, 1.0);
         let center = bar.center();
@@ -165,7 +179,9 @@ impl<'a, S: AsRef<str>> TabBar<'a, S> {
         };
         let veil =
             if theme.reduce_transparency { 1.0 } else { 0.75 * theme.glass_tint.clamp(0.0, 1.0) };
-        let accent = theme.accent.lerp(Color::WHITE, if dark > 0.5 { 0.15 } else { 0.0 });
+        // About what the chosen one lies on, whatever is behind the glass.
+        let paper = Color::gray(if dark > 0.5 { 0.14 } else { 0.82 });
+        let accent = readable_on(theme.accent, ink.alpha(1.0), paper);
         let (lens, warp) = drop_glass(theme, veil);
 
         let shade = Color::BLACK
@@ -179,15 +195,20 @@ impl<'a, S: AsRef<str>> TabBar<'a, S> {
         painter.fill_outline(blob, shade);
         painter.fill_outline(blob, milk);
 
-        let (style, room) = (semibold(10.5), tabs.pitch - 4.0);
+        let style = semibold(10.5);
         let labels: Vec<_> =
-            self.tabs.iter().map(|(_, l)| one_line(ui, l.as_ref(), &style, room)).collect();
+            self.tabs.iter().map(|(_, l)| ui.layout_text(l.as_ref(), &style, None)).collect();
+        // Shortened names tell less than none.
+        let named = labels.iter().all(|l| l.size.x <= tabs.pitch - 4.0);
+        let up = if named { 7.5 } else { 0.0 };
         let items = |mut painter: Painter, color: Color, k: f32| {
             for (i, ((icon, _), label)) in self.tabs.iter().zip(&labels).enumerate() {
                 let c = vec2(x_of(tabs.home(i)), center.y);
-                painter.icon(c - vec2(0.0, 7.5 * k), 23.0 * k, *icon, color);
-                let row = Rect::from_center_size(c + vec2(0.0, 14.5 * k), Vec2::ZERO);
-                painter.text_centered(row, label, color, k);
+                painter.icon(c - vec2(0.0, up * k), 23.0 * k, *icon, color);
+                if named {
+                    let row = Rect::from_center_size(c + vec2(0.0, 14.5 * k), Vec2::ZERO);
+                    painter.text_centered(row, label, color, k);
+                }
             }
         };
         items(ui.painter().outside(blob), ink, 1.0);
@@ -203,12 +224,13 @@ impl<'a, S: AsRef<str>> TabBar<'a, S> {
         }
         items(ui.painter().inside(blob), accent, 1.0 + if flat { 0.0 } else { 0.18 * lift });
         if flat {
-            return;
+            return named;
         }
         // Labels bend over the bar only. Where the drop stands proud, the lens is alone.
         let over = Mask::inside(Outline::new(body.rect.shrink(3.5), Corners::Capsule))
             .feather(Insets::all(6.0));
         ui.painter().masked(over).glass(piece(warp));
+        named
     }
 }
 

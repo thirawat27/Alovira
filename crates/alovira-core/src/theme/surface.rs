@@ -58,7 +58,7 @@ impl Surface {
 
     /// Color of hints.
     pub fn tertiary(self) -> Color {
-        self.ink(0.30, 0.36, 0.62)
+        self.ink(0.46, 0.44, 0.62)
     }
 
     /// Color of tracks, wells and hovered rows.
@@ -91,6 +91,10 @@ mod tests {
         for (darkness, paper) in [(0.0, Color::gray(0.95)), (1.0, Color::gray(0.1))] {
             let s = Surface::solid(darkness);
             assert!(s.text().contrast(paper) > 12.0);
+            let on_paper = |c: Color| paper.lerp(c.alpha(1.0), c.a).contrast(paper);
+            assert!(on_paper(s.secondary()) >= 3.8, "{}", on_paper(s.secondary()));
+            assert!(on_paper(s.tertiary()) >= 3.0, "{}", on_paper(s.tertiary()));
+            assert!(on_paper(s.tertiary()) < on_paper(s.secondary()));
         }
     }
 }
