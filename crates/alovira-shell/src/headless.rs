@@ -2,6 +2,8 @@
 
 use std::time::Instant;
 
+#[cfg(feature = "mcp")]
+use alovira_core::Vec2;
 use alovira_core::context::{Command, FrameOutput, Repaint, Viewport};
 use alovira_core::input::Event;
 use alovira_core::paint::Op;
@@ -31,6 +33,44 @@ impl Picture {
         let at = (y as usize * self.width as usize + x as usize) * 4;
         self.rgba.get(at..at + 4)?.try_into().ok()
     }
+}
+
+/// Draws a frame of a window of this size, with this many pixels for each point.
+#[cfg(feature = "mcp")]
+pub(crate) fn shoot(
+    gpu: &Gpu,
+    renderer: &mut Renderer,
+    format: wgpu::TextureFormat,
+    (size, scale): (Vec2, f32),
+    out: &FrameOutput,
+    text: &mut TextEngine,
+) -> Picture {
+    let px = |v: f32| (v * scale).round() as u32;
+    let (width, height) = drawable(&gpu.device, (px(size.x), px(size.y)));
+    let target = target(gpu, format, (width, height));
+    let view = target.create_view(&wgpu::TextureViewDescriptor::default());
+    renderer.render(&view, viewport((width, height), scale), out, text);
+    let mut rgba = read_pixels(&gpu.device, &gpu.queue, &target).unwrap_or_default();
+    if format == wgpu::TextureFormat::Bgra8Unorm {
+        rgba.as_chunks_mut::<4>().0.iter_mut().for_each(|p| p.swap(0, 2));
+    }
+    Picture { width, height, rgba }
+}
+
+/// A picture of at least one pixel, and no larger than the graphics card can draw.
+fn target(gpu: &Gpu, format: wgpu::TextureFormat, size: (u32, u32)) -> wgpu::Texture {
+    let (width, height) = drawable(&gpu.device, size);
+    gpu.device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("alovira picture"),
+        size: wgpu::Extent3d { width, height, depth_or_array_layers: 1 },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format,
+        usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+        view_formats: &[],
+        texture_binding_view_dimension: None,
+    })
 }
 
 /// Runs a program with a simulated clock, for tests and pictures.
@@ -77,7 +117,7 @@ impl Headless {
         let new = if see_through { Renderer::see_through } else { Renderer::new };
         let mut renderer = new(&gpu.device, &gpu.queue, Self::FORMAT);
         renderer.quality = Quality::Full;
-        let target = Self::target(&gpu, width, height);
+        let target = target(&gpu, Self::FORMAT, (width, height));
         let size = (target.width(), target.height());
         Ok(Self {
             ctx: Context::new(text),
@@ -94,25 +134,9 @@ impl Headless {
         })
     }
 
-    /// A picture of at least one pixel, and no larger than the graphics card can draw.
-    fn target(gpu: &Gpu, width: u32, height: u32) -> wgpu::Texture {
-        let (width, height) = drawable(&gpu.device, (width, height));
-        gpu.device.create_texture(&wgpu::TextureDescriptor {
-            label: Some("alovira picture"),
-            size: wgpu::Extent3d { width, height, depth_or_array_layers: 1 },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format: Self::FORMAT,
-            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
-            view_formats: &[],
-            texture_binding_view_dimension: None,
-        })
-    }
-
     /// Changes the size, as when a window is resized.
     pub fn resize(&mut self, width: u32, height: u32, scale: f32) {
-        self.target = Self::target(&self.gpu, width, height);
+        self.target = target(&self.gpu, Self::FORMAT, (width, height));
         self.viewport = viewport((self.target.width(), self.target.height()), scale);
     }
 
@@ -123,6 +147,26 @@ impl Headless {
 
     pub(crate) fn scale(&self) -> f32 {
         self.viewport.pixels_per_point
+    }
+
+    /// What the picture shows.
+    #[cfg(feature = "mcp")]
+    pub(crate) fn viewport(&self) -> Viewport {
+        self.viewport
+    }
+
+    /// Seconds since the beginning.
+    #[cfg(feature = "mcp")]
+    pub(crate) fn time(&self) -> f64 {
+        self.time
+    }
+
+    /// The last frame with this many pixels for each point.
+    #[cfg(feature = "mcp")]
+    pub(crate) fn picture_at(&mut self, scale: f32) -> Picture {
+        let Some(out) = &self.output else { return self.picture() };
+        let (gpu, size) = (&self.gpu, self.viewport.size);
+        shoot(gpu, &mut self.renderer, Self::FORMAT, (size, scale), out, &mut self.ctx.text)
     }
 
     /// The pixels of a frame as they are behind its text.

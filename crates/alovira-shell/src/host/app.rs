@@ -193,6 +193,14 @@ impl App {
         self
     }
 
+    /// Lets an agent on this computer see the program and use it. The program also runs when another one
+    /// has the port, and says so on the standard error stream.
+    #[cfg(feature = "mcp")]
+    pub fn mcp(mut self, mcp: crate::Mcp) -> Self {
+        self.0.mcp = Some(mcp);
+        self
+    }
+
     /// Name that the system knows the program by, such as `Example.Player`. On Windows, messages
     /// of [`Context::notify`] carry the name and the icon of the shortcut in the start menu that
     /// has this name as its `AppUserModelID`, which is something for the installer. They do not
@@ -236,7 +244,20 @@ impl App {
             news: false,
             images: Vec::new(),
             asked: Vec::new(),
+            #[cfg(feature = "mcp")]
+            names: Vec::new(),
         };
+        #[cfg(feature = "mcp")]
+        if let Some(mcp) = self.0.mcp.clone() {
+            let proxy = common.proxy.clone();
+            let send = move |ask| proxy.send_event(Message::Ask(ask)).is_ok();
+            match mcp.open(&self.0.title, send) {
+                Ok(port) => {
+                    eprintln!("alovira: agents find this program at http://127.0.0.1:{port}/mcp")
+                }
+                Err(e) => eprintln!("alovira: agents cannot connect: {e}"),
+            }
+        }
         let mut first = Shown::new(self.0, ctx);
         first.kept = first.options.remember.as_deref().map(Kept::open);
         let mut host = Host {

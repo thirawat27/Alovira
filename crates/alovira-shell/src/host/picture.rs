@@ -134,6 +134,19 @@ impl Picture {
         }
     }
 
+    /// Draws a frame into a picture of its own, with this many pixels for each point.
+    #[cfg(feature = "mcp")]
+    pub fn shoot(
+        &mut self,
+        look: (alovira_core::Vec2, f32),
+        out: &alovira_core::context::FrameOutput,
+        text: &mut alovira_core::TextEngine,
+    ) -> crate::Picture {
+        // The window has to show its own again.
+        self.expose = true;
+        crate::headless::shoot(&self.gpu, &mut self.renderer, self.config.format, look, out, text)
+    }
+
     /// Draws the prepared frame and shows it.
     pub fn show(&mut self, texture: wgpu::SurfaceTexture, window: &Window) -> Stats {
         let view = texture.texture.create_view(&wgpu::TextureViewDescriptor::default());

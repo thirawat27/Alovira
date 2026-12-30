@@ -41,6 +41,9 @@ enum Message {
     Files(WindowId, String, Vec<PathBuf>),
     #[cfg(feature = "tray")]
     Tray(crate::tray::Wish),
+    /// What an agent wants.
+    #[cfg(feature = "mcp")]
+    Ask(crate::mcp::Ask),
     /// What the user chose in the menus at the top of the screen.
     #[cfg(target_os = "macos")]
     Menu(crate::menu::Choice),
@@ -85,6 +88,35 @@ impl<P: Program> Host<P> {
         self.tray = tray.install(o.icon.as_ref(), tell);
         // Without the icon nobody could bring a hidden window back.
         self.windows[0].hides = self.tray.is_some() && tray.keeps_running();
+    }
+
+    /// Hands the wish of an agent to its window.
+    #[cfg(feature = "mcp")]
+    fn welcome(&mut self, ask: crate::mcp::Ask) {
+        let names: Vec<_> = self.windows.iter().map(|w| w.ctx.window().to_owned()).collect();
+        match self.windows.iter_mut().find(|w| w.ctx.window() == ask.window) {
+            Some(w) => w.welcome(ask),
+            None => {
+                let text =
+                    format!("There is no such window. There are {names:?}, the main one first.");
+                _ = ask.answer.send(Err(text));
+            }
+        }
+    }
+
+    /// Goes on with the wishes of agents in windows that the system does not ask to draw.
+    #[cfg(feature = "mcp")]
+    fn attend(&mut self, events: &ActiveEventLoop, now: Instant) {
+        let names: Vec<_> = self.windows.iter().map(|w| w.ctx.window().to_owned()).collect();
+        self.common.names = names;
+        for i in 0..self.windows.len() {
+            if let Some(w) = self.windows.get_mut(i)
+                && w.is_overdue(now)
+            {
+                w.run_unseen(&mut self.common);
+                self.share(i, events);
+            }
+        }
     }
 
     /// Carries out what a window asked for that concerns others too.
@@ -199,6 +231,8 @@ impl<P: Program> ApplicationHandler<Message> for Host<P> {
                 self.windows[0].fulfil(&mut self.common, wish);
                 self.share(0, events);
             }
+            #[cfg(feature = "mcp")]
+            Message::Ask(ask) => self.welcome(ask),
             #[cfg(target_os = "macos")]
             Message::Menu(choice) => {
                 self.windows[0].choose(&mut self.common, choice);
@@ -245,6 +279,8 @@ impl<P: Program> ApplicationHandler<Message> for Host<P> {
         let now = Instant::now();
         self.windows.iter_mut().for_each(Shown::notice_loss);
         self.reopen(now);
+        #[cfg(feature = "mcp")]
+        self.attend(events, now);
         // A window that just opened may have had news for all of them.
         self.share(usize::MAX, events);
         let next = self.windows.iter_mut().filter_map(Shown::wait).min();

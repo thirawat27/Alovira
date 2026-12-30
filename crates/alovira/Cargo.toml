@@ -38,6 +38,8 @@ print = ["alovira-shell/print"]
 pdf = ["alovira-widgets/pdf"]
 # The program `alovira-live`, which starts yours again whenever its files change.
 live = []
+# Lets an agent on the same computer see and use a program that you develop.
+mcp = ["alovira-shell/mcp"]
 # What belongs to wgpu and winit or to the inside of Alovira. It may change in every version.
 unstable = ["alovira-shell/unstable"]
 

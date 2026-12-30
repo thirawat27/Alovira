@@ -11,6 +11,8 @@ mod embedded;
 mod events;
 mod headless;
 mod host;
+#[cfg(feature = "mcp")]
+mod mcp;
 mod menu;
 mod performance;
 #[cfg(feature = "print")]
@@ -30,6 +32,8 @@ pub use embedded::{Embedded, Painted};
 pub use events::cursor_icon;
 pub use headless::{Headless, Picture};
 pub use host::{App, Error, ErrorKind};
+#[cfg(feature = "mcp")]
+pub use mcp::Mcp;
 pub use menu::MenuBar;
 #[cfg(feature = "print")]
 pub use print::{Paper, Print, Printout};
@@ -135,6 +139,9 @@ pub(crate) struct Options {
     /// Only the first window has one.
     #[cfg(feature = "tray")]
     pub tray: Option<Tray>,
+    /// Only the first window has one.
+    #[cfg(feature = "mcp")]
+    pub mcp: Option<Mcp>,
     /// Name of the program for the system.
     #[cfg(feature = "notifications")]
     pub id: Option<String>,
@@ -189,6 +196,8 @@ impl Default for Options {
             menu_bar: None,
             #[cfg(feature = "tray")]
             tray: None,
+            #[cfg(feature = "mcp")]
+            mcp: None,
             #[cfg(feature = "notifications")]
             id: None,
         }

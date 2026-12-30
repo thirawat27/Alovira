@@ -16,6 +16,8 @@ pub enum ErrorKind {
     GraphicsCard,
     /// The window system stopped while the program ran.
     Stopped,
+    /// Another program has the port that this one wants to listen on.
+    Port,
 }
 
 /// Why a program could not start or go on. Its text is for people, and [`Error::kind`] for the

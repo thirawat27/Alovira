@@ -4,12 +4,14 @@ mod frames;
 mod input;
 mod opening;
 mod requests;
+#[cfg(feature = "mcp")]
+mod visits;
 
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use alovira_core::context::Command;
-#[cfg(feature = "tray")]
+#[cfg(any(feature = "tray", feature = "mcp"))]
 use alovira_core::context::Viewport;
 use alovira_core::input::Event;
 use alovira_core::{Context, Cursor, Rect, Theme};
@@ -63,6 +65,9 @@ pub struct Common<P> {
     pub images: Vec<Command>,
     /// Windows to open and to close.
     pub asked: Vec<Command>,
+    /// Names of all windows.
+    #[cfg(feature = "mcp")]
+    pub names: Vec<String>,
 }
 
 /// A window with its interface.
@@ -97,8 +102,11 @@ pub struct Shown {
     /// It is hidden rather than closed, because the tray can bring it back.
     #[cfg(feature = "tray")]
     pub hides: bool,
+    /// What agents want of it.
+    #[cfg(feature = "mcp")]
+    visits: visits::Visits,
     /// What it showed last.
-    #[cfg(feature = "tray")]
+    #[cfg(any(feature = "tray", feature = "mcp"))]
     viewport: Option<Viewport>,
     /// Which change of the theme it has.
     theme: u64,
@@ -127,7 +135,9 @@ impl Shown {
             dialogs: Vec::new(),
             #[cfg(feature = "tray")]
             hides: false,
-            #[cfg(feature = "tray")]
+            #[cfg(feature = "mcp")]
+            visits: visits::Visits::default(),
+            #[cfg(any(feature = "tray", feature = "mcp"))]
             viewport: None,
             theme: 0,
             closing: false,
@@ -217,6 +227,8 @@ impl Shown {
             open.window.request_redraw();
         }
         let gap = open.in_gap.then(|| now + Self::WATCH);
+        #[cfg(feature = "mcp")]
+        let gap = gap.into_iter().chain(self.visits.due()).min();
         [poll, self.pace.next_look(now), gap, self.reopen_at].into_iter().flatten().min()
     }
 }

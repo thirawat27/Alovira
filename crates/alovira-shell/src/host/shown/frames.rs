@@ -14,9 +14,9 @@ use crate::{Program, access};
 
 /// A frame that was described and not drawn yet.
 pub(super) struct Frame {
-    viewport: Viewport,
-    out: FrameOutput,
-    begin: Instant,
+    pub viewport: Viewport,
+    pub out: FrameOutput,
+    pub begin: Instant,
     ui_time: Duration,
     cause: Cause,
 }
@@ -30,7 +30,7 @@ impl Shown {
         begin: Instant,
     ) -> Option<Frame> {
         let viewport = viewport_of(window);
-        #[cfg(feature = "tray")]
+        #[cfg(any(feature = "tray", feature = "mcp"))]
         let viewport = {
             // One that is in the task bar has no size, and still gets clicks in the tray.
             self.viewport = viewport.or(self.viewport);
@@ -105,8 +105,12 @@ impl Shown {
         picture.fit(size);
         picture.renderer.take_measurements(|id, m| _ = self.ctx.set_measurement(id, m));
         let window = open.window.clone();
+        #[cfg(feature = "mcp")]
+        self.act();
         let Some(frame) = self.next_frame(c, &window) else { return };
         self.render(c, &frame);
+        #[cfg(feature = "mcp")]
+        self.follow_visit(c, &frame, true);
 
         let Some(open) = &mut self.open else { return };
         let Frame { out, begin, .. } = frame;
@@ -163,10 +167,14 @@ impl Shown {
 
     /// Runs the program for a frame that nobody has to see, because the system does not ask
     /// hidden windows to draw.
-    #[cfg(any(feature = "tray", target_os = "macos"))]
-    pub(super) fn run_unseen(&mut self, c: &mut Common<impl Program>) {
+    #[cfg(any(feature = "tray", feature = "mcp", target_os = "macos"))]
+    pub(in super::super) fn run_unseen(&mut self, c: &mut Common<impl Program>) {
         let Some(window) = self.open.as_ref().map(|o| o.window.clone()) else { return };
+        #[cfg(feature = "mcp")]
+        self.act();
         let Some(frame) = self.next_frame(c, &window) else { return };
+        #[cfg(feature = "mcp")]
+        self.follow_visit(c, &frame, false);
         for command in frame.out.commands {
             if let Some(p) = &mut self.picture {
                 p.renderer.apply(&command);

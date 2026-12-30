@@ -1,0 +1,140 @@
+[
+  {
+    "name": "look",
+    "title": "Look at the window",
+    "description": "Lists everything in the window: what it is, its name, state and value, the middle of its place in points from the top left, its size, and its id. Call this first. It costs less than a screenshot.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "window": { "type": "string", "description": "Name of another window of the program. The main one without it." }
+      },
+      "additionalProperties": false
+    },
+    "annotations": { "readOnlyHint": true, "openWorldHint": false }
+  },
+  {
+    "name": "screenshot",
+    "title": "Take a picture of the window",
+    "description": "A picture of the window without its title bar. It has one pixel for each point, so a place in it is a place to click.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "window": { "type": "string", "description": "Name of another window of the program. The main one without it." },
+        "scale": { "type": "number", "minimum": 0.25, "maximum": 3, "description": "Pixels for each point, to look closer. 1 without it." }
+      },
+      "additionalProperties": false
+    },
+    "annotations": { "readOnlyHint": true, "openWorldHint": false }
+  },
+  {
+    "name": "click",
+    "title": "Click",
+    "description": "Clicks something and answers with what the window then shows, once nothing moves any more. Tell what to click by its name, by its id, or by x and y.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "Name of what is clicked." },
+        "id": { "type": "string", "description": "Its id, when the name is not enough." },
+        "x": { "type": "number", "description": "Points from the left edge." },
+        "y": { "type": "number", "description": "Points from the upper edge." },
+        "button": { "type": "string", "enum": ["left", "right"], "description": "Left without it." },
+        "double": { "type": "boolean", "description": "Clicks twice." },
+        "window": { "type": "string", "description": "Name of another window of the program. The main one without it." }
+      },
+      "additionalProperties": false
+    },
+    "annotations": { "openWorldHint": false }
+  },
+  {
+    "name": "hover",
+    "title": "Move the pointer",
+    "description": "Moves the pointer over something and waits long enough for a tip to appear, which a screenshot shows. Answers with what is in the window then.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "Name of what the pointer goes to." },
+        "id": { "type": "string", "description": "Its id, when the name is not enough." },
+        "x": { "type": "number", "description": "Points from the left edge." },
+        "y": { "type": "number", "description": "Points from the upper edge." },
+        "window": { "type": "string", "description": "Name of another window of the program. The main one without it." }
+      },
+      "additionalProperties": false
+    },
+    "annotations": { "destructiveHint": false, "openWorldHint": false }
+  },
+  {
+    "name": "drag",
+    "title": "Drag",
+    "description": "Presses at one place, moves to another and lets go there. Answers with what the window then shows.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "Name of what is dragged." },
+        "id": { "type": "string", "description": "Its id, when the name is not enough." },
+        "x": { "type": "number", "description": "Points from the left edge." },
+        "y": { "type": "number", "description": "Points from the upper edge." },
+        "to_name": { "type": "string", "description": "Name of what it is dropped on." },
+        "to_id": { "type": "string", "description": "Id of what it is dropped on." },
+        "to_x": { "type": "number", "description": "Points from the left edge to where it is dropped." },
+        "to_y": { "type": "number", "description": "Points from the upper edge to where it is dropped." },
+        "window": { "type": "string", "description": "Name of another window of the program. The main one without it." }
+      },
+      "additionalProperties": false
+    },
+    "annotations": { "openWorldHint": false }
+  },
+  {
+    "name": "scroll",
+    "title": "Scroll",
+    "description": "Turns the wheel over something, or in the middle of the window. Answers with what the window then shows.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "down": { "type": "number", "description": "Points to go down. A negative number goes up." },
+        "right": { "type": "number", "description": "Points to go to the right. A negative number goes to the left." },
+        "name": { "type": "string", "description": "Name of something in the list." },
+        "id": { "type": "string", "description": "Its id, when the name is not enough." },
+        "x": { "type": "number", "description": "Points from the left edge." },
+        "y": { "type": "number", "description": "Points from the upper edge." },
+        "window": { "type": "string", "description": "Name of another window of the program. The main one without it." }
+      },
+      "additionalProperties": false
+    },
+    "annotations": { "destructiveHint": false, "openWorldHint": false }
+  },
+  {
+    "name": "type_text",
+    "title": "Type",
+    "description": "Types text into the field with the keyboard focus, or clicks a field first when one is named. A new line presses Enter. Answers with what the window then shows.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "text": { "type": "string", "description": "What to type." },
+        "name": { "type": "string", "description": "Name of the field to click first." },
+        "id": { "type": "string", "description": "Its id, when the name is not enough." },
+        "x": { "type": "number", "description": "Points from the left edge." },
+        "y": { "type": "number", "description": "Points from the upper edge." },
+        "window": { "type": "string", "description": "Name of another window of the program. The main one without it." }
+      },
+      "required": ["text"],
+      "additionalProperties": false
+    },
+    "annotations": { "openWorldHint": false }
+  },
+  {
+    "name": "press_key",
+    "title": "Press a key",
+    "description": "Presses a key, also with others that are held. Answers with what the window then shows.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "key": { "type": "string", "description": "A letter, digit or sign, or one of Enter, Escape, Tab, Space, Backspace, Delete, Left, Right, Up, Down, Home, End, PageUp and PageDown. Ctrl, Shift, Alt and Cmd come before it, as in Ctrl+Shift+Z. Cmd is the key for shortcuts on every system." },
+        "times": { "type": "integer", "minimum": 1, "maximum": 100, "description": "How often to press it. Once without it." },
+        "window": { "type": "string", "description": "Name of another window of the program. The main one without it." }
+      },
+      "required": ["key"],
+      "additionalProperties": false
+    },
+    "annotations": { "openWorldHint": false }
+  }
+]
