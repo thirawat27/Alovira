@@ -11,8 +11,13 @@ Android 14. For iOS it is only known to compile, and nobody ran it there yet.
 
 ## Android
 
-Android loads a library instead of a program. `Cargo.toml` asks for one, and for the feature `android`, which changes
-nothing on other systems:
+Turn on the feature `android`. It changes nothing on other systems:
+
+```sh
+cargo add alovira --features android
+```
+
+Android loads a library instead of a program, and `Cargo.toml` asks for one:
 
 ```toml
 [package]
@@ -22,9 +27,6 @@ edition = "2024"
 
 [lib]
 crate-type = ["cdylib", "rlib"]
-
-[dependencies]
-alovira = { version = "0.12", features = ["android"] }
 
 [package.metadata.android]
 package = "org.example.hello"
