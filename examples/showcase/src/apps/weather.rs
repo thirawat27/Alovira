@@ -1,5 +1,6 @@
 //! The weather, on glass over the wallpaper.
 
+use alovira::paint::{Glass, Outline};
 use alovira::prelude::*;
 
 use crate::shell::over_wallpaper;
@@ -145,7 +146,22 @@ impl Weather {
             );
             let add = ui.add(Button::icon_only(Icon::Plus)).tooltip(ui, "Add a city");
             self.adding |= add.clicked();
-            ui.row_right(|ui| ui.segmented(&mut self.unit, &["°C", "°F"]));
+            ui.row_right(|ui| self.choose_unit(ui));
+        });
+    }
+
+    /// Lies on glass of its own, which is light or dark like the wallpaper behind it.
+    fn choose_unit(&mut self, ui: &mut Ui) {
+        let id = ui.name("unit");
+        let size = vec2(108.0, ui.ctx.theme.control_height);
+        let place = ui.allocate(size);
+        let corners = ui.ctx.theme.pill(size);
+        let glass = Glass::new(Outline::new(place, corners), ui.ctx.theme.regular);
+        let surface = ui.glass(id, glass, true);
+        ui.at(id, place.shrink(1.0), |ui| {
+            ui.surface = surface;
+            let units = Segmented::new(&mut self.unit, &["°C", "°F"]).width(size.x - 2.0);
+            ui.add(units.track(Color::TRANSPARENT));
         });
     }
 

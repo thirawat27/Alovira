@@ -111,7 +111,7 @@ impl Bakery {
         let padding = Insets { left: 20.0, top: 20.0, right: 20.0, bottom: DOCK - 4.0 };
         ui.padded(padding, |ui| {
             let mut open = self.page;
-            NavFrame::new(&mut open, &PAGES).width(170.0).show(ui, |ui, page| {
+            NavFrame::new(&mut open, &PAGES).width(190.0).show(ui, |ui, page| {
                 Scroll::vertical().fade(8.0, 20.0).show(ui, |ui| {
                     ui.spacing = 16.0;
                     match page {

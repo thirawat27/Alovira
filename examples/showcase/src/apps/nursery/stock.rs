@@ -7,7 +7,7 @@ use super::{KINDS, Nursery, Plant, SIGNS, state};
 impl Nursery {
     pub(super) fn stock(&mut self, ui: &mut Ui) {
         let area = ui.available();
-        let side = if area.width() > 640.0 { 200.0 } else { 0.0 };
+        let side = if area.width() > 640.0 { 226.0 } else { 0.0 };
         if side > 0.0 {
             let place = Rect::from_min_size(area.min, vec2(side, area.height()));
             ui.at(Id::new("kinds"), place, |ui| self.kinds(ui));

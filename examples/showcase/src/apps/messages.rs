@@ -241,7 +241,9 @@ fn composer(ui: &mut Ui, place: Rect, chat: &mut Chat) {
 
 fn avatar(ui: &mut Ui, name: &str, color: Color, size: f32) {
     let r = ui.allocate(Vec2::splat(size));
-    let paint = Paint::vertical(color.lerp(Color::WHITE, 0.35), color);
+    // Dark enough for a white letter.
+    let color = color.lerp(Color::BLACK, 0.28);
+    let paint = Paint::vertical(color.lerp(Color::WHITE, 0.12), color);
     let letter: String = name.chars().take(1).collect();
     let style = TextStyle::new(size * 0.42).weight(Weight::Semibold);
     let layout = ui.layout_text(&letter, &style, None);
@@ -264,7 +266,7 @@ fn row(ui: &mut Ui, chat: &Chat, last: &str, open: bool) -> Response {
     ui.painter().fill(place, 14.0, fill);
     ui.focus_ring(id, place.shrink(3.5), 10.5);
     let (ink, soft) = if open {
-        (accent.contrasting(), accent.contrasting().alpha(0.8))
+        (accent.contrasting(), accent.contrasting().alpha(0.94))
     } else {
         (s.text(), s.secondary())
     };

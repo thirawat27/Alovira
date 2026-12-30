@@ -130,20 +130,20 @@ impl Studio {
     /// Buttons for the materials of the theme.
     fn presets(&mut self, ui: &mut Ui) {
         let theme = ui.ctx.theme.clone();
-        ui.row(|ui| {
-            ui.spacing = 6.0;
-            let presets = [
-                ("Regular", theme.regular),
-                ("Clear", theme.clear),
-                ("Thick", theme.thick),
-                ("Lens", theme.lens),
-            ];
-            for (name, material) in presets {
-                if ui.add(Button::new(name).small()).clicked() {
-                    self.material = material.made_of(self.material.finish);
-                }
+        let presets = [
+            ("Regular", theme.regular),
+            ("Clear", theme.clear),
+            ("Thick", theme.thick),
+            ("Lens", theme.lens),
+        ];
+        let spacing = std::mem::replace(&mut ui.spacing, 6.0);
+        ui.flow(presets.len(), |ui, i| {
+            let (name, material) = presets[i];
+            if ui.add(Button::new(name).small()).clicked() {
+                self.material = material.made_of(self.material.finish);
             }
         });
+        ui.spacing = spacing;
     }
 
     fn controls(&mut self, ui: &mut Ui) {
