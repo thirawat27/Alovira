@@ -77,6 +77,8 @@ Fixed:
 - A `Histogram` with many steps has numbers up to its end, and they are round.
 - A `Watermark` covers a long page to both ends.
 - The up key moves a tile of a `Dashboard` past a tall one.
+- `Crop` does not change what is only held, a line of a `SignaturePad` that was taken away does not go on in the one
+  before it, and a `Sparkline` says only numbers.
 
 ## 0.12.0
 

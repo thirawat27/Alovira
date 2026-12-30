@@ -488,6 +488,15 @@ fn everything_also_fits_into_no_room_at_all() {
 }
 
 #[test]
+fn a_sparkline_says_only_numbers() {
+    let s = Sim::new((), |ui: &mut Ui, ()| {
+        ui.add(Sparkline::new("Load", &[f32::NAN, 1.0, 5.0, 2.0, f32::NAN]));
+        ui.add(Sparkline::new("Nothing", &[f32::NAN]));
+    });
+    assert_eq!((value(&s, "Load").as_str(), value(&s, "Nothing").as_str()), ("1.00 – 2.00", ""));
+}
+
+#[test]
 fn a_part_that_is_only_held_does_not_change() {
     let start = rect(0.1, 0.13, 0.37, 0.41);
     let mut s = Sim::new((start, 0), |ui, (part, changes)| {

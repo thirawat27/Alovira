@@ -122,7 +122,9 @@ impl Widget for Sparkline<'_> {
             }
         }
         ui.describe(|| {
-            let ends = [self.values.first(), self.values.last()];
+            let mut finite = self.values.iter().filter(|v| v.is_finite());
+            let first = finite.next();
+            let ends = [first, finite.next_back().or(first)];
             let said: Vec<_> =
                 ends.into_iter().flatten().map(|v| digits(f64::from(*v), 2)).collect();
             AccessNode::new(id, Role::Image, r.rect, &*self.name).value(said.join(" – "))
