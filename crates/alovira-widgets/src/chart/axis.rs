@@ -2,6 +2,8 @@
 
 use alovira_core::{Corners, Rect, Ui, Vec2, rect, vec2};
 
+use crate::numbers::with_commas;
+
 /// The numbers at the left side.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct Axis {
@@ -62,19 +64,7 @@ impl Axis {
 pub(super) fn number(v: f32, decimals: usize) -> String {
     // No number has more of them, and formatting takes no more than 65535.
     let decimals = decimals.min(149);
-    let plain = format!("{:.decimals$}", v.abs());
-    let (whole, rest) = plain.split_at(plain.find('.').unwrap_or(plain.len()));
-    let mut out = String::new();
-    if v < 0.0 && plain.bytes().any(|b| (b'1'..=b'9').contains(&b)) {
-        out.push('\u{2212}');
-    }
-    for (i, c) in whole.chars().enumerate() {
-        if i > 0 && (whole.len() - i).is_multiple_of(3) {
-            out.push(',');
-        }
-        out.push(c);
-    }
-    out + rest
+    with_commas(&format!("{v:.decimals$}"))
 }
 
 /// Writes a tick of an axis, short when the axis reaches large numbers.
