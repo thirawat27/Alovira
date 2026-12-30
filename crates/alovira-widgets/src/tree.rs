@@ -136,15 +136,19 @@ impl<'a> Tree<'a> {
         let tall = ui.ctx.theme.dense(Self::ROW);
         let height = self.height.unwrap_or(ui.available_height()).max(tall);
         let area = ui.allocate(vec2(ui.available_width(), height));
+        // As many as last time, so that a long list does not move while it grows.
+        let known = id.with("known");
+        let count: usize = ui.ctx.get(known);
         let mut collected = TreeRows {
             ctx: &mut *ui.ctx,
             id: id.with("item"),
             depth: 0,
             open_at_first: self.open,
-            rows: Vec::new(),
+            rows: Vec::with_capacity(count),
         };
         content(&mut collected);
         let rows = collected.rows;
+        ui.ctx.set(known, rows.len());
         ui.describe(|| AccessNode::new(id, Role::Group, area, &*self.name));
 
         let r = ui.interact(id, area, Sense::Click);
