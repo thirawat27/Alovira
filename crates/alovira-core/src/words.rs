@@ -218,6 +218,10 @@ pub struct Words {
     pub running: &'static str,
     /// A step that went wrong.
     pub failed: &'static str,
+    /// A week of a year. `{}` is its number, and the year follows.
+    pub week: &'static str,
+    /// Three months of a year. `{}` is their number, and the year follows.
+    pub quarter: &'static str,
 }
 
 impl Words {
@@ -322,6 +326,8 @@ impl Words {
         deny: "Deny",
         running: "running",
         failed: "failed",
+        week: "Week {}",
+        quarter: "Q{}",
     };
 
     /// Thai, with years of the Buddhist Era.
@@ -425,6 +431,8 @@ impl Words {
         deny: "ไม่อนุญาต",
         running: "กำลังทำ",
         failed: "ล้มเหลว",
+        week: "สัปดาห์ที่ {}",
+        quarter: "ไตรมาส {}",
     };
 }
 
