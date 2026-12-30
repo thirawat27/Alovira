@@ -219,7 +219,7 @@ pub(crate) fn joined<const N: usize>(texts: [&str; N]) -> String {
 pub(crate) fn one_line(ui: &mut Ui, text: &str, style: &TextStyle, room: f32) -> Arc<TextLayout> {
     let whole = ui.layout_text(text, style, None);
     // Room that went through some sums is not exact, and half a point is nothing to see.
-    if whole.size.x <= room + 0.5 {
+    if whole.size.x <= room + 0.5 && whole.lines.len() == 1 {
         return whole;
     }
     ui.layout_text(text, &style.max_lines(1), Some(room.max(8.0)))

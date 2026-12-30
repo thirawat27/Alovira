@@ -875,6 +875,44 @@ mod tests {
     }
 
     #[test]
+    fn a_limit_of_lines_also_ends_text_with_line_breaks_in_it() {
+        let mut t = TextEngine::new();
+        let mut look = |text: &str, most: usize, width: Option<f32>| {
+            let l = t.layout(text, &BODY.max_lines(most), width);
+            let dots = t.layout("\u{2026}", &BODY, None).glyphs[0].index;
+            let ends = l.glyphs.last().is_some_and(|g| g.index == dots);
+            (l.lines.len(), l.is_shortened(), ends)
+        };
+        for width in [None, Some(200.0)] {
+            for most in [1, 2] {
+                let all = look("one\ntwo\r\nthree", most, width);
+                assert_eq!(all, (most, true, true), "{most} {width:?}");
+            }
+            assert_eq!(look("one\n\nthree", 2, width), (2, true, true), "a line with only dots");
+            assert_eq!(look("one\n", 1, width), (1, false, false), "nothing is missing");
+            assert_eq!(look("one\ntwo", 2, width), (2, false, false));
+        }
+        assert_eq!(look("one two three\nfour", 1, Some(60.0)), (1, true, true));
+        let l = t.layout("one\ntwo", &BODY.max_lines(1), None);
+        assert_eq!(l.text(), "one\ntwo", "all of it can be copied");
+        assert_eq!((l.lines[0].start, l.lines[0].end), (0, 7), "the dots stand for the rest");
+        assert_eq!(l.size.y, t.layout("one", &BODY, None).size.y);
+        for text in ["one\ntwo", "\u{5d0}\u{5d1}\n\u{5d2}", "\n\nx"] {
+            for align in [TextAlign::Center, TextAlign::End, TextAlign::Justify] {
+                let l = t.layout(text, &BODY.max_lines(1).align(align), Some(100.0));
+                all_that_is_selected_shows(&l);
+            }
+        }
+    }
+
+    /// A file may say that its boldest weight is less than its lightest.
+    #[test]
+    fn a_font_with_weights_the_wrong_way_around_is_used() {
+        assert_eq!(super::fonts::nearest(&[(900.0, 100.0)], 400.0).0, 400);
+        assert_eq!(super::fonts::nearest(&[(900.0, 700.0)], 400.0).0, 700);
+    }
+
+    #[test]
     fn labels_get_longer_and_numbers_do_not() {
         let mut t = TextEngine::new();
         t.set_longer(0.5);

@@ -98,6 +98,12 @@ fn with_fonts<'a>(parts: Vec<(&'a str, Attrs<'a>)>, torn: &'a [Torn]) -> Vec<(&'
     split
 }
 
+/// A text without the line break that it may end with, which opens no line that has to be seen.
+fn without_last_break(text: &str) -> &str {
+    let short = text.strip_suffix('\n').map(|t| t.strip_suffix('\r').unwrap_or(t));
+    short.or_else(|| text.strip_suffix('\r')).unwrap_or(text)
+}
+
 /// Makes a buffer ready for text of this style in lines of this width.
 fn set_up(buffer: &mut Buffer, style: &TextStyle, width: Option<f32>, metrics: Metrics) {
     buffer.set_metrics(metrics);
@@ -158,13 +164,13 @@ impl TextEngine {
         style: &TextStyle,
         width: Option<f32>,
     ) -> TextLayout {
-        if style.max_lines < 2 {
+        if style.max_lines == 0 || (style.max_lines == 1 && !text.contains(LINE_ENDS)) {
             return self.shape_lines(text, parts, style, width);
         }
         // The shaper starts the last line that it may use with the space at which the text wraps.
         // So it only shortens that line, and does not see what comes before it.
         let all = self.shape_lines(text, parts, &style.max_lines(0), width);
-        // A line break at the end does not open another line, as with a limit of one.
+        // A line break at the end does not open another line.
         let ends_open = text.ends_with(LINE_ENDS) && all.lines.len() > 1;
         let lines = all.lines.len() - usize::from(ends_open);
         if lines <= style.max_lines && !ends_open {
@@ -175,19 +181,42 @@ impl TextEngine {
         out.add_lines(&all, 0..whole, |i| i);
         if lines > whole {
             let start = all.lines[whole].start;
-            let rest = parts.iter().filter(|p| p.range.end > start);
-            let rest: Vec<Span> = rest
-                .map(|p| Span {
-                    range: p.range.start.max(start) - start..p.range.end - start,
-                    ..p.clone()
-                })
-                .collect();
-            let last = self.shape_lines(&text[start..], &rest, &style.max_lines(1), width);
+            let last = self.shape_last(&text[start..], start, parts, &style.max_lines(1), width);
             out.add_lines(&last, 0..last.lines.len().min(1), |i| i + start);
             out.shortened = true;
         }
         out.decorate(parts, mark::letters(style.size));
         out
+    }
+
+    /// Puts all of `text` into one line, of which `parts` count from `start` bytes before it. The shaper
+    /// only shortens what does not fit, so where more follows below, the line gets dots here.
+    fn shape_last(
+        &mut self,
+        text: &str,
+        start: usize,
+        parts: &[Span],
+        style: &TextStyle,
+        width: Option<f32>,
+    ) -> TextLayout {
+        const DOTS: &str = "\u{2026}";
+        let first = &text[..text.find(LINE_ENDS).unwrap_or(text.len())];
+        let is_all = without_last_break(text).len() == first.len();
+        let end = if is_all { text.len() } else { first.len() };
+        let parts = parts.iter().filter(|p| p.range.end > start && p.range.start < start + end);
+        let parts: Vec<Span> = parts
+            .map(|p| Span {
+                range: p.range.start.max(start) - start..(p.range.end - start).min(end),
+                ..p.clone()
+            })
+            .collect();
+        if is_all {
+            return self.shape_lines(text, &parts, style, width);
+        }
+        let dots = if first.ends_with(DOTS) { "" } else { DOTS };
+        let mut line = self.shape_lines(&format!("{first}{dots}"), &parts, style, width);
+        line.stand_for(first.len(), text.len());
+        line
     }
 
     fn shape_lines(

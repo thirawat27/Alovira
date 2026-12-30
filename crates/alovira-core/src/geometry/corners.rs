@@ -109,6 +109,8 @@ impl Corners {
             // A smooth corner starts earlier than a circle that looks the same. Where there
             // is no room for that it becomes the circle.
             Self::Smooth(r) => {
+                // More than all of it changes nothing, and the sums below need a number.
+                let r = r.min(2.0 * half);
                 let want = 1.35 * r;
                 let room = ((half - r).max(0.0) / (want - r).max(0.01)).clamp(0.0, 1.0);
                 (Vec2::splat(mix(r.min(half), want, room).max(0.0)), mix(2.0, 2.83, room))

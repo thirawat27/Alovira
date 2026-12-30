@@ -27,7 +27,9 @@ fn is_visible(c: char) -> bool {
 }
 
 pub(super) fn nearest(there: &[(f32, f32)], w: f32) -> fontdb::Weight {
-    let closest = there.iter().map(|(low, high)| w.clamp(*low, *high)).min_by(|a, b| {
+    // They come from a file, which may have them the wrong way around.
+    let inside = |(a, b): &(f32, f32)| w.clamp(a.min(*b), a.max(*b));
+    let closest = there.iter().map(inside).min_by(|a, b| {
         let bolder = if w > 500.0 { b.total_cmp(a) } else { a.total_cmp(b) };
         (a - w).abs().total_cmp(&(b - w).abs()).then(bolder)
     });

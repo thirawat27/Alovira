@@ -175,6 +175,15 @@ mod tests {
     }
 
     #[test]
+    fn corners_of_any_length_are_as_round_as_can_be() {
+        let size = vec2(60.0, 40.0);
+        for r in [40.0, 1e6, f32::MAX, f32::INFINITY] {
+            assert_eq!(Corners::Smooth(r).curve(size), (Vec2::splat(20.0), 2.0), "{r}");
+        }
+        assert_eq!(Corners::Smooth(f32::INFINITY).curve(Vec2::ZERO).0, Vec2::ZERO);
+    }
+
+    #[test]
     fn corners_without_room_are_circles() {
         let square = Vec2::splat(40.0);
         assert_eq!(Corners::Capsule.curve(square), (Vec2::splat(20.0), 2.0));

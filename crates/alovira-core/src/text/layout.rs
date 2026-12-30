@@ -303,6 +303,17 @@ impl TextLayout {
         });
     }
 
+    /// Lets what lies behind the byte `from`, which are dots, stand for all up to `to`. That is also how
+    /// the shaper counts dots.
+    pub(super) fn stand_for(&mut self, from: usize, to: usize) {
+        for l in self.lines.iter_mut().filter(|l| l.end > from) {
+            let (from, to) = ((from - l.start) as u32, (to - l.start) as u32);
+            let last = |c: &Cluster| if c.end > from { Cluster { end: to, ..*c } } else { *c };
+            l.clusters = l.clusters.iter().map(last).collect();
+            l.end = l.start + to as usize;
+        }
+    }
+
     /// Adds lines of another layout below the ones that are there. `moved` tells where a byte of
     /// its text is in this one.
     pub(super) fn add_lines(
