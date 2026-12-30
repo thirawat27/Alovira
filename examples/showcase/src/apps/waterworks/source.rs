@@ -45,6 +45,29 @@ impl Server {
         decode(&new.or(old)?)
     }
 
+    /// Where the shapes of OpenFreeMap are now. The address has the day in it when they were made.
+    pub(super) fn shapes_address(&self) -> Option<String> {
+        let mut answer = self.agent.get("https://tiles.openfreemap.org/planet").call().ok()?;
+        let about = answer.body_mut().read_to_string().ok()?;
+        let (_, address) = about.split_once(r#""tiles":[""#)?;
+        let address = address.split_once('"')?.0;
+        address.starts_with("https://tiles.openfreemap.org/").then(|| address.to_owned())
+    }
+
+    /// The shapes of one tile, from the disk or from OpenFreeMap.
+    pub(super) fn shapes(&self, address: &str, t: MapTile) -> Option<Vec<u8>> {
+        let file =
+            self.folder.as_ref().map(|f| f.join(format!("shapes-{}-{}-{}", t.zoom, t.x, t.y)));
+        if let Some(file) = file.as_deref().filter(|f| is_fresh(f)) {
+            return std::fs::read(file).ok();
+        }
+        let url = address
+            .replace("{z}", &t.zoom.to_string())
+            .replace("{x}", &t.x.to_string())
+            .replace("{y}", &t.y.to_string());
+        self.ask(&url, file.as_deref(), false)
+    }
+
     /// Asks for a picture, or only whether there is a newer one than the one on the disk.
     fn ask(&self, url: &str, file: Option<&Path>, has_old: bool) -> Option<Vec<u8>> {
         let mark = file.map(|f| f.with_extension("etag"));

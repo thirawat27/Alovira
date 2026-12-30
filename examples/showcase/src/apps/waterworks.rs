@@ -2,6 +2,7 @@
 //! the report about all of it.
 
 mod city;
+mod drawn;
 mod flow;
 mod numbers;
 mod pumps;
@@ -58,6 +59,16 @@ impl Waterworks {
             });
             self.page = open;
         });
+    }
+
+    /// Shows the real map without a window as well.
+    pub fn draw_real_map(&mut self) {
+        self.city.draw_real_map();
+    }
+
+    /// Whether the map is complete, or an error if a part of it did not come.
+    pub fn map_is_ready(&self) -> Result<bool, &'static str> {
+        self.city.is_ready()
     }
 
     /// The pictures on the graphics card are gone.

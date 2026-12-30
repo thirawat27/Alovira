@@ -1,9 +1,10 @@
-//! Where the water comes from, on the map of OpenStreetMap. Without a window, for the pictures of the showcase, a
-//! valley that does not exist is drawn instead, because its server is only for people who look.
+//! Where the water comes from, on the map of OpenStreetMap. Its server is only for people who look, so without a
+//! window the films draw the map themselves, and the pictures show a valley that does not exist.
 
 use alovira::prelude::*;
 use alovira::{Map, MapPlace, MapTile, MapTiles, MapView};
 
+use super::drawn::Drawn;
 use super::source::Server;
 
 const PLACES: [(&str, MapPlace); 4] = [
@@ -24,16 +25,33 @@ pub struct City {
     view: MapView,
     /// Made when it is known whether there is a window.
     tiles: Option<MapTiles>,
+    /// The map for the films, once there is one.
+    drawn: Option<Drawn>,
     open: Option<usize>,
 }
 
 impl Default for City {
     fn default() -> Self {
-        Self { view: MapView::new(COUNTRY.0, COUNTRY.1), tiles: None, open: None }
+        Self { view: MapView::new(COUNTRY.0, COUNTRY.1), tiles: None, drawn: None, open: None }
     }
 }
 
 impl City {
+    /// Shows the real map without a window as well. It needs the network.
+    pub(super) fn draw_real_map(&mut self) {
+        let (drawn, tiles) = Drawn::new();
+        *self = Self { tiles: Some(tiles), drawn: Some(drawn), ..Self::default() };
+    }
+
+    /// Whether the map is complete, or an error if a part of it did not come.
+    pub(super) fn is_ready(&self) -> Result<bool, &'static str> {
+        match (&self.drawn, &self.tiles) {
+            (Some(drawn), _) if drawn.failed() => Err("a part of the map did not come"),
+            (Some(_), Some(tiles)) => Ok(!tiles.is_busy()),
+            _ => Ok(true),
+        }
+    }
+
     pub(super) fn ui(&mut self, ui: &mut Ui) {
         ui.heading("City");
         let height = ui.available_height();
@@ -53,12 +71,17 @@ impl City {
         let map = if real {
             let rights = "https://www.openstreetmap.org/copyright";
             map.credit("© OpenStreetMap contributors").credit_link(rights)
+        } else if self.drawn.is_some() {
+            map.credit("OpenFreeMap © OpenMapTiles, data from OpenStreetMap")
         } else {
             map.credit("Drawn by the showcase")
         };
-        let open = &mut self.open;
+        let (open, drawn) = (&mut self.open, &self.drawn);
         let mut go = None;
         map.show(ui, |map| {
+            if let Some(drawn) = drawn {
+                drawn.write_names(map, zoom);
+            }
             if zoom < NEAR {
                 if map.tinted_pin("Bangkok", CITY.0, Color::hex(0xD2553B)).clicked {
                     go = Some(CITY);
