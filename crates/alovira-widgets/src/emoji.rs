@@ -3,14 +3,11 @@
 mod list;
 
 use alovira_core::access::{AccessNode, Role};
-use alovira_core::{Icon, Id, Rect, Sense, TextStyle, Ui, Vec2, vec2};
+use alovira_core::{Icon, Id, Rect, Sense, TextStyle, Ui};
 
 use self::list::EMOJIS;
-use crate::field::TextField;
-use crate::palette::say_empty;
+use crate::pick::Squares;
 use crate::popup::{MenuButton, close_shown};
-use crate::scroll::Scroll;
-use crate::search::{Found, LOOSE};
 use crate::tooltip::tooltip;
 use crate::util::{Text, fade, offer_hand};
 
@@ -38,15 +35,8 @@ const FACE: Icon = Icon::line(
     "M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12ZM8.2 14.4Q12 18.2 15.8 14.4M9 9.6V10M15 9.6V10",
 );
 
-#[derive(Clone, Default)]
-struct Search {
-    query: String,
-    found: Found,
-}
-
 impl<'a> EmojiPicker<'a> {
-    const CELL: f32 = 38.0;
-    const COLUMNS: usize = 8;
+    const SQUARES: Squares = Squares { cell: 38.0, columns: 8 };
 
     /// A button with a name for screen readers.
     pub fn new(name: impl Into<Text<'a>>) -> Self {
@@ -57,52 +47,18 @@ impl<'a> EmojiPicker<'a> {
     pub fn show(self, ui: &mut Ui) -> Option<&'static str> {
         let id = ui.name(("emoji picker", &*self.name));
         let button = MenuButton::icon_only(FACE).name(&*self.name);
-        let button = button.menu_width(Self::CELL * Self::COLUMNS as f32 + 16.0);
+        let button = button.menu_width(Self::SQUARES.menu_width());
         let shown = button.show(ui, |ui| {
-            let chosen = Self::show_all(ui, id);
+            let show = |ui: &mut Ui, id, cell, (emoji, name): &(&str, &str)| {
+                show_one(ui, id, cell, emoji, name)
+            };
+            let chosen = Self::SQUARES.show(ui, id, EMOJIS, |(_, name)| (*name, ""), show);
             if chosen.is_some() {
                 close_shown(ui);
             }
-            chosen
+            chosen.map(|i| EMOJIS[i].0)
         });
         shown.flatten()
-    }
-
-    fn show_all(ui: &mut Ui, id: Id) -> Option<&'static str> {
-        const ROWS: usize = 6;
-        let mut s: Search = ui.ctx.take(id).unwrap_or_default();
-        let width = ui.available_width();
-        let hint = ui.ctx.theme.words.search;
-        ui.add(TextField::new(hint, &mut s.query).search().width(width));
-        ui.space(4.0);
-        s.found.search(EMOJIS, &s.query, |(_, name)| (*name, ""), LOOSE - 1);
-        let found = &s.found.places;
-        let mut chosen = None;
-        if found.is_empty() {
-            let empty = ui.ctx.theme.words.nothing_found;
-            say_empty(ui, vec2(width, Self::CELL), empty);
-        } else {
-            let rows = found.len().div_ceil(Self::COLUMNS);
-            ui.spacing = 0.0;
-            let height = Self::CELL * rows.min(ROWS) as f32;
-            let area = Scroll::vertical().id("emojis").height(height).bar_inset(1.0);
-            area.show_rows(ui, Self::CELL, rows, |ui, rows| {
-                for row in rows {
-                    let line = ui.allocate(vec2(ui.available_width(), Self::CELL));
-                    let cells = found[row * Self::COLUMNS..].iter().take(Self::COLUMNS);
-                    for (column, place) in cells.enumerate() {
-                        let at = line.min + vec2(Self::CELL * column as f32, 0.0);
-                        let cell = Rect::from_min_size(at, Vec2::splat(Self::CELL));
-                        let (emoji, name) = EMOJIS[*place];
-                        if show_one(ui, id.with(place), cell, emoji, name) {
-                            chosen = Some(emoji);
-                        }
-                    }
-                }
-            });
-        }
-        ui.ctx.set(id, s);
-        chosen
     }
 }
 
@@ -127,6 +83,7 @@ fn show_one(ui: &mut Ui, id: Id, cell: Rect, emoji: &str, name: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::search::{Found, LOOSE};
 
     #[test]
     fn every_emoji_is_there_once() {

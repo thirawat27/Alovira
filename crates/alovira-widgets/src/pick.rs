@@ -96,16 +96,76 @@ pub struct IconPicker<'a> {
     icons: &'a [(&'a str, Icon)],
 }
 
+/// Squares in rows, which are found by typing.
+#[derive(Clone, Copy)]
+pub(crate) struct Squares {
+    /// Side of a square.
+    pub(crate) cell: f32,
+    pub(crate) columns: usize,
+}
+
 #[derive(Clone, Default)]
 struct Search {
     query: String,
     found: Found,
 }
 
+impl Squares {
+    /// Most rows without scrolling.
+    const ROWS: usize = 6;
+
+    /// Width of a menu with them.
+    pub(crate) fn menu_width(self) -> f32 {
+        self.cell * self.columns as f32 + 16.0
+    }
+
+    /// Shows a field and the items that were found. `texts` are the label of one and further words that
+    /// find it. Returns the place of the one for which `show` says that it was clicked.
+    pub(crate) fn show<'t, T>(
+        self,
+        ui: &mut Ui,
+        id: Id,
+        items: &'t [T],
+        texts: impl Fn(&'t T) -> (&'t str, &'t str),
+        mut show: impl FnMut(&mut Ui, Id, Rect, &'t T) -> bool,
+    ) -> Option<usize> {
+        let mut s: Search = ui.ctx.take(id).unwrap_or_default();
+        let width = ui.available_width();
+        let hint = ui.ctx.theme.words.search;
+        ui.add(TextField::new(hint, &mut s.query).search().width(width));
+        ui.space(4.0);
+        s.found.search(items, &s.query, texts, LOOSE - 1);
+        let found = &s.found.places;
+        let mut chosen = None;
+        if found.is_empty() {
+            let empty = ui.ctx.theme.words.nothing_found;
+            say_empty(ui, vec2(width, self.cell), empty);
+        } else {
+            let rows = found.len().div_ceil(self.columns);
+            ui.spacing = 0.0;
+            let height = self.cell * rows.min(Self::ROWS) as f32;
+            let area = Scroll::vertical().id("squares").height(height).bar_inset(1.0);
+            area.show_rows(ui, self.cell, rows, |ui, rows| {
+                for row in rows {
+                    let line = ui.allocate(vec2(ui.available_width(), self.cell));
+                    let cells = found[row * self.columns..].iter().take(self.columns);
+                    for (column, place) in cells.enumerate() {
+                        let at = line.min + vec2(self.cell * column as f32, 0.0);
+                        let cell = Rect::from_min_size(at, Vec2::splat(self.cell));
+                        if show(ui, id.with(place), cell, &items[*place]) {
+                            chosen = Some(*place);
+                        }
+                    }
+                }
+            });
+        }
+        ui.ctx.set(id, s);
+        chosen
+    }
+}
+
 impl<'a> IconPicker<'a> {
-    /// Side of the square of an icon.
-    const CELL: f32 = 40.0;
-    const COLUMNS: usize = 7;
+    const SQUARES: Squares = Squares { cell: 40.0, columns: 7 };
 
     /// A choice from these icons, each with a name to find it by.
     pub fn new(
@@ -114,44 +174,6 @@ impl<'a> IconPicker<'a> {
         icons: &'a [(&'a str, Icon)],
     ) -> Self {
         Self { name: name.into(), icon, icons }
-    }
-
-    /// Shows the field and the icons that were found. Returns the one that was clicked.
-    fn show_icons(&self, ui: &mut Ui, id: Id) -> Option<Icon> {
-        let mut s: Search = ui.ctx.take(id).unwrap_or_default();
-        let width = ui.available_width();
-        let hint = ui.ctx.theme.words.search;
-        ui.add(TextField::new(hint, &mut s.query).search().width(width));
-        ui.space(4.0);
-        // The names of constants have lines where one types spaces.
-        s.found.search(self.icons, &s.query, |(name, icon)| (icon.label(), *name), LOOSE - 1);
-        let found = &s.found.places;
-        let mut chosen = None;
-        if found.is_empty() {
-            let empty = ui.ctx.theme.words.nothing_found;
-            say_empty(ui, vec2(width, Self::CELL), empty);
-        } else {
-            let rows = found.len().div_ceil(Self::COLUMNS);
-            ui.spacing = 0.0;
-            let height = Self::CELL * rows.min(6) as f32;
-            let area = Scroll::vertical().id("icons").height(height).bar_inset(1.0);
-            area.show_rows(ui, Self::CELL, rows, |ui, rows| {
-                for row in rows {
-                    let line = ui.allocate(vec2(ui.available_width(), Self::CELL));
-                    let from = row * Self::COLUMNS;
-                    let cells = found[from..].iter().take(Self::COLUMNS).enumerate();
-                    for (column, place) in cells {
-                        let at = line.min + vec2(Self::CELL * column as f32, 0.0);
-                        let cell = Rect::from_min_size(at, Vec2::splat(Self::CELL));
-                        if self.show_icon(ui, id.with(place), cell, self.icons[*place].1) {
-                            chosen = Some(self.icons[*place].1);
-                        }
-                    }
-                }
-            });
-        }
-        ui.ctx.set(id, s);
-        chosen
     }
 
     /// Returns whether it was clicked.
@@ -175,17 +197,23 @@ impl<'a> IconPicker<'a> {
     }
 }
 
-impl Widget for IconPicker<'_> {
+impl<'a> Widget for IconPicker<'a> {
     fn show(self, ui: &mut Ui) -> Response {
         let id = ui.name(("icon picker", &*self.name));
         let button = MenuButton::icon_only(*self.icon).name(&*self.name);
-        let button = button.menu_width(Self::CELL * Self::COLUMNS as f32 + 16.0);
+        let button = button.menu_width(Self::SQUARES.menu_width());
         let shown = |ui: &mut Ui| {
-            let chosen = self.show_icons(ui, id);
+            let icons = self.icons;
+            // The names of constants have lines where one types spaces.
+            let texts = |(name, icon): &(&'a str, Icon)| (icon.label(), *name);
+            let show = |ui: &mut Ui, id, cell, (_, icon): &(&str, Icon)| {
+                self.show_icon(ui, id, cell, *icon)
+            };
+            let chosen = Self::SQUARES.show(ui, id, icons, texts, show);
             if chosen.is_some() {
                 close_shown(ui);
             }
-            chosen
+            chosen.map(|i| icons[i].1)
         };
         let (mut r, chosen) = button.show_with_button(ui, shown);
         if let Some(icon) = chosen.flatten().filter(|i| i != self.icon) {
