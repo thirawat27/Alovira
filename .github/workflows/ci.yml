@@ -58,6 +58,7 @@ jobs:
           sudo apt-get update && sudo apt-get install -y --no-install-recommends
           mesa-vulkan-drivers xvfb xauth openbox xdotool
           libx11-xcb1 libxcursor1 libxi6 libxkbcommon-x11-0
+          fonts-thai-tlwg
       # One after the other: with many at once on the card made of software, the tests that draw
       # have crashed now and then. For Windows see https://github.com/gfx-rs/wgpu/issues/11159.
       - if: runner.os != 'macOS'
