@@ -109,7 +109,7 @@ impl Editor {
     /// Fits caret and history to a text that the program may have changed.
     pub fn sync(&mut self, text: &str, marks: &[Span]) {
         if self.known != text || self.marks != marks {
-            self.known = text.into();
+            text.clone_into(&mut self.known);
             self.marks = marks.into();
             self.undo.clear();
             self.redo.clear();
