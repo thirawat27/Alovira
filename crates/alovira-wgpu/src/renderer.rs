@@ -422,7 +422,6 @@ impl Renderer {
 mod tests {
     use super::*;
 
-    /// An emoji comes back, however often other emoji fill the atlas.
     /// A small target whose pixels can be read back.
     fn window_like(device: &wgpu::Device, format: wgpu::TextureFormat) -> wgpu::Texture {
         let usage = wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC;
@@ -440,6 +439,7 @@ mod tests {
         gpu
     }
 
+    /// An emoji comes back, however often other emoji fill the atlas.
     #[test]
     fn emoji_come_back_after_their_atlas_was_full() {
         use alovira_core::paint::{Limits, Painter};
