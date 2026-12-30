@@ -143,6 +143,22 @@ fn long_text_goes_past_until_the_pointer_is_on_it() {
     s.rests();
 }
 
+#[test]
+fn long_text_that_is_out_of_sight_rests() {
+    let mut s = Sim::new(600.0, |ui, y| {
+        // As in a page that scrolls.
+        ui.clipped(rect(0.0, 0.0, 400.0, 500.0), |ui| {
+            ui.at(Id::new("far"), rect(0.0, *y, 200.0, 40.0), |ui| {
+                ui.add(Marquee::new("The pier is closed on Monday, and the café opens at ten."));
+            });
+        });
+    });
+    s.rests();
+    s.state = 20.0;
+    s.idle(3);
+    assert_eq!(s.out.repaint, Repaint::Now);
+}
+
 // ---- Entries ----
 
 #[test]

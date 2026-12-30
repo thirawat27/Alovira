@@ -75,7 +75,7 @@ impl Widget for Marquee<'_> {
             return r;
         }
         let mut at: f32 = ui.ctx.get(id);
-        if !r.hovered && self.speed > 0.0 {
+        if !r.hovered && self.speed > 0.0 && r.rect.intersects(ui.clip()) {
             at = (at + self.speed * ui.ctx.dt()) % (whole.size.x + GAP);
             ui.ctx.set(id, at);
             ui.ctx.request_repaint();
