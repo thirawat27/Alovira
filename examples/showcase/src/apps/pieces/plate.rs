@@ -31,7 +31,7 @@ impl Plates {
             places.push(rect(0.0, 0.0, large, height));
             let columns = small.div_ceil(2);
             let w = (width - large - GAP * columns as f32) / columns as f32;
-            let h = 0.5 * (height - GAP);
+            let h = if small == 1 { height } else { 0.5 * (height - GAP) };
             for i in 0..small {
                 let (row, column) = (i / columns, i % columns);
                 let x = large + GAP + column as f32 * (w + GAP);
@@ -39,7 +39,7 @@ impl Plates {
             }
             return Self { places, size: vec2(width, height) };
         }
-        let columns = if width > 560.0 { 2 } else { 1 };
+        let columns = if width > 560.0 { small.min(2) } else { 1 };
         // What a window shows of the large one, it shows at once.
         let (large, h) = (room.clamp(430.0, 520.0), 276.0);
         places.push(rect(0.0, 0.0, width, large));
