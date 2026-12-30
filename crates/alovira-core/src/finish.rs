@@ -200,6 +200,11 @@ impl Finish {
         self.light.lerp(self.dark, darkness.clamp(0.0, 1.0))
     }
 
+    /// The finish of what is held on something made of this. It is a lens only where there is glass.
+    pub(crate) fn of_lens(self) -> Self {
+        if self.flat { self } else { Self::GLASS }
+    }
+
     /// Color of its border between light (0) and dark (1) surroundings.
     pub fn border_color(&self, darkness: f32) -> Color {
         self.border_colors[0].lerp(self.border_colors[1], darkness.clamp(0.0, 1.0))

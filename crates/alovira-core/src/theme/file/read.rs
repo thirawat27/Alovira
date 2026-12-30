@@ -74,10 +74,7 @@ fn set(t: &mut Theme, key: &str, v: &Value) -> Result<()> {
         "controls" => {
             let finish = finish(key, v, t.regular.finish)?;
             (t.regular.finish, t.clear.finish) = (finish, finish);
-            // What is held is a lens only where there is glass.
-            if finish.flat {
-                t.lens.finish = finish;
-            }
+            t.lens.finish = finish.of_lens();
         }
         "panels" => t.thick.finish = finish(key, v, t.thick.finish)?,
         "parts" => {
@@ -251,6 +248,17 @@ mod tests {
     fn an_empty_file_changes_nothing() {
         assert_eq!(Theme::from_toml(""), Ok(Theme::default()));
         assert_eq!(Theme::from_toml("# nothing"), Ok(Theme::default()));
+    }
+
+    #[test]
+    fn what_is_held_follows_the_controls_as_in_a_style() {
+        for (style, controls) in [("Flat", "Glass"), ("Flat", "Paper"), ("Glass", "Rubber")] {
+            let t = format!("style = \"{style}\"\ncontrols = \"{controls}\"");
+            let t = Theme::from_toml(&t).expect("it is fine");
+            assert_eq!(t.lens.finish, Finish::GLASS, "{controls} on {style}");
+        }
+        let t = Theme::from_toml("style = \"Flat\"").expect("it is fine");
+        assert!(t.lens.finish.flat);
     }
 
     #[test]

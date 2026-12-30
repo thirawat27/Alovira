@@ -294,9 +294,7 @@ impl Style {
             *m = usual.made_of(self.controls);
         }
         t.thick = Material::THICK.made_of(self.panels);
-        // What is held is a lens only where there is glass.
-        let lens = if self.controls.flat { self.controls } else { Finish::GLASS };
-        t.lens = Material::LENS.made_of(lens);
+        t.lens = Material::LENS.made_of(self.controls.of_lens());
         t.background = self.background;
         t.ink = self.ink;
         if let Some(accent) = self.accent {
