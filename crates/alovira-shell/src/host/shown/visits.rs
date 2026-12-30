@@ -42,9 +42,14 @@ impl Shown {
 
     /// Does the next step for an agent before a frame.
     pub(super) fn act(&mut self) {
+        let now = Instant::now();
+        self.visits.all.retain(|v| !v.is_too_late(now));
+        if self.visits.all.is_empty() {
+            self.visits.due = None;
+        }
         if let Some(visit) = self.visits.all.front_mut() {
             self.ctx.set_accessibility(true);
-            visit.next().into_iter().for_each(|e| self.events.push((e, Instant::now())));
+            visit.next().into_iter().for_each(|e| self.events.push((e, now)));
         }
     }
 

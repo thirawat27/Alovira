@@ -4,7 +4,7 @@ use std::io::{self, BufRead, BufReader, Read, Write};
 use std::net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 /// A request without what is of no interest here.
 #[derive(Clone, Debug, Default)]
@@ -71,7 +71,7 @@ const HEAD: u64 = 16 << 10;
 const BODY: usize = 1 << 20;
 /// How many requests may be answered at once.
 const MOST: usize = 16;
-/// How long to wait for the next part of a request.
+/// How long a request may take to arrive, and its answer to leave.
 const PATIENCE: Duration = Duration::from_secs(10);
 
 /// Reads a request, or tells what is wrong with it. `None` when there is none.
@@ -149,11 +149,39 @@ pub(super) fn is_welcome(r: &Request) -> bool {
     origin && r.header("host").is_some_and(is_here)
 }
 
+/// A request on its way. It has to be here in time as a whole, or those who send a letter now and then
+/// would keep all places.
+struct Arriving<'a> {
+    stream: &'a TcpStream,
+    until: Instant,
+}
+
+impl Read for Arriving<'_> {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        let left = self.until.saturating_duration_since(Instant::now());
+        if left.is_zero() {
+            return Err(io::ErrorKind::TimedOut.into());
+        }
+        self.stream.set_read_timeout(Some(left))?;
+        self.stream.read(buf)
+    }
+}
+
+impl Write for Arriving<'_> {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        self.stream.write(buf)
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        self.stream.flush()
+    }
+}
+
 /// Answers one connection.
 fn serve(mut stream: TcpStream, answer: &impl Fn(&Request) -> Reply) -> io::Result<()> {
-    stream.set_read_timeout(Some(PATIENCE))?;
     stream.set_write_timeout(Some(PATIENCE))?;
-    let Some(request) = read(&mut stream)? else { return Ok(()) };
+    let mut arriving = Arriving { stream: &stream, until: Instant::now() + PATIENCE };
+    let Some(request) = read(&mut arriving)? else { return Ok(()) };
     request.map_or_else(|refused| refused, |r| answer(&r)).write(&mut stream)
 }
 
@@ -214,6 +242,25 @@ mod tests {
         let mut both = Cursor::new(text.as_bytes().to_vec());
         let r = read(&mut both).map_err(|_| 0_u16)?.ok_or(1_u16)?;
         r.map_err(|r| r.status)
+    }
+
+    #[test]
+    fn a_request_that_comes_letter_by_letter_ends_in_time() {
+        let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).expect("there is a free port");
+        let port = listener.local_addr().expect("it listens").port();
+        let mut slow = TcpStream::connect((Ipv4Addr::LOCALHOST, port)).expect("it listens");
+        let (stream, _) = listener.accept().expect("somebody came");
+        let sends = std::thread::spawn(move || {
+            while slow.write_all(b"a").is_ok() {
+                std::thread::sleep(Duration::from_millis(20));
+            }
+        });
+        let begin = Instant::now();
+        let until = begin + Duration::from_millis(200);
+        let end = read(&mut Arriving { stream: &stream, until });
+        assert!(end.is_err() && begin.elapsed() < Duration::from_secs(5), "{:?}", begin.elapsed());
+        drop(stream);
+        sends.join().expect("it ends as well");
     }
 
     #[test]

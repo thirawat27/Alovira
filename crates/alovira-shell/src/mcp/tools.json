@@ -109,7 +109,7 @@
     "inputSchema": {
       "type": "object",
       "properties": {
-        "text": { "type": "string", "description": "What to type." },
+        "text": { "type": "string", "description": "What to type, at most 200 lines at once." },
         "name": { "type": "string", "description": "Name of the field to click first." },
         "id": { "type": "string", "description": "Its id, when the name is not enough." },
         "x": { "type": "number", "description": "Points from the left edge." },

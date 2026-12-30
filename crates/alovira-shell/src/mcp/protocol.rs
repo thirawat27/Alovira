@@ -17,6 +17,9 @@ const NEW: &str = "2026-07-28";
 /// Those that begin with `initialize`, the newest first.
 const OLD: [&str; 2] = ["2025-11-25", "2025-06-18"];
 
+/// How many lines are typed at once.
+const MOST_LINES: usize = 200;
+
 const TOOLS: &str = include_str!("tools.json");
 
 const HELP: &str = "This is a program with a window that is being developed. Call look to see what is in the \
@@ -280,6 +283,10 @@ fn arguments(tool: &Value, given: &Value) -> Result<(String, Wish), String> {
         }
         "type_text" => {
             let text = text("text").ok_or("The argument \"text\" is missing.")?;
+            // Each line takes some frames, and the agent does not wait for long.
+            if text.split('\n').count() > MOST_LINES {
+                return Err(format!("Type at most {MOST_LINES} lines at once."));
+            }
             Wish::Write { into: target("")?, text: text.into() }
         }
         "press_key" => {
@@ -523,6 +530,7 @@ mod tests {
             // It pastes on every system. On a Mac, Control does something else.
             ("press_key", r#"{"key":"Cmd+V"}"#, "type_text"),
             ("press_key", r#"{"key":"a","times":100000}"#, "1 to 100"),
+            ("type_text", &format!(r#"{{"text":"{}"}}"#, r"\n".repeat(200)), "200 lines"),
         ] {
             let said = call(tool, arguments).expect_err("it is wrong");
             assert!(said.contains(word), "{tool} {arguments}: {said}");

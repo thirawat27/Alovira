@@ -15,6 +15,7 @@ use alovira_core::context::Command;
 use self::protocol::Server;
 use self::visit::Answer;
 pub(crate) use self::visit::{Ask, Finish, Sight, Visit, describe};
+use crate::time::Instant;
 use crate::{Error, ErrorKind, Headless, Program};
 
 /// Lets an agent, such as a coding assistant, see a program and use it, over the Model Context
@@ -71,7 +72,8 @@ impl Mcp {
     ) -> io::Result<u16> {
         let ask = move |window, wish| -> Answer {
             let (answer, wait) = mpsc::sync_channel(1);
-            if !send(Ask { window, wish, answer }) {
+            let until = Instant::now() + Self::PATIENCE;
+            if !send(Ask { window, wish, answer, until }) {
                 return Err("The program has ended.".into());
             }
             wait.recv_timeout(Self::PATIENCE).unwrap_or_else(|e| {
@@ -107,8 +109,13 @@ impl Headless {
                 _ = ask.answer.send(Err("There is only the main window here.".into()));
                 continue;
             }
-            self.visit(program, Visit::new(ask));
-            if self.commands.iter().any(|c| matches!(c, Command::Close)) {
+            let visit = Visit::new(ask);
+            if visit.is_too_late(Instant::now()) {
+                continue;
+            }
+            self.visit(program, visit);
+            // Nobody else looks at them here, and a server may run for long.
+            if self.commands.drain(..).any(|c| matches!(c, Command::Close)) {
                 break;
             }
         }

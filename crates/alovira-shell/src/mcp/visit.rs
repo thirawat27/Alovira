@@ -11,6 +11,7 @@ use alovira_core::{Id, Vec2, vec2};
 
 use super::json::quote;
 use crate::Picture;
+use crate::time::Instant;
 
 /// Something in a window.
 #[derive(Clone, Debug, PartialEq)]
@@ -70,6 +71,8 @@ pub(crate) struct Ask {
     pub window: String,
     pub wish: Wish,
     pub answer: SyncSender<Answer>,
+    /// When the agent stops to wait for the answer.
+    pub until: Instant,
 }
 
 /// How far a wish is.
@@ -109,6 +112,12 @@ impl Visit {
 
     pub fn new(ask: Ask) -> Self {
         Self { ask, stage: Stage::Arriving, steps: VecDeque::new(), since: None, calm: 0 }
+    }
+
+    /// Whether the agent gave up before anything was done. It may have asked again, so doing it now
+    /// would do it twice.
+    pub fn is_too_late(&self, now: Instant) -> bool {
+        self.stage == Stage::Arriving && now >= self.ask.until
     }
 
     /// What happens in the next frame.
@@ -449,11 +458,26 @@ mod tests {
         assert!(find(place(f32::NAN, 5.0)).is_err());
     }
 
+    fn ask(wish: Wish, until: Instant) -> Ask {
+        let (answer, _) = std::sync::mpsc::sync_channel(1);
+        Ask { window: String::new(), wish, answer, until }
+    }
+
+    #[test]
+    fn what_an_agent_gave_up_is_not_done_later() {
+        let now = Instant::now();
+        let mut visit = Visit::new(ask(Wish::Look, now));
+        assert!(visit.is_too_late(now));
+        visit.stage = Stage::Acting;
+        assert!(!visit.is_too_late(now), "what was begun comes to its end");
+        let later = now + std::time::Duration::from_secs(1);
+        assert!(!Visit::new(ask(Wish::Look, later)).is_too_late(now));
+    }
+
     /// Runs a visit to a window with one button for this long. Returns what happened to the window,
     /// and when it was over.
     fn visit(wish: Wish, moves: impl Fn(f64) -> bool) -> (Vec<Event>, f64, Result<Finish, String>) {
-        let (answer, _) = std::sync::mpsc::sync_channel(1);
-        let mut visit = Visit::new(Ask { window: String::new(), wish, answer });
+        let mut visit = Visit::new(ask(wish, Instant::now()));
         let mut ctx = Context::new(TextEngine::from_fonts([]));
         ctx.set_accessibility(true);
         let view = Viewport::new(vec2(200.0, 100.0), 1.0);
