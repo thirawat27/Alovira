@@ -85,7 +85,7 @@ fn argb((width, height, mut data): Pixels) -> Option<ksni::Icon> {
     if bytes == 0 || i64::try_from(data.len()) != Ok(bytes) {
         return None;
     }
-    data.chunks_exact_mut(4).for_each(|p| p.rotate_right(1));
+    data.as_chunks_mut::<4>().0.iter_mut().for_each(|p| p.rotate_right(1));
     Some(ksni::Icon { width, height, data })
 }
 
