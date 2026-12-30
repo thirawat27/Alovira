@@ -37,7 +37,14 @@ Added:
 - With the feature `live` there is the program `alovira-live`, which builds yours again when its files change.
 - `Context::keep_tab` for widgets that use the Tab key, and `Context::move_focus_to`, which also scrolls
   to the widget.
-- The showcase has waterworks, which show the new widgets, on the map of OpenStreetMap.
+- `QrCode`, with any text of up to 2,953 bytes, and `QrCode::prompt_pay` for payments in Thailand. `Barcode` for
+  Code 128 and EAN-13.
+- `ScreenKeyboard` in English and Thai, `MaskField` for numbers that are always written in the same form, with the check
+  of a Thai citizen number, and `SeatMap`.
+- `Cascade`, a choice in steps, and `Filters`, conditions that the user puts together.
+- `Sankey`, `BoxPlot`, `Bullet`, `Sparkline`, `Pivot` and `OrgChart`.
+- `Crop` for a part of a picture, `HexView` for the bytes of a file, and `Masonry` for things of any height.
+- The showcase has waterworks and a cinema, which show the new widgets. The map is the one of OpenStreetMap.
 
 Changed:
 
