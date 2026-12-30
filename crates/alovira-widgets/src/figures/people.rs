@@ -246,9 +246,60 @@ fn keys<'n>(names: impl Iterator<Item = &'n str>) -> Vec<Id> {
     names.map(key).collect()
 }
 
+/// Scrolls when the room changes from a width, so that the middle stays where it is. Where there is no room for
+/// all, it begins with the one at the top.
+fn keep_middle(ui: &mut Ui, scroll: &Scroll, plan: &Plan, before: Option<f32>, size: Vec2) {
+    let middle = match before {
+        None => plan.places.first().map(|p| p.1),
+        Some(wide) if wide >= plan.width => Some(0.5 * plan.width),
+        Some(wide) => Some(scroll.offset(ui).x + 0.5 * wide),
+    };
+    if let Some(x) = middle {
+        let most = (plan.width - size.x).max(0.0);
+        let to = vec2((x - 0.5 * size.x).clamp(0.0, most), 0.0);
+        scroll.scroll_in(ui, vec2(plan.width.max(size.x), size.y), to);
+    }
+}
+
+impl<S: AsRef<str>> OrgChart<'_, S> {
+    /// The card of a person, with the button for the `below` ones under it. Returns whether that was
+    /// clicked.
+    fn show_person(
+        &mut self,
+        ui: &mut Ui,
+        id: Id,
+        i: usize,
+        place: Rect,
+        (below, closed): (usize, bool),
+    ) -> bool {
+        let r = ui.interact(id, place, Sense::Click);
+        ui.focusable(&r);
+        offer_hand(ui, &r);
+        let on = *self.chosen == Some(i);
+        if r.clicked {
+            *self.chosen = if on { None } else { Some(i) };
+        }
+        let (name, more, _) = &self.people[i];
+        let (name, more) = (name.as_ref(), more.as_ref());
+        ui.describe(|| AccessNode::new(id, Role::Button, place, name).value(more).selected(on));
+        let edge = vec2(place.center().x, place.max.y);
+        let button = Rect::from_center_size(edge, Vec2::splat(FOLD));
+        let fold = Fold { id: id.with("fold"), place: button, closed };
+        let turns = below > 0 && fold.is_clicked(ui, name);
+        // Many that are far away take no time.
+        if ui.clip().intersects(place.expand(FOLD)) {
+            draw_card(ui, id, place, (name, more), (on, r.hovered));
+            if below > 0 {
+                fold.draw(ui, below);
+            }
+        }
+        turns
+    }
+}
+
 impl<S: AsRef<str>> Widget for OrgChart<'_, S> {
     /// The response tells whether another one was chosen.
-    fn show(self, ui: &mut Ui) -> Response {
+    fn show(mut self, ui: &mut Ui) -> Response {
         let id = ui.name(("org chart", &*self.name));
         let keys = keys(self.people.iter().map(|p| p.0.as_ref()));
         let mut kept: HashSet<Id> = ui.ctx.take(id).unwrap_or_default();
@@ -268,17 +319,8 @@ impl<S: AsRef<str>> Widget for OrgChart<'_, S> {
         let mut turned = None;
         ui.at(id.with("chart"), r.rect, |ui| {
             let scroll = Scroll::horizontal().id(id).height(size.y);
-            // Where there is no room for all, it begins with the one at the top. When the room changes,
-            // the middle stays where it is.
-            let middle = match before_width {
-                None => plan.places.first().map(|p| p.1),
-                Some(wide) if wide >= plan.width => Some(0.5 * plan.width),
-                Some(wide) => Some(scroll.offset(ui).x + 0.5 * wide),
-            };
-            if let Some(x) = middle.filter(|_| before_width != Some(size.x)) {
-                let most = (plan.width - size.x).max(0.0);
-                let to = vec2((x - 0.5 * size.x).clamp(0.0, most), 0.0);
-                scroll.scroll_in(ui, vec2(plan.width.max(size.x), size.y), to);
+            if before_width != Some(size.x) {
+                keep_middle(ui, &scroll, &plan, before_width, size);
             }
             scroll.show(ui, |ui| {
                 let wide = plan.width.max(size.x);
@@ -287,43 +329,14 @@ impl<S: AsRef<str>> Widget for OrgChart<'_, S> {
                 let top = |level: usize| start.y + level as f32 * (card.y + DOWN);
                 let mut middles = vec![0.0; self.people.len()];
                 plan.places.iter().for_each(|(i, x, _)| middles[*i] = start.x + x);
-                let seen = ui.clip();
                 draw_lines(ui, &plan, &folded, &middles, top, card.y);
                 for (i, _, level) in &plan.places {
                     let i = *i;
                     let place = rect(middles[i] - 0.5 * card.x, top(*level), card.x, card.y);
-                    let own = id.with(keys[i]);
-                    let one = ui.interact(own, place, Sense::Click);
-                    ui.focusable(&one);
-                    offer_hand(ui, &one);
-                    let on = *self.chosen == Some(i);
-                    if one.clicked {
-                        *self.chosen = if on { None } else { Some(i) };
-                    }
-                    let (name, more, _) = &self.people[i];
-                    let (name, more) = (name.as_ref(), more.as_ref());
-                    ui.describe(|| {
-                        AccessNode::new(own, Role::Button, place, name).value(more).selected(on)
-                    });
                     let below = plan.below[i].len();
-                    let fold = Fold {
-                        id: own.with("fold"),
-                        place: Rect::from_center_size(
-                            vec2(middles[i], place.max.y),
-                            Vec2::splat(FOLD),
-                        ),
-                        closed: folded.contains(&i),
-                    };
-                    if below > 0 && fold.is_clicked(ui, name) {
+                    let closed = folded.contains(&i);
+                    if self.show_person(ui, id.with(keys[i]), i, place, (below, closed)) {
                         turned = Some(i);
-                    }
-                    // Many that are far away take no time.
-                    if !seen.intersects(place.expand(FOLD)) {
-                        continue;
-                    }
-                    draw_card(ui, own, place, (name, more), (on, one.hovered));
-                    if below > 0 {
-                        fold.draw(ui, below);
                     }
                 }
             });
