@@ -3,7 +3,7 @@
 use std::ops::RangeInclusive;
 
 use alovira_core::access::{AccessNode, Role};
-use alovira_core::{Color, Corners, Rect, Response, Sense, Ui, Vec2, Widget, vec2};
+use alovira_core::{Color, Corners, Id, Rect, Response, Sense, Ui, Vec2, Widget, vec2};
 
 use super::axis::{Axis, draw_axis, draw_axis_below, number};
 use super::usual_color;
@@ -175,6 +175,79 @@ impl Cells {
     }
 }
 
+/// Where the points are drawn.
+struct Room {
+    plot: Rect,
+    /// The plot with the dots at its edge.
+    clip: Rect,
+    below: Axis,
+    side: Axis,
+}
+
+impl Room {
+    fn place(&self, p: Vec2) -> Vec2 {
+        let (x, y) = (self.below.part(p.x), self.side.part(p.y));
+        vec2(self.plot.min.x + x * self.plot.width(), self.plot.max.y - y * self.plot.height())
+    }
+}
+
+/// The point next to the pointer: its group, its place in that, and where it is drawn.
+type Nearest = (usize, usize, Vec2);
+
+impl Scatter<'_> {
+    /// Draws the dots, and finds the one next to the pointer.
+    fn draw_dots(&self, ui: &mut Ui, room: &Room, pointer: Option<Vec2>) -> Option<Nearest> {
+        /// How far the pointer may be from the edge of a dot.
+        const REACH: f32 = 14.0;
+        /// More points than this are drawn differently.
+        const MANY: usize = 400;
+        let dark = ui.surface.darkness > 0.5;
+        let mut nearest: Option<(f32, Nearest)> = None;
+        let many = self.groups.iter().map(|g| g.points.len()).sum::<usize>() > MANY;
+        // Where many lie over each other it is darker.
+        let ink = if many { 0.5 } else { 0.8 };
+        // Of points in the same half of a dot one is enough, or a million of them would take long.
+        let mut taken = Cells::new(room.clip, 4.0 / self.size.max(2.0));
+        let mut group = 0;
+        for (n, i, p) in self.known() {
+            let at = room.place(p);
+            if !room.clip.contains(at) {
+                continue;
+            }
+            if let Some(pointer) = pointer {
+                let far = (at - pointer).length();
+                if far < REACH + 0.5 * self.size && nearest.is_none_or(|b| far < b.0) {
+                    nearest = Some((far, (n, i, at)));
+                }
+            }
+            if n != group {
+                taken.clear();
+                group = n;
+            }
+            if many && !taken.take(at) {
+                continue;
+            }
+            let dot = Rect::from_center_size(at, Vec2::splat(self.size));
+            let color = self.color_of(n, dark).fade(ink);
+            ui.painter().clipped(room.clip).fill(dot, Corners::Capsule, color);
+        }
+        nearest.map(|n| n.1)
+    }
+
+    /// Marks a point and tells its numbers.
+    fn tell(&self, ui: &mut Ui, id: Id, room: &Room, (n, i, at): Nearest) {
+        let color = self.color_of(n, ui.surface.darkness > 0.5);
+        let dot = Rect::from_center_size(at, Vec2::splat(self.size + 6.0));
+        ui.painter().stroke(dot, Corners::Capsule, 2.0, color);
+        let (x, y) = self.groups[n].points[i];
+        let say = |v: f32, axis: Axis, unit: &str| number(v, axis.decimals() + 1) + unit;
+        let (x, y) = (say(x, room.below, &self.units[0]), say(y, room.side, &self.units[1]));
+        let title = if self.groups.len() > 1 { &*self.groups[n].name } else { "" };
+        let lines = [TipLine::new(ui, color, &y, &x)];
+        show_tip(ui, id, (room.plot, at.x), title, &lines);
+    }
+}
+
 impl Widget for Scatter<'_> {
     fn show(self, ui: &mut Ui) -> Response {
         let id = ui.name(("scatter", &*self.name));
@@ -202,52 +275,10 @@ impl Widget for Scatter<'_> {
         let plot = draw_axis(ui, space, side, &self.units[1], 18.0);
         draw_axis_below(ui, plot, below, &self.units[0], true);
 
-        let place = |p: Vec2| {
-            let (x, y) = (below.part(p.x), side.part(p.y));
-            vec2(plot.min.x + x * plot.width(), plot.max.y - y * plot.height())
-        };
-        let half = 0.5 * self.size;
-        let clip = plot.expand(half + 1.0);
-        let pointer = r.pointer.filter(|p| r.hovered && !r.held && clip.contains(*p));
-        let mut nearest: Option<(f32, usize, usize, Vec2)> = None;
-        let many = self.groups.iter().map(|g| g.points.len()).sum::<usize>() > 400;
-        // Where many lie over each other it is darker.
-        let ink = if many { 0.5 } else { 0.8 };
-        // Of points in the same half of a dot one is enough, or a million of them would take long.
-        let mut taken = Cells::new(clip, 4.0 / self.size.max(2.0));
-        let mut group = 0;
-        for (n, i, p) in self.known() {
-            let at = place(p);
-            if !clip.contains(at) {
-                continue;
-            }
-            if let Some(pointer) = pointer {
-                let far = (at - pointer).length();
-                if far < 14.0 + half && nearest.is_none_or(|b| far < b.0) {
-                    nearest = Some((far, n, i, at));
-                }
-            }
-            if n != group {
-                taken.clear();
-                group = n;
-            }
-            if many && !taken.take(at) {
-                continue;
-            }
-            let dot = Rect::from_center_size(at, Vec2::splat(self.size));
-            let color = self.color_of(n, dark).fade(ink);
-            ui.painter().clipped(clip).fill(dot, Corners::Capsule, color);
-        }
-        if let Some((_, n, i, at)) = nearest {
-            let color = self.color_of(n, dark);
-            let dot = Rect::from_center_size(at, Vec2::splat(self.size + 6.0));
-            ui.painter().stroke(dot, Corners::Capsule, 2.0, color);
-            let (x, y) = self.groups[n].points[i];
-            let say = |v: f32, axis: Axis, unit: &str| number(v, axis.decimals() + 1) + unit;
-            let (x, y) = (say(x, below, &self.units[0]), say(y, side, &self.units[1]));
-            let title = if self.groups.len() > 1 { &*self.groups[n].name } else { "" };
-            let lines = [TipLine::new(ui, color, &y, &x)];
-            show_tip(ui, id, (plot, at.x), title, &lines);
+        let room = Room { plot, clip: plot.expand(0.5 * self.size + 1.0), below, side };
+        let pointer = r.pointer.filter(|p| r.hovered && !r.held && room.clip.contains(*p));
+        if let Some(nearest) = self.draw_dots(ui, &room, pointer) {
+            self.tell(ui, id, &room, nearest);
         }
         if self.zooms {
             views.plot = plot;
