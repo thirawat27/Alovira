@@ -429,6 +429,23 @@ fn figures(ui: &mut Ui, empty: bool) {
 }
 
 #[test]
+fn a_long_pivot_table_follows_its_list() {
+    let sold: Vec<_> = (0..3000).map(|i| (format!("Row {i}"), "June".to_owned(), 1.0)).collect();
+    let mut s = Sim::new(sold, |ui, sold: &mut Vec<(String, String, f64)>| {
+        let page = Scroll::vertical().height(400.0);
+        page.show(ui, |ui| _ = ui.add(Pivot::new("Sold", sold)));
+    });
+    assert!(s.out.draws.draws.len() < 200, "only what can be seen is drawn");
+    assert_eq!(value(&s, "Row 2999"), "June 1, Total 1", "the others are still told");
+    s.state[0].2 = 41.0;
+    s.state[1].0 = "Row 0".into();
+    s.idle(1);
+    assert_eq!(value(&s, "Row 0"), "June 42, Total 42");
+    assert_eq!(value(&s, "Sold"), "3,040");
+    assert!(s.find("Row 1").is_none());
+}
+
+#[test]
 fn figures_tell_their_numbers() {
     let mut s = Sim::new(false, |ui, empty| figures(ui, *empty));
     assert_eq!(value(&s, "Sales"), "270 k / 250 k");

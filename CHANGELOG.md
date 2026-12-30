@@ -5,6 +5,7 @@
 Changed:
 
 - A `LogView` that leaves lines out needs much less time and memory with very many lines.
+- A `Pivot` adds up a long list several times faster, and only draws the rows that can be seen.
 
 ## 0.13.0
 

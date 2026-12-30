@@ -47,11 +47,84 @@ impl Sum {
     }
 }
 
+/// Where the entries of the list belong. It stays from frame to frame, because finding out takes longer
+/// than looking whether it is still true.
+#[derive(Clone, Debug, Default)]
+struct Places {
+    rows: Vec<String>,
+    columns: Vec<String>,
+    /// The row and the column of each cell that has numbers. Like the names, in the order of the list.
+    cells: Vec<(usize, usize)>,
+    /// The cell of each entry.
+    of: Vec<u32>,
+}
+
+impl Places {
+    /// The cell of what is not a number.
+    const NOWHERE: u32 = u32::MAX;
+
+    fn is_at<S: AsRef<str>>(&self, cell: u32, (row, column, v): &(S, S, f64)) -> bool {
+        if cell == Self::NOWHERE || !v.is_finite() {
+            return cell == Self::NOWHERE && !v.is_finite();
+        }
+        let (r, c) = self.cells[cell as usize];
+        self.rows[r] == row.as_ref() && self.columns[c] == column.as_ref()
+    }
+
+    /// Finds the places of a list, which is often the same as before or has some more at its end.
+    fn update<S: AsRef<str>>(&mut self, entries: &[(S, S, f64)]) {
+        let known = self.of.iter().zip(entries).take_while(|(c, e)| self.is_at(**c, e)).count();
+        if known < self.of.len() {
+            self.keep(known);
+        }
+        if known == entries.len() {
+            return;
+        }
+        let index = |names: &[String]| -> HashMap<String, usize> {
+            names.iter().cloned().zip(0..).collect()
+        };
+        let (mut rows, mut columns) = (index(&self.rows), index(&self.columns));
+        let mut cells: HashMap<_, _> = self.cells.iter().copied().zip(0..).collect();
+        for (row, column, v) in &entries[known..] {
+            if !v.is_finite() {
+                self.of.push(Self::NOWHERE);
+                continue;
+            }
+            let at = (
+                place(&mut rows, &mut self.rows, row.as_ref()),
+                place(&mut columns, &mut self.columns, column.as_ref()),
+            );
+            self.of.push(*cells.entry(at).or_insert_with(|| {
+                self.cells.push(at);
+                self.cells.len() as u32 - 1
+            }));
+        }
+    }
+
+    /// Forgets all but the first entries, with the names that only the others had.
+    fn keep(&mut self, count: usize) {
+        self.of.truncate(count);
+        let last = self.of.iter().filter(|c| **c != Self::NOWHERE).max();
+        self.cells.truncate(last.map_or(0, |c| *c as usize + 1));
+        self.rows.truncate(self.cells.iter().map(|c| c.0 + 1).max().unwrap_or(0));
+        self.columns.truncate(self.cells.iter().map(|c| c.1 + 1).max().unwrap_or(0));
+    }
+}
+
+/// The place of a name, which is a new one if nothing had it before.
+fn place(known: &mut HashMap<String, usize>, names: &mut Vec<String>, name: &str) -> usize {
+    known.get(name).copied().unwrap_or_else(|| {
+        names.push(name.to_owned());
+        known.insert(name.to_owned(), names.len() - 1);
+        names.len() - 1
+    })
+}
+
 /// The list, added up.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 struct Sums<'a> {
-    rows: Vec<&'a str>,
-    columns: Vec<&'a str>,
+    rows: &'a [String],
+    columns: &'a [String],
     cells: HashMap<(usize, usize), Sum>,
     by_row: Vec<Sum>,
     by_column: Vec<Sum>,
@@ -75,28 +148,24 @@ impl<'a> Sums<'a> {
         all.fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), v| (a.min(v), b.max(v)))
     }
 
-    fn of<S: AsRef<str>>(entries: &'a [(S, S, f64)]) -> Self {
-        let mut out = Self::default();
-        let mut places: [HashMap<&str, usize>; 2] = Default::default();
-        let mut place = |side: usize, names: &mut Vec<&'a str>, name: &'a str| {
-            *places[side].entry(name).or_insert_with(|| {
-                names.push(name);
-                names.len() - 1
-            })
-        };
-        for (row, column, v) in entries.iter().filter(|e| e.2.is_finite()) {
-            let at = (
-                place(0, &mut out.rows, row.as_ref()),
-                place(1, &mut out.columns, column.as_ref()),
-            );
-            out.by_row.resize(out.rows.len(), Sum::default());
-            out.by_column.resize(out.columns.len(), Sum::default());
-            out.cells.entry(at).or_default().add(*v);
-            out.by_row[at.0].add(*v);
-            out.by_column[at.1].add(*v);
-            out.all.add(*v);
+    /// Adds up a list, whose places have to be those of this list.
+    fn of<S>(entries: &[(S, S, f64)], places: &'a Places) -> Self {
+        let mut cells = vec![Sum::default(); places.cells.len()];
+        let mut by_row = vec![Sum::default(); places.rows.len()];
+        let mut by_column = vec![Sum::default(); places.columns.len()];
+        let mut all = Sum::default();
+        for (cell, (.., v)) in places.of.iter().zip(entries) {
+            if *cell == Places::NOWHERE {
+                continue;
+            }
+            let (row, column) = places.cells[*cell as usize];
+            for sum in [&mut cells[*cell as usize], &mut by_row[row], &mut by_column[column]] {
+                sum.add(*v);
+            }
+            all.add(*v);
         }
-        out
+        let cells = places.cells.iter().copied().zip(cells).collect();
+        Self { rows: &places.rows, columns: &places.columns, cells, by_row, by_column, all }
     }
 }
 
@@ -145,7 +214,7 @@ impl<S> Pivot<'_, S> {
                 wide = wide.max(ui.layout_text(&text, style, None).size.x + 20.0);
             }
         }
-        for name in &sums.columns {
+        for name in sums.columns {
             wide = wide.max((ui.layout_text(name, style, None).size.x + 20.0).min(140.0));
         }
         wide
@@ -173,11 +242,13 @@ impl<S: AsRef<str>> Pivot<'_, S> {
     /// The name of a row at its left, which also says all its numbers.
     fn show_name(&self, ui: &mut Ui, id: Id, place: Rect, sums: &Sums, row: usize) {
         let total = ui.ctx.theme.words.total;
-        let name = sums.rows.get(row).copied().unwrap_or(total);
-        let text = one_line(ui, name, &semibold(13.0), place.width() - 14.0);
-        let at = vec2(place.min.x + 4.0, place.center().y - 0.5 * text.size.y);
-        let ink = ui.surface.text();
-        ui.painter().text(at, &text, ink);
+        let name = sums.rows.get(row).map_or(total, String::as_str);
+        if ui.clip().intersects(place) {
+            let text = one_line(ui, name, &semibold(13.0), place.width() - 14.0);
+            let at = vec2(place.min.x + 4.0, place.center().y - 0.5 * text.size.y);
+            let ink = ui.surface.text();
+            ui.painter().text(at, &text, ink);
+        }
         ui.describe(|| {
             let said = self.row_in_words(sums, row, total);
             AccessNode::new(id, Role::ListItem, place, name).value(said)
@@ -188,7 +259,9 @@ impl<S: AsRef<str>> Pivot<'_, S> {
 impl<S: AsRef<str>> Widget for Pivot<'_, S> {
     fn show(self, ui: &mut Ui) -> Response {
         let id = ui.name(("pivot", &*self.name));
-        let sums = Sums::of(self.entries);
+        let mut places: Places = ui.ctx.take(id).unwrap_or_default();
+        places.update(self.entries);
+        let sums = Sums::of(self.entries, &places);
         let (rows, columns) = (sums.rows.len(), sums.columns.len());
         let more = usize::from(self.totals);
         let line = ui.ctx.theme.dense(34.0);
@@ -202,7 +275,7 @@ impl<S: AsRef<str>> Widget for Pivot<'_, S> {
         // The names stay while the numbers beside them move.
         let (bold, plain) = (semibold(13.0), medium(13.0));
         let mut names = 0f32;
-        for name in &sums.rows {
+        for name in sums.rows {
             names = names.max(ui.layout_text(name, &bold, None).size.x);
         }
         let names = (names + 20.0).clamp(60.0, (0.4 * size.x).max(60.0));
@@ -229,9 +302,9 @@ impl<S: AsRef<str>> Widget for Pivot<'_, S> {
                         continue;
                     }
                     let cell = |row: usize| rect(x, all.min.y + line * row as f32, wide, line);
-                    let head = sums.columns.get(column).copied().unwrap_or(words.total);
+                    let head = sums.columns.get(column).map_or(words.total, String::as_str);
                     draw_number(ui, cell(0), head, &plain, quiet);
-                    for row in 0..rows + more {
+                    for row in (0..rows + more).filter(|r| seen.intersects(cell(r + 1))) {
                         let sum = sums.at(row, column);
                         let Some(text) = sum.and_then(|s| self.say(s)) else { continue };
                         let inside = row < rows && column < columns;
@@ -255,23 +328,65 @@ impl<S: AsRef<str>> Widget for Pivot<'_, S> {
             let y = top.y + line * y as f32;
             ui.painter().fill(rect(top.x, y, size.x, 1.0).snap(ppp), 0.0, rule);
         }
+        ui.ctx.set(id, places);
         r
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{Sum, Sums};
+    use super::{Places, Sum, Sums};
 
     #[test]
     fn everything_is_counted_once() {
         let list = [("a", "x", 1.0), ("b", "y", 2.0), ("a", "x", 3.0), ("b", "x", f64::NAN)];
-        let s = Sums::of(&list);
-        assert_eq!((s.rows.as_slice(), s.columns.as_slice()), (&["a", "b"][..], &["x", "y"][..]));
+        let mut places = Places::default();
+        places.update(&list);
+        let s = Sums::of(&list, &places);
+        assert_eq!(
+            (s.rows, s.columns),
+            (&["a".into(), "b".into()][..], &["x".into(), "y".into()][..])
+        );
         assert_eq!(s.cells.get(&(0, 0)), Some(&Sum(4.0, 2)));
         assert_eq!((s.cells.get(&(1, 0)), s.all), (None, Sum(6.0, 3)));
         assert_eq!((s.by_row[1], s.by_column[0]), (Sum(2.0, 1), Sum(4.0, 2)));
         assert_eq!(Sum(4.0, 2).value(true), Some(2.0));
         assert_eq!(Sum::default().value(false), None);
+    }
+
+    /// What was known of the list before never shows in what is known of it now.
+    #[test]
+    fn a_list_that_changes_is_added_up_like_a_new_one() {
+        let mut seed = 7u32;
+        let mut any = |below: usize| {
+            seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            (seed >> 16) as usize % below
+        };
+        let mut list: Vec<(String, String, f64)> = Vec::new();
+        let mut places = Places::default();
+        for _ in 0..3000 {
+            let v = if any(6) == 0 { f64::NAN } else { any(100) as f64 };
+            let entry = (format!("r{}", any(5)), format!("c{}", any(4)), v);
+            let at = any(list.len().max(1));
+            match any(7) {
+                _ if list.is_empty() => list.push(entry),
+                0 | 1 => list.push(entry),
+                2 => list.insert(at, entry),
+                3 => list[at] = entry,
+                4 => list[at].2 = v,
+                5 => _ = list.remove(at),
+                _ => list.truncate(list.len() - any(3).min(list.len())),
+            }
+            places.update(&list);
+            let mut new = Places::default();
+            new.update(&list);
+            let (now, new) = (Sums::of(&list, &places), Sums::of(&list, &new));
+            assert_eq!(
+                format!("{:?}", (now.rows, now.columns)),
+                format!("{:?}", (new.rows, new.columns))
+            );
+            assert_eq!((now.cells, now.all), (new.cells, new.all));
+            assert_eq!((now.by_row, now.by_column), (new.by_row, new.by_column));
+        }
     }
 }
