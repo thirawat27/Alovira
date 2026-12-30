@@ -141,3 +141,27 @@ pub(super) fn sheets(c: &mut Camera) -> Result {
     c.far()?;
     c.wait(0.9)
 }
+
+pub(super) fn past(c: &mut Camera) -> Result {
+    open(c, 5, "Go back in time")?;
+    c.near(rect(40.0, 140.0, 640.0, 440.0))?;
+    c.say("Every change of a program is kept")?;
+    for tile in ["Tile 2 in row 1", "Tile 8 in row 1"] {
+        c.click_on(tile)?;
+        c.wait(0.3)?;
+    }
+    c.far()?;
+    c.click_on("Look back")?;
+    c.wait(0.5)?;
+    c.say("Step back through all of them")?;
+    for _ in 0..16 {
+        c.key(Key::Left)?;
+        c.wait(0.12)?;
+    }
+    c.wait(0.5)?;
+    c.say("And go on from any")?;
+    c.click_on("Go on here")?;
+    c.wait(0.5)?;
+    c.click_on("Tile 5 in row 3")?;
+    c.wait(1.2)
+}

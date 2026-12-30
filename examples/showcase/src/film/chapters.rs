@@ -33,5 +33,6 @@ pub(super) const CHAPTERS: &[Chapter] = chapters![
     pieces::pictures,
     pieces::tools,
     pieces::sheets,
+    pieces::past,
     place::everyone,
 ];

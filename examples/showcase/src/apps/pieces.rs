@@ -15,7 +15,7 @@ use crate::shell::DOCK;
 
 /// The groups, in the order of the switch at the top, and what each is about.
 pub const GROUPS: [(&str, &str); 6] = [
-    ("Assistant", "Talk with an assistant"),
+    ("Chat", "Talk with an assistant"),
     ("Forms", "Choose, answer and mention"),
     ("Pictures", "Show it as a picture"),
     ("Tools", "Tools for bigger programs"),
