@@ -7,6 +7,7 @@ use std::process::{Child, Command, Stdio};
 use alovira::input::{Event, Key, Modifiers, Touch};
 use alovira::prelude::*;
 
+use super::reel::Reel;
 use super::{SCENES, Scene};
 use crate::capture::{FRAME, Result, Studio};
 
@@ -62,7 +63,7 @@ impl Film {
 }
 
 /// Draws an arrow, a little smaller while the button is held.
-fn draw_pointer(rgba: &mut [u8], width: usize, tip: Vec2, scale: f32, down: bool) {
+pub(super) fn draw_pointer(rgba: &mut [u8], width: usize, tip: Vec2, scale: f32, down: bool) {
     const SHAPE: [Vec2; 7] = [
         vec2(0.0, 0.0),
         vec2(0.0, 17.0),
@@ -105,7 +106,7 @@ fn draw_pointer(rgba: &mut [u8], width: usize, tip: Vec2, scale: f32, down: bool
 }
 
 /// Draws a round spot where a finger touches the screen.
-fn draw_finger(rgba: &mut [u8], width: usize, at: Vec2, scale: f32) {
+pub(super) fn draw_finger(rgba: &mut [u8], width: usize, at: Vec2, scale: f32) {
     let radius = 17.0 * scale;
     for (i, pixel) in rgba.as_chunks_mut::<4>().0.iter_mut().enumerate() {
         let p = vec2((i % width) as f32 + 0.5, (i / width) as f32 + 0.5);
@@ -130,10 +131,28 @@ pub(super) struct Camera<'a> {
     /// A finger on the screen takes the place of the mouse.
     pub(super) finger: bool,
     pub(super) film: Option<Film>,
+    /// The long film, in place of the short one.
+    pub(super) reel: Option<Box<Reel>>,
     pub(super) frames: usize,
 }
 
+impl<'a> Camera<'a> {
+    pub(super) fn new(studio: Studio<'a>, at: Vec2) -> Self {
+        Self { studio, at, down: false, finger: false, film: None, reel: None, frames: 0 }
+    }
+}
+
 impl Camera<'_> {
+    /// Opens a page and waits until it rests, with the pointer at a place.
+    pub(super) fn show(&mut self, page: &str, (paper, look): (usize, usize), at: Vec2) -> Result {
+        self.studio.app.appearance = look;
+        self.studio.open(page, paper)?;
+        self.at = at;
+        self.studio.send([Event::PointerMoved(at)]);
+        self.studio.h.settle(&mut self.studio.app, 2.0);
+        Ok(())
+    }
+
     /// Prepares a page, and films from here on.
     pub(super) fn begin(
         &mut self,
@@ -142,11 +161,7 @@ impl Camera<'_> {
         (paper, look): (usize, usize),
         at: Vec2,
     ) -> Result {
-        self.studio.app.appearance = look;
-        self.studio.open(page, paper)?;
-        self.at = at;
-        self.studio.send([Event::PointerMoved(at)]);
-        self.studio.h.settle(&mut self.studio.app, 2.0);
+        self.show(page, (paper, look), at)?;
         let scene = SCENES.iter().find(|s| s.name == name).ok_or("no such scene")?;
         self.film = Some(Film::begin(scene, self.studio.folder)?);
         self.wait(0.4)
@@ -154,8 +169,15 @@ impl Camera<'_> {
 
     fn step(&mut self, events: impl IntoIterator<Item = Event>) -> Result {
         self.studio.send(events);
+        while !self.studio.app.waterworks.map_is_ready()? {
+            std::thread::sleep(std::time::Duration::from_millis(2));
+            self.studio.h.step(&mut self.studio.app, 0.0, []);
+        }
         self.frames += 1;
         let picture = self.studio.h.picture();
+        if let Some(reel) = &mut self.reel {
+            return reel.add(&picture, self.at, self.down, self.finger);
+        }
         let Some(film) = &mut self.film else { return Ok(()) };
         film.add(picture, (self.at, self.down, self.finger))
     }
@@ -273,6 +295,12 @@ impl Camera<'_> {
         self.type_text(words)?;
         self.wait(0.45)?;
         self.key(Key::Enter)
+    }
+
+    /// Turns the wheel by so many points, evenly over some seconds.
+    pub(super) fn scroll(&mut self, by: f32, seconds: f64) -> Result {
+        let n = (seconds / FRAME).round().max(1.0);
+        (0..n as usize).try_for_each(|_| self.step([Event::Scroll(vec2(0.0, by / n as f32))]))
     }
 
     /// Pulls the mark in the dock to another page.

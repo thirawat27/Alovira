@@ -6,6 +6,7 @@
 //! `cargo run --release -p showcase -- --capture DIR styles` saves only those of the styles, or of the
 //! `waterworks`, the `cinema` or the `pieces`.
 //! `cargo run --release -p showcase -- --film DIR [SCENE]` films them in use, with `ffmpeg`.
+//! `cargo run --release -p showcase -- --reel DIR [CHAPTER]` films all of it as one long film.
 //! `cargo run --release -p showcase -- --bench FILE [4k]` measures what they cost.
 //! `python .github/window.py PROGRAM` checks a real window of it with `--window`.
 
@@ -36,6 +37,10 @@ fn main() {
             let folder = args.next().unwrap_or_else(|| "films".into());
             film::run(folder.as_ref(), args.next().as_deref())
         }
+        Some("--reel") => {
+            let folder = args.next().unwrap_or_else(|| "films".into());
+            film::run_reel(folder.as_ref(), args.next().as_deref())
+        }
         Some("--bench") => {
             let file = args.next().unwrap_or_else(|| "bench.txt".into());
             let large = args.next().as_deref() == Some("4k");
@@ -47,7 +52,7 @@ fn main() {
             window::run(losses, args.next().as_deref() != Some("stay"))
         }
         Some(other) => {
-            let known = "--float, --capture DIR, --film DIR, --bench FILE or --window";
+            let known = "--float, --capture DIR, --film DIR, --reel DIR, --bench FILE or --window";
             Err(format!("unknown option {other}; use {known}").into())
         }
     };

@@ -4,7 +4,9 @@
 
 mod apps;
 mod camera;
+mod chapters;
 mod parts;
+mod reel;
 mod shop;
 
 use std::path::Path;
@@ -15,6 +17,7 @@ use alovira::prelude::*;
 use self::apps::{board, glass, messages, photos, queue, records, settings, weather};
 use self::camera::Camera;
 use self::parts::{controls, dock, drops, icons, inspector, materials, share, touch, windows};
+pub use self::reel::run as run_reel;
 use self::shop::{dates, form, guide, nursery, panes, status, table, writing};
 use crate::capture::{FRAME, Result, Studio};
 
@@ -81,8 +84,7 @@ pub fn run(folder: &Path, only: Option<&str>) -> Result {
     for scene in SCENES.iter().filter(chosen) {
         let size = SIZE * scene.scale;
         let studio = Studio::new((size.x as u32, size.y as u32, scene.scale), folder)?;
-        let mut camera =
-            Camera { studio, at: SIZE * 0.5, down: false, finger: false, film: None, frames: 0 };
+        let mut camera = Camera::new(studio, SIZE * 0.5);
         (scene.play)(&mut camera).map_err(|e| format!("{}: {e}", scene.name))?;
         let Camera { film, frames, .. } = camera;
         if let Some(film) = film {
