@@ -310,3 +310,19 @@ fn a_cell_with_several_lines_is_pasted_as_one() {
     let row = s.copies().expect("it was copied");
     assert_eq!(row, "1:0\t\"one\ntwo\tthree\"\t1:2\t1:3");
 }
+
+#[test]
+fn shift_and_a_click_go_on_from_the_selected_cell() {
+    let mut s = sheet(20, 5);
+    s.click(s.place(cell(0, 0)));
+    s.key(Key::Down);
+    s.key(Key::Down);
+    s.holds(true, false);
+    s.frame([Event::PointerMoved(s.place(cell(4, 2)))]);
+    s.frame([Event::PointerDown]);
+    s.idle(5);
+    s.frame([Event::PointerUp]);
+    s.holds(false, false);
+    assert_eq!(s.state.at, Some(cell(2, 0)));
+    assert_eq!(s.state.range, Some(GridRange::new(cell(2, 0), cell(4, 2))));
+}

@@ -130,7 +130,7 @@ impl DataGrid<'_> {
                 return false;
             }
             if ui.ctx.input.modifiers.shift && at.is_some() {
-                s.to = Some(cell);
+                (s.start, s.to) = (*at, Some(cell));
                 ui.ctx.set_focus(Some(r.id));
                 return true;
             }
