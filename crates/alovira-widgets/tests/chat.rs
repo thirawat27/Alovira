@@ -159,3 +159,18 @@ fn sources_tell_which_was_clicked() {
     s.click(s.rect("2  Weather").center());
     assert_eq!(s.state, Some(1));
 }
+
+#[test]
+fn a_trace_stands_at_any_height() {
+    // A list that scrolls puts it between two points.
+    let mut s = Sim::new(0.0, |ui: &mut Ui, above: &mut f32| {
+        ui.space(*above);
+        ui.add(Trace::new("Work", &[TraceStep::new("One").detail("more"), TraceStep::new("Two")]));
+    });
+    for i in 0..400 {
+        s.state = i as f32 * 0.137;
+        s.idle(1);
+        let (one, two) = (s.rect("One"), s.rect("Two"));
+        assert!((two.min.y - one.max.y).abs() < 0.01, "{one:?} {two:?}");
+    }
+}

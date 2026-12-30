@@ -107,7 +107,6 @@ impl Widget for Trace<'_> {
                 offer_hand(ui, &r);
             }
             show_step(ui, step, &r, open);
-            let top = r.rect.max.y;
             if open {
                 let (style, ink) = (ui.ctx.theme.caption(), ui.surface.secondary());
                 let text = ui.layout_text(&step.detail, &style, Some((width - INSET).max(10.0)));
@@ -118,7 +117,6 @@ impl Widget for Trace<'_> {
                 let (x, line) = (r.rect.min.x + 10.0, ui.surface.separator());
                 let (from, to) = (r.rect.center().y + 11.0, ui.cursor().y + 0.5 * row - 11.0);
                 ui.painter().fill(rect(x, from, 1.0, (to - from).max(0.0)), 0.0, line);
-                debug_assert!(top <= ui.cursor().y);
             }
         }
         let end = vec2(start.x + width, ui.cursor().y);
