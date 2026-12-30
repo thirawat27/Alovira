@@ -95,10 +95,15 @@ impl Calendar {
             clicked = clicked.or((r.clicked && allowed).then_some(d));
             hovered = hovered.or((r.hovered && allowed).then_some(d));
         }
+        Self::keep_page(ui, id, month);
+        (clicked, hovered)
+    }
+
+    /// Keeps the month that is shown for [`Calendar::page`].
+    pub(super) fn keep_page(ui: &mut Ui, id: Id, month: Date) {
         let seen = ui.ctx.try_get::<Page>(id).map_or(0, |p| p.seen);
         let seen = if ui.is_enabled() { ui.ctx.frame() } else { seen };
         ui.ctx.set(id, Page { month, seen });
-        (clicked, hovered)
     }
 
     /// The first day of the month that is shown: that of `date` at first and when the keys moved it,

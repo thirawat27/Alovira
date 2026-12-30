@@ -6,7 +6,7 @@ use alovira_core::{CalendarNames, Icon, Id, Response, Ui, Widget, vec2};
 
 use super::calendar::{Calendar, Look};
 use super::day::Date;
-use super::{Page, moved_by_keys, takes_enter, turn_id};
+use super::{moved_by_keys, takes_enter, turn_id};
 use crate::button::Button;
 use crate::popup::close_shown;
 use crate::util::{Text, changed, semibold};
@@ -172,8 +172,8 @@ impl<'a> QuarterPicker<'a> {
                 ui.ctx.request_repaint();
             }
         }
-        let (mut chosen, seen) = (None, ui.ctx.frame());
-        ui.ctx.set(id, Page { month: page, seen });
+        let mut chosen = None;
+        Calendar::keep_page(ui, id, page);
         ui.grid(2, 8.0, |ui, column| {
             for quarter in [1 + column as u8, 3 + column as u8] {
                 let Some(first) = first_day(page.year, quarter) else { continue };
