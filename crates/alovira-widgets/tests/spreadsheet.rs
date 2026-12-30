@@ -222,3 +222,82 @@ fn the_end_of_the_cells_is_the_end() {
     s.state.cells = Cells::new(0, 0);
     s.idle(2);
 }
+
+/// What a cell shows with these texts.
+fn shown(texts: &[(&str, &str)], name: &str) -> String {
+    Cells::with(40, 5, texts.iter().map(|(name, text)| (at(name), *text)))
+        .shown(at(name))
+        .to_string()
+}
+
+#[test]
+fn texts_that_double_do_not_fill_the_memory() {
+    for formula in ["=A{0}&A{0}", "=CONCAT(A{0},A{0})", "=CONCAT(A{0}:A{0},A{0}:A{0})"] {
+        let next = |row: usize| formula.replace("{0}", &(row - 1).to_string());
+        let mut cells = vec![(at("A1"), String::from("x"))];
+        cells.extend((2..=40).map(|row| (at(&format!("A{row}")), next(row))));
+        let cells = Cells::with(40, 1, cells);
+        assert_eq!(cells.shown(at("A11")).len(), 1024);
+        assert_eq!(cells.shown(at("A40")), "#VALUE!");
+    }
+}
+
+#[test]
+fn a_zero_with_a_minus_is_a_zero() {
+    for formula in ["=-A1=0", "=0=-A1", "=ROUND(-0.3)=0", "=NOT(-A1<0)"] {
+        assert_eq!(shown(&[("A1", "0"), ("B1", formula)], "B1"), "TRUE", "{formula}");
+    }
+    let cells = [("A1", "=0*-1"), ("A2", "0"), ("B1", "=COUNTIF(A1:A2,0)")];
+    assert_eq!(shown(&cells, "B1"), "2");
+}
+
+#[test]
+fn what_is_added_up_beside_the_tested_cells_is_worked_out_first() {
+    let mut cells = [
+        ("A1", "2"),
+        ("A2", "2"),
+        ("A3", "2"),
+        ("B1", "1"),
+        ("B2", "=D2*1"),
+        ("B3", "=D2*1"),
+        ("C1", "=SUMIF(A1:A3,\">1\",B1:B1)"),
+        ("D2", "=E1+0"),
+        ("E1", "5"),
+    ]
+    .map(|(name, text)| (at(name), text));
+    let mut book = Cells::with(40, 5, cells);
+    assert_eq!(book.shown(at("C1")), "11");
+    book.set(at("E1"), "7");
+    assert_eq!(book.shown(at("C1")), "15");
+    // It also goes around in a circle through the ones that are not written.
+    cells[4].1 = "=C1";
+    assert_eq!(
+        Cells::with(40, 5, cells).value(at("C1")),
+        Cells::with(9, 9, [(at("A1"), "=A1")]).value(at("A1"))
+    );
+    // Behind the last row there is nothing to add.
+    assert_eq!(
+        shown(&[("A1", "2"), ("A2", "2"), ("B40", "3"), ("C1", "=SUMIF(A1:A2,2,B40:B40)")], "C1"),
+        "3"
+    );
+}
+
+#[test]
+fn a_title_above_the_rows_is_no_value_to_find() {
+    let cells = [
+        ("A1", "From"),
+        ("B1", "Grade"),
+        ("A2", "0"),
+        ("B2", "F"),
+        ("A3", "50"),
+        ("B3", "P"),
+        ("A4", "80"),
+        ("B4", "D"),
+    ];
+    for (points, grade) in [("60", "P"), ("50", "P"), ("99", "D"), ("-1", "#N/A")] {
+        let formula = format!("=VLOOKUP({points},A1:B4,2,TRUE)");
+        let mut all = cells.to_vec();
+        all.push(("C1", &formula));
+        assert_eq!(shown(&all, "C1"), grade, "{points}");
+    }
+}

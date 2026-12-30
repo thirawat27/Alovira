@@ -37,6 +37,9 @@ pub(super) enum Step {
     Cell(GridCell),
     /// All cells between two corners, of which the first is at the top left.
     Cells(GridCell, GridCell),
+    /// The cells that `SUMIF` adds up: the corners as they are written, and the last cell that it reads. It
+    /// takes as many as it tests, also behind the second corner.
+    Beside(GridCell, GridCell, GridCell),
     Minus,
     Percent,
     Join(&'static str),
@@ -278,7 +281,7 @@ impl Reader {
 
     /// What is in the brackets of a function.
     fn call(&mut self, name: &str) -> Result<(), CellError> {
-        let mut count = 0;
+        let (mut count, begin) = (0, self.steps.len());
         if !self.take(")") {
             loop {
                 self.deeper(|r| r.joined(0))?;
@@ -296,6 +299,16 @@ impl Reader {
         };
         if !function.takes(count) {
             return Err(CellError::Syntax);
+        }
+        if matches!(function, Function::SumIf | Function::AverageIf)
+            && count == 3
+            && let Step::Cells(first, last) = self.steps[begin]
+            && let Some(Step::Cells(from, to)) = self.steps.last().cloned()
+        {
+            let row = from.row + last.row - first.row;
+            let end = GridCell { row, column: from.column + last.column - first.column };
+            self.steps.pop();
+            self.steps.push(Step::Beside(from, to, end));
         }
         self.steps.push(Step::Call(function, count));
         Ok(())

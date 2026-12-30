@@ -244,9 +244,12 @@ fn look_up(given: &[Given], look: Look) -> Outcome {
     let row = if exact {
         (from.row..=to.row).find(|row| test.passes(&first(*row)))
     } else {
-        // The rows are in order, and the last one counts that is not beyond the value.
+        // The rows are in order, and the last one counts that is not beyond the value. What is of another
+        // kind, such as a title above them, passes neither test.
+        let beyond = Test { fits: Ordering::is_gt, not: false, value: wanted.clone() };
         let below = Test { fits: Ordering::is_le, ..test };
-        (from.row..=to.row).take_while(|row| below.passes(&first(*row))).last()
+        let rows = (from.row..=to.row).take_while(|row| !beyond.passes(&first(*row)));
+        rows.filter(|row| below.passes(&first(*row))).last()
     };
     let row = row.ok_or(CellError::Missing)?;
     Ok(look(GridCell { row, column: from.column + column as usize - 1 }))
@@ -303,20 +306,7 @@ impl Function {
                 let count = letters(given.get(2))?;
                 return Ok(Text(text(0)?.chars().skip(before).take(count).collect()));
             }
-            Self::Concat => {
-                let mut whole = String::new();
-                for g in given {
-                    match g {
-                        Given::One(v) => whole += &v.as_text()?,
-                        Given::Cells(from, to) => {
-                            for v in between(*from, *to).map(look) {
-                                whole += &v.as_text()?;
-                            }
-                        }
-                    }
-                }
-                return Ok(Text(whole));
-            }
+            Self::Concat => return concat(given, look),
             Self::Count => {
                 let counts = |v: &CellValue| matches!(v, Number(_));
                 count(given, look, counts)
@@ -353,6 +343,25 @@ impl Function {
             Self::RoundUp => rounded(number(0)?, digits()?, up),
         }))
     }
+}
+
+/// The texts of all cells after each other.
+fn concat(given: &[Given], look: Look) -> Outcome {
+    let mut whole = String::new();
+    for g in given {
+        match g {
+            Given::One(v) => whole += &v.as_text()?,
+            Given::Cells(from, to) => {
+                for v in between(*from, *to).map(look) {
+                    whole += &v.as_text()?;
+                    if whole.len() > CellValue::MOST_BYTES {
+                        return Err(CellError::Value);
+                    }
+                }
+            }
+        }
+    }
+    CellValue::text(whole)
 }
 
 fn count(given: &[Given], look: Look, counts: impl Fn(&CellValue) -> bool) -> f64 {

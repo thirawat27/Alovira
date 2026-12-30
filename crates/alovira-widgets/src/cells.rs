@@ -232,7 +232,7 @@ impl Cells {
         for step in steps {
             match step {
                 Step::Cell(c) => all.extend(Some(*c).filter(is_formula)),
-                Step::Cells(from, to) if self.has(*to) => {
+                Step::Cells(from, to) | Step::Beside(from, _, to) => {
                     let area = (to.row - from.row + 1) * (to.column - from.column + 1);
                     let inside = |c: &GridCell| {
                         (from.row..=to.row).contains(&c.row)
@@ -325,11 +325,13 @@ impl Cells {
                 Step::Truth(on) => CellValue::Truth(*on),
                 Step::Error(e) => CellValue::Error(*e),
                 Step::Cell(c) if self.has(*c) => look(*c),
-                Step::Cells(from, to) if self.has(*to) => {
+                Step::Cells(from, to) | Step::Beside(from, to, _) if self.has(*to) => {
                     stack.push(Given::Cells(*from, *to));
                     continue;
                 }
-                Step::Cell(_) | Step::Cells(..) => CellValue::Error(CellError::Cell),
+                Step::Cell(_) | Step::Cells(..) | Step::Beside(..) => {
+                    CellValue::Error(CellError::Cell)
+                }
                 Step::Minus => single(stack.pop())
                     .as_number()
                     .map_or_else(CellValue::Error, |n| CellValue::Number(-n)),
@@ -374,7 +376,7 @@ fn single(given: Option<Given>) -> CellValue {
 
 fn joined(a: &CellValue, sign: &str, b: &CellValue) -> Result<CellValue, CellError> {
     if sign == "&" {
-        return Ok(CellValue::Text(a.as_text()? + &b.as_text()?));
+        return CellValue::text(a.as_text()? + &b.as_text()?);
     }
     let compared = |fits: fn(std::cmp::Ordering) -> bool| Ok(CellValue::Truth(fits(a.compare(b)?)));
     match sign {

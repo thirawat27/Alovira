@@ -126,6 +126,15 @@ impl CellValue {
         }
     }
 
+    /// The longest text that is put together. A few formulas that each double the one before would fill the
+    /// memory.
+    pub(super) const MOST_BYTES: usize = 100_000;
+
+    /// A text that was put together, unless it is too long.
+    pub(super) fn text(text: String) -> Result<Self, CellError> {
+        if text.len() > Self::MOST_BYTES { Err(CellError::Value) } else { Ok(Self::Text(text)) }
+    }
+
     /// A result, unless it is too large to be one.
     pub(super) fn number(n: f64) -> Self {
         if n.is_finite() { Self::Number(n) } else { Self::Error(CellError::Number) }
@@ -171,7 +180,10 @@ impl CellValue {
             (Self::Empty, Self::Truth(on)) => false.cmp(on),
             (Self::Truth(on), Self::Empty) => on.cmp(&false),
             (Self::Text(a), Self::Text(b)) => a.to_lowercase().cmp(&b.to_lowercase()),
-            (a, b) if kind(a) == kind(b) => a.as_number()?.total_cmp(&(b.as_number()? + 0.0)),
+            // Adding zero makes one of the zero with a minus.
+            (a, b) if kind(a) == kind(b) => {
+                (a.as_number()? + 0.0).total_cmp(&(b.as_number()? + 0.0))
+            }
             (a, b) => kind(a).cmp(&kind(b)),
         })
     }
