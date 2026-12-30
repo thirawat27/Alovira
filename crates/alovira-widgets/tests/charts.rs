@@ -178,7 +178,10 @@ fn many_steps_have_numbers_up_to_the_end() {
             ui.add(Histogram::new("Times", v).range(0.0..=100.0).steps(100).unit(" s"));
         });
     });
-    assert!(sees(&s, "0 s") && sees(&s, "96 s"), "{:?}", texts(&s));
+    // Which of them have room depends on the font of the system.
+    let last =
+        texts(&s).iter().filter_map(|t| t.strip_suffix(" s")?.parse().ok()).fold(0.0, f32::max);
+    assert!(sees(&s, "0 s") && (85.0..=100.0).contains(&last), "{:?}", texts(&s));
     let s = Sim::new(vec![0.5], |ui, v: &mut Vec<f32>| {
         ui.add(Histogram::new("Parts", v).range(0.0..=1.0).steps(3));
     });
