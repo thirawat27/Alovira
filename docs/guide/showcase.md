@@ -25,6 +25,13 @@ The films below were made by the showcase as well. This needs `ffmpeg`:
 cargo run --release -p showcase -- --film films
 ```
 
+This films all of it as one long film, chapter by chapter, or only one chapter such as `maps`. The map
+of Thailand in it comes from OpenFreeMap, with the data of OpenStreetMap, so it needs the network:
+
+```sh
+cargo run --release -p showcase -- --reel films
+```
+
 These show a timer that floats on the desktop, and measure what every page costs:
 
 ```sh
