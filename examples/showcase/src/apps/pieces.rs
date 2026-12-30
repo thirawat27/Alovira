@@ -2,6 +2,7 @@
 
 mod assistant;
 mod choosing;
+mod past;
 mod pictures;
 mod plate;
 mod sheets;
@@ -13,12 +14,13 @@ use self::plate::Plates;
 use crate::shell::DOCK;
 
 /// The groups, in the order of the switch at the top, and what each is about.
-pub const GROUPS: [(&str, &str); 5] = [
+pub const GROUPS: [(&str, &str); 6] = [
     ("Assistant", "Talk with an assistant"),
     ("Forms", "Choose, answer and mention"),
     ("Pictures", "Show it as a picture"),
     ("Tools", "Tools for bigger programs"),
     ("Sheets", "Count in a table"),
+    ("Past", "Go back in time"),
 ];
 
 /// The app.
@@ -31,6 +33,7 @@ pub struct Pieces {
     pictures: pictures::Pictures,
     tools: tools::Tools,
     sheets: sheets::Sheets,
+    past: past::Past,
 }
 
 impl Pieces {
@@ -43,7 +46,7 @@ impl Pieces {
                 ui.row(|ui| {
                     ui.heading(title);
                     ui.row_right(|ui| {
-                        ui.add(Segmented::new(&mut self.group, &names).width(450.0));
+                        ui.add(Segmented::new(&mut self.group, &names).width(520.0));
                     });
                 });
             } else {
@@ -59,7 +62,8 @@ impl Pieces {
                 1 => self.choosing.ui(ui, Plates::new(ui.available_width(), room, 4)),
                 2 => self.pictures.ui(ui, Plates::new(ui.available_width(), room, 2)),
                 3 => self.tools.ui(ui, Plates::new(ui.available_width(), room, 2)),
-                _ => self.sheets.ui(ui, Plates::new(ui.available_width(), room, 1)),
+                4 => self.sheets.ui(ui, Plates::new(ui.available_width(), room, 1)),
+                _ => self.past.ui(ui, Plates::new(ui.available_width(), room, 1)),
             });
         });
     }

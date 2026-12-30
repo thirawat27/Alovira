@@ -429,6 +429,14 @@ pub(super) fn pieces(s: &mut Studio<'_>) -> Result {
     s.save_after(40, "still-formula")?;
     s.click_on("View")?;
     s.save_after(40, "still-ribbon")?;
+    open(s, 5)?;
+    s.click_on("Look back")?;
+    for _ in 0..9 {
+        s.key(Key::Left);
+        s.frames(4);
+    }
+    s.save_after(40, "still-past")?;
+    s.key(Key::Escape);
     open(s, 0)?;
     s.click_on("Allow")?;
     s.click_on("Ask about your trip")?;
