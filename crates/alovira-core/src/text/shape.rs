@@ -149,6 +149,9 @@ impl TextEngine {
         style: &TextStyle,
         width: Option<f32>,
     ) -> TextLayout {
+        if text.len() > Self::PIECE && Self::can_be_edited(text, style) {
+            return self.shape_pieces(text, parts, style, width);
+        }
         let mut out = self.shape_limited(text, parts, style, width);
         if style.align != TextAlign::Start {
             out.align(style.align, width);
@@ -157,7 +160,43 @@ impl TextEngine {
         out
     }
 
-    fn shape_limited(
+    /// Bytes of a long text that are shaped at once. The shaper keeps its memory from one piece to the
+    /// next. For all of the text it would need so much new memory that it took twice as long.
+    const PIECE: usize = 900;
+
+    /// Shapes a long text some paragraphs at a time.
+    fn shape_pieces(
+        &mut self,
+        text: &str,
+        parts: &[Span],
+        style: &TextStyle,
+        width: Option<f32>,
+    ) -> TextLayout {
+        let mut out = TextLayout::empty(text);
+        let mut start = 0;
+        while start <= text.len() {
+            let far = (start + Self::PIECE).min(text.len());
+            let far = text.as_bytes()[far..].iter().position(|c| *c == b'\n').map(|i| far + i);
+            // The line break after a piece is what opens the next one, which may be empty.
+            let end = far.unwrap_or(text.len());
+            // They follow each other through the text.
+            let first = parts.partition_point(|p| p.range.end <= start);
+            let inside = parts[first..].iter().take_while(|p| p.range.start < end);
+            let inside: Vec<Span> = inside
+                .map(|p| {
+                    let range = p.range.start.max(start) - start..p.range.end.min(end) - start;
+                    Span { range, ..p.clone() }
+                })
+                .collect();
+            let piece = self.shape_lines(&text[start..end], &inside, style, width);
+            out.add_lines(&piece, 0..piece.lines.len(), |i| i + start);
+            start = end + 1;
+        }
+        out.decorate(parts, mark::letters(style.size));
+        out
+    }
+
+    pub(super) fn shape_limited(
         &mut self,
         text: &str,
         parts: &[Span],

@@ -475,6 +475,72 @@ mod tests {
         }
     }
 
+    /// A long text is shaped some paragraphs at a time, which nobody may see.
+    #[test]
+    fn pieces_of_a_long_text_look_like_all_of_it() {
+        let lines = |n: usize| -> String {
+            let line = |i: usize| match i % 7 {
+                0 => "\n".into(),
+                1 => format!("สวัสดีครับ น้ำ {i}\n"),
+                2 => format!("\u{5d0}\u{5d1}\u{5d2} {i} abc\n"),
+                _ => format!("Line {i} with some words that have to wrap somewhere\n"),
+            };
+            (0..n).map(line).collect()
+        };
+        let long = "one line that goes on ".repeat(100);
+        let texts = [
+            lines(120),
+            lines(121).trim_end().to_owned(),
+            "\n".repeat(2000),
+            format!("{long}\n{long}\n\n{long}"),
+            format!("{}\n", "x".repeat(900)),
+            format!("{}\nx", "x".repeat(899)),
+        ];
+        let mut t = TextEngine::new();
+        for (n, text) in texts.iter().enumerate() {
+            // Some begin or end within a line, one goes over many of them.
+            let look = |i: usize| match i % 4 {
+                0 => Mark::BOLD.and(Mark::color(Color::RED)),
+                1 => Mark::UNDERLINE,
+                2 => Mark::scale(1.5),
+                _ => Mark::background(Color::BLUE),
+            };
+            let spans: Vec<_> = (0..text.len() / 97)
+                .map(|i| Span::new(97 * i..97 * i + [5, 97, 40][i % 3], look(i)))
+                .chain([Span::new(300..1500, Mark::STRIKE)])
+                .collect();
+            for spans in [&[][..], &spans] {
+                let parts = mark::parts(text, spans);
+                for width in [None, Some(120.0)] {
+                    let at = format!("text {n}, {} marks, {width:?}", spans.len());
+                    let pieces = t.shape(text, &parts, &BODY, width);
+                    let whole = t.shape_limited(text, &parts, &BODY, width);
+                    let near = |a: Rect, b: Rect| {
+                        let d = (a.min - b.min).abs().max((a.max - b.max).abs());
+                        d.x < 0.01 && d.y < 0.02
+                    };
+                    assert_eq!(pieces.text, whole.text);
+                    assert_eq!(pieces.lines.len(), whole.lines.len(), "{at}");
+                    for (a, b) in pieces.lines.iter().zip(&whole.lines) {
+                        assert!(near(a.rect, b.rect), "{at}: {:?} {:?}", a.rect, b.rect);
+                        assert_eq!((a.start, a.end), (b.start, b.end), "{at}");
+                        assert_eq!((&a.glyphs, &a.clusters), (&b.glyphs, &b.clusters), "{at}");
+                    }
+                    assert_eq!(pieces.glyphs.len(), whole.glyphs.len(), "{at}");
+                    for (a, b) in pieces.glyphs.iter().zip(&whole.glyphs) {
+                        assert!((a.position - b.position).abs().y < 0.02, "{at}");
+                        assert_eq!(Glyph { position: b.position, ..*a }, *b, "{at}");
+                    }
+                    assert_eq!(pieces.decorations.len(), whole.decorations.len(), "{at}");
+                    for (a, b) in pieces.decorations.iter().zip(&whole.decorations) {
+                        assert!(near(a.area, b.area), "{at}");
+                        assert_eq!((a.color, a.behind), (b.color, b.behind), "{at}");
+                    }
+                }
+            }
+        }
+    }
+
     #[test]
     fn typing_does_not_leave_layouts_behind() {
         let mut t = TextEngine::new();
