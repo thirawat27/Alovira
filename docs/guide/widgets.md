@@ -43,6 +43,12 @@ Every widget has a short method. Where you need more options, build it and pass 
 | | `Knob::new("Heat", &mut v, 0.0..=100.0).step(1.0).diameter(56.0)`, a dial to turn |
 | | `NumberPad::new("Amount", &mut text).decimals(2)`, large digits for fingers |
 | | `ShortcutField::new("Search", &mut shortcut)`, takes the keys that are pressed. `shortcut.is_pressed(ui)` asks for them later |
+| | `MaskField::new("Phone", "###-###-####", &mut text)`, a text that is always written in the same form |
+| | `ScreenKeyboard::new("Name", &mut text).layouts(&[KeyLayout::Thai, KeyLayout::English])`, keys to write by touch |
+| | `Cascade::new("Area", &mut path).show(ui, …)`, a choice in steps, such as a province and a district in it |
+| | `Filters::new("Orders", &fields, &mut set)`, conditions that the user puts together. `set.fits(…)` tells what they leave |
+| | `SeatMap::new("Hall 1", &rows, &mut chosen).front("Screen").most(4)`, seats to choose |
+| | `Crop::new("Photo", image, size, &mut part).ratio(1.0).round()`, the part of a picture to keep |
 | | `StrengthMeter::new("Strength", &password)`, how hard a password is to guess |
 | | `FontPicker::new("Font", &mut name)`, all installed fonts, each written in itself |
 | | `IconPicker::new("Icon", &mut icon, icons::ALL)`, icons that are found by their name |
@@ -69,11 +75,20 @@ Every widget has a short method. Where you need more options, build it and pass 
 | | `Rings::new("Today").ring("Steps", 0.8).ring("Sleep", 0.6)`, how much of each goal is reached |
 | | `Radar::new("Bread", &["Taste", "Crust", "Price"], 10.0).series("Rye", &values)`, several qualities at once |
 | | `Funnel::new("Shop").step("Looked", 640).step("Bought", 352)`, how many are left after each step |
+| | `Sankey::new("Energy").flow("Sun", "House", 4.0).unit(" kWh")`, what goes where, as bands |
+| | `BoxPlot::new("Waiting").group("Monday", &values).unit(" min")`, how values spread |
+| | `Bullet::new("Sales", 270.0, 250.0).bands(&[150.0, 225.0])`, a number beside its goal |
+| | `Sparkline::new("Price", &week)`, also `.bars()`, as small as a word |
+| | `Pivot::new("Sales", &sold).shaded()`, the sums of a list by two names |
+| | `OrgChart::new("Team", &people, &mut chosen)`, who works for whom |
 | | `Treemap::new("Disk").part("Photos", 120.0).show(ui)`, areas as large as their share |
 | | `RollingNumber::new("Sold", sold).suffix(" sold")`, a number whose digits roll to the next one |
 | | `Heatmap::new("Visits", &values, 24).rows(&days).columns(&hours)`, a square for each value |
 | | `Waveform::new("Message", &loudness, &mut at).seconds(24.0)`, a sound and where it plays |
 | | `Countdown::new("Race", left).paused(false)`, the time until something |
+| | `QrCode::new("Shop", "https://…")`, a code for the camera of a phone. `QrCode::prompt_pay` writes a payment for the banks of Thailand |
+| | `Barcode::new("Parcel", "TH-0042")`, `Barcode::ean13("Price", "4006381333931")`, a code for a scanner |
+| | `HexView::new("File", &bytes).chosen(&mut at)`, the bytes of a file of any size |
 | | `CodeBlock::new(code).title("main.rs").numbers().mark(3..=5)`, code to read and copy |
 | | `DiffView::new(before, after).title("notes.txt").around(3)`, what is different between two texts |
 | | `LogView::new("Log", &lines).least(LogLevel::Warning).show(ui)`, lines that can be searched and left out by their level |
@@ -87,6 +102,7 @@ Every widget has a short method. Where you need more options, build it and pass 
 | `collapsing` `collapsing_open` `table` | |
 | | `Accordion::new(&mut open).show(ui, &titles, …)`, of which one is open at a time |
 | | `Drawer::new("Filters", &mut open).width(320.0).show(ui, …)`, a panel that comes in from the side |
+| | `Masonry::new("Notes", 200.0).show(ui, count, …)`, columns for things of any height, without holes |
 | | `Carousel::new("Photos", &mut page, count).height(240.0).show(ui, …)`, pages to pull aside |
 | | `Gallery::new("Photos", &photos).tile(150.0).show(ui)`, small pictures, one of which opens over everything |
 | | `PlayerBar::new("Song", &mut playing, &mut at, 227.0).skips(true, true).show(ui)`, for sound that your program plays |
