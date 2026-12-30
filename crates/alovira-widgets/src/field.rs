@@ -468,6 +468,22 @@ impl Widget for TextField<'_> {
     }
 }
 
+/// The byte in front of which the caret of a field stands.
+pub(crate) fn caret_of(ui: &mut Ui, id: alovira_core::Id) -> usize {
+    let Some(s) = ui.ctx.take::<State>(id) else { return 0 };
+    let at = s.editor.caret;
+    ui.ctx.set(id, s);
+    at
+}
+
+/// Puts the caret of a field somewhere else.
+pub(crate) fn put_caret(ui: &mut Ui, id: alovira_core::Id, at: usize) {
+    if let Some(mut s) = ui.ctx.take::<State>(id) {
+        s.editor.go(at, false);
+        ui.ctx.set(id, s);
+    }
+}
+
 /// Where a field notes the frame in which Enter was pressed.
 pub(crate) fn submitted_key(id: alovira_core::Id) -> alovira_core::Id {
     id.with("submitted")
