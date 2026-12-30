@@ -118,10 +118,9 @@ impl Op {
     /// Area the drawing can change.
     pub fn reach(&self) -> Rect {
         match self {
-            Self::Fill { outline, .. } | Self::Image { outline, .. } => {
-                outline.bounds().expand(1.0)
-            }
-            Self::Stroke { outline, .. } => outline.bounds().expand(1.0),
+            Self::Fill { outline, .. }
+            | Self::Image { outline, .. }
+            | Self::Stroke { outline, .. } => outline.bounds().expand(1.0),
             Self::Shadow { outline, radius, .. } => outline.bounds().expand(radius * 2.5 + 1.0),
             Self::Line { from, to, width, .. } => {
                 Rect::from_min_max(from.min(*to), from.max(*to)).expand(width * 0.5 + 1.0)

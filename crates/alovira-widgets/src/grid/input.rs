@@ -3,7 +3,7 @@
 use alovira_core::input::{Event, Key};
 use alovira_core::{Response, Ui, Vec2, vec2};
 
-use super::range::quoted;
+use super::range::{copied_range, quoted};
 use super::{DataGrid, GridCell, GridEvent, GridRange, State, Table};
 use crate::field::take_pasted;
 use crate::scroll::Scroll;
@@ -166,7 +166,7 @@ impl DataGrid<'_> {
                 }
                 (Key::Char('c'), Some(c)) if ui.ctx.input.modifiers.command => {
                     let range = self.chosen(s, *at);
-                    let text = range.map(|r| self.copied_range(r, table));
+                    let text = range.map(|r| copied_range(r, table));
                     ui.ctx.copy_text(text.unwrap_or_else(|| self.copied(c, table)));
                 }
                 (Key::Char('a'), _) if ui.ctx.input.modifiers.command && self.range.is_some() => {

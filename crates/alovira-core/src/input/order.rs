@@ -28,8 +28,9 @@ impl Input {
             Event::PointerUp => self.released || (self.down && self.pointer_delta != Vec2::ZERO),
             Event::Touch(Touch::Up | Touch::Canceled, _) => self.released,
             Event::Key(k) => self.comes_after_others(*k),
-            Event::Text(_) | Event::Compose(..) => self.paste.is_some() || self.has_acting_key(),
-            Event::Paste(_) => self.paste.is_some() || self.has_acting_key(),
+            Event::Text(_) | Event::Compose(..) | Event::Paste(_) => {
+                self.paste.is_some() || self.has_acting_key()
+            }
             Event::Modifiers(m) => self.used_modifiers(*m),
             Event::Focus(false) => self.used_modifiers(Modifiers::default()),
             _ => false,

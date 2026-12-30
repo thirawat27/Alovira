@@ -232,7 +232,7 @@ impl Camera<'_> {
         let reel = self.reel()?;
         reel.lines.iter_mut().for_each(|l| l.1.goal = 0.0);
         if !text.is_empty() {
-            let line = reel.words.line(text)?;
+            let line = reel.words.line(text);
             reel.lines.push((line, Fade { now: 0.0, goal: 1.0 }));
         }
         Ok(())

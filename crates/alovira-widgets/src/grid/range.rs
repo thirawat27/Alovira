@@ -144,33 +144,9 @@ impl DataGrid<'_> {
         if cell != start || s.to.is_some() && *at == Some(start) {
             (*at, s.to) = (Some(start), Some(cell));
             ui.ctx.set_focus(Some(r.id));
-            self.scroll_on(ui, r, p, scroll);
+            scroll_on(ui, r, p, scroll);
         }
         s.to.is_some()
-    }
-
-    /// Goes on while cells are pulled over the edge of what can be seen.
-    fn scroll_on(&self, ui: &mut Ui, r: &Response, p: Vec2, scroll: &Scroll) {
-        /// Points a frame for each point beyond the edge, and at most.
-        const SPEED: (f32, f32) = (0.2, 24.0);
-        let beyond = |x: f32, size: f32| x.min(0.0) + (x - size).max(0.0);
-        let way = Vec2 { x: beyond(p.x, r.rect.width()), y: beyond(p.y, r.rect.height()) };
-        if way != Vec2::ZERO {
-            let step = |w: f32| (SPEED.0 * w).clamp(-SPEED.1, SPEED.1);
-            let to = scroll.offset(ui) + Vec2 { x: step(way.x), y: step(way.y) };
-            scroll.scroll_to(ui, to);
-            ui.ctx.request_repaint();
-        }
-    }
-
-    /// The text of several cells, which other programs take as a table.
-    pub(super) fn copied_range(&self, range: GridRange, table: &Table) -> String {
-        let row = |row| {
-            let texts =
-                range.columns().map(|column| quoted((table.text)(GridCell { row, column })));
-            texts.collect::<Vec<_>>().join("\t")
-        };
-        range.rows().map(row).collect::<Vec<_>>().join("\n")
     }
 
     /// Whether the user may write into a cell.
@@ -222,6 +198,29 @@ impl DataGrid<'_> {
         }
         (!changes.is_empty()).then_some(GridEvent::Changed(changes))
     }
+}
+
+/// Goes on while cells are pulled over the edge of what can be seen.
+fn scroll_on(ui: &mut Ui, r: &Response, p: Vec2, scroll: &Scroll) {
+    /// Points a frame for each point beyond the edge, and at most.
+    const SPEED: (f32, f32) = (0.2, 24.0);
+    let beyond = |x: f32, size: f32| x.min(0.0) + (x - size).max(0.0);
+    let way = Vec2 { x: beyond(p.x, r.rect.width()), y: beyond(p.y, r.rect.height()) };
+    if way != Vec2::ZERO {
+        let step = |w: f32| (SPEED.0 * w).clamp(-SPEED.1, SPEED.1);
+        let to = scroll.offset(ui) + Vec2 { x: step(way.x), y: step(way.y) };
+        scroll.scroll_to(ui, to);
+        ui.ctx.request_repaint();
+    }
+}
+
+/// The text of several cells, which other programs take as a table.
+pub(super) fn copied_range(range: GridRange, table: &Table) -> String {
+    let row = |row| {
+        let texts = range.columns().map(|column| quoted((table.text)(GridCell { row, column })));
+        texts.collect::<Vec<_>>().join("\t")
+    };
+    range.rows().map(row).collect::<Vec<_>>().join("\n")
 }
 
 #[cfg(test)]

@@ -90,12 +90,6 @@ impl Find {
 }
 
 impl CodeEditor<'_> {
-    /// Height of the bar.
-    pub(super) fn find_height(&self, ui: &Ui, s: &State) -> f32 {
-        let row = ui.ctx.theme.control_height + 8.0;
-        s.find.as_ref().map_or(0.0, |f| if f.replaces { 2.0 * row } else { row })
-    }
-
     /// Selects the next place, or the one before.
     fn go_to_found(&self, s: &mut State, on: bool) {
         let Some(find) = &mut s.find else { return };
@@ -281,6 +275,12 @@ fn replace_row(ui: &mut Ui, find: &mut Find, room: &Room) -> Option<Ask> {
         ask = Some(Ask::ReplaceAll);
     }
     ask
+}
+
+/// Height of the bar.
+pub(super) fn find_height(ui: &Ui, s: &State) -> f32 {
+    let row = ui.ctx.theme.control_height + 8.0;
+    s.find.as_ref().map_or(0.0, |f| if f.replaces { 2.0 * row } else { row })
 }
 
 #[cfg(test)]

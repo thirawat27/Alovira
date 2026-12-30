@@ -63,12 +63,12 @@ impl Words {
         Ok(Self { h: Headless::transparent(width as u32, height as u32, SCALE)? })
     }
 
-    pub(super) fn line(&mut self, text: &str) -> Result<Plate> {
+    pub(super) fn line(&mut self, text: &str) -> Plate {
         for _ in 0..3 {
             self.h.step(&mut Line(text), FRAME, []);
         }
         let top = FRAME_SIZE.1 - 112;
         let mut rgba = self.h.picture().rgba;
-        Ok(Plate { top, rgba: rgba.split_off(top * FRAME_SIZE.0 * 4) })
+        Plate { top, rgba: rgba.split_off(top * FRAME_SIZE.0 * 4) }
     }
 }

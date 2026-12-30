@@ -360,7 +360,7 @@ impl<'a> TerminalView<'a> {
                     to += 1;
                 }
             }
-            self.draw_run(ui, &line[from..to], band(from, to), style, form);
+            draw_run(ui, &line[from..to], band(from, to), style, form);
             from = to;
         }
         if let Some([a, b]) = self.terminal.selection().filter(|[a, b]| a.0 <= i && i <= b.0) {
@@ -369,42 +369,6 @@ impl<'a> TerminalView<'a> {
             if from < to {
                 let accent = ui.ctx.theme.accent.alpha(0.3);
                 ui.painter().fill(band(from, to), Corners::Round(2.0), accent);
-            }
-        }
-    }
-
-    fn draw_run(&self, ui: &mut Ui, run: &[Cell], place: Rect, style: &TextStyle, form: Form) {
-        let Look { ink, behind, inverse, hidden, .. } = run[0].look;
-        let mut front = color_of(ink, form.ink, form.dark);
-        let mut back = (behind != Ink::Usual).then(|| color_of(behind, form.page, form.dark));
-        if inverse {
-            let page = back.unwrap_or(form.page);
-            back = Some(front);
-            front = page.alpha(1.0);
-        }
-        if let Some(back) = back {
-            ui.painter().fill(place, Corners::Sharp, back);
-        }
-        if hidden || run.iter().all(|c| c.letter == ' ' && !c.look.underline && !c.look.strike) {
-            return;
-        }
-        let mut text = String::with_capacity(run.len());
-        run.iter().for_each(|c| c.write(&mut text));
-        let look = run[0].look;
-        let style = if look.bold { style.weight(Weight::Bold) } else { *style };
-        let style = if look.italic { style.italic() } else { style };
-        if look.faint {
-            front = front.fade(0.6);
-        }
-        let layout = ui.layout_text(&text, &style, None);
-        let mut painter = ui.painter();
-        // A letter of another font may be higher, and still stands in the middle of its line.
-        let y = place.center().y - 0.5 * layout.size.y;
-        painter.text(vec2(place.min.x, y), &layout, front);
-        for (on, down) in [(look.underline, 0.92), (look.strike, 0.55)] {
-            if on {
-                let y = place.min.y + down * place.height();
-                painter.fill(rect(place.min.x, y, place.width(), 1.0), Corners::Sharp, front);
             }
         }
     }
@@ -440,6 +404,42 @@ impl<'a> TerminalView<'a> {
         painter.text(at, &layout, accent.contrasting().fade(focus));
         if focused {
             ui.ctx.set_text_caret(rect(at.x, at.y, 1.0, form.cell.y));
+        }
+    }
+}
+
+fn draw_run(ui: &mut Ui, run: &[Cell], place: Rect, style: &TextStyle, form: Form) {
+    let Look { ink, behind, inverse, hidden, .. } = run[0].look;
+    let mut front = color_of(ink, form.ink, form.dark);
+    let mut back = (behind != Ink::Usual).then(|| color_of(behind, form.page, form.dark));
+    if inverse {
+        let page = back.unwrap_or(form.page);
+        back = Some(front);
+        front = page.alpha(1.0);
+    }
+    if let Some(back) = back {
+        ui.painter().fill(place, Corners::Sharp, back);
+    }
+    if hidden || run.iter().all(|c| c.letter == ' ' && !c.look.underline && !c.look.strike) {
+        return;
+    }
+    let mut text = String::with_capacity(run.len());
+    run.iter().for_each(|c| c.write(&mut text));
+    let look = run[0].look;
+    let style = if look.bold { style.weight(Weight::Bold) } else { *style };
+    let style = if look.italic { style.italic() } else { style };
+    if look.faint {
+        front = front.fade(0.6);
+    }
+    let layout = ui.layout_text(&text, &style, None);
+    let mut painter = ui.painter();
+    // A letter of another font may be higher, and still stands in the middle of its line.
+    let y = place.center().y - 0.5 * layout.size.y;
+    painter.text(vec2(place.min.x, y), &layout, front);
+    for (on, down) in [(look.underline, 0.92), (look.strike, 0.55)] {
+        if on {
+            let y = place.min.y + down * place.height();
+            painter.fill(rect(place.min.x, y, place.width(), 1.0), Corners::Sharp, front);
         }
     }
 }

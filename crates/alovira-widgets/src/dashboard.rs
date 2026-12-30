@@ -264,7 +264,7 @@ impl<'a> Dashboard<'a> {
             let lifted = mine.is_some_and(|h| h.moves() && !h.resizes);
             let surface = draw_back(ui, tile, place, lifted);
             let name = &shown[i].name;
-            let back = self.take_back(ui, tile, place, name, movable);
+            let back = take_back(ui, tile, place, name, movable);
             ui.at(tile.with("content"), place.shrink(16.0), |ui| {
                 ui.clipped(place, |ui| ui.on_surface(surface, |ui| content(ui, &shown[i])));
             });
@@ -301,21 +301,6 @@ impl<'a> Dashboard<'a> {
         }
         ui.ctx.set(id, hold);
         changed(Response::idle(id, whole), is_new)
-    }
-
-    /// Takes the pointer and the focus for a tile. A finger scrolls the page there, and pulls the grip.
-    fn take_back(&self, ui: &mut Ui, id: Id, place: Rect, name: &str, movable: bool) -> Response {
-        ui.describe(|| AccessNode::new(id, Role::Group, place, name));
-        if !movable {
-            return Response::idle(id, place);
-        }
-        let sense = ui.ctx.drag_sense();
-        let mut r = ui.interact(id, place, sense);
-        ui.focusable(&r);
-        if ui.ctx.has_finger() {
-            (r.pressed, r.held, r.released) = (false, false, false);
-        }
-        r
     }
 }
 
@@ -415,6 +400,21 @@ fn moved(t: &Tile, (x, y): (isize, isize), resizes: bool, columns: usize) -> Til
         t.y = t.y.saturating_add_signed(y);
     }
     t
+}
+
+/// Takes the pointer and the focus for a tile. A finger scrolls the page there, and pulls the grip.
+fn take_back(ui: &mut Ui, id: Id, place: Rect, name: &str, movable: bool) -> Response {
+    ui.describe(|| AccessNode::new(id, Role::Group, place, name));
+    if !movable {
+        return Response::idle(id, place);
+    }
+    let sense = ui.ctx.drag_sense();
+    let mut r = ui.interact(id, place, sense);
+    ui.focusable(&r);
+    if ui.ctx.has_finger() {
+        (r.pressed, r.held, r.released) = (false, false, false);
+    }
+    r
 }
 
 #[cfg(test)]

@@ -126,73 +126,12 @@ impl DockArea {
         walk.show_node(ui, dock, 1, area);
 
         let Walk { shown, closed, .. } = walk;
-        self.carry(ui, id, dock, area, &shown);
+        carry(ui, id, dock, area, &shown);
         let (path, index) = closed?;
         let closed = dock.take(path, index);
         dock.tidy();
         ui.ctx.request_repaint();
         closed
-    }
-
-    /// Shows where the dragged tab would go, and puts it there once it is let go.
-    fn carry<T: Hash>(&self, ui: &mut Ui, id: Id, dock: &mut Dock<T>, area: Rect, shown: &[Shown]) {
-        let mark = id.with("mark");
-        let own = ui.ctx.dragged::<Carried>().filter(|c| c.area == id);
-        let Some((from, title)) = own.map(|c| (c.tab, c.title.clone())) else {
-            ui.ctx.take::<SpringRect>(mark);
-            return;
-        };
-        let from = dock.find(1, &|t| Id::new(t) == from);
-        let Some(from) = from.filter(|_| !ui.ctx.input.take_key(Key::Escape)) else {
-            ui.ctx.cancel_drag();
-            return;
-        };
-        let pointer = ui.ctx.input.pointer.unwrap_or(Vec2::ZERO);
-        let target = shown.iter().find(|s| s.place.contains(pointer)).and_then(|s| {
-            let (spot, place) = Self::spot(s, pointer);
-            // A pane with one tab cannot be parted from itself.
-            let alone = s.path == from.0 && s.middles.len() == 1;
-            (!alone).then_some((s.path, spot, place))
-        });
-        if ui.ctx.take_drop::<Carried>(area).is_some() {
-            if let Some((to, spot, _)) = target {
-                dock.move_tab(from, (to, spot));
-            }
-            ui.ctx.request_repaint();
-            return;
-        }
-        ui.ctx.set_cursor(if target.is_some() { Cursor::Grab } else { Cursor::Forbidden });
-        if let Some((_, _, place)) = target {
-            draw_target(ui, mark, place);
-        } else {
-            ui.ctx.take::<SpringRect>(mark);
-        }
-
-        draw_carried(ui, id, &title, pointer);
-    }
-
-    /// Where a tab goes that is dropped at a point in a pane, and the space it gets.
-    fn spot(s: &Shown, p: Vec2) -> (Spot, Rect) {
-        let r = s.place;
-        if p.y < r.min.y + Self::HEAD {
-            return (Spot::Among(s.middles.iter().filter(|x| p.x > **x).count()), r);
-        }
-        let at = vec2((p.x - r.min.x) / r.width(), (p.y - r.min.y) / r.height());
-        // Distance to each edge, as a share of the pane.
-        let edges = [
-            (at.x, Spot::Beside { stacked: false, first: true }),
-            (1.0 - at.x, Spot::Beside { stacked: false, first: false }),
-            (at.y, Spot::Beside { stacked: true, first: true }),
-            (1.0 - at.y, Spot::Beside { stacked: true, first: false }),
-        ];
-        let nearest = edges.into_iter().min_by(|a, b| a.0.total_cmp(&b.0));
-        match nearest.filter(|e| e.0 < 0.25) {
-            Some((_, spot @ Spot::Beside { stacked, first })) => {
-                let [a, b] = halves(r, stacked, 0.5, 0.0);
-                (spot, if first { a } else { b })
-            }
-            _ => (Spot::Among(s.middles.len()), r),
-        }
     }
 }
 
@@ -426,4 +365,65 @@ fn divide(ui: &mut Ui, id: Id, area: Rect, stacked: bool, part: &mut f32) -> [Re
         node.number(now.into(), least.into(), (1.0 - least).into(), step.into())
     });
     halves(area, stacked, now, DockArea::GAP)
+}
+
+/// Shows where the dragged tab would go, and puts it there once it is let go.
+fn carry<T: Hash>(ui: &mut Ui, id: Id, dock: &mut Dock<T>, area: Rect, shown: &[Shown]) {
+    let mark = id.with("mark");
+    let own = ui.ctx.dragged::<Carried>().filter(|c| c.area == id);
+    let Some((from, title)) = own.map(|c| (c.tab, c.title.clone())) else {
+        ui.ctx.take::<SpringRect>(mark);
+        return;
+    };
+    let from = dock.find(1, &|t| Id::new(t) == from);
+    let Some(from) = from.filter(|_| !ui.ctx.input.take_key(Key::Escape)) else {
+        ui.ctx.cancel_drag();
+        return;
+    };
+    let pointer = ui.ctx.input.pointer.unwrap_or(Vec2::ZERO);
+    let target = shown.iter().find(|s| s.place.contains(pointer)).and_then(|s| {
+        let (spot, place) = spot(s, pointer);
+        // A pane with one tab cannot be parted from itself.
+        let alone = s.path == from.0 && s.middles.len() == 1;
+        (!alone).then_some((s.path, spot, place))
+    });
+    if ui.ctx.take_drop::<Carried>(area).is_some() {
+        if let Some((to, spot, _)) = target {
+            dock.move_tab(from, (to, spot));
+        }
+        ui.ctx.request_repaint();
+        return;
+    }
+    ui.ctx.set_cursor(if target.is_some() { Cursor::Grab } else { Cursor::Forbidden });
+    if let Some((_, _, place)) = target {
+        draw_target(ui, mark, place);
+    } else {
+        ui.ctx.take::<SpringRect>(mark);
+    }
+
+    draw_carried(ui, id, &title, pointer);
+}
+
+/// Where a tab goes that is dropped at a point in a pane, and the space it gets.
+fn spot(s: &Shown, p: Vec2) -> (Spot, Rect) {
+    let r = s.place;
+    if p.y < r.min.y + DockArea::HEAD {
+        return (Spot::Among(s.middles.iter().filter(|x| p.x > **x).count()), r);
+    }
+    let at = vec2((p.x - r.min.x) / r.width(), (p.y - r.min.y) / r.height());
+    // Distance to each edge, as a share of the pane.
+    let edges = [
+        (at.x, Spot::Beside { stacked: false, first: true }),
+        (1.0 - at.x, Spot::Beside { stacked: false, first: false }),
+        (at.y, Spot::Beside { stacked: true, first: true }),
+        (1.0 - at.y, Spot::Beside { stacked: true, first: false }),
+    ];
+    let nearest = edges.into_iter().min_by(|a, b| a.0.total_cmp(&b.0));
+    match nearest.filter(|e| e.0 < 0.25) {
+        Some((_, spot @ Spot::Beside { stacked, first })) => {
+            let [a, b] = halves(r, stacked, 0.5, 0.0);
+            (spot, if first { a } else { b })
+        }
+        _ => (Spot::Among(s.middles.len()), r),
+    }
 }

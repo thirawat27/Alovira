@@ -13,7 +13,7 @@ use alovira_core::{
     Widget, rect, vec2,
 };
 
-use self::find::Find;
+use self::find::{Find, find_height};
 use self::lines::Lines;
 use super::code_style;
 use super::syntax::Syntax;
@@ -470,7 +470,7 @@ impl Widget for CodeEditor<'_> {
         let corners = ui.ctx.theme.corners(12.0, whole.size());
         let fill = ui.surface.fill();
         ui.painter().fill(whole, corners, fill);
-        let bar = self.find_height(ui, &s).min(whole.height() - 40.0).max(0.0);
+        let bar = find_height(ui, &s).min(whole.height() - 40.0).max(0.0);
         let area = Rect::from_min_max(vec2(whole.min.x, whole.min.y + bar), whole.max);
         let form = self.form(ui, &s, area);
         let scroll = Scroll::both().id("code").insets(PADDING, PADDING).height(area.height());

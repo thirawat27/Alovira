@@ -21,6 +21,7 @@ use self::editor::Edit;
 pub use self::range::GridRange;
 pub(crate) use self::range::quoted;
 use self::rows::Origin;
+use self::titles::draw_edge;
 use crate::scroll::Scroll;
 use crate::util::{Text, asked};
 
@@ -618,7 +619,7 @@ impl<'a> DataGrid<'a> {
         let shown = scroll.shown(ui);
         self.draw_titles(ui, id, head, &table.places, shown.x);
         self.draw_summary(ui, id, foot, &table, shown.x);
-        self.draw_edge(ui, area, &table, shown.x);
+        draw_edge(ui, area, &table, shown.x);
         ui.focus_ring(id, area.shrink(3.5), 8.5);
         self.keep(&s, at);
         let sorted = sorted.or(waiting);

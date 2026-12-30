@@ -188,7 +188,7 @@ impl TextEngine {
             });
             found == Some(true)
         };
-        for id in self.fonts.db().faces().map(|f| f.id).collect::<Vec<_>>() {
+        for id in self.fonts.db().faces().map(|f| f.id) {
             if missing.is_empty() {
                 return false;
             }

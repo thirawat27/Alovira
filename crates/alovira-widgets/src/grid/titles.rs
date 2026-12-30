@@ -53,15 +53,6 @@ impl DataGrid<'_> {
         if end > MOST * room { Slide::default() } else { Slide { count, end } }
     }
 
-    /// Draws the line behind the columns that stay, while others are below them.
-    pub(super) fn draw_edge(&self, ui: &mut Ui, area: Rect, table: &Table, shown: f32) {
-        if table.slide.count > 0 && shown > 0.5 {
-            let line = rect(area.min.x + table.slide.end - 1.0, area.min.y, 1.5, area.height());
-            let ink = ui.surface.separator();
-            ui.painter().fill(line, Corners::Sharp, ink);
-        }
-    }
-
     /// Sorts by a title that is clicked, and changes widths. It runs before the rows, so that
     /// screen readers and the Tab key reach the titles first.
     pub(super) fn use_titles(
@@ -145,5 +136,14 @@ impl DataGrid<'_> {
         }
         let rule = rect(head.min.x, head.max.y - 1.0, head.width(), 1.0);
         ui.painter().fill(rule, Corners::Sharp, surface.separator());
+    }
+}
+
+/// Draws the line behind the columns that stay, while others are below them.
+pub(super) fn draw_edge(ui: &mut Ui, area: Rect, table: &Table, shown: f32) {
+    if table.slide.count > 0 && shown > 0.5 {
+        let line = rect(area.min.x + table.slide.end - 1.0, area.min.y, 1.5, area.height());
+        let ink = ui.surface.separator();
+        ui.painter().fill(line, Corners::Sharp, ink);
     }
 }

@@ -97,8 +97,7 @@ impl Reader {
                     self.belongs.push(b == b':');
                 }
             }
-            (State::Command, b'<'..=b'?') => self.mark = b,
-            (State::Command, 0x20..=0x2F) => self.mark = b,
+            (State::Command, b'<'..=b'?' | 0x20..=0x2F) => self.mark = b,
             (State::Command, _) => {
                 self.state = State::Text;
                 self.command(screen, b);

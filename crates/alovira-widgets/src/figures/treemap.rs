@@ -118,46 +118,45 @@ impl<'a> Treemap<'a> {
             let own = id.with(*i);
             let place = ui.ctx.animate_rect(own.with("place"), place, Motion::SMOOTH);
             let color = tint.unwrap_or(usual_color(*i, dark));
-            if self.show_part(ui, own, place, (name, *share as f32, color)) {
+            if show_part(ui, own, place, (name, *share as f32, color)) {
                 clicked = Some(*i);
             }
         }
         clicked
     }
+}
 
-    /// Returns whether it was clicked.
-    fn show_part(
-        &self,
-        ui: &mut Ui,
-        id: alovira_core::Id,
-        place: Rect,
-        (name, share, color): (&str, f32, Color),
-    ) -> bool {
-        let tile = place.shrink((0.02 * place.width().min(place.height())).min(1.5));
-        let r = ui.interact(id, tile, Sense::Click);
-        ui.focusable(&r);
-        offer_hand(ui, &r);
-        let hover = fade(ui.ctx, id.with("hover"), r.hovered);
-        let corners = ui.ctx.theme.corners(8.0, tile.size());
-        let ink = color.contrasting();
-        ui.painter().fill(tile, corners, color.lerp(ink, 0.1 * hover));
-        let share = super::percent(share);
-        // Only what can be read. The tooltip has the rest.
-        let room = tile.width() - 16.0;
-        if room > 30.0 && tile.height() > 24.0 {
-            let title = one_line(ui, name, &semibold(13.0), room);
-            let at = tile.min + vec2(8.0, 6.0);
-            ui.painter().text(at, &title, ink);
-            if tile.height() > 44.0 {
-                let share = one_line(ui, &share, &medium(12.0), room);
-                ui.painter().text(at + vec2(0.0, title.size.y), &share, ink);
-            }
+/// Returns whether it was clicked.
+fn show_part(
+    ui: &mut Ui,
+    id: alovira_core::Id,
+    place: Rect,
+    (name, share, color): (&str, f32, Color),
+) -> bool {
+    let tile = place.shrink((0.02 * place.width().min(place.height())).min(1.5));
+    let r = ui.interact(id, tile, Sense::Click);
+    ui.focusable(&r);
+    offer_hand(ui, &r);
+    let hover = fade(ui.ctx, id.with("hover"), r.hovered);
+    let corners = ui.ctx.theme.corners(8.0, tile.size());
+    let ink = color.contrasting();
+    ui.painter().fill(tile, corners, color.lerp(ink, 0.1 * hover));
+    let share = super::percent(share);
+    // Only what can be read. The tooltip has the rest.
+    let room = tile.width() - 16.0;
+    if room > 30.0 && tile.height() > 24.0 {
+        let title = one_line(ui, name, &semibold(13.0), room);
+        let at = tile.min + vec2(8.0, 6.0);
+        ui.painter().text(at, &title, ink);
+        if tile.height() > 44.0 {
+            let share = one_line(ui, &share, &medium(12.0), room);
+            ui.painter().text(at + vec2(0.0, title.size.y), &share, ink);
         }
-        crate::tooltip::tooltip(ui, &r, &format!("{name} {share}"));
-        ui.focus_ring(id, tile, corners);
-        ui.describe(|| AccessNode::new(id, Role::Button, tile, name).value(share));
-        r.clicked
     }
+    crate::tooltip::tooltip(ui, &r, &format!("{name} {share}"));
+    ui.focus_ring(id, tile, corners);
+    ui.describe(|| AccessNode::new(id, Role::Button, tile, name).value(share));
+    r.clicked
 }
 
 #[cfg(test)]
