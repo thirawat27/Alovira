@@ -4,6 +4,7 @@ mod common;
 mod person;
 
 use alovira_core::input::{Event, Key};
+use alovira_core::paint::{Draw, Op};
 use alovira_core::{Color, ImageId, Rect, Ui, Vec2, rect, vec2};
 use alovira_widgets::*;
 use common::Sim;
@@ -297,6 +298,50 @@ fn bytes_are_chosen_and_long_files_are_fast() {
 }
 
 #[test]
+fn bytes_are_chosen_with_the_keys() {
+    let bytes: Vec<u8> = (0..1000u32).map(|i| i as u8).collect();
+    let mut s = Sim::new((bytes, None), |ui: &mut Ui, (bytes, chosen)| {
+        ui.at(ui.id(), rect(0.0, 0.0, 600.0, 200.0), |ui| {
+            ui.add(HexView::new("File", bytes).height(200.0).chosen(chosen));
+        });
+    });
+    s.key(Key::Tab);
+    let mut after = |keys: &[Key]| {
+        keys.iter().for_each(|k| s.key(*k));
+        s.state.1
+    };
+    assert_eq!(after(&[Key::Down]), Some(0), "the first key begins at the start");
+    let line = after(&[Key::Down]).expect("there is one");
+    assert!([8, 16].contains(&line), "{line}");
+    assert_eq!(after(&[Key::Right, Key::Right, Key::Up]), Some(2));
+    assert_eq!(after(&[Key::Up, Key::Up]), Some(2), "it stays in the first line");
+    assert_eq!(after(&[Key::Left, Key::Left, Key::Left]), Some(0));
+    assert_eq!(after(&[Key::End]), Some(999));
+    assert_eq!(after(&[Key::Down, Key::Right]), Some(999));
+    s.idle(30);
+    let is_last = |d: &Draw| matches!(&d.op, Op::Text { layout, .. } if layout.text() == "03E0");
+    assert!(s.out.draws.draws.iter().any(is_last), "the last line is in sight");
+    s.rests();
+}
+
+#[test]
+fn a_long_sparkline_keeps_its_peaks() {
+    let mut values = vec![1.0; 50_000];
+    values[12_345] = 90.0;
+    for bars in [false, true] {
+        let mut s = Sim::new((values.clone(), bars), |ui: &mut Ui, (values, bars)| {
+            let line = Sparkline::new("Load", values).size(80.0, 40.0);
+            ui.add(if *bars { line.bars() } else { line });
+        });
+        s.idle(1);
+        let place = s.rect("Load");
+        let top = s.out.draws.draws.iter().map(|d| d.reach().min.y).fold(f32::MAX, f32::min);
+        assert!(top < place.min.y + 4.0, "{top} is far below {}", place.min.y);
+        assert!(s.out.draws.draws.len() < 400, "{}", s.out.draws.draws.len());
+    }
+}
+
+#[test]
 fn things_of_any_height_leave_no_holes() {
     let mut s = Sim::new(vec![], |ui, places: &mut Vec<Rect>| {
         places.clear();
@@ -353,6 +398,20 @@ fn people_are_chosen_and_folded() {
     let middle = s.rect("Malee").center().x;
     assert!((middle - 85.0).abs() < 1.0, "the one at the top can be seen at first: {middle}");
     s.rests();
+}
+
+#[test]
+fn the_same_people_stay_folded_when_others_come() {
+    let mut s = Sim::new((PEOPLE.to_vec(), None), |ui: &mut Ui, (people, chosen)| {
+        ui.add(OrgChart::new("Team", people, chosen));
+    });
+    s.click(s.rect("Fold Somchai").center());
+    let first = ("Anong", "Owner", None);
+    let moved = PEOPLE.map(|(name, more, above)| (name, more, above.map(|i| i + 1)));
+    s.state.0 = std::iter::once(first).chain(moved).collect();
+    s.idle(30);
+    assert!(s.find("Unfold Somchai").is_some() && s.find("Fold Malee").is_some());
+    assert!(s.find("Lek").is_none());
 }
 
 fn figures(ui: &mut Ui, empty: bool) {

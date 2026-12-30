@@ -54,7 +54,8 @@ impl<'a> Gantt<'a> {
         Self { name: name.into(), tasks: Vec::new(), today: None, day: 20.0 }
     }
 
-    /// Adds a task with its first and its last day.
+    /// Adds a task with its first and its last day. A plan has room for about ten years, and only names the
+    /// tasks that begin later.
     pub fn task(mut self, name: impl Into<Text<'a>>, first: Date, last: Date) -> Self {
         let days = (first.min(last), first.max(last));
         self.tasks.push(Task { name: name.into(), days, progress: 0.0, tint: None });
@@ -130,6 +131,9 @@ impl<'a> Gantt<'a> {
                     let x = |d: Date| table.min.x + day * (d.days() - first.days()) as f32;
                     let top = table.min.y + HEAD + ROW * i as f32 + 6.0;
                     let (left, right) = (x(task.days.0), x(task.days.1) + day);
+                    if left >= table.max.x {
+                        continue;
+                    }
                     let bar = rect(left, top, right - left, ROW - 12.0);
                     if self.show_task(ui, id.with(i), bar.intersect(table), i) {
                         clicked = Some(i);

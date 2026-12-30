@@ -5,6 +5,7 @@ mod boxes;
 mod histogram;
 mod plot;
 mod scatter;
+mod thin;
 mod view;
 mod words;
 
@@ -20,6 +21,7 @@ pub use self::scatter::Scatter;
 
 use self::axis::{Axis, draw_axis};
 use self::plot::{Plot, draw_bars, draw_candles, draw_line};
+pub(crate) use self::thin::thinned;
 use self::view::{View, Views};
 use crate::util::Text;
 

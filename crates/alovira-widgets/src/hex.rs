@@ -4,10 +4,12 @@ use std::fmt::Write as _;
 use std::ops::Range;
 
 use alovira_core::access::{AccessNode, Role};
+use alovira_core::input::Key;
 use alovira_core::{Color, Response, Sense, Ui, Widget, rect, vec2};
 
+use crate::numbers::steps;
 use crate::scroll::Scroll;
-use crate::util::{Text, changed, medium};
+use crate::util::{Text, changed, in_view, medium};
 
 /// The bytes of a file as numbers and as letters. Only what can be seen is worked on, so the file can have any
 /// size.
@@ -43,7 +45,7 @@ impl<'a> HexView<'a> {
         self
     }
 
-    /// Lets the user choose a byte with a click.
+    /// Lets the user choose a byte with a click, or with the arrow keys.
     pub fn chosen(mut self, chosen: &'a mut Option<usize>) -> Self {
         self.chosen = Some(chosen);
         self
@@ -61,6 +63,34 @@ fn bytes_in_line(room: f32, letter: f32, offset: usize) -> usize {
     // A number has three letters with its gap, and there is one more gap in the middle.
     let wide = |n: usize| (offset + 2 + 3 * n + 2 + n) as f32 * letter;
     [32, 16, 8].into_iter().find(|n| wide(*n) <= room).unwrap_or(4)
+}
+
+/// The byte that the keys go to from another one, with `n` bytes in a line and `page` lines in sight.
+fn walked(
+    ui: &mut Ui,
+    from: Option<usize>,
+    last: usize,
+    (n, page): (usize, usize),
+) -> Option<usize> {
+    let along = steps(ui, [Key::Right, Key::Left]) as isize;
+    let pages = steps(ui, [Key::PageDown, Key::PageUp]) as isize;
+    let down = steps(ui, [Key::Down, Key::Up]) as isize + pages * page as isize;
+    let mut to = match from {
+        _ if (along, down) == (0, 0) => from,
+        // The first key goes to the first byte.
+        None => Some(0),
+        Some(from) => {
+            let from = from.min(last).saturating_add_signed(along).min(last);
+            let line = (from / n).saturating_add_signed(down).min(last / n);
+            Some((line * n + from % n).min(last))
+        }
+    };
+    for (key, end) in [(Key::Home, 0), (Key::End, last)] {
+        if ui.ctx.input.take_key(key) {
+            to = Some(end);
+        }
+    }
+    to
 }
 
 impl Widget for HexView<'_> {
@@ -86,9 +116,23 @@ impl Widget for HexView<'_> {
             AccessNode::new(id, Role::Group, r.rect, &*self.name).value(said)
         });
         let usable = self.chosen.is_some();
+        if usable && !self.bytes.is_empty() {
+            ui.focusable(&r);
+            if r.focused {
+                let page = ((self.height / LINE) as usize).saturating_sub(1).max(1);
+                chosen = walked(ui, before, last, (n, page));
+            }
+        }
         ui.at(id.with("bytes"), r.rect, |ui| {
             ui.spacing = 0.0;
             let scroll = Scroll::vertical().id(id).height(self.height);
+            if let Some(i) = chosen.filter(|_| chosen != before) {
+                let at = scroll.offset(ui).y;
+                let y = in_view(at, (i / n) as f32 * LINE, LINE, self.height);
+                if y != at {
+                    scroll.scroll_to(ui, vec2(0.0, y));
+                }
+            }
             scroll.show_rows(ui, LINE, lines, |ui, rows| {
                 let (ink, quiet) = (ui.surface.text(), ui.surface.secondary());
                 let (accent, faint) = (ui.ctx.theme.accent, ui.surface.tertiary());
@@ -111,6 +155,7 @@ impl Widget for HexView<'_> {
                         let press = ui.interact(line, place, Sense::Click);
                         if press.clicked && under.is_some() {
                             chosen = under.map(|i| from + i);
+                            ui.ctx.set_focus(Some(id));
                         }
                     }
                     let spots = |i: usize| {
@@ -157,6 +202,7 @@ impl Widget for HexView<'_> {
                 }
             });
         });
+        ui.focus_ring(id, r.rect, 6.0);
         if let Some(out) = &mut self.chosen {
             **out = chosen;
         }

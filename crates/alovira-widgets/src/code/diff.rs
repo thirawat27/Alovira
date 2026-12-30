@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use alovira_core::access::{AccessNode, Role};
-use alovira_core::{Color, Corners, Id, Response, Sense, Ui, Widget, rect, vec2};
+use alovira_core::{Color, Corners, Id, Response, Sense, TextStyle, Ui, Vec2, Widget, rect, vec2};
 
 use super::{PADDING, code_style};
 use crate::scroll::Scroll;
@@ -120,22 +120,46 @@ impl<'a> DiffView<'a> {
         self
     }
 
-    /// The lines to show, which are only compared again when a text changed.
-    fn lines(&self, ui: &mut Ui, id: Id, before: &[&str], after: &[&str]) -> Arc<Vec<Line>> {
-        type Known = (Id, Arc<Vec<Line>>);
-        let of = Id::new((&*self.before, &*self.after, self.around));
-        if let Some((known, lines)) = ui.ctx.try_get::<Known>(id)
-            && known == of
-        {
-            return lines;
+    /// The lines to show and the width of the widest, which are only worked out again when a text or its
+    /// letters changed.
+    fn known(
+        &self,
+        ui: &mut Ui,
+        id: Id,
+        (before, after): (&[&str], &[&str]),
+        (style, unit): (&TextStyle, Vec2),
+    ) -> Known {
+        let letters = [unit.x, unit.y, ui.ctx.pixels_per_point()].map(f32::to_bits);
+        let of = Id::new((&*self.before, &*self.after, self.around, letters));
+        if let Some(known) = ui.ctx.try_get::<Known>(id).filter(|known| known.of == of) {
+            return known;
         }
         let lines = compare(before, after);
-        let lines = Arc::new(match self.around {
+        let lines = match self.around {
             Some(around) => shorten(lines, around),
             None => lines,
-        });
-        ui.ctx.set(id, (of, lines.clone()));
-        lines
+        };
+        let wide = |line| ui.layout_text(text_of(line, before, after), style, None).size.x;
+        let widest = lines.iter().map(wide).fold(0.0, f32::max);
+        let known = Known { of, lines: Arc::new(lines), widest };
+        ui.ctx.set(id, known.clone());
+        known
+    }
+}
+
+/// What was worked out for two texts.
+#[derive(Clone)]
+struct Known {
+    of: Id,
+    lines: Arc<Vec<Line>>,
+    widest: f32,
+}
+
+fn text_of<'t>(line: &Line, before: &[&'t str], after: &[&'t str]) -> &'t str {
+    match line {
+        Line::Same(_, b) | Line::New(b) => after[*b],
+        Line::Gone(a) => before[*a],
+        Line::Hidden(_) => "\u{22ef}",
     }
 }
 
@@ -145,9 +169,9 @@ impl Widget for DiffView<'_> {
         let id = ui.name(("diff", &*self.title));
         let (before, after): (Vec<&str>, Vec<&str>) =
             (self.before.lines().collect(), self.after.lines().collect());
-        let lines = self.lines(ui, id, &before, &after);
         let style = code_style(ui);
         let unit = ui.layout_text("0", &style, None).size;
+        let Known { lines, widest, .. } = self.known(ui, id, (&before, &after), (&style, unit));
         let row = unit.y + 2.0;
         let digits = before.len().max(after.len()).max(1).to_string().len() as f32;
         let numbers = PADDING + (2.0 * digits + 1.0) * unit.x;
@@ -212,18 +236,9 @@ impl Widget for DiffView<'_> {
         ui.at(id.with("lines"), view, |ui| {
             Scroll::horizontal().id("diff").height(view.height()).show(ui, |ui| {
                 let start = ui.cursor().x;
-                let mut widest = 0.0f32;
-                for (i, line) in lines.iter().enumerate() {
-                    let text = match line {
-                        Line::Same(_, b) | Line::New(b) => after[*b],
-                        Line::Gone(a) => before[*a],
-                        Line::Hidden(_) => "\u{22ef}",
-                    };
-                    let layout = ui.layout_text(text, &style, None);
-                    widest = widest.max(layout.size.x);
-                    if seen(i) {
-                        ui.painter().text(vec2(start, place(i).min.y + 1.0), &layout, s.text());
-                    }
+                for (i, line) in lines.iter().enumerate().filter(|(i, _)| seen(*i)) {
+                    let layout = ui.layout_text(text_of(line, &before, &after), &style, None);
+                    ui.painter().text(vec2(start, place(i).min.y + 1.0), &layout, s.text());
                 }
                 ui.allocate(vec2(widest + PADDING, view.height()));
             });

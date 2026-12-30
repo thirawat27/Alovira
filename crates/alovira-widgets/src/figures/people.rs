@@ -1,6 +1,6 @@
 //! Who works for whom.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use alovira_core::access::{AccessNode, Role};
 use alovira_core::{Corners, Icon, Id, Rect, Response, Sense, Ui, Vec2, Widget, rect, vec2};
@@ -234,11 +234,26 @@ fn draw_card(
     ui.focus_ring(id, place, corners);
 }
 
+/// Something for each person that stays the same when others come and go: the name, and which of those with
+/// that name it is.
+fn keys<'n>(names: impl Iterator<Item = &'n str>) -> Vec<Id> {
+    let mut many: HashMap<&str, usize> = HashMap::new();
+    let key = |name| {
+        let nth = many.entry(name).or_default();
+        *nth += 1;
+        Id::new((name, *nth))
+    };
+    names.map(key).collect()
+}
+
 impl<S: AsRef<str>> Widget for OrgChart<'_, S> {
     /// The response tells whether another one was chosen.
     fn show(self, ui: &mut Ui) -> Response {
         let id = ui.name(("org chart", &*self.name));
-        let mut folded: HashSet<usize> = ui.ctx.take(id).unwrap_or_default();
+        let keys = keys(self.people.iter().map(|p| p.0.as_ref()));
+        let mut kept: HashSet<Id> = ui.ctx.take(id).unwrap_or_default();
+        let folded = keys.iter().enumerate().filter(|(_, key)| kept.contains(*key));
+        let folded: HashSet<usize> = folded.map(|(i, _)| i).collect();
         let above: Vec<_> = self.people.iter().map(|p| p.2).collect();
         let plan = Plan::new(&above, &folded, self.card.x);
         let card = self.card;
@@ -277,7 +292,7 @@ impl<S: AsRef<str>> Widget for OrgChart<'_, S> {
                 for (i, _, level) in &plan.places {
                     let i = *i;
                     let place = rect(middles[i] - 0.5 * card.x, top(*level), card.x, card.y);
-                    let own = id.with(i);
+                    let own = id.with(keys[i]);
                     let one = ui.interact(own, place, Sense::Click);
                     ui.focusable(&one);
                     offer_hand(ui, &one);
@@ -314,12 +329,12 @@ impl<S: AsRef<str>> Widget for OrgChart<'_, S> {
             });
         });
         if let Some(i) = turned {
-            if !folded.remove(&i) {
-                folded.insert(i);
+            if !kept.remove(&keys[i]) {
+                kept.insert(keys[i]);
             }
             ui.ctx.request_repaint();
         }
-        ui.ctx.set(id, folded);
+        ui.ctx.set(id, kept);
         let new = *self.chosen != before;
         changed(r, new)
     }

@@ -3,6 +3,7 @@
 use alovira_core::access::{AccessNode, Role};
 use alovira_core::{Color, Corners, Rect, Response, Sense, Ui, Vec2, Widget, vec2};
 
+use crate::chart::thinned;
 use crate::numbers::digits;
 use crate::util::Text;
 
@@ -61,13 +62,19 @@ impl<'a> Sparkline<'a> {
         let part = |v: f32| (v - low) / (high - low).max(f32::MIN_POSITIVE);
         let step = area.width() / self.values.len() as f32;
         let gap = if step > 3.0 { 1.0 } else { 0.0 };
+        let pixels = ui.ctx.pixels_per_point();
         let mut painter = ui.painter();
-        for (i, v) in self.values.iter().enumerate().filter(|(_, v)| v.is_finite()) {
-            let x = area.min.x + step * i as f32;
+        // Of many in one pixel the longest is seen.
+        let bucket = (1.0 / (step * pixels)).ceil().max(1.0) as usize;
+        for (n, bars) in self.values.chunks(bucket).enumerate() {
+            let finite = bars.iter().filter(|v| v.is_finite());
+            let Some(v) = finite.max_by(|a, b| a.abs().total_cmp(&b.abs())) else { continue };
+            let x = area.min.x + step * (n * bucket) as f32;
             let [a, b] = [part(v.max(0.0)), part(v.min(0.0))];
             let top = area.max.y - a * area.height();
             let bottom = (area.max.y - b * area.height()).max(top + 1.0);
-            let bar = Rect::from_min_max(vec2(x, top), vec2(x + step - gap, bottom));
+            let bar =
+                Rect::from_min_max(vec2(x, top), vec2(x + step * bars.len() as f32 - gap, bottom));
             painter.fill(bar, Corners::Round(1.0), if *v < 0.0 { red } else { color });
         }
     }
@@ -78,27 +85,24 @@ impl<'a> Sparkline<'a> {
         let high = finite().fold(f32::NEG_INFINITY, f32::max);
         let area = area.shrink(2.5);
         let last = (self.values.len() - 1).max(1) as f32;
-        let at = |i: usize, v: f32| {
+        let x = |i: usize| area.min.x + area.width() * i as f32 / last;
+        let y = |v: f32| {
             // One that never changes lies in the middle.
             let part = if high > low { (v - low) / (high - low) } else { 0.5 };
-            vec2(area.min.x + area.width() * i as f32 / last, area.max.y - part * area.height())
+            area.max.y - part * area.height()
         };
         let mut painter = ui.painter();
         // More points than there is room for would only cost time.
-        let step = (self.values.len() / (2.0 * area.width()).max(1.0) as usize).max(1);
-        let mut before = None;
-        let mut end = None;
-        for (i, v) in self.values.iter().enumerate() {
-            if i % step != 0 && i + 1 != self.values.len() {
-                continue;
-            }
-            let now = v.is_finite().then(|| at(i, *v));
-            if let (Some(a), Some(b)) = (before, now) {
+        let bucket = (self.values.len() as f32 / area.width().max(1.0)).ceil().max(1.0) as usize;
+        for run in thinned(self.values, x, bucket) {
+            for pair in run.windows(2) {
+                let [a, b] = [pair[0], pair[1]].map(|(x, v)| vec2(x, y(v)));
                 painter.line(a, b, 1.6, color);
             }
-            (before, end) = (now, now.or(end));
         }
-        if let Some(end) = end {
+        let end = self.values.iter().rposition(|v| v.is_finite());
+        if let Some(i) = end {
+            let end = vec2(x(i), y(self.values[i]));
             painter.fill(Rect::from_center_size(end, Vec2::splat(5.0)), Corners::Capsule, color);
         }
     }

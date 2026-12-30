@@ -11,8 +11,8 @@ use alovira_core::{Color, Icon, Id, ImageId, Rect, Ui, Vec2, rect, vec2};
 use alovira_widgets::{
     Board, Checklist, CurveEditor, Date, DiffView, FontPicker, Funnel, Gallery, Gantt,
     GradientEditor, IconPicker, LogLevel, LogView, Marquee, NavFrame, NavStyle, NumberPad,
-    PlayerBar, PlayerEvent, Poll, Radar, Rings, RollingNumber, Shortcut, ShortcutField, SpeedDial,
-    StrengthMeter, Treemap, Widgets,
+    PlayerBar, PlayerEvent, Poll, Radar, Rings, RollingNumber, Scroll, Shortcut, ShortcutField,
+    SpeedDial, StrengthMeter, Treemap, Widgets,
 };
 use common::Sim;
 
@@ -336,6 +336,18 @@ fn a_plan_shows_its_tasks_along_the_days() {
 }
 
 #[test]
+fn a_task_after_the_end_of_a_long_plan_leaves_nothing_to_click() {
+    let s = Sim::new((), |ui, ()| {
+        on_page(ui, |ui| {
+            let plan = Gantt::new("House").task("Roof", day(2026, 5, 11), day(2026, 5, 14));
+            plan.task("Garden", day(2046, 5, 1), day(2046, 5, 9)).show(ui);
+        });
+    });
+    assert!(s.find("Roof").is_some() && s.find("Garden").is_none());
+    assert!(s.draws("Garden"), "its name is there");
+}
+
+#[test]
 fn a_plan_of_all_days_there_are_ends_somewhere() {
     let mut s = Sim::new((), |ui, ()| {
         on_page(ui, |ui| _ = Gantt::new("Ever").task("All", Date::MIN, Date::MAX).show(ui));
@@ -560,6 +572,21 @@ fn two_texts_are_compared() {
     s.idle(5);
     assert_eq!(s.says("list"), "+0 -0");
     s.rests();
+}
+
+#[test]
+fn a_long_comparison_only_draws_what_is_seen() {
+    let text: String = (0..30_000).map(|i| format!("line {i}\n")).collect();
+    let after = text.replace("line 7\n", "line seven, which is the longest of all of them\n");
+    let s = Sim::new((text, after), |ui, (before, after)| {
+        on_page(ui, |ui| {
+            Scroll::vertical().height(400.0).show(ui, |ui| {
+                ui.add(DiffView::new(before.as_str(), after.as_str()));
+            });
+        });
+    });
+    assert!(s.draws("line seven, which is the longest of all of them") && s.draws("line 7"));
+    assert!(!s.draws("line 20000") && s.out.draws.draws.len() < 400, "{}", s.out.draws.draws.len());
 }
 
 // ---- The frame around pages ----
