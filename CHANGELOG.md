@@ -8,8 +8,9 @@ Changed:
 - A `Pivot` adds up a long list several times faster, and only draws the rows that can be seen.
 - A long text, such as a file with 2,000 lines, appears in half the time.
 - `Markdown` that gets longer, such as an answer that is still being written, is only read again at its end.
-- A `CodeEditor` needs less time and memory in a long file, and so do a `BoxPlot` with many values and a `Tree`
-  with many rows.
+- A `CodeEditor` with a very long file needs a fraction of the time, a `BoxPlot` hardly any while its values stay
+  the same, and a `Tree` with many rows half of it.
+- Text with marks, such as bold words and links, is found again faster.
 
 ## 0.13.0
 

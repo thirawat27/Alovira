@@ -197,6 +197,32 @@ pub(super) fn parts(text: &str, spans: &[Span]) -> Vec<Span> {
     if fitted.is_empty() {
         return fitted;
     }
+    // Most spans follow each other, and texts are divided in every frame.
+    if !fitted.is_sorted_by(|a, b| a.range.end <= b.range.start) {
+        return overlapping_parts(text, &fitted);
+    }
+    let mut out: Vec<Span> = Vec::with_capacity(2 * fitted.len() + 1);
+    let mut at = 0;
+    for Span { range, mark } in fitted {
+        add_part(&mut out, at..range.start, Mark::PLAIN);
+        at = range.end;
+        add_part(&mut out, range, mark);
+    }
+    add_part(&mut out, at..text.len(), Mark::PLAIN);
+    out
+}
+
+/// Adds a part behind the others, or to the last one if it looks the same.
+fn add_part(out: &mut Vec<Span>, range: Range<usize>, mark: Mark) {
+    match out.last_mut() {
+        _ if range.is_empty() => {}
+        Some(l) if l.mark == mark => l.range.end = range.end,
+        _ => out.push(Span { range, mark }),
+    }
+}
+
+/// The parts of a text whose spans, which are not empty, may lie over each other.
+fn overlapping_parts(text: &str, fitted: &[Span]) -> Vec<Span> {
     // Where something begins or ends, with the spans in the order they were given.
     let mut stops: Vec<(usize, bool, usize)> = Vec::with_capacity(2 * fitted.len());
     for (i, s) in fitted.iter().enumerate() {
@@ -206,14 +232,10 @@ pub(super) fn parts(text: &str, spans: &[Span]) -> Vec<Span> {
     let mut out: Vec<Span> = Vec::with_capacity(stops.len() + 1);
     let mut on = std::collections::BTreeSet::new();
     let mut at = 0;
-    let mut add = |range: Range<usize>, mark: Mark| match out.last_mut() {
-        _ if range.is_empty() => {}
-        Some(l) if l.mark == mark => l.range.end = range.end,
-        _ => out.push(Span { range, mark }),
-    };
     for (stop, begins, i) in stops {
         if stop > at {
-            add(at..stop, on.iter().fold(Mark::PLAIN, |m, i: &usize| m.and(fitted[*i].mark)));
+            let mark = on.iter().fold(Mark::PLAIN, |m, i: &usize| m.and(fitted[*i].mark));
+            add_part(&mut out, at..stop, mark);
             at = stop;
         }
         if begins {
@@ -222,7 +244,7 @@ pub(super) fn parts(text: &str, spans: &[Span]) -> Vec<Span> {
             on.remove(&i)
         };
     }
-    add(at..text.len(), Mark::PLAIN);
+    add_part(&mut out, at..text.len(), Mark::PLAIN);
     out
 }
 
@@ -242,6 +264,26 @@ mod tests {
             Span::new(6..8, Mark::ITALIC),
         ];
         assert_eq!(got, expected);
+    }
+
+    /// Spans that follow each other take a shorter way to the same parts.
+    #[test]
+    fn spans_in_a_row_become_the_same_parts() {
+        let text = "0123456789".repeat(3);
+        let looks = [Mark::BOLD, Mark::ITALIC, Mark::scale(f32::NAN), Mark::color(Color::RED)];
+        for n in 0..2000_usize {
+            // Some touch, some leave room, and some look like the one before.
+            let (mut at, mut left, mut spans) = (n % 3, n, Vec::new());
+            while at < text.len() {
+                let end = (at + 1 + left % 7).min(text.len());
+                spans.push(Span::new(at..end, looks[left % looks.len()]));
+                at = end + left % 3;
+                left = left * 31 % 1009;
+            }
+            let (short, long) = (parts(&text, &spans), overlapping_parts(&text, &spans));
+            // A size that is no number is not equal to itself.
+            assert_eq!(format!("{short:?}"), format!("{long:?}"));
+        }
     }
 
     #[test]
