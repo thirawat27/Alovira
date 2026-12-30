@@ -222,7 +222,8 @@ fn wish(tool: &str, given: &Value) -> Option<Result<(String, Wish), String>> {
     Some(arguments(tool, given))
 }
 
-fn arguments(tool: &Value, given: &Value) -> Result<(String, Wish), String> {
+/// Says what is wrong when the arguments are not of the kinds that a tool names.
+fn check_kinds(tool: &Value, given: &Value) -> Result<(), String> {
     let Value::Object(all) = given else { return Err("The arguments are no object.".into()) };
     let schema = tool.get("inputSchema");
     let known = schema.and_then(|s| s.get("properties"));
@@ -238,26 +239,33 @@ fn arguments(tool: &Value, given: &Value) -> Result<(String, Wish), String> {
             return Err(format!("The argument {} has the wrong type.", quote(name)));
         }
     }
+    Ok(())
+}
+
+/// Where the arguments that begin with `before` point to.
+fn target(given: &Value, before: &str) -> Result<Option<Target>, String> {
+    let part = |name: &str| given.get(&format!("{before}{name}"));
+    let (name, id) = (part("name").and_then(Value::text), part("id").and_then(Value::text));
+    let (x, y) = (part("x").and_then(Value::number), part("y").and_then(Value::number));
+    match (name, id, x, y) {
+        (None, None, None, None) => Ok(None),
+        (Some(n), None, None, None) => Ok(Some(Target::Name(n.into()))),
+        (None, Some(i), None, None) => u64::from_str_radix(i, 16)
+            .map(|i| Some(Target::Id(Id::from_value(i))))
+            .map_err(|_| format!("{} is no id.", quote(i))),
+        (None, None, Some(x), Some(y)) => Ok(Some(place(x, y))),
+        _ => Err(format!("Use either {before}name, {before}id, or {before}x with {before}y.")),
+    }
+}
+
+fn arguments(tool: &Value, given: &Value) -> Result<(String, Wish), String> {
+    check_kinds(tool, given)?;
     let text = |name: &str| given.get(name).and_then(Value::text);
     let number = |name: &str| given.get(name).and_then(Value::number);
-    let target = |before: &str| {
-        let part = |name: &str| format!("{before}{name}");
-        let (name, id) = (text(&part("name")), text(&part("id")));
-        let (x, y) = (number(&part("x")), number(&part("y")));
-        match (name, id, x, y) {
-            (None, None, None, None) => Ok(None),
-            (Some(n), None, None, None) => Ok(Some(Target::Name(n.into()))),
-            (None, Some(i), None, None) => u64::from_str_radix(i, 16)
-                .map(|i| Some(Target::Id(Id::from_value(i))))
-                .map_err(|_| format!("{} is no id.", quote(i))),
-            (None, None, Some(x), Some(y)) => Ok(Some(place(x, y))),
-            _ => Err(format!("Use either {before}name, {before}id, or {before}x with {before}y.")),
-        }
-    };
     let need = |before: &str| {
         let missing =
             || format!("Tell where, with {before}name, {before}id, or {before}x and {before}y.");
-        target(before)?.ok_or_else(missing)
+        target(given, before)?.ok_or_else(missing)
     };
     let is = |name: &str| given.get(name) == Some(&Value::Bool(true));
     let wish = match tool.get("name").and_then(Value::text).unwrap_or_default() {
@@ -283,7 +291,7 @@ fn arguments(tool: &Value, given: &Value) -> Result<(String, Wish), String> {
         "drag" => Wish::Drag { from: need("")?, to: need("to_")? },
         "scroll" => {
             let by = vec2(number("right").unwrap_or_default(), number("down").unwrap_or_default());
-            Wish::Scroll { over: target("")?, by }
+            Wish::Scroll { over: target(given, "")?, by }
         }
         "type_text" => {
             let text = text("text").ok_or("The argument \"text\" is missing.")?;
@@ -291,7 +299,7 @@ fn arguments(tool: &Value, given: &Value) -> Result<(String, Wish), String> {
             if text.split('\n').count() > MOST_LINES {
                 return Err(format!("Type at most {MOST_LINES} lines at once."));
             }
-            Wish::Write { into: target("")?, text: text.into() }
+            Wish::Write { into: target(given, "")?, text: text.into() }
         }
         "press_key" => {
             let written = text("key").ok_or("The argument \"key\" is missing.")?;
