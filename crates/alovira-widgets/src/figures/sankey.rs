@@ -187,8 +187,10 @@ impl Widget for Sankey<'_> {
         let left = |column: usize| area.min.x + across * column as f32;
         let y = |part: f32| area.min.y + part * area.height();
         let ppp = ui.ctx.pixels_per_point();
-        // One that is a pixel wide has a smooth edge. Many of them may be a little wider.
-        let strip = if plan.flows.len() <= 24 { 1.0 } else { 2.0 } / ppp;
+        // One that is a pixel wide has a smooth edge. Very many of them get wider, to stay fast.
+        const MOST_STRIPS: f32 = 12_000.0;
+        let strips = plan.flows.len() as f32 * across * ppp;
+        let strip = (strips / MOST_STRIPS).ceil().max(1.0) / ppp;
         let pointer = r.pointer.filter(|_| r.hovered);
         let mut under = None;
         for (i, ((from, to, _), [a, b, thick])) in self.flows.iter().zip(&plan.flows).enumerate() {

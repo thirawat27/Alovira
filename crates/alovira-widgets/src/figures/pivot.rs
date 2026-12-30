@@ -43,7 +43,7 @@ impl Sum {
 
     fn value(self, average: bool) -> Option<f64> {
         let by = if average { f64::from(self.1) } else { 1.0 };
-        (self.1 > 0).then(|| self.0 / by)
+        (self.1 > 0).then_some(self.0 / by)
     }
 }
 
