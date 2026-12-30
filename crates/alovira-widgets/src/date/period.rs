@@ -190,6 +190,10 @@ impl<'a> QuarterPicker<'a> {
                 }
                 let (style, soft) = (ui.ctx.theme.caption(), ui.surface.secondary());
                 ui.text(&format!("{} – {}", months[0], months[2]), &style, soft);
+                if quarter < 3 {
+                    // The months belong to the button above them, not to the one below.
+                    ui.space(6.0);
+                }
             }
         });
         if chosen.is_some() {
