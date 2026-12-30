@@ -202,12 +202,13 @@ impl DataGrid<'_> {
 
 /// Goes on while cells are pulled over the edge of what can be seen.
 fn scroll_on(ui: &mut Ui, r: &Response, p: Vec2, scroll: &Scroll) {
-    /// Points a frame for each point beyond the edge, and at most.
-    const SPEED: (f32, f32) = (0.2, 24.0);
+    /// Points a second for each point beyond the edge, and at most.
+    const SPEED: (f32, f32) = (12.0, 1440.0);
     let beyond = |x: f32, size: f32| x.min(0.0) + (x - size).max(0.0);
     let way = Vec2 { x: beyond(p.x, r.rect.width()), y: beyond(p.y, r.rect.height()) };
     if way != Vec2::ZERO {
-        let step = |w: f32| (SPEED.0 * w).clamp(-SPEED.1, SPEED.1);
+        let dt = ui.ctx.dt();
+        let step = |w: f32| (SPEED.0 * w).clamp(-SPEED.1, SPEED.1) * dt;
         let to = scroll.offset(ui) + Vec2 { x: step(way.x), y: step(way.y) };
         scroll.scroll_to(ui, to);
         ui.ctx.request_repaint();

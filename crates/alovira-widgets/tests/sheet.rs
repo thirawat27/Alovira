@@ -326,3 +326,20 @@ fn shift_and_a_click_go_on_from_the_selected_cell() {
     assert_eq!(s.state.at, Some(cell(2, 0)));
     assert_eq!(s.state.range, Some(GridRange::new(cell(2, 0), cell(4, 2))));
 }
+
+#[test]
+fn pulling_scrolls_as_fast_on_any_screen() {
+    let reached = |rate: u32| {
+        let mut s = sheet(2000, 5);
+        s.pull(s.place(cell(1, 1)), vec2(200.0, 400.0));
+        let (view, start) = (s.view, s.ctx.time());
+        for i in 1..=rate {
+            let (state, page) = (&mut s.state, s.page);
+            let time = start + f64::from(i) / f64::from(rate);
+            s.ctx.run(view, time, [], |ctx| alovira_widgets::run(ctx, |ui| page(ui, state)));
+        }
+        s.state.range.expect("cells").to.row
+    };
+    let (slow, fast) = (reached(60), reached(120));
+    assert!(slow > 25 && slow.abs_diff(fast) <= 2, "{slow} and {fast}");
+}
