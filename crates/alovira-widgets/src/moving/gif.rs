@@ -121,26 +121,20 @@ impl Gif {
     /// The pixels of a picture. Going back begins at the first one, as each only has what changed.
     pub fn picture(&mut self, i: usize) -> &[u8] {
         let i = i.min(self.frames.len() - 1);
-        if self.shown.is_some_and(|s| s > i) {
-            self.shown = None;
+        let from = self.shown.filter(|s| *s <= i).map_or(0, |s| s + 1);
+        if from == 0 {
+            self.canvas.fill(0);
         }
-        while self.shown != Some(i) {
-            let next = match self.shown {
-                Some(now) => {
-                    self.finish(now);
-                    now + 1
-                }
-                None => {
-                    self.canvas.fill(0);
-                    0
-                }
-            };
+        for next in from..=i {
+            if next > 0 {
+                self.finish(next - 1);
+            }
             if self.frames[next].after == After::Undone {
                 self.before.clone_from(&self.canvas);
             }
             self.draw(next);
-            self.shown = Some(next);
         }
+        self.shown = Some(i);
         &self.canvas
     }
 
