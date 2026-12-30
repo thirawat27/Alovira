@@ -11,7 +11,7 @@ use crate::tooltip::tooltip;
 use crate::util::medium;
 use crate::widgets::ResponseExt;
 
-/// More places than this are not looked for.
+/// More places than this are not looked for, unless all are replaced.
 const MOST: usize = 20_000;
 
 /// The bar with what is looked for.
@@ -59,11 +59,15 @@ fn starts_with(text: &str, words: &[char], case: bool) -> Option<usize> {
     left.as_slice().is_empty().then_some(text.len())
 }
 
-fn all(text: &str, words: &str, case: bool) -> Vec<Range<usize>> {
-    let words: Vec<char> =
-        if case { words.chars().collect() } else { words.to_lowercase().chars().collect() };
+fn places(text: &str, words: &str, case: bool, most: usize) -> Vec<Range<usize>> {
+    // Letter by letter, as the text. A whole word would get another letter at its end in Greek.
+    let words: Vec<char> = if case {
+        words.chars().collect()
+    } else {
+        words.chars().flat_map(char::to_lowercase).collect()
+    };
     let (mut found, mut at) = (Vec::new(), 0);
-    while !words.is_empty() && at < text.len() && found.len() < MOST {
+    while !words.is_empty() && at < text.len() && found.len() < most {
         let Some(c) = text[at..].chars().next() else { break };
         match starts_with(&text[at..], &words, case) {
             Some(len) => {
@@ -82,7 +86,7 @@ impl Find {
         let same =
             |k: &(String, String, bool)| k.0 == text && k.1 == self.words && k.2 == self.case;
         if !self.known.as_ref().is_some_and(same) {
-            self.found = all(text, &self.words, self.case);
+            self.found = places(text, &self.words, self.case, MOST);
             self.known = Some((text.into(), self.words.clone(), self.case));
         }
         &self.found
@@ -114,8 +118,8 @@ impl CodeEditor<'_> {
     fn replace_found(&mut self, s: &mut State, all: bool, time: f64) {
         let Some(find) = &mut s.find else { return };
         let with = find.with.clone();
-        let places = find.places(self.text).to_vec();
         if all {
+            let places = places(self.text, &find.words, find.case, usize::MAX);
             let (Some(first), Some(last)) = (places.first(), places.last()) else { return };
             // One step, so that one undo takes it back.
             let (mut new, mut at) = (String::new(), first.start);
@@ -127,7 +131,7 @@ impl CodeEditor<'_> {
             s.editor.replace(self.text, first.start..last.end, &new, time);
         } else {
             let chosen = s.editor.selection();
-            if places.contains(&chosen) {
+            if find.places(self.text).contains(&chosen) {
                 s.editor.replace(self.text, chosen, &with, time);
             }
             self.go_to_found(s, true);
@@ -288,7 +292,7 @@ mod tests {
     use super::*;
 
     fn places(text: &str, words: &str, case: bool) -> Vec<(usize, usize)> {
-        all(text, words, case).into_iter().map(|p| (p.start, p.end)).collect()
+        super::places(text, words, case, MOST).into_iter().map(|p| (p.start, p.end)).collect()
     }
 
     #[test]
@@ -299,7 +303,9 @@ mod tests {
         assert_eq!(places("ข้าวขาว", "ขาว", false), [("ข้าว".len(), "ข้าวขาว".len())]);
         // This letter gets longer when it is small.
         assert_eq!(places("İx", "i̇x", false), [(0, 3)]);
-        assert!(all("abc", "", false).is_empty() && all("", "a", false).is_empty());
-        assert!(all("ab", "abc", false).is_empty());
+        assert!(places("abc", "", false).is_empty() && places("", "a", false).is_empty());
+        assert!(places("ab", "abc", false).is_empty());
+        // At the end of a word it has another small form.
+        assert_eq!(places("ΟΔΟΣ οδοσ", "ΟΔΟΣ", false), [(0, 8), (9, 17)]);
     }
 }

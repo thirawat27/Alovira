@@ -347,3 +347,15 @@ fn the_caret_stays_at_its_letter_beside_a_comment() {
     s.idle(3);
     assert_eq!(s.state.code, "\u{A0}// foo");
 }
+
+#[test]
+fn all_places_are_replaced_however_many_there_are() {
+    let mut s = page(&"a\n".repeat(20_500));
+    s.with(false, true, Key::Char('h'));
+    s.write("a");
+    let to = s.rect("Replace with").center();
+    s.click(to);
+    s.write("b");
+    s.click(s.rect("Replace all").center());
+    assert_eq!(s.state.code.matches('a').count(), 0);
+}
