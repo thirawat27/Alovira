@@ -202,6 +202,22 @@ pub struct Words {
     pub shift: &'static str,
     /// A key that ends what is typed.
     pub enter: &'static str,
+    /// Leads to the last message of a conversation.
+    pub newest: &'static str,
+    /// Sends a message.
+    pub send: &'static str,
+    /// Ends something that goes on.
+    pub stop: &'static str,
+    /// Puts files to a message.
+    pub attach: &'static str,
+    /// Lets something be done.
+    pub allow: &'static str,
+    /// Does not let something be done.
+    pub deny: &'static str,
+    /// A step that goes on now.
+    pub running: &'static str,
+    /// A step that went wrong.
+    pub failed: &'static str,
 }
 
 impl Words {
@@ -298,6 +314,14 @@ impl Words {
         space: "Space",
         shift: "Shift",
         enter: "Enter",
+        newest: "Newest message",
+        send: "Send",
+        stop: "Stop",
+        attach: "Attach files",
+        allow: "Allow",
+        deny: "Deny",
+        running: "running",
+        failed: "failed",
     };
 
     /// Thai, with years of the Buddhist Era.
@@ -393,6 +417,14 @@ impl Words {
         space: "เว้นวรรค",
         shift: "Shift",
         enter: "Enter",
+        newest: "ข้อความล่าสุด",
+        send: "ส่ง",
+        stop: "หยุด",
+        attach: "แนบไฟล์",
+        allow: "อนุญาต",
+        deny: "ไม่อนุญาต",
+        running: "กำลังทำ",
+        failed: "ล้มเหลว",
     };
 }
 
