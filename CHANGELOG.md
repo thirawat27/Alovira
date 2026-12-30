@@ -1,8 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.13.0
 
 Conversations, tools for larger programs, and a spreadsheet. No program has to change.
+[Upgrading](docs/upgrading.md) names what looks or behaves a little different.
 
 Added:
 
@@ -27,6 +28,7 @@ Added:
   none ran yet. [On phones](docs/guide/phones.md) shows how, and what does not work there yet.
 - `Context::safe_area` is the part of the window that a phone does not cover with its bars, its camera or its
   keyboard. `Viewport::with_insets` sets it for tests. Elsewhere it is the whole window.
+- `TextLayout::areas` has the places of the letters between two bytes, such as those of a link.
 
 Changed, after `ScreenCheck` looked at the showcase:
 
@@ -56,10 +58,6 @@ Fixed:
 - The same people of an `OrgChart` stay folded when others come or go.
 - A long `DiffView` only lays out the lines that are seen.
 - `HexView::chosen` can also be used with the keys.
-- Functions of a `Spreadsheet` read one cell as they read several, so that `AVERAGE(A1, B1)` leaves out an empty
-  one. `35%` is the same number as `0.35`.
-- In a `Terminal`, half of a wide letter no longer stays when places are deleted, inserted or cut off.
-- An assistant is told when the graphics card gave no picture, instead of getting an empty one.
 - A line under or through a text is drawn once where a long word breaks, and a link there is only where its
   letters are.
 - `controls` in a theme file also changes what is held, as a `Style` does.
@@ -75,7 +73,6 @@ Fixed:
 - A `Sankey` leaves out only what flows back, and not all that comes after it.
 - A `ColorPicker` without `alpha` keeps the opacity when a color of its palette is chosen.
 - A `Histogram` with many steps has numbers up to its end, and they are round.
-- A `Watermark` covers a long page to both ends.
 - The up key moves a tile of a `Dashboard` past a tall one.
 - `Crop` does not change what is only held, a line of a `SignaturePad` that was taken away does not go on in the one
   before it, and a `Sparkline` says only numbers.
