@@ -25,3 +25,18 @@ fn a_document_has_its_pages() {
     let none = Print::new("").pages(0, |_, _| unreachable!()).expect("nothing to draw");
     assert_eq!(none.count(), 0);
 }
+
+/// No graphics card has pictures that are 47244 pixels wide.
+#[test]
+fn a_page_that_is_too_large_for_the_card_is_all_there() {
+    let paper = Paper::new(2000.0, 20.0);
+    let mut wide = 0.0;
+    let print = Print::new("Banner").paper(paper).margin(0.0).dots(600.0);
+    let out = print.pages(1, |ui, _| {
+        assert!(ui.ctx.screen().width() + 1.0 > ui.area().width(), "{:?}", ui.ctx.screen());
+        wide = ui.area().width();
+    });
+    let out = out.expect("a graphics card");
+    assert!((wide - 2000.0 / 25.4 * 96.0).abs() < 1.0, "{wide}");
+    assert!((out.size(0).x - 5669.3).abs() < 0.5, "{:?}", out.size(0));
+}

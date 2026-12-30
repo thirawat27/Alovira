@@ -107,7 +107,7 @@ impl Print {
     }
 
     /// How sharp it is, in dots for each inch from 72 to 600. Usually 200. Twice as many take four times
-    /// as much memory and time.
+    /// as much memory and time. Paper that is too large for the graphics card gets as many as it can draw.
     pub fn dots(mut self, per_inch: f32) -> Self {
         self.dots = if per_inch.is_finite() { per_inch.clamp(72.0, 600.0) } else { 200.0 };
         self
@@ -128,12 +128,18 @@ impl Print {
     ) -> Result<Printout, Error> {
         let size = self.paper.points();
         let scale = self.dots / INCH;
-        let pixels = size * scale;
         let mut sheets = Vec::with_capacity(count);
         if count > 0 {
-            let side = |v: f32| v.round().max(1.0) as u32;
-            let (width, height) = (side(pixels.x), side(pixels.y));
+            let sides = |scale: f32| [size.x, size.y].map(|v| (v * scale).round().max(1.0) as u32);
+            let [width, height] = sides(scale);
             let mut window = Headless::new(width, height, scale)?;
+            // The card may not have pictures this large. Then all of the page is drawn smaller.
+            let (w, h) = window.size().0;
+            if (w, h) != (width, height) {
+                let scale = (w as f32 / size.x).min(h as f32 / size.y);
+                let [width, height] = sides(scale);
+                window.resize(width, height, scale);
+            }
             window.ctx.theme = self.theme.clone();
             window.ctx.theme.reduce_motion = true;
             window.ctx.clear = Color::WHITE;
