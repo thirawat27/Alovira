@@ -3,8 +3,8 @@
 use std::collections::HashSet;
 use std::fmt;
 
-use alovira_core::context::FrameOutput;
-use alovira_core::paint::{Draw, Op, Paint};
+use alovira_core::context::{FrameOutput, Movable};
+use alovira_core::paint::{Draw, Mask, Op, Paint};
 use alovira_core::{Color, Rect, TextEngine, Vec2, vec2};
 
 use crate::{Error, Headless, Picture, Program};
@@ -192,6 +192,19 @@ impl ScreenCheck {
 }
 
 impl Headless {
+    /// Waits until nothing moves. What never rests is looked at as it is after some seconds.
+    fn come_to_rest(&mut self, program: &mut impl Program) {
+        // Few and small pictures are enough for the way there. The last ones have the full size.
+        const FRAME: f64 = 1.0 / 20.0;
+        let ((width, height), scale) = self.size();
+        let part = |v: u32| (v as f32 / scale).round() as u32;
+        self.resize(part(width), part(height), 1.0);
+        self.settle_in(program, 4.0, FRAME);
+        self.resize(width, height, scale);
+        self.settle_in(program, 1.0, FRAME);
+        self.step(program, FRAME, []);
+    }
+
     /// Finds what cannot be read or hit in the window as it is now, once everything came to rest.
     pub(crate) fn check(
         &mut self,
@@ -201,9 +214,7 @@ impl Headless {
     ) -> Vec<Finding> {
         let listens = self.ctx.accessibility();
         self.ctx.set_accessibility(true);
-        // What never rests is looked at as it is.
-        self.settle(program, 4.0);
-        self.step(program, 1.0 / 60.0, []);
+        self.come_to_rest(program);
         let size = self.ctx.screen().size();
         let look = Look { size, dark: self.ctx.theme.dark, longer };
         let mut found = Vec::new();
@@ -211,23 +222,24 @@ impl Headless {
             let with = self.picture();
             let without = self.picture_without_text(&mut out);
             let texts = texts(&out);
-            let scrolled = self.ctx.scrolling_areas().to_vec();
+            let movable = self.ctx.movable_areas().to_vec();
             let mut add = |flaw, what: &str, place| {
                 found.push(Finding { flaw, what: what.into(), place, look });
             };
-            widgets(&out, &mut add);
+            widgets(&out, &movable, &mut add);
             for (i, t) in texts.iter().enumerate() {
                 if t.shortened {
                     add(Flaw::Shortened, t.said, t.place);
                 }
-                if is_cut_off(t, size, &scrolled) {
+                if is_cut_off(t, size, &movable) {
                     add(Flaw::CutOff, t.said, t.place);
                 }
                 if texts[i + 1..].iter().any(|over| lies_on(over, t, &out.draws.draws)) {
                     add(Flaw::Overlapping, t.said, t.place);
                 }
             }
-            for t in &texts {
+            // What fades at the edge of a list comes into sight with it.
+            for t in texts.iter().filter(|t| !(t.fades && is_moved(t.seen, &movable))) {
                 let reached = contrast_in(&with, &without, t.seen, self.scale());
                 if let Some(reached) = reached.filter(|c| *c < contrast) {
                     add(Flaw::Faint(reached), t.said, t.place);
@@ -251,6 +263,8 @@ struct Seen<'a> {
     seen: Rect,
     clip: Rect,
     shortened: bool,
+    /// Some of it is cut off, or dissolves at an edge.
+    fades: bool,
 }
 
 fn texts(out: &FrameOutput) -> Vec<Seen<'_>> {
@@ -278,6 +292,7 @@ fn texts(out: &FrameOutput) -> Vec<Seen<'_>> {
             seen,
             clip: d.clip,
             shortened: layout.is_shortened(),
+            fades: seen.size() != place.size() || dissolves(d, place, &out.draws.masks),
         })
     });
     seen.collect()
@@ -306,14 +321,27 @@ fn covers(d: &Draw, place: Rect) -> bool {
     }
 }
 
+/// Whether a mask makes some of a place clearer than the rest.
+fn dissolves(d: &Draw, place: Rect, masks: &[Mask]) -> bool {
+    let (from, to) = (d.masks.0 as usize, d.masks.1 as usize);
+    masks.get(from..to).unwrap_or_default().iter().filter(|m| !m.outside).any(|m| {
+        let whole = m.outline.bounds().inset(m.feather);
+        whole.intersect(place) != place
+    })
+}
+
+/// Whether the user can move what is in the middle of a place.
+fn is_moved(place: Rect, movable: &[Movable]) -> bool {
+    movable.iter().any(|m| m.moves != [false; 2] && m.area.expand(1.0).contains(place.center()))
+}
+
 /// Whether a part of a text is beyond the window, where nothing brings it back.
-fn is_cut_off(t: &Seen<'_>, window: Vec2, scrolled: &[(Rect, [bool; 2])]) -> bool {
+fn is_cut_off(t: &Seen<'_>, window: Vec2, movable: &[Movable]) -> bool {
     /// Letters do not fill their line.
     const SLACK: f32 = 3.0;
     let moves = |axis: usize| {
-        scrolled
-            .iter()
-            .any(|(area, moves)| moves[axis] && area.expand(1.0).contains(t.seen.center()))
+        let mut areas = movable.iter().filter(|m| m.moves[axis]);
+        areas.any(|m| m.area.expand(1.0).contains(t.seen.center()))
     };
     let (p, c) = (t.place, t.clip);
     let beyond = |from: f32, to: f32, clip_from: f32, clip_to: f32, size: f32| {
@@ -336,11 +364,14 @@ fn lies_on(over: &Seen<'_>, under: &Seen<'_>, draws: &[Draw]) -> bool {
         && !draws[under.at + 1..over.at].iter().any(|d| covers(d, both))
 }
 
-fn widgets(out: &FrameOutput, add: &mut impl FnMut(Flaw, &str, Rect)) {
+fn widgets(out: &FrameOutput, movable: &[Movable], add: &mut impl FnMut(Flaw, &str, Rect)) {
     let nodes = out.access.iter().flatten().filter(|n| n.focusable && !n.disabled);
     let mut named = HashSet::new();
     for n in nodes {
-        let size = n.rect.size();
+        // On a canvas, the size counts that it has when the user zooms in.
+        let zoomed = |m: &&Movable| m.zoom > 0.0 && m.area.contains(n.rect.center());
+        let zoom = movable.iter().filter(zoomed).map(|m| m.zoom).fold(1.0, f32::min);
+        let size = n.rect.size() * (1.0 / zoom);
         let role = format!("{:?}", n.role);
         if n.name.trim().is_empty() {
             add(Flaw::Nameless, &role, n.rect);

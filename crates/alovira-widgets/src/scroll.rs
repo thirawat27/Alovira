@@ -7,6 +7,7 @@ mod state;
 
 use std::hash::Hash;
 
+use alovira_core::context::Movable;
 use alovira_core::spring::SpringVec2;
 use alovira_core::{Corners, Id, Insets, Mask, Outline, Rect, Ui, Vec2, rect, vec2};
 
@@ -214,7 +215,7 @@ impl Scroll {
         let most = s.most(view);
         let around: Around = ui.ctx.get(around_key());
         let moves = [0, 1].map(|axis| scrolls[axis] && part(most, axis) > 0.0);
-        ui.ctx.describe_scrolling(view, moves);
+        ui.ctx.describe_movable(Movable::new(view, moves));
         if ui.is_enabled() {
             s.take_wheel(ui, id, view, (scrolls, moves), around);
         }

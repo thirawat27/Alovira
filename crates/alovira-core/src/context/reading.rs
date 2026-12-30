@@ -5,6 +5,31 @@ use crate::access::{AccessNode, AccessRequest};
 use crate::geometry::Rect;
 use crate::id::Id;
 
+/// A part of the window of which the user can bring more into sight.
+#[derive(Clone, Copy, Debug, PartialEq)]
+#[non_exhaustive]
+pub struct Movable {
+    /// Where it is.
+    pub area: Rect,
+    /// Whether it goes on sideways, and up and down.
+    pub moves: [bool; 2],
+    /// How large the content is shown, which the user can change unless it is 1.
+    pub zoom: f32,
+}
+
+impl Movable {
+    /// An area that scrolls sideways, and up and down.
+    pub fn new(area: Rect, moves: [bool; 2]) -> Self {
+        Self { area, moves, zoom: 1.0 }
+    }
+
+    /// Lets the user zoom, and tells how large everything is now.
+    pub fn zoomed(mut self, zoom: f32) -> Self {
+        self.zoom = zoom;
+        self
+    }
+}
+
 impl Context {
     /// Whether somebody listens to the description.
     pub fn accessibility(&self) -> bool {
@@ -56,17 +81,17 @@ impl Context {
         &self.access_nodes
     }
 
-    /// Tells that the content of an area can be moved into sight sideways, and up and down.
-    pub fn describe_scrolling(&mut self, area: Rect, moves: [bool; 2]) {
+    /// Tells that the user can bring more of an area into sight, when somebody listens.
+    pub fn describe_movable(&mut self, movable: Movable) {
         if self.access_on && self.hidden == 0 {
-            let area = self.in_window(area);
-            self.scrolled.push((area, moves));
+            let area = self.in_window(movable.area);
+            self.movable.push(Movable { area, ..movable });
         }
     }
 
-    /// Areas of this frame that scroll sideways, and up and down.
-    pub fn scrolling_areas(&self) -> &[(Rect, [bool; 2])] {
-        &self.scrolled
+    /// The areas of this frame of which the user can bring more into sight.
+    pub fn movable_areas(&self) -> &[Movable] {
+        &self.movable
     }
 
     /// Hands a request of a screen reader to the next frame.

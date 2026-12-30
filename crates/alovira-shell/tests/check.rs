@@ -2,7 +2,7 @@
 
 use alovira_core::{Color, Id, Sense, TextStyle, Ui, rect, vec2};
 use alovira_shell::{Finding, Flaw, Headless, ScreenCheck};
-use alovira_widgets::{Button, Scroll, Widgets};
+use alovira_widgets::{Button, Canvas, CanvasView, Scroll, Widgets};
 
 const PLAIN: [f32; 1] = [0.0];
 
@@ -90,6 +90,42 @@ fn what_scrolls_or_is_covered_is_no_flaw() {
     };
     let Some(all) = found(page) else { return };
     assert!(all.is_empty(), "{all:#?}");
+}
+
+#[test]
+fn what_fades_at_the_edge_of_a_list_is_not_faint() {
+    let page = |ui: &mut Ui| {
+        Scroll::horizontal().height(40.0).fade_sides(60.0, 60.0).show(ui, |ui| {
+            for i in 10..60 {
+                ui.label(i.to_string());
+            }
+        });
+    };
+    let Some(all) = found(page) else { return };
+    assert!(all.is_empty(), "{all:#?}");
+}
+
+#[test]
+fn on_a_canvas_counts_what_the_user_can_zoom_to() {
+    let mut view = CanvasView::default();
+    view.zoom = 0.5;
+    let page = |ui: &mut Ui| {
+        Canvas::new("Board", &mut view).show(ui, |sheet| {
+            sheet.put("large", rect(-100.0, -40.0, 180.0, 40.0), |ui| ui.button("Large enough"));
+            sheet.put("low", rect(-100.0, 20.0, 120.0, 40.0), |ui| {
+                let low = ui.interact(Id::new("low"), rect(-100.0, 20.0, 60.0, 16.0), Sense::Click);
+                ui.focusable(&low);
+                ui.describe(|| {
+                    let role = alovira_core::Role::Button;
+                    alovira_core::AccessNode::new(low.id, role, low.rect, "Too low")
+                });
+            });
+        });
+    };
+    let Some(all) = found(page) else { return };
+    let names: Vec<_> = all.iter().map(|f| f.what.as_str()).collect();
+    assert_eq!(names, ["Too low"], "{all:#?}");
+    assert!(matches!(all[0].flaw, Flaw::Small(s) if (s.y - 16.0).abs() < 0.1), "{all:#?}");
 }
 
 #[test]

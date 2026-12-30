@@ -5,6 +5,7 @@ mod nodes;
 use std::hash::Hash;
 
 use alovira_core::access::{AccessNode, Role};
+use alovira_core::context::Movable;
 use alovira_core::input::Key;
 use alovira_core::{
     Cursor, Icon, Id, Placed, Rect, Response, Sense, Transform, Ui, Vec2, rect, vec2,
@@ -149,6 +150,7 @@ impl<'a> Canvas<'a> {
             navigate(ui, &background, view, self.zoom);
         }
         ui.describe(|| AccessNode::new(id, Role::Group, area, &*self.name));
+        ui.ctx.describe_movable(Movable::new(area, [true, true]).zoomed(view.zoom));
         if background.held {
             ui.ctx.set_cursor(Cursor::Grab);
         }

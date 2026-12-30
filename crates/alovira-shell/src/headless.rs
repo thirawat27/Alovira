@@ -189,13 +189,23 @@ impl Headless {
     /// Runs frames until nothing moves any more, at most for `seconds` of simulated time.
     /// Returns whether everything came to rest.
     pub fn settle(&mut self, program: &mut impl Program, seconds: f64) -> bool {
+        self.settle_in(program, seconds, 1.0 / 60.0)
+    }
+
+    /// Like [`Headless::settle`], with frames that are this many seconds apart.
+    pub(crate) fn settle_in(
+        &mut self,
+        program: &mut impl Program,
+        seconds: f64,
+        frame: f64,
+    ) -> bool {
         let end = self.time + seconds;
         let mut calm = 0;
         while calm < 6 {
             if self.time >= end {
                 return false;
             }
-            self.step(program, 1.0 / 60.0, []);
+            self.step(program, frame, []);
             calm = if self.repaint == Repaint::Now { 0 } else { calm + 1 };
         }
         true
