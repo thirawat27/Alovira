@@ -1,6 +1,6 @@
 //! Surfaces that group content.
 
-use alovira_core::{Color, Insets, Material, Part, Placed, Rect, Ui, Vec2, vec2};
+use alovira_core::{Color, Corners, Insets, Material, Part, Placed, Rect, Ui, Vec2, vec2};
 
 use crate::util::{glass, semibold};
 
@@ -39,6 +39,16 @@ fn backed<R>(
     placed
 }
 
+/// How round a card is that is a piece of glass, or of another material.
+const GLASS_CORNERS: f32 = 24.0;
+
+/// The corners of a [`card`] of this size.
+pub(crate) fn card_corners(ui: &Ui, size: Vec2) -> Corners {
+    let theme = &ui.ctx.theme;
+    let plain = theme.material_of(Part::Card).finish.is_glass();
+    theme.corners_of(Part::Card, if plain { 20.0 } else { GLASS_CORNERS }, size)
+}
+
 /// Groups content on a nearly opaque surface, or on what the theme is made of.
 pub(crate) fn card<R>(ui: &mut Ui, content: impl FnOnce(&mut Ui) -> R) -> Placed<R> {
     let material = ui.ctx.theme.material_of(Part::Card);
@@ -51,7 +61,7 @@ pub(crate) fn card<R>(ui: &mut Ui, content: impl FnOnce(&mut Ui) -> R) -> Placed
         Color::WHITE.alpha(0.86)
     };
     let back = |ui: &mut Ui, _, r: Rect| {
-        let corners = ui.ctx.theme.corners_of(Part::Card, 20.0, r.size());
+        let corners = card_corners(ui, r.size());
         ui.painter().fill(r, corners, color);
     };
     backed(ui, "card", back, content)
@@ -80,7 +90,7 @@ pub(crate) fn glass_card<R>(
     let before = ui.surface;
     ui.surface = ui.ctx.theme.surface_of(&material.finish);
     let back = |ui: &mut Ui, id, r: Rect| {
-        let corners = ui.ctx.theme.corners_of(Part::Card, 24.0, r.size());
+        let corners = ui.ctx.theme.corners_of(Part::Card, GLASS_CORNERS, r.size());
         ui.surface = ui.glass(id, glass(r, corners, material), false);
     };
     let placed = backed(ui, "glass card", back, |ui| {

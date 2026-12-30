@@ -4,7 +4,7 @@ use alovira_core::access::{AccessNode, Role};
 use alovira_core::{Icon, Response, Ui, Widget, vec2};
 
 use crate::button::Button;
-use crate::card::card;
+use crate::card::{card, card_corners};
 use crate::status::Badge;
 use crate::util::{Text, one_line, semibold};
 
@@ -172,7 +172,7 @@ impl Widget for PriceCard<'_> {
             Some(ui.add(if self.highlighted { button.prominent() } else { button }))
         });
         if self.highlighted {
-            let corners = ui.ctx.theme.corners(20.0, placed.rect.size());
+            let corners = card_corners(ui, placed.rect.size());
             let accent = ui.ctx.theme.accent;
             ui.painter().stroke(placed.rect, corners, 2.0, accent);
         }

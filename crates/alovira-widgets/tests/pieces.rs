@@ -647,3 +647,20 @@ fn every_piece_stands_any_text_in_any_room() {
         }
     }
 }
+
+#[test]
+fn the_line_around_a_price_card_has_its_corners() {
+    use alovira_core::{Part, PartLook, Vec2};
+    let mut s = Sim::new((), |ui, ()| {
+        on_page(ui, |ui| _ = ui.add(PriceCard::new("Team", "$12").highlighted()));
+    });
+    s.ctx.theme.parts = s.ctx.theme.parts.with(Part::Card, PartLook::USUAL.round(0.25));
+    s.idle(3);
+    let line = s.out.draws.draws.iter().find_map(|d| match &d.op {
+        Op::Stroke { outline, width: 2.0, .. } => Some(outline),
+        _ => None,
+    });
+    let theme = &s.ctx.theme;
+    let line = line.expect("a line");
+    assert_eq!(line.corners, theme.corners_of(Part::Card, 20.0, Vec2::splat(300.0)));
+}
