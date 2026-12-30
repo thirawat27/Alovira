@@ -3,7 +3,7 @@
 use alovira_core::access::{AccessNode, Role};
 use alovira_core::input::Key;
 use alovira_core::{
-    Color, Corners, Icon, Paint, Rect, Response, Sense, Ui, Vec2, Widget, rect, vec2,
+    Color, Corners, Icon, Id, Paint, Rect, Response, Sense, Ui, Vec2, Widget, rect, vec2,
 };
 
 use crate::color::ColorPicker;
@@ -231,10 +231,59 @@ impl<'a> GradientEditor<'a> {
     }
 }
 
+/// Size of a handle in points.
+const HANDLE: f32 = 20.0;
+
+impl GradientEditor<'_> {
+    /// The handle of a color, below its place on the bar. The response tells whether it moved.
+    fn show_handle(
+        &mut self,
+        ui: &mut Ui,
+        id: Id,
+        i: usize,
+        (bar, y): (Rect, f32),
+        chosen: &mut usize,
+    ) -> Response {
+        let stop = &mut self.stops[i];
+        let place = |at: f32| {
+            let center = vec2(bar.min.x + bar.width() * at, y);
+            Rect::from_center_size(center, Vec2::splat(HANDLE))
+        };
+        let before = part(stop.0);
+        let r = ui.interact(id, place(before), Sense::Drag);
+        ui.focusable(&r);
+        offer_hand(ui, &r);
+        let mut at = before;
+        if r.pressed || r.focused {
+            *chosen = i;
+        }
+        if let Some(p) = r.pointer.filter(|_| r.held && r.delta.x != 0.0) {
+            at = part((p.x - bar.min.x) / bar.width());
+        }
+        at = crate::numbers::part_by_keys(ui, &r, at, 0.01);
+        if at != before {
+            stop.0 = at;
+        }
+        let (place, on) = (place(at), *chosen == i);
+        let (accent, ink) = (ui.ctx.theme.accent, ui.surface.tertiary());
+        let mut painter = ui.painter();
+        painter.fill(place, Corners::Capsule, Color::WHITE);
+        painter.fill(place.shrink(2.5), Corners::Capsule, stop.1);
+        let (wide, edge) = if on { (2.5, accent) } else { (1.0, ink) };
+        painter.stroke(place, Corners::Capsule, wide, edge);
+        ui.focus_ring(id, place.expand(1.0), Corners::Capsule);
+        ui.describe(|| {
+            let name = format!("{} {}", self.name, i + 1);
+            let node = AccessNode::new(id, Role::Slider, place, name);
+            node.number(f64::from(100.0 * at), 0.0, 100.0, 1.0)
+        });
+        changed(r, at != before)
+    }
+}
+
 impl Widget for GradientEditor<'_> {
-    fn show(self, ui: &mut Ui) -> Response {
+    fn show(mut self, ui: &mut Ui) -> Response {
         const BAR: f32 = 30.0;
-        const HANDLE: f32 = 20.0;
         const ROW: f32 = 36.0;
         let id = ui.name(("gradient", &*self.name));
         let width = ui.available_width().max(60.0);
@@ -254,45 +303,13 @@ impl Widget for GradientEditor<'_> {
             new = true;
         }
         let mut gone = None;
-        for (i, stop) in self.stops.iter_mut().enumerate() {
-            let own = id.with(i);
-            let place = |at: f32| {
-                let center = vec2(bar.min.x + bar.width() * at, r.rect.max.y - inset);
-                Rect::from_center_size(center, Vec2::splat(HANDLE))
-            };
-            let before = part(stop.0);
-            let h = ui.interact(own, place(before), Sense::Drag);
-            ui.focusable(&h);
-            offer_hand(ui, &h);
-            let mut at = before;
-            if h.pressed || h.focused {
-                chosen = i;
-            }
-            if let Some(p) = h.pointer.filter(|_| h.held && h.delta.x != 0.0) {
-                at = part((p.x - bar.min.x) / bar.width());
-            }
-            at = crate::numbers::part_by_keys(ui, &h, at, 0.01);
-            if h.focused && [Key::Delete, Key::Backspace].iter().any(|k| ui.ctx.input.take_key(*k))
-            {
+        for i in 0..self.stops.len() {
+            let h = self.show_handle(ui, id.with(i), i, (bar, r.rect.max.y - inset), &mut chosen);
+            new |= h.changed;
+            let keys = [Key::Delete, Key::Backspace];
+            if h.focused && keys.iter().any(|k| ui.ctx.input.take_key(*k)) {
                 gone = Some(i);
             }
-            if at != before {
-                stop.0 = at;
-                new = true;
-            }
-            let (place, on) = (place(at), chosen == i);
-            let (accent, ink) = (ui.ctx.theme.accent, ui.surface.tertiary());
-            let mut painter = ui.painter();
-            painter.fill(place, Corners::Capsule, Color::WHITE);
-            painter.fill(place.shrink(2.5), Corners::Capsule, stop.1);
-            let (wide, edge) = if on { (2.5, accent) } else { (1.0, ink) };
-            painter.stroke(place, Corners::Capsule, wide, edge);
-            ui.focus_ring(own, place.expand(1.0), Corners::Capsule);
-            ui.describe(|| {
-                let name = format!("{} {}", self.name, i + 1);
-                let node = AccessNode::new(own, Role::Slider, place, name);
-                node.number(f64::from(100.0 * at), 0.0, 100.0, 1.0)
-            });
         }
         self.draw(ui, bar);
         // The color of the chosen one, and what takes it away.
