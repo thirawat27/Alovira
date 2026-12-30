@@ -96,8 +96,9 @@ pub(crate) struct Loader<K> {
     frame: u64,
     /// Pictures that are kept.
     most: usize,
-    /// Prepares a picture on the thread of the window, where there are no others.
-    alone: Option<Box<dyn Fn() + Send>>,
+    /// Prepares a picture on the thread of the window, where there are no others. `Desk::work` catches what
+    /// goes wrong there, so the maps and files that have a loader stay safe to use after a panic.
+    alone: Option<AssertUnwindSafe<Box<dyn Fn() + Send>>>,
 }
 
 impl<K: Copy + Eq + Hash + Send + 'static> Loader<K> {
@@ -118,7 +119,9 @@ impl<K: Copy + Eq + Hash + Send + 'static> Loader<K> {
             let (desk, run) = (desk(false), run.clone());
             std::thread::Builder::new().spawn(move || run(desk)).is_ok()
         });
-        let alone = (started.count() == 0).then(|| Box::new(move || run(desk(true))) as Box<_>);
+        let started = started.count();
+        let work = move || run(desk(true));
+        let alone = (started == 0).then(|| AssertUnwindSafe(Box::new(work) as Box<_>));
         Self {
             shared: own,
             done,
@@ -194,7 +197,7 @@ impl<K: Copy + Eq + Hash + Send + 'static> Loader<K> {
         if new {
             self.shared.news.notify_all();
             if let Some(work) = &self.alone {
-                work();
+                (work.0)();
             }
         }
         let here = |e: &Entry| if let Entry::Here(_, used) = e { Some(*used) } else { None };

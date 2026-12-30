@@ -34,3 +34,14 @@ fn what_may_grow_is_still_made_in_constants() {
     assert_eq!((OWN.search, OWN.close), ("Suchen", Words::ENGLISH.close));
     assert_eq!((ICE.blur, ICE.depth), (1.5, Material::CLEAR.depth));
 }
+
+/// Programs may keep these beyond a panic that they catch. What is inside of them must not change that.
+#[test]
+fn maps_stay_safe_to_use_after_a_panic() {
+    use std::panic::{RefUnwindSafe, UnwindSafe};
+
+    fn owned<T: UnwindSafe + RefUnwindSafe>() {}
+    fn shared<T: RefUnwindSafe>() {}
+    owned::<alovira::MapTiles>();
+    shared::<alovira::Map<'_>>();
+}
