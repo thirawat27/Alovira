@@ -78,3 +78,83 @@ fn both_sides_of_a_status_bar_are_seen() {
     }
     s.rests();
 }
+
+struct Page {
+    width: f32,
+    page: usize,
+    bold: bool,
+    done: Vec<&'static str>,
+}
+
+fn ribbon(width: f32) -> Sim<Page> {
+    let state = Page { width, page: 0, bold: false, done: Vec::new() };
+    Sim::new(state, |ui: &mut Ui, s: &mut Page| {
+        let bar = Ribbon::new("Tools", &mut s.page)
+            .tab("Home")
+            .group("Clipboard")
+            .large("paste", Icon::Plus, "Paste")
+            .small("copy", Icon::Copy, "Copy")
+            .small("cut", Icon::Close, "Cut")
+            .enabled(false)
+            .group("Letters")
+            .small("bold", Icon::Check, "Bold")
+            .on(s.bold)
+            .large("color", Icon::Star, "Color")
+            .tab("View")
+            .group("Show")
+            .large("grid", Icon::Eye, "Grid");
+        let room = rect(0.0, 0.0, s.width, 300.0);
+        let clicked = ui.at(ui.id(), room, |ui| {
+            let clicked = bar.show(ui);
+            ui.caption("Below");
+            clicked
+        });
+        s.bold ^= clicked.inner == Some("bold");
+        s.done.extend(clicked.inner);
+    })
+}
+
+#[test]
+fn tools_of_a_ribbon_tell_their_key() {
+    let mut s = ribbon(600.0);
+    for name in ["Paste", "Copy", "Cut", "Bold"] {
+        s.click(s.rect(name).center());
+    }
+    assert_eq!(s.state.done, ["paste", "copy", "bold"], "one is disabled");
+    assert_eq!(s.find("Bold").unwrap().toggled, Some(true));
+    let small = [s.rect("Copy"), s.rect("Cut")];
+    assert!(small[0].max.y <= small[1].min.y && small[0].min.x == small[1].min.x);
+    assert!(s.rect("Below").min.y >= s.rect("Clipboard").max.y);
+    s.rests();
+}
+
+#[test]
+fn a_ribbon_has_pages() {
+    let mut s = ribbon(600.0);
+    assert!(s.find("Grid").is_none());
+    s.click(s.rect("View").center());
+    assert_eq!(s.state.page, 1);
+    assert!(s.find("Paste").is_none());
+    s.click(s.rect("Grid").center());
+    assert_eq!(s.state.done, ["grid"]);
+    s.state.page = 9;
+    s.idle(60);
+    assert!(s.find("Grid").is_some(), "a page that is not there shows the last one");
+}
+
+#[test]
+fn groups_without_room_open_in_a_bubble() {
+    let mut s = ribbon(230.0);
+    assert!(s.find("Paste").is_some() && s.find("Bold").is_none());
+    s.click(s.rect("Letters").center());
+    s.click(s.rect("Bold").center());
+    assert_eq!(s.state.done, ["bold"]);
+    assert!(s.find("Bold").is_none(), "the bubble closes");
+    s.state.width = 90.0;
+    s.idle(60);
+    assert!(s.find("Paste").is_none());
+    s.click(s.rect("Clipboard").center());
+    s.click(s.rect("Paste").center());
+    assert_eq!(s.state.done, ["bold", "paste"]);
+    s.rests();
+}

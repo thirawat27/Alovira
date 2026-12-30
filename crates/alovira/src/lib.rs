@@ -115,14 +115,14 @@ pub mod prelude {
         NavFrame, NavStyle, Nesting, Node, NodeEditor, NodeEvent, NumberField, NumberPad, OrgChart,
         PageHeader, PageView, Pages, PaletteItem, Pane, Panel, Pivot, PlayerBar, PlayerEvent, Poll,
         PriceCard, Progress, Properties, PropertyGrid, QrCode, QrLevel, QuarterPicker, Question,
-        Questionnaire, Radar, RangeSlider, Rating, ResponseExt, RichText, Rings, RollingNumber,
-        Rule, Sankey, Scatter, ScreenKeyboard, Scroll, SeatMap, Segmented, Setting, Shortcut,
-        ShortcutField, SignaturePad, Slider, Sort, Sources, Sparkline, SpeedDial, Spinner, Split,
-        Stage, Stat, StatusBar, Stepper, StrengthMeter, StyledText, Sunburst, Swipe, Syntax,
-        TabBar, Tabs, TagField, Terminal, TerminalView, TextField, Tile, Time, TimePicker,
-        Timeline, TitleBar, Toggle, ToggleGroup, Toolbar, Tour, Trace, TraceState, TraceStep,
-        TransferList, Tree, TreeSelect, Treemap, Watermark, Waveform, WeekClick, WeekPicker,
-        WeekView, Wheel, Widgets, Window,
+        Questionnaire, Radar, RangeSlider, Rating, ResponseExt, Ribbon, RichText, Rings,
+        RollingNumber, Rule, Sankey, Scatter, ScreenKeyboard, Scroll, SeatMap, Segmented, Setting,
+        Shortcut, ShortcutField, SignaturePad, Slider, Sort, Sources, Sparkline, SpeedDial,
+        Spinner, Split, Stage, Stat, StatusBar, Stepper, StrengthMeter, StyledText, Sunburst,
+        Swipe, Syntax, TabBar, Tabs, TagField, Terminal, TerminalView, TextField, Tile, Time,
+        TimePicker, Timeline, TitleBar, Toggle, ToggleGroup, Toolbar, Tour, Trace, TraceState,
+        TraceStep, TransferList, Tree, TreeSelect, Treemap, Watermark, Waveform, WeekClick,
+        WeekPicker, WeekView, Wheel, Widgets, Window,
     };
 }
 
