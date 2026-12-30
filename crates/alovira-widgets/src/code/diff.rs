@@ -3,7 +3,9 @@
 use std::sync::Arc;
 
 use alovira_core::access::{AccessNode, Role};
-use alovira_core::{Color, Corners, Id, Response, Sense, TextStyle, Ui, Vec2, Widget, rect, vec2};
+use alovira_core::{
+    Color, Corners, Id, Rect, Response, Sense, TextStyle, Ui, Vec2, Widget, rect, vec2,
+};
 
 use super::{PADDING, code_style};
 use crate::scroll::Scroll;
@@ -163,6 +165,28 @@ fn text_of<'t>(line: &Line, before: &[&'t str], after: &[&'t str]) -> &'t str {
     }
 }
 
+impl DiffView<'_> {
+    /// The title, and how many lines came and went.
+    fn draw_head(&self, ui: &mut Ui, head: Rect, (came, went): (usize, usize)) {
+        let (green, red) = (ui.ctx.theme.success, ui.ctx.theme.danger);
+        let mut right = head.max.x - PADDING;
+        let c = head.min.y + 0.5 * head.height();
+        for (many, color, sign) in [(went, red, '-'), (came, green, '+')] {
+            let text = ui.layout_text(&format!("{sign}{many}"), &medium(12.5), None);
+            right -= text.size.x;
+            let ink = crate::util::readable(ui, color);
+            ui.painter().text(vec2(right, c - 0.5 * text.size.y), &text, ink);
+            right -= 10.0;
+        }
+        let s = ui.surface;
+        let title = one_line(ui, &self.title, &medium(12.5), right - head.min.x - PADDING);
+        let at = vec2(head.min.x + PADDING, c - 0.5 * title.size.y);
+        ui.painter().text(at, &title, s.secondary());
+        let line = rect(head.min.x, head.max.y - 1.0, head.width(), 1.0);
+        ui.painter().fill(line, Corners::Sharp, s.separator());
+    }
+}
+
 impl Widget for DiffView<'_> {
     fn show(self, ui: &mut Ui) -> Response {
         const HEAD: f32 = 36.0;
@@ -187,20 +211,7 @@ impl Widget for DiffView<'_> {
         let corners = ui.ctx.theme.corners(12.0, all.size());
         ui.painter().fill(all, corners, s.fill());
         if head > 0.0 {
-            let mut right = all.max.x - PADDING;
-            let c = all.min.y + 0.5 * head;
-            for (many, color, sign) in [(went, red, '-'), (came, green, '+')] {
-                let text = ui.layout_text(&format!("{sign}{many}"), &medium(12.5), None);
-                right -= text.size.x;
-                let ink = crate::util::readable(ui, color);
-                ui.painter().text(vec2(right, c - 0.5 * text.size.y), &text, ink);
-                right -= 10.0;
-            }
-            let title = one_line(ui, &self.title, &medium(12.5), right - all.min.x - PADDING);
-            let at = vec2(all.min.x + PADDING, c - 0.5 * title.size.y);
-            ui.painter().text(at, &title, s.secondary());
-            let line = rect(all.min.x, all.min.y + head - 1.0, all.width(), 1.0);
-            ui.painter().fill(line, Corners::Sharp, s.separator());
+            self.draw_head(ui, rect(all.min.x, all.min.y, all.width(), head), (came, went));
         }
         let top = all.min.y + head + PADDING;
         let place = |i: usize| rect(all.min.x, top + row * i as f32, all.width(), row);
