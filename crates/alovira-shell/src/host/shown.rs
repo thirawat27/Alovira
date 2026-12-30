@@ -10,7 +10,7 @@ mod visits;
 use std::sync::Arc;
 
 use alovira_core::context::Command;
-#[cfg(any(feature = "tray", feature = "mcp"))]
+#[cfg(any(feature = "tray", feature = "mcp", target_os = "android", target_os = "ios"))]
 use alovira_core::context::Viewport;
 use alovira_core::input::Event;
 use alovira_core::{Context, Cursor, Rect, Theme};
@@ -108,8 +108,11 @@ pub struct Shown {
     #[cfg(feature = "mcp")]
     visits: visits::Visits,
     /// What it showed last.
-    #[cfg(any(feature = "tray", feature = "mcp"))]
+    #[cfg(any(feature = "tray", feature = "mcp", target_os = "android", target_os = "ios"))]
     viewport: Option<Viewport>,
+    /// The user pressed the key of the phone that goes back.
+    #[cfg(target_os = "android")]
+    back: bool,
     /// Which change of the theme it has.
     theme: u64,
     /// It goes away as soon as nothing works with it any more.
@@ -140,8 +143,15 @@ impl Shown {
             hides: false,
             #[cfg(feature = "mcp")]
             visits: visits::Visits::default(),
-            #[cfg(any(feature = "tray", feature = "mcp"))]
+            #[cfg(any(
+                feature = "tray",
+                feature = "mcp",
+                target_os = "android",
+                target_os = "ios"
+            ))]
             viewport: None,
+            #[cfg(target_os = "android")]
+            back: false,
             theme: 0,
             closing: false,
         }
@@ -210,6 +220,11 @@ impl Shown {
         if let Some(kept) = &mut self.kept {
             kept.look(&open.window);
         }
+        // The system does not tell when its keyboard or its bars come and go.
+        #[cfg(any(target_os = "android", target_os = "ios"))]
+        self.pace.need_if(
+            viewport_of(&open.window).is_some_and(|v| self.viewport.is_some_and(|old| old != v)),
+        );
         let now = Instant::now();
         let measuring = |p: &&mut Picture| p.renderer.is_measuring();
         let mut poll = None;

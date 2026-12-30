@@ -8,6 +8,7 @@ use alovira_wgpu::{Gpu, Quality, Renderer, Stats, wgpu};
 use winit::dpi::PhysicalSize;
 use winit::window::Window;
 
+use super::window::size_of;
 use super::{Error, ErrorKind};
 use crate::{Options, drawable};
 
@@ -21,7 +22,8 @@ pub enum Missed {
 
 /// What draws into the window.
 pub struct Picture {
-    surface: wgpu::Surface<'static>,
+    /// A phone takes it away while it shows another program.
+    surface: Option<wgpu::Surface<'static>>,
     config: wgpu::SurfaceConfiguration,
     gpu: Gpu,
     pub renderer: Renderer,
@@ -71,6 +73,7 @@ impl Picture {
         renderer.quality = quality;
         surface.configure(&gpu.device, &config);
         let gone = Arc::default();
+        let surface = Some(surface);
         Ok(Self { surface, config, gpu, renderer, gone, losses: 0, stale: false, expose: true })
     }
 
@@ -80,10 +83,24 @@ impl Picture {
         let surface = gpu.instance.create_surface(window.clone());
         let surface = surface.map_err(|e| Error::new(ErrorKind::GraphicsCard, e))?;
         let kind = (o.vsync, o.quality, o.see_through);
-        let mut new = Self::new(surface, gpu, window.inner_size(), kind)?;
+        let mut new = Self::new(surface, gpu, size_of(window), kind)?;
         new.renderer.copy_images(&self.renderer);
         new.gone = self.gone.clone();
         Ok(new)
+    }
+
+    /// Lets go of the window, which the system takes away.
+    #[cfg(target_os = "android")]
+    pub fn leave(&mut self) {
+        self.surface = None;
+    }
+
+    /// Draws into the window that the system gave back. Returns whether that is possible.
+    #[cfg(target_os = "android")]
+    pub fn come_back(&mut self, window: &Arc<Window>) -> bool {
+        self.surface = self.gpu.instance.create_surface(window.clone()).ok();
+        self.stale = true;
+        self.surface.is_some()
     }
 
     /// Calls `wake` when the graphics card is gone, so that a window at rest notices it too.
@@ -116,7 +133,9 @@ impl Picture {
         let size = drawable(&self.gpu.device, size.into());
         if self.stale || (self.config.width, self.config.height) != size {
             (self.config.width, self.config.height) = size;
-            self.surface.configure(&self.gpu.device, &self.config);
+            if let Some(s) = &self.surface {
+                s.configure(&self.gpu.device, &self.config);
+            }
             (self.stale, self.expose) = (false, true);
         }
     }
@@ -124,7 +143,8 @@ impl Picture {
     /// The texture to draw the next frame into.
     pub fn texture(&mut self) -> Result<wgpu::SurfaceTexture, Missed> {
         use wgpu::CurrentSurfaceTexture as Current;
-        let current = self.surface.get_current_texture();
+        let Some(surface) = &self.surface else { return Err(Missed::Unseen) };
+        let current = surface.get_current_texture();
         self.losses = if matches!(current, Current::Lost) { self.losses + 1 } else { 0 };
         match current {
             Current::Success(t) => Ok(t),

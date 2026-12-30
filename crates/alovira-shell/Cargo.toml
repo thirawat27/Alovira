@@ -54,6 +54,8 @@ tray = ["dep:ksni", "dep:tray-icon", "alovira-core/tray"]
 notifications = ["dep:notify-rust", "alovira-core/notifications"]
 print = ["dep:miniz_oxide"]
 mcp = ["dep:miniz_oxide"]
+# Runs on Android.
+android = ["winit/android-native-activity"]
 # Runs in browsers.
 web = ["alovira-wgpu/web"]
 unstable = []

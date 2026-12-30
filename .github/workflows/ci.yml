@@ -93,7 +93,7 @@ jobs:
         run: cargo test -p alovira-shell --all-features --locked -- --ignored an_address_reaches_the_browser
 
   elsewhere:
-    name: Browsers
+    name: Browsers and phones
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -103,10 +103,14 @@ jobs:
         with:
           persist-credentials: false
       - run: rustup toolchain install stable --profile minimal --component clippy && rustup default stable
-      - run: rustup target add wasm32-unknown-unknown
+      - run: rustup target add wasm32-unknown-unknown aarch64-linux-android aarch64-apple-ios
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - run: cargo clippy -p alovira --target wasm32-unknown-unknown --features web --locked -- -D warnings
       - run: cargo clippy -p alovira --target wasm32-unknown-unknown --features "web,$FEATURES" --locked -- -D warnings
+      - run: cargo clippy -p alovira --target aarch64-linux-android --features android --locked -- -D warnings
+      - run: cargo clippy -p alovira --target aarch64-linux-android --features "android,$FEATURES" --locked -- -D warnings
+      - run: cargo clippy -p alovira --target aarch64-apple-ios --locked -- -D warnings
+      - run: cargo clippy -p alovira --target aarch64-apple-ios --features "$FEATURES" --locked -- -D warnings
 
   promises:
     name: Nothing breaks without a new version

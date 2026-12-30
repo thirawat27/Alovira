@@ -1,6 +1,9 @@
 //! Runs Alovira programs in a window, or without one for tests and pictures.
 
 mod access;
+#[cfg(all(target_os = "android", feature = "android"))]
+#[doc(hidden)]
+pub mod android;
 mod check;
 mod clipboard;
 #[cfg(feature = "dialogs")]
@@ -95,6 +98,10 @@ impl<F: FnMut(&mut Ui)> Program for F {
         self(ui);
     }
 }
+
+/// A page and a phone have one window, and decide about its place and its size.
+pub(crate) const ONE_WINDOW: bool =
+    cfg!(any(target_family = "wasm", target_os = "android", target_os = "ios"));
 
 /// What a window of this size in pixels shows.
 fn viewport((width, height): (u32, u32), scale: f32) -> Viewport {

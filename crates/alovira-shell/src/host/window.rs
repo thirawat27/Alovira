@@ -3,14 +3,14 @@
 use std::ops::Range;
 
 use alovira_core::context::Viewport;
-use alovira_core::{Color, Cursor};
+use alovira_core::{Color, Cursor, Insets};
 use alovira_wgpu::Card;
 use winit::dpi::{LogicalSize, PhysicalPosition, PhysicalSize};
 use winit::event_loop::ActiveEventLoop;
 use winit::window::{Icon, ResizeDirection, Window, WindowAttributes, WindowLevel};
 
 use super::kept::is_reachable;
-use crate::{Options, Place, TitleBarColors, display, viewport};
+use crate::{ONE_WINDOW, Options, Place, TitleBarColors, display, viewport};
 
 /// Icons for the title bar and the task bar. Programs without their own get the one of
 /// Alovira.
@@ -60,14 +60,16 @@ pub fn attributes(o: &Options) -> WindowAttributes {
     };
     #[cfg(not(windows))]
     let _ = large;
-    // The page decides how large the canvas is.
     #[cfg(target_family = "wasm")]
     let attributes = {
         use winit::platform::web::WindowAttributesExtWebSys;
-        let mut attributes = attributes.with_canvas(super::page::canvas(&o.title));
-        (attributes.inner_size, attributes.min_inner_size) = (None, None);
-        attributes
+        attributes.with_canvas(super::page::canvas(&o.title))
     };
+    let mut attributes = attributes;
+    if ONE_WINDOW {
+        // The page or the phone decides how large it is.
+        (attributes.inner_size, attributes.min_inner_size) = (None, None);
+    }
     attributes
 }
 
@@ -137,10 +139,57 @@ pub fn bytes(c: Color) -> [u8; 3] {
     [r, g, b]
 }
 
+/// How much of a window is drawn, in pixels.
+pub fn size_of(window: &Window) -> PhysicalSize<u32> {
+    // There the inner one leaves out what lies below the camera and the bars.
+    if cfg!(target_os = "ios") { window.outer_size() } else { window.inner_size() }
+}
+
 /// What a window shows. `None` when it has no size.
 pub fn viewport_of(window: &Window) -> Option<Viewport> {
-    let (size, scale) = (window.inner_size(), window.scale_factor() as f32);
-    (size.width > 0 && size.height > 0).then(|| viewport((size.width, size.height), scale))
+    let (size, scale) = (size_of(window), window.scale_factor() as f32);
+    let seen = size.width > 0 && size.height > 0;
+    seen.then(|| {
+        let view = viewport((size.width, size.height), scale);
+        match free_part(window) {
+            Some((min, max)) => view.with_insets(insets(size, (min, max), scale)),
+            None => view,
+        }
+    })
+}
+
+/// The corners of the part of the window that the system does not cover, in pixels.
+#[cfg(target_os = "android")]
+fn free_part(window: &Window) -> Option<((i32, i32), (i32, i32))> {
+    use winit::platform::android::WindowExtAndroid;
+    let r = window.content_rect();
+    // It is empty until the system tells it.
+    (r.right > r.left && r.bottom > r.top).then_some(((r.left, r.top), (r.right, r.bottom)))
+}
+
+/// The corners of the part of the window that the system does not cover, in pixels.
+#[cfg(target_os = "ios")]
+fn free_part(window: &Window) -> Option<((i32, i32), (i32, i32))> {
+    let (inner, outer) = (window.inner_position().ok()?, window.outer_position().ok()?);
+    let (size, min) = (window.inner_size(), (inner.x - outer.x, inner.y - outer.y));
+    Some((min, (min.0 + size.width as i32, min.1 + size.height as i32)))
+}
+
+/// Nothing covers a window elsewhere.
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+fn free_part(_: &Window) -> Option<((i32, i32), (i32, i32))> {
+    None
+}
+
+/// What is covered at the edges of a window of this size in pixels, in points.
+fn insets(size: PhysicalSize<u32>, (min, max): ((i32, i32), (i32, i32)), scale: f32) -> Insets {
+    let points = |v: i32| v.max(0) as f32 / scale;
+    Insets {
+        left: points(min.0),
+        top: points(min.1),
+        right: points(size.width as i32 - max.0),
+        bottom: points(size.height as i32 - max.1),
+    }
 }
 
 /// The card that the screen of a window is connected to.
@@ -152,6 +201,9 @@ pub fn card_of(window: &Window) -> Option<Card> {
 /// Shrinks the window to the screen if needed and puts it in the given place, or in the middle,
 /// a little above the center. A corner that is given in pixels goes first, if it is on a screen.
 pub fn fit(window: &Window, place: Place, corner: Option<(i32, i32)>) {
+    if ONE_WINDOW {
+        return;
+    }
     let kept = corner.map(PhysicalPosition::from).filter(|c| is_reachable(window, *c));
     if let Some(c) = kept {
         // Before the size, because that depends on the screen the window is on.
@@ -223,6 +275,15 @@ mod tests {
         assert_eq!(step_along(1500, 36, 0..1920, 400), 1484, "not over the edge");
         assert_eq!(step_along(100, 36, 0..1920, 2500), 0, "the start can be seen");
         assert_eq!(step_along(-1900, 36, -1920..0, 400), -1864, "a screen on the left");
+    }
+
+    #[test]
+    fn what_a_phone_covers_is_told_in_points() {
+        let size = PhysicalSize::new(1080, 2280);
+        let i = insets(size, ((0, 66), (1080, 1500)), 2.0);
+        assert_eq!((i.left, i.top, i.right, i.bottom), (0.0, 33.0, 0.0, 390.0));
+        let i = insets(size, ((-5, 0), (1090, 2280)), 2.0);
+        assert_eq!(i, Insets::all(0.0), "it may be told before the size is");
     }
 
     #[test]

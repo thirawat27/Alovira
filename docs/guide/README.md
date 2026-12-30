@@ -1,6 +1,6 @@
 # The guide
 
-Every example is compiled by the tests. The [documentation of every type](https://docs.rs/alovira) has more.
+Every example is compiled by the tests, except the one for the browser, which needs a font. The [documentation of every type](https://docs.rs/alovira) has more.
 
 | | |
 |---|---|
@@ -13,5 +13,6 @@ Every example is compiled by the tests. The [documentation of every type](https:
 | [Keyboard and touch](input.md) | Shortcuts, focus, fingers and touch pads |
 | [Windows and the desktop](desktop.md) | Icon and size, several windows, menus, file dialogs, the tray and messages |
 | [In a browser](web.md) | A program in a page, and what is different there |
+| [On phones](phones.md) | A program on Android and iOS, and what is different there |
 | [Own widgets and tests](own.md) | Widgets of your own, tests without a window, a check of what can be read and hit, and assistants that use your program |
 | [Showcase](showcase.md) | Fourteen small apps to try and to copy from |

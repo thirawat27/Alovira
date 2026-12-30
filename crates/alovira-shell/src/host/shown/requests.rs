@@ -47,7 +47,14 @@ fn notify(_: Option<String>, _: String, _: String) {}
 
 /// Text for systems that read some marks of HTML in a message. A message has none, and would lose
 /// what looks like one, or show a link that came from elsewhere.
-#[cfg(any(test, all(feature = "notifications", unix, not(target_os = "macos"))))]
+#[cfg(any(
+    test,
+    all(
+        feature = "notifications",
+        unix,
+        not(any(target_os = "macos", target_os = "android", target_os = "ios"))
+    )
+))]
 fn without_marks(text: &str) -> String {
     text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
 }

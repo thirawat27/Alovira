@@ -91,6 +91,36 @@ pub mod text {
     };
 }
 
+/// What [`android_main!`] writes into a program.
+#[cfg(all(target_os = "android", feature = "android"))]
+#[doc(hidden)]
+pub use alovira_shell::android as __android;
+
+/// Starts a program on Android, which loads a library instead of running `main`. Name the function that
+/// opens the window. It needs the feature `android`, and does nothing on other systems.
+///
+/// ```no_run
+/// use alovira::prelude::*;
+///
+/// pub fn main() -> Result<(), Error> {
+///     alovira::run("Hello", |ui| {
+///         ui.heading("Hello");
+///     })
+/// }
+///
+/// alovira::android_main!(main);
+/// ```
+#[macro_export]
+macro_rules! android_main {
+    ($main:path) => {
+        #[cfg(target_os = "android")]
+        #[unsafe(no_mangle)]
+        fn android_main(app: $crate::__android::AndroidApp) {
+            $crate::__android::start(app, $main);
+        }
+    };
+}
+
 /// Everything most programs need.
 pub mod prelude {
     pub use alovira_core::{
@@ -176,6 +206,11 @@ struct GuideInput;
 #[cfg(doctest)]
 #[doc = include_str!("../../../docs/guide/desktop.md")]
 struct GuideDesktop;
+
+/// The examples of the guide.
+#[cfg(doctest)]
+#[doc = include_str!("../../../docs/guide/phones.md")]
+struct GuidePhones;
 
 /// The examples of the guide.
 #[cfg(doctest)]

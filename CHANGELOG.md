@@ -23,6 +23,10 @@ Added:
   Model Context Protocol. `App::mcp` turns it on for a window, and `Headless::serve` without one.
 - The feature `web` runs a program in a browser that has WebGPU. [In a browser](docs/guide/web.md) shows how, and
   what does not work there yet.
+- The feature `android` runs a program on Android, and `android_main!` starts it. Programs also build for iOS, where
+  none ran yet. [On phones](docs/guide/phones.md) shows how, and what does not work there yet.
+- `Context::safe_area` is the part of the window that a phone does not cover with its bars, its camera or its
+  keyboard. `Viewport::with_insets` sets it for tests. Elsewhere it is the whole window.
 
 Changed, after `ScreenCheck` looked at the showcase:
 

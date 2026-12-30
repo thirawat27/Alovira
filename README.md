@@ -84,6 +84,7 @@ changed. There are no messages and no widget objects to keep.
 | [Keyboard and touch](https://github.com/thirawat27/Alovira/blob/main/docs/guide/input.md) | Shortcuts, focus, fingers and touch pads |
 | [Windows and the desktop](https://github.com/thirawat27/Alovira/blob/main/docs/guide/desktop.md) | Icon and size, several windows, menus, file dialogs, the tray and messages |
 | [In a browser](https://github.com/thirawat27/Alovira/blob/main/docs/guide/web.md) | A program in a page, and what is different there |
+| [On phones](https://github.com/thirawat27/Alovira/blob/main/docs/guide/phones.md) | A program on Android and iOS, and what is different there |
 | [Own widgets and tests](https://github.com/thirawat27/Alovira/blob/main/docs/guide/own.md) | Widgets of your own, and tests without a window |
 | [Showcase](https://github.com/thirawat27/Alovira/blob/main/docs/guide/showcase.md) | Fourteen small apps to try and to copy from |
 
@@ -102,6 +103,7 @@ changed. There are no messages and no widget objects to keep.
 | `live` | The program `alovira-live`, which starts yours again whenever its files change |
 | `mcp` | An assistant on the same computer sees your program and uses it, while you develop it |
 | `web` | Runs in browsers that have WebGPU |
+| `android` | Runs on Android |
 | `unstable` | What belongs to wgpu and winit. It may change in every version |
 
 ## Showcase

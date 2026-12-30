@@ -58,8 +58,8 @@ impl App {
         self
     }
 
-    /// Starts light or dark like the system, and changes when the system does, on Windows and
-    /// macOS. Elsewhere it is as [`App::theme`] says. Until the system changes the next time, the
+    /// Starts light or dark like the system, and changes when the system does, on Windows, on macOS
+    /// and in browsers. Elsewhere it is as [`App::theme`] says. Until the system changes the next time, the
     /// program may choose something else. [`Context::system_dark`] tells what the system has.
     pub fn follow_system_theme(mut self) -> Self {
         self.0.follow_system = true;
@@ -213,7 +213,7 @@ impl App {
 
     /// Opens the window, describes it with `ui` for every frame, and returns when it is closed.
     ///
-    /// In a browser it never returns, and what follows it does not run.
+    /// In a browser and on iOS it never returns, and what follows it does not run.
     pub fn run(self, ui: impl FnMut(&mut Ui)) -> Result<(), Error> {
         self.run_program(ui)
     }
@@ -225,7 +225,10 @@ impl App {
         // These take long and need no window, so they run beside its creation.
         let fonts = Beside::start(TextEngine::new);
         let instance = Beside::start(Gpu::quick_instance);
-        let events = EventLoop::<Message>::with_user_event().build().map_err(|e| {
+        let mut events = EventLoop::<Message>::with_user_event();
+        #[cfg(all(target_os = "android", feature = "android"))]
+        crate::android::connect(&mut events)?;
+        let events = events.build().map_err(|e| {
             let text = format_args!("no connection to the window system: {e}");
             Error::new(ErrorKind::WindowSystem, text)
         })?;
@@ -273,6 +276,8 @@ impl App {
             tray: None,
             #[cfg(target_os = "macos")]
             _menu: None,
+            #[cfg(all(target_os = "android", feature = "android"))]
+            away: None,
             failed: None,
         };
         events.run_app(&mut host).map_err(|e| {

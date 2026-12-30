@@ -108,6 +108,9 @@ struct Host<P> {
     /// Its items work as long as it is here.
     #[cfg(target_os = "macos")]
     _menu: Option<muda::Menu>,
+    /// Watches over the program while the phone shows another one.
+    #[cfg(all(target_os = "android", feature = "android"))]
+    away: Option<crate::android::Watch>,
     failed: Option<Error>,
 }
 
@@ -232,8 +235,24 @@ impl<P: Program> ApplicationHandler<Message> for Host<P> {
         }
     }
 
+    /// Only Android takes the window away.
+    #[cfg(target_os = "android")]
+    fn suspended(&mut self, _: &ActiveEventLoop) {
+        self.windows[0].leave();
+        #[cfg(feature = "android")]
+        {
+            self.away = crate::android::Watch::new();
+        }
+    }
+
     fn resumed(&mut self, events: &ActiveEventLoop) {
         if self.windows[0].window().is_some() {
+            #[cfg(target_os = "android")]
+            self.windows[0].come_back();
+            #[cfg(all(target_os = "android", feature = "android"))]
+            {
+                self.away = None;
+            }
             return;
         }
         let loading = self.loading.take();
@@ -348,6 +367,12 @@ impl<P: Program> ApplicationHandler<Message> for Host<P> {
             }
         }
         let next = next.into_iter().chain(self.spare.wake_at().filter(|t| *t > now)).min();
+        #[cfg(all(target_os = "android", feature = "android"))]
+        let next = match self.away.as_mut().map(|a| a.look(now)) {
+            Some(None) => return events.exit(),
+            Some(look) => next.min(look).or(look),
+            None => next,
+        };
         events.set_control_flow(next.map_or(ControlFlow::Wait, ControlFlow::WaitUntil));
     }
 

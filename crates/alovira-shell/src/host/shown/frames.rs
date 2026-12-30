@@ -1,10 +1,12 @@
 //! Runs the program for a frame and draws it.
 
 use alovira_core::context::{FrameOutput, Repaint, Viewport};
+#[cfg(target_os = "android")]
+use alovira_core::input::Key;
 use winit::window::Window;
 
 use super::super::picture::Missed;
-use super::super::window::{edge_cursor, viewport_of};
+use super::super::window::{edge_cursor, size_of, viewport_of};
 use super::{Common, Shown};
 use crate::events::cursor_icon;
 use crate::performance::{Cause, name_of, record, trace};
@@ -29,7 +31,7 @@ impl Shown {
         begin: Instant,
     ) -> Option<Frame> {
         let viewport = viewport_of(window);
-        #[cfg(any(feature = "tray", feature = "mcp"))]
+        #[cfg(any(feature = "tray", feature = "mcp", target_os = "android", target_os = "ios"))]
         let viewport = {
             // One that is in the task bar has no size, and still gets clicks in the tray.
             self.viewport = viewport.or(self.viewport);
@@ -53,6 +55,13 @@ impl Shown {
                 None => program.ui(ui),
             });
         });
+        #[cfg(target_os = "android")]
+        if std::mem::take(&mut self.back) && self.ctx.input.take_key(Key::Escape) {
+            // Nothing in the program was there to go back from.
+            self.close(c);
+            // The program may ask something before it lets the window go.
+            self.pace.need();
+        }
         if self.ctx.theme != c.theme.0 {
             c.theme = (self.ctx.theme.clone(), c.theme.1 + 1);
             c.news = true;
@@ -88,7 +97,7 @@ impl Shown {
         self.pace.take_turn();
         self.notice_loss();
         let Some(open) = &mut self.open else { return };
-        let size = open.window.inner_size();
+        let size = size_of(&open.window);
         if size.width == 0 || size.height == 0 {
             return;
         }

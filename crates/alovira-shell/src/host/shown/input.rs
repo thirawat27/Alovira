@@ -22,6 +22,15 @@ impl Open {
     }
 }
 
+/// Whether the user pressed the key of the phone that goes back.
+#[cfg(target_os = "android")]
+fn is_back(e: &WindowEvent) -> bool {
+    use winit::keyboard::{Key, NamedKey};
+    matches!(e, WindowEvent::KeyboardInput { event, .. }
+        if event.state == ElementState::Pressed
+            && event.logical_key == Key::Named(NamedKey::BrowserBack))
+}
+
 impl Shown {
     /// How far from the edge of a window without a border the user can pull at it, in points.
     const EDGE: f64 = 6.0;
@@ -94,6 +103,18 @@ impl Shown {
             return self.early_event(c, e);
         };
         open.access.process_event(&open.window, &e);
+        #[cfg(target_os = "android")]
+        if is_back(&e) {
+            self.back = true;
+            return self.push(Event::Key(alovira_core::input::Key::Escape));
+        }
+        // The user may have closed the keyboard, and taps the field to have it again.
+        #[cfg(any(target_os = "android", target_os = "ios"))]
+        if matches!(&e, WindowEvent::Touch(t) if t.phase == winit::event::TouchPhase::Ended)
+            && open.caret.is_some()
+        {
+            open.window.set_ime_allowed(true);
+        }
         let scale = open.window.scale_factor();
         match e {
             WindowEvent::RedrawRequested => self.draw(c),

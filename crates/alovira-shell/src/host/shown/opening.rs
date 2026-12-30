@@ -15,12 +15,14 @@ use super::super::page;
 use super::super::picture::Picture;
 #[cfg(not(target_family = "wasm"))]
 use super::super::window::card_of;
+#[cfg(not(target_family = "wasm"))]
+use super::super::window::size_of;
 use super::super::window::{attributes, beside, bytes, fit, is_dark, set_title_bar};
 use super::super::{Beside, Error, ErrorKind, Loading, Message, no_window};
 use super::{Common, Open, Shown};
 use crate::access::Adapter;
 use crate::time::{Duration, Instant};
-use crate::{Options, Program, display};
+use crate::{ONE_WINDOW, Options, Program, display};
 
 impl Shown {
     /// How long to wait before looking for a graphics card again.
@@ -80,8 +82,8 @@ impl Shown {
             .picture
             .as_ref()
             .ok_or_else(|| Error::new(ErrorKind::GraphicsCard, "no graphics card"))?;
-        if cfg!(target_family = "wasm") {
-            return Err(no_window("a page has only one"));
+        if ONE_WINDOW {
+            return Err(no_window("a page or a phone has only one"));
         }
         let options = Options::beside(&self.options, &new);
         let window = events.create_window(attributes(&options)).map_err(no_window)?;
@@ -125,7 +127,7 @@ impl Shown {
         instance: wgpu::Instance,
     ) -> bool {
         let o = &self.options;
-        let (size, power, card) = (window.inner_size(), o.power, card_of(&window));
+        let (size, power, card) = (size_of(&window), o.power, card_of(&window));
         let kind = (o.vsync, o.quality, o.see_through);
         let surface = (cfg!(windows) && !o.see_through)
             .then(|| instance.create_surface(window).ok())
@@ -205,7 +207,7 @@ impl Shown {
         let card = card_of(window);
         let open = Gpu::for_window(instance, window.clone(), o.power, card, o.see_through);
         let (surface, gpu) = pollster::block_on(open)?;
-        Picture::new(surface, gpu, window.inner_size(), (o.vsync, o.quality, o.see_through))
+        Picture::new(surface, gpu, size_of(window), (o.vsync, o.quality, o.see_through))
     }
 
     /// Draws with this picture from now on.
@@ -245,6 +247,25 @@ impl Shown {
             let picture = self.open_picture(&window, Gpu::quick_instance());
             self.reopened(c, picture);
         }
+    }
+
+    /// The phone shows another program, and takes the window away. Its card and images stay.
+    #[cfg(target_os = "android")]
+    pub fn leave(&mut self) {
+        if let Some(p) = &mut self.picture {
+            p.leave();
+        }
+    }
+
+    /// The phone shows this program again, in a new window.
+    #[cfg(target_os = "android")]
+    pub fn come_back(&mut self) {
+        let (Some(open), Some(picture)) = (&self.open, &mut self.picture) else { return };
+        if !picture.come_back(&open.window) {
+            // Another card may be able to.
+            (self.picture, self.reopen_at) = (None, Some(Instant::now()));
+        }
+        self.pace.need();
     }
 
     /// There is a graphics card again, or still none.
