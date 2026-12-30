@@ -148,7 +148,6 @@ impl<'a> Stat<'a> {
         Some(Change { text: format!("{sign}{number}%"), way })
     }
 
-    /// Draws the change on a plate, and the note behind it.
     /// What a screen reader says after the name.
     fn spoken(&self, change: Option<&Change>) -> String {
         let mut said = self.value.to_string();
@@ -160,6 +159,7 @@ impl<'a> Stat<'a> {
         said
     }
 
+    /// Draws the change on a plate, and the note behind it.
     fn draw_news(&self, ui: &mut Ui, line: Rect, change: Option<&Change>) {
         const PADDING: f32 = 7.0;
         const ARROW: f32 = 14.0;
