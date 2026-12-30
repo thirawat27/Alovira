@@ -211,7 +211,7 @@ impl ColorPicker<'_> {
         ui.ctx.set(kept_id, Kept { hsv, color: solid });
 
         if let Some(c) = self.choices(ui, id) {
-            *self.color = c;
+            self.take(c);
         }
         if self.hex_field {
             self.typed(ui, id);
@@ -220,6 +220,11 @@ impl ColorPicker<'_> {
             ui.text(&hex(*self.color, self.alpha), &style, ink);
         }
         *self.color
+    }
+
+    /// Takes a color. Its opacity only counts where it can be chosen.
+    fn take(&mut self, color: Color) {
+        *self.color = if self.alpha { color } else { color.alpha(self.color.a) };
     }
 
     /// The field in which saturation goes from left to right, and brightness from the bottom up.
@@ -324,7 +329,7 @@ impl ColorPicker<'_> {
         if field.changed
             && let Some(c) = from_hex(&draft.text)
         {
-            *self.color = if self.alpha { c } else { c.alpha(self.color.a) };
+            self.take(c);
         }
         draft.writes = field.focused && ui.ctx.focus() == Some(field.id);
         ui.ctx.set(key, draft);

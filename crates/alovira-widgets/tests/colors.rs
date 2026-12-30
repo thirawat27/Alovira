@@ -113,3 +113,13 @@ fn what_is_no_color_can_still_be_picked() {
     s.click(vec2(pad.min.x + 1.0, pad.min.y + 1.0));
     assert!(s.state.to_array().iter().all(|v| (0.0..=1.0).contains(v)), "{:?}", s.state);
 }
+
+#[test]
+fn the_opacity_stays_when_it_cannot_be_chosen() {
+    const PALETTE: [Color; 1] = [Color::hex(0x112233)];
+    let mut s = Sim::new(Color::hex(0x804040).alpha(0.5), |ui, c| {
+        ui.add(ColorPicker::new("Ink", c).inline().palette(&PALETTE));
+    });
+    s.click(s.rect("#112233").center());
+    assert_eq!(s.state, PALETTE[0].alpha(0.5));
+}
