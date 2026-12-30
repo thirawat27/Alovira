@@ -327,3 +327,23 @@ fn breaks_of_windows_stay_whole() {
     s.with(false, true, Key::Char('x'));
     assert_eq!(s.state.code, "\r\n    def");
 }
+
+#[test]
+fn the_caret_stays_at_its_letter_beside_a_comment() {
+    let mut s = page("    foo");
+    s.key(Key::Right);
+    s.with(false, true, Key::Char('/'));
+    s.write("|");
+    assert_eq!(s.state.code, " |   // foo");
+    s.key(Key::Backspace);
+    s.with(false, true, Key::Char('/'));
+    s.write("|");
+    assert_eq!(s.state.code, " |   foo");
+    // A space of two bytes, and all keys in one frame.
+    let mut s = page("\u{A0}foo");
+    s.hold(false, true);
+    s.frame([Key::Char('/'); 3].map(Event::Key));
+    s.hold(false, false);
+    s.idle(3);
+    assert_eq!(s.state.code, "\u{A0}// foo");
+}

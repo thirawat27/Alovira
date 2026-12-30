@@ -200,8 +200,14 @@ impl CodeEditor<'_> {
         Editor::line(self.text, part.start).start..Editor::line(self.text, end).end
     }
 
-    /// Changes every selected line, and keeps them selected.
-    fn change_lines(&mut self, s: &mut State, time: f64, change: impl Fn(&str) -> String) {
+    /// Changes every selected line from this byte of it on, and keeps them selected.
+    fn change_lines(
+        &mut self,
+        s: &mut State,
+        time: f64,
+        from: usize,
+        change: impl Fn(&str) -> String,
+    ) {
         let (caret, chosen) = (s.editor.caret, s.editor.selection());
         let part = self.chosen_lines(&s.editor);
         let old = &self.text[part.clone()];
@@ -211,11 +217,12 @@ impl CodeEditor<'_> {
         }
         let single = !old.contains('\n') && chosen.is_empty();
         let (start, behind) = (part.start, part.end - caret.min(part.end));
-        let len = new.len();
+        let (len, column) = (new.len(), caret.saturating_sub(part.start));
         s.editor.replace(self.text, part, &new, time);
         if single {
-            // The caret stays at its letter.
-            s.editor.go(start + len.saturating_sub(behind), false);
+            // The caret stays at its letter, which only moves behind the change.
+            let column = if column < from { column } else { len.saturating_sub(behind).max(from) };
+            s.editor.go(start + column, false);
         } else {
             (s.editor.anchor, s.editor.caret) = (start, start + len);
         }
@@ -233,7 +240,7 @@ impl CodeEditor<'_> {
             return;
         }
         let most = self.indent;
-        self.change_lines(s, time, move |line| {
+        self.change_lines(s, time, 0, move |line| {
             if !out {
                 return if line.trim_end_matches('\r').is_empty() {
                     line.into()
@@ -256,7 +263,7 @@ impl CodeEditor<'_> {
         let lines = || self.text[part.clone()].split('\n').filter(|l| !l.trim().is_empty());
         let all = lines().all(|l| l.trim_start().starts_with(sign));
         let least = lines().map(|l| space(l).len()).min().unwrap_or(0);
-        self.change_lines(s, time, move |line| {
+        self.change_lines(s, time, least, move |line| {
             if line.trim().is_empty() {
                 return line.into();
             }
