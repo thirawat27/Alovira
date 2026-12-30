@@ -4,7 +4,7 @@
 //! `cargo run --release -p showcase -- --float` shows a small piece that floats on the desktop.
 //! `cargo run --release -p showcase -- --capture DIR` saves pictures of every page instead.
 //! `cargo run --release -p showcase -- --capture DIR styles` saves only those of the styles, or of the
-//! `waterworks` or the `cinema`.
+//! `waterworks`, the `cinema` or the `pieces`.
 //! `cargo run --release -p showcase -- --film DIR [SCENE]` films them in use, with `ffmpeg`.
 //! `cargo run --release -p showcase -- --bench FILE [4k]` measures what they cost.
 //! `python .github/window.py PROGRAM` checks a real window of it with `--window`.

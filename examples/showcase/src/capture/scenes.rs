@@ -12,6 +12,7 @@ use crate::apps::club::Club;
 use crate::apps::files;
 use crate::apps::nursery::Nursery;
 use crate::apps::photos::Photos;
+use crate::apps::pieces::{GROUPS, Pieces};
 use crate::apps::waterworks::Waterworks;
 use crate::shell::wear;
 
@@ -395,6 +396,52 @@ pub(super) fn cinema(s: &mut Studio<'_>) -> Result {
     }
     s.h.resize(1770, 1200, 1.5);
     s.app.cinema = Cinema::default();
+    Ok(())
+}
+
+/// Every group of the pieces in each look and size, and what can be done there.
+pub(super) fn pieces(s: &mut Studio<'_>) -> Result {
+    let open = |s: &mut Studio<'_>, group: usize| {
+        s.app.pieces.group = group;
+        s.open("Pieces", 3)
+    };
+    let every = |s: &mut Studio<'_>, size: &str| -> Result {
+        for (group, (name, _)) in GROUPS.into_iter().enumerate() {
+            open(s, group)?;
+            s.save(&format!("pieces-{}-{size}", file_name(name)))?;
+        }
+        Ok(())
+    };
+    for (look, name) in [(1, "light"), (2, "dark")] {
+        s.app.appearance = look;
+        every(s, name)?;
+    }
+    s.app.appearance = 1;
+    open(s, 1)?;
+    for (button, name) in [("Add an emoji", "emojis"), ("Week", "week"), ("Room", "tree")] {
+        s.click_on(button)?;
+        s.save_after(40, &format!("still-{name}"))?;
+        s.key(Key::Escape);
+        s.frames(40);
+    }
+    open(s, 0)?;
+    s.click_on("Allow")?;
+    s.click_on("Ask about your trip")?;
+    s.send([Event::Text("And back on Sunday?".into())]);
+    s.key(Key::Enter);
+    s.save_after(60, "still-conversation")?;
+    s.app.pieces = Pieces::default();
+    s.h.resize(1140, 900, 1.5);
+    every(s, "small")?;
+    s.h.resize(620, 1200, 1.5);
+    every(s, "narrow")?;
+    s.h.resize(1770, 1200, 1.5);
+    let before = s.h.ctx.theme.clone();
+    wear(&mut s.h.ctx, &Style::ALL[1]);
+    every(s, "flat")?;
+    s.h.ctx.theme = before;
+    s.app.appearance = 0;
+    s.app.pieces = Pieces::default();
     Ok(())
 }
 
