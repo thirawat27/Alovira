@@ -233,7 +233,9 @@ impl Cells {
             match step {
                 Step::Cell(c) => all.extend(Some(*c).filter(is_formula)),
                 Step::Cells(from, to) | Step::Beside(from, _, to) => {
-                    let area = (to.row - from.row + 1) * (to.column - from.column + 1);
+                    let rows = to.row - from.row + 1;
+                    // A formula may name more cells than a number of a small computer can count.
+                    let area = rows.saturating_mul(to.column - from.column + 1);
                     let inside = |c: &GridCell| {
                         (from.row..=to.row).contains(&c.row)
                             && (from.column..=to.column).contains(&c.column)
