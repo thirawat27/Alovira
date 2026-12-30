@@ -102,6 +102,35 @@ fn functions_work_like_elsewhere() {
     }
 }
 
+/// One cell is like several: what is no number in it does not count.
+#[test]
+fn a_function_reads_one_cell_as_it_reads_several() {
+    for (one, several) in [
+        ("=AVERAGE(A1, Y1)", "=AVERAGE(A1:A1, Y1:Y1)"),
+        ("=MIN(A1, Y1)", "=MIN(A1:A1, Y1:Y1)"),
+        ("=MEDIAN(A3, Y1)", "=MEDIAN(A3:A3, Y1:Y1)"),
+        ("=PRODUCT(A3, Y1)", "=PRODUCT(A3:A3, Y1:Y1)"),
+        ("=PRODUCT(Y1)", "=PRODUCT(Y1:Y1)"),
+        ("=SUM(A1, B1, D1)", "=SUM(A1:A1, B1:B1, D1:D1)"),
+        ("=SUM(A1, D2)", "=SUM(A1:A1, D2:D2)"),
+        ("=AND(A1, B1, Y1)", "=AND(A1:A1, B1:B1, Y1:Y1)"),
+        ("=OR(Y1)", "=OR(Y1:Y1)"),
+        ("=COUNT(A1, B1, Y1)", "=COUNT(A1:A1, B1:B1, Y1:Y1)"),
+        ("=SUMIF(A2, 2)", "=SUMIF(A2:A2, 2)"),
+        ("=SUMIF(A1:A3, \">1\", C1)", "=SUMIF(A1:A3, \">1\", C1:C3)"),
+        ("=AVERAGEIF(A1, 1, C1)", "=AVERAGEIF(A1:A1, 1, C1:C1)"),
+        ("=VLOOKUP(1, A1, 1)", "=VLOOKUP(1, A1:A1, 1)"),
+    ] {
+        assert_eq!(result(one), result(several), "{one}");
+    }
+    assert_eq!(result("=AVERAGE(A1, A3, Y1, B1)"), "2");
+    assert_eq!(result("=SUM(A1, \"Rome\")"), "#VALUE!", "a text in the formula itself is wrong");
+    assert_eq!(result("=SUMIF(A1:A3, \">1\", C1)"), "50");
+    assert_eq!(result("=PRODUCT(Y1:Y9)"), "0");
+    // The first cell to add up names the others, which may be formulas that are worked out before.
+    let cells = sheet(&[("A1", "1"), ("A2", "1"), ("B1", "=SUMIF(A1:A2,1,C1)"), ("C2", "=2+3")]);
+    assert_eq!(cells.shown(at("B1")), "5");
+}
 
 #[test]
 fn a_part_of_a_hundred_is_the_same_everywhere() {

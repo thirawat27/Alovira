@@ -326,7 +326,10 @@ impl Cells {
                 Step::Text(t) => CellValue::Text(t.clone()),
                 Step::Truth(on) => CellValue::Truth(*on),
                 Step::Error(e) => CellValue::Error(*e),
-                Step::Cell(c) if self.has(*c) => look(*c),
+                Step::Cell(c) if self.has(*c) => {
+                    stack.push(Given::Cell(*c, look(*c)));
+                    continue;
+                }
                 Step::Cells(from, to) | Step::Beside(from, to, _) if self.has(*to) => {
                     stack.push(Given::Cells(*from, *to));
                     continue;
@@ -371,7 +374,7 @@ impl Slot {
 /// The value of a step. Several cells are none.
 fn single(given: Option<Given>) -> CellValue {
     match given {
-        Some(Given::One(value)) => value,
+        Some(Given::One(value) | Given::Cell(_, value)) => value,
         _ => CellValue::Error(CellError::Value),
     }
 }

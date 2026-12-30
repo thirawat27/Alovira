@@ -46,6 +46,17 @@ pub(super) enum Step {
     Call(Function, usize),
 }
 
+impl Step {
+    /// The first and the last cell that it names.
+    fn cells(&self) -> Option<(GridCell, GridCell)> {
+        match self {
+            Self::Cell(cell) => Some((*cell, *cell)),
+            Self::Cells(from, to) => Some((*from, *to)),
+            _ => None,
+        }
+    }
+}
+
 const SIGNS: [&str; 18] =
     ["<=", ">=", "<>", "<", ">", "=", "+", "-", "*", "/", "^", "&", "%", "(", ")", ",", ";", ":"];
 
@@ -302,8 +313,8 @@ impl Reader {
         }
         if matches!(function, Function::SumIf | Function::AverageIf)
             && count == 3
-            && let Step::Cells(first, last) = self.steps[begin]
-            && let Some(Step::Cells(from, to)) = self.steps.last().cloned()
+            && let Some((first, last)) = self.steps[begin].cells()
+            && let Some((from, to)) = self.steps.last().and_then(Step::cells)
         {
             let row = from.row + last.row - first.row;
             let end = GridCell { row, column: from.column + last.column - first.column };

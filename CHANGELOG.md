@@ -56,6 +56,8 @@ Fixed:
 - The same people of an `OrgChart` stay folded when others come or go.
 - A long `DiffView` only lays out the lines that are seen.
 - `HexView::chosen` can also be used with the keys.
+- Functions of a `Spreadsheet` read one cell as they read several, so that `AVERAGE(A1, B1)` leaves out an empty
+  one. `35%` is the same number as `0.35`.
 - An assistant is told when the graphics card gave no picture, instead of getting an empty one.
 - A line under or through a text is drawn once where a long word breaks, and a link there is only where its
   letters are.

@@ -7,11 +7,24 @@ use crate::grid::GridCell;
 
 use CellValue::{Empty, Number, Text, Truth};
 
-/// What a function works with: a single value, or several cells.
+/// What a function works with: a single value, or cells.
 #[derive(Clone, Debug)]
 pub(super) enum Given {
     One(CellValue),
+    /// One cell with what is in it, which can also stand for a single value.
+    Cell(GridCell, CellValue),
     Cells(GridCell, GridCell),
+}
+
+impl Given {
+    /// The first and the last cell of what is no value on its own.
+    fn cells(&self) -> Option<(GridCell, GridCell)> {
+        match self {
+            Self::One(_) => None,
+            Self::Cell(cell, _) => Some((*cell, *cell)),
+            Self::Cells(from, to) => Some((*from, *to)),
+        }
+    }
 }
 
 /// Asks for what is in a cell.
@@ -92,10 +105,10 @@ fn between(from: GridCell, to: GridCell) -> impl Iterator<Item = GridCell> {
 fn numbers(given: &[Given], look: Look) -> Outcome<Vec<f64>> {
     let mut all = Vec::new();
     for g in given {
-        match g {
-            Given::One(v) => all.push(v.as_number()?),
-            Given::Cells(from, to) => {
-                for cell in between(*from, *to) {
+        match g.cells() {
+            None => all.push(one(g)?.as_number()?),
+            Some((from, to)) => {
+                for cell in between(from, to) {
                     match look(cell) {
                         Number(n) => all.push(n),
                         CellValue::Error(e) => return Err(e),
@@ -112,10 +125,10 @@ fn numbers(given: &[Given], look: Look) -> Outcome<Vec<f64>> {
 fn truths(given: &[Given], look: Look) -> Outcome<Vec<bool>> {
     let mut all = Vec::new();
     for g in given {
-        match g {
-            Given::One(v) => all.push(v.as_truth()?),
-            Given::Cells(from, to) => {
-                for v in between(*from, *to).map(look) {
+        match g.cells() {
+            None => all.push(one(g)?.as_truth()?),
+            Some((from, to)) => {
+                for v in between(from, to).map(look) {
                     if !matches!(v, Empty | Text(_)) {
                         all.push(v.as_truth()?);
                     }
@@ -164,17 +177,14 @@ impl Test {
 
 /// The numbers beside the cells that pass a test, or in them.
 fn chosen(given: &[Given], look: Look) -> Outcome<Vec<f64>> {
-    let (Given::Cells(from, to), Given::One(test)) = (&given[0], &given[1]) else {
+    let (from, to) = given[0].cells().ok_or(CellError::Value)?;
+    let (Given::One(test) | Given::Cell(_, test)) = &given[1] else {
         return Err(CellError::Value);
     };
     let test = Test::new(test.clone());
-    let first = match given.get(2) {
-        None => *from,
-        Some(Given::Cells(first, _)) => *first,
-        Some(Given::One(_)) => return Err(CellError::Value),
-    };
+    let (first, _) = given.get(2).unwrap_or(&given[0]).cells().ok_or(CellError::Value)?;
     let mut all = Vec::new();
-    for cell in between(*from, *to).filter(|c| test.passes(&look(*c))) {
+    for cell in between(from, to).filter(|c| test.passes(&look(*c))) {
         let row = first.row + cell.row - from.row;
         match look(GridCell { row, column: first.column + cell.column - from.column }) {
             Number(n) => all.push(n),
@@ -229,7 +239,7 @@ fn median(mut all: Vec<f64>) -> Outcome<f64> {
 
 /// Looks for a value in the first column, and returns what is in another one of that row.
 fn look_up(given: &[Given], look: Look) -> Outcome {
-    let Given::Cells(from, to) = &given[1] else { return Err(CellError::Value) };
+    let (from, to) = given[1].cells().ok_or(CellError::Value)?;
     let wanted = one(&given[0])?;
     let column = one(&given[2])?.as_number()?.trunc();
     let exact = !given.get(3).map_or(Ok(true), |g| one(g)?.as_truth())?;
@@ -258,8 +268,8 @@ fn look_up(given: &[Given], look: Look) -> Outcome {
 /// A single value. Several cells are none.
 fn one(given: &Given) -> Outcome<&CellValue> {
     match given {
-        Given::One(CellValue::Error(e)) => Err(*e),
-        Given::One(v) => Ok(v),
+        Given::One(CellValue::Error(e)) | Given::Cell(_, CellValue::Error(e)) => Err(*e),
+        Given::One(v) | Given::Cell(_, v) => Ok(v),
         Given::Cells(..) => Err(CellError::Value),
     }
 }
@@ -320,7 +330,7 @@ impl Function {
             Self::SumIf => sum(&chosen(given, look)?),
             Self::Average => average(&all()?)?,
             Self::AverageIf => average(&chosen(given, look)?)?,
-            Self::Product => all()?.iter().product(),
+            Self::Product => all()?.into_iter().reduce(|a, b| a * b).unwrap_or(0.0),
             Self::Median => median(all()?)?,
             Self::Min => all()?.into_iter().reduce(f64::min).unwrap_or(0.0),
             Self::Max => all()?.into_iter().reduce(f64::max).unwrap_or(0.0),
@@ -350,7 +360,7 @@ fn concat(given: &[Given], look: Look) -> Outcome {
     let mut whole = String::new();
     for g in given {
         match g {
-            Given::One(v) => whole += &v.as_text()?,
+            Given::One(v) | Given::Cell(_, v) => whole += &v.as_text()?,
             Given::Cells(from, to) => {
                 for v in between(*from, *to).map(look) {
                     whole += &v.as_text()?;
@@ -366,7 +376,7 @@ fn concat(given: &[Given], look: Look) -> Outcome {
 
 fn count(given: &[Given], look: Look, counts: impl Fn(&CellValue) -> bool) -> f64 {
     let in_one = |g: &Given| match g {
-        Given::One(v) => usize::from(counts(v)),
+        Given::One(v) | Given::Cell(_, v) => usize::from(counts(v)),
         Given::Cells(from, to) => between(*from, *to).filter(|c| counts(&look(*c))).count(),
     };
     given.iter().map(in_one).sum::<usize>() as f64
