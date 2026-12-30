@@ -5,6 +5,7 @@
 //! `cargo run --release -p showcase -- --capture DIR` saves pictures of every page instead.
 //! `cargo run --release -p showcase -- --capture DIR styles` saves only those of the styles, or of the
 //! `waterworks`, the `cinema` or the `pieces`.
+//! `cargo run --release -p showcase -- --check [PAGE]` tells what cannot be read or hit.
 //! `cargo run --release -p showcase -- --film DIR [SCENE]` films them in use, with `ffmpeg`.
 //! `cargo run --release -p showcase -- --reel DIR [CHAPTER]` films all of it as one long film.
 //! `cargo run --release -p showcase -- --bench FILE [4k]` measures what they cost.
@@ -14,6 +15,7 @@ mod apps;
 mod art;
 mod bench;
 mod capture;
+mod check;
 mod film;
 mod shell;
 mod window;
@@ -47,12 +49,13 @@ fn main() {
             let size = if large { (3840, 2160, 2.0) } else { (1770, 1200, 1.5) };
             bench::run(file.as_ref(), size)
         }
+        Some("--check") => check::run(args.next().as_deref()),
         Some("--window") => {
             let losses = args.next().and_then(|n| n.parse().ok()).unwrap_or(0);
             window::run(losses, args.next().as_deref() != Some("stay"))
         }
         Some(other) => {
-            let known = "--float, --capture DIR, --film DIR, --reel DIR, --bench FILE or --window";
+            let known = "--float, --capture DIR, --film DIR, --reel DIR, --bench FILE, --check [PAGE] or --window";
             Err(format!("unknown option {other}; use {known}").into())
         }
     };
