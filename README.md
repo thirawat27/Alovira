@@ -84,7 +84,7 @@ changed. There are no messages and no widget objects to keep.
 | [Keyboard and touch](https://github.com/thirawat27/Alovira/blob/main/docs/guide/input.md) | Shortcuts, focus, fingers and touch pads |
 | [Windows and the desktop](https://github.com/thirawat27/Alovira/blob/main/docs/guide/desktop.md) | Icon and size, several windows, menus, file dialogs, the tray and messages |
 | [Own widgets and tests](https://github.com/thirawat27/Alovira/blob/main/docs/guide/own.md) | Widgets of your own, and tests without a window |
-| [Showcase](https://github.com/thirawat27/Alovira/blob/main/docs/guide/showcase.md) | Thirteen small apps to try and to copy from |
+| [Showcase](https://github.com/thirawat27/Alovira/blob/main/docs/guide/showcase.md) | Fourteen small apps to try and to copy from |
 
 [docs.rs](https://docs.rs/alovira) has every type, and the
 [changelog](https://github.com/thirawat27/Alovira/blob/main/CHANGELOG.md) what is new.
@@ -98,11 +98,12 @@ changed. There are no messages and no widget objects to keep.
 | `theme-files` | Themes in TOML files, which are read again when they change |
 | `print` `pdf` | Draw pages and save them as PDF files, and show PDF files |
 | `live` | The program `alovira-live`, which starts yours again whenever its files change |
+| `mcp` | An assistant on the same computer sees your program and uses it, while you develop it |
 | `unstable` | What belongs to wgpu and winit. It may change in every version |
 
 ## Showcase
 
-[Thirteen small apps](https://github.com/thirawat27/Alovira/blob/main/docs/guide/showcase.md) in one window. Their code is a good place to copy from:
+[Fourteen small apps](https://github.com/thirawat27/Alovira/blob/main/docs/guide/showcase.md) in one window. Their code is a good place to copy from:
 
 ```sh
 git clone https://github.com/thirawat27/Alovira

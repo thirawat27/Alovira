@@ -18,6 +18,8 @@ Added:
 - `ScreenCheck` draws a program in windows of several sizes, light and dark, also with longer labels, and finds
   texts that are shortened, cut off, covered or faint, and what is too small to press or has no name. It opens no
   window, so it fits into the tests of a program.
+- The feature `mcp` lets an assistant on the same computer see a program and use it while you develop it, over the
+  Model Context Protocol. `App::mcp` turns it on for a window, and `Headless::serve` without one.
 
 Changed, after `ScreenCheck` looked at the showcase:
 

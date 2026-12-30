@@ -109,3 +109,43 @@ Each `Finding` tells what is wrong with which text or widget, where it is, and i
 looks at a program that runs already, such as one in which a test opened a dialog. No window opens, and a
 graphics card that is only simulated, as on most servers, is enough. The showcase checks itself this way
 with `cargo run --release -p showcase -- --check`.
+
+## An assistant that sees your program
+
+An assistant that writes code works better when it sees what it made. With the feature `mcp`, one that knows
+the [Model Context Protocol](https://modelcontextprotocol.io) can look at your program and use it:
+
+```rust,no_run
+use alovira::{Mcp, prelude::*};
+
+fn main() -> Result<(), Error> {
+    let mut app = App::new("Notes");
+    if cfg!(debug_assertions) {
+        app = app.mcp(Mcp::new(7777));
+    }
+    app.run(|ui: &mut Ui| _ = ui.heading("Notes"))
+}
+```
+
+Then tell the assistant where the program is. Most take it in a file such as `.mcp.json`:
+
+```json
+{ "mcpServers": { "notes": { "type": "http", "url": "http://127.0.0.1:7777/mcp" } } }
+```
+
+It has these tools. Each that does something waits until nothing moves and answers with what is there then:
+
+| Tool | |
+|---|---|
+| `look` | Lists all that is in the window with names, states and places |
+| `screenshot` | A picture with one pixel for each point, or more with `scale` |
+| `click` `hover` `drag` `scroll` | Use what has a name or an id, or a place |
+| `type_text` `press_key` | Type, and press keys such as `Ctrl+Z` |
+
+It also works while the window is covered or minimized. `Headless::serve` does the same without any window,
+for example on a server.
+
+Whoever reaches the program this way can do all that you can do in it, so keep it out of what you give to
+others. Nothing is there without the feature and the call. The program only listens to the computer it runs
+on, and turns away pages in a browser. Where others have accounts on that computer, `Mcp::token` asks for a
+secret as well, which belongs into the environment and not into the code.

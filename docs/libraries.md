@@ -29,7 +29,7 @@ Android.
 | `icu_segmenter` | Finds words in Thai, Lao, Khmer and Burmese | Always |
 | `toml` | Themes in files | With the feature `theme-files` |
 | `hayro` | Reads and draws PDF files, without a program or library of the system | With the feature `pdf` |
-| `miniz_oxide` | Packs the pictures of printed pages | With the feature `print` |
+| `miniz_oxide` | Packs the pictures of printed pages, and those that an assistant takes | With the features `print` and `mcp` |
 | `ureq` | Gets the map | Only in the showcase |
 
 ## What is left

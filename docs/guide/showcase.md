@@ -2,7 +2,7 @@
 
 [The guide](README.md)
 
-Thirteen small apps in one window: music, messages, weather, photos, tasks, files, a
+Fourteen small apps in one window: music, messages, weather, photos, tasks, files, a
 plant nursery, a club, a bakery, waterworks, a cinema, settings and a studio to play with the glass. [Their code](../../examples/showcase/src/apps) is a good place to copy
 from.
 
