@@ -31,7 +31,10 @@ pub(super) fn read(mut theme: Theme, text: &str) -> Result<Theme> {
         })?;
         theme = theme.styled(style);
     }
-    for (key, value) in &table {
+    // A part is made of what `controls` and `panels` say.
+    for (key, value) in
+        table.iter().filter(|(key, _)| *key != "parts").chain(table.get_key_value("parts"))
+    {
         set(&mut theme, key, value)?;
     }
     Ok(theme)
