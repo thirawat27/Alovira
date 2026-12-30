@@ -40,7 +40,7 @@ cargo run --release -p showcase -- --float
 cargo run --release -p showcase -- --bench bench.txt
 ```
 
-## The thirteen apps
+## The fourteen apps
 
 | | |
 |---|---|
@@ -50,7 +50,7 @@ cargo run --release -p showcase -- --bench bench.txt
 | **Nursery**<br><img src="https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/motion/nursery.webp" width="400" alt="A large table, an order, panes to arrange and a guide"> | **Club**<br><img src="https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/pictures/club.webp" width="400" alt="The calendar of a rowing club"> |
 | **Bakery**<br><img src="https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/pictures/bakery.webp" width="400" alt="Rings, a funnel and a map of what is sold"> | **Waterworks**<br><img src="https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/pictures/nodes.webp" width="400" alt="Pumps, tanks and filters as nodes that are linked"> |
 | **Cinema**<br><img src="https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/pictures/cinema.webp" width="400" alt="Seats of a hall, two of them chosen"> | **Settings**<br><img src="https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/motion/settings.webp" width="400" alt="Switches, a color, and everything turns dark"> |
-| **Glass**<br><img src="https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/motion/glass.webp" width="400" alt="Glass that bends more, magnifies and turns thick"> | |
+| **Glass**<br><img src="https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/motion/glass.webp" width="400" alt="Glass that bends more, magnifies and turns thick"> | **Pieces**<br><img src="https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/pictures/choosing.webp" width="400" alt="Questions, mentions, emojis, weeks and a tree, each on a plate of its own"> |
 
 ## For work
 
@@ -60,6 +60,14 @@ cargo run --release -p showcase -- --bench bench.txt
 | **Table and properties**<br><img src="https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/pictures/pumps.webp" width="400" alt="A table with filters and sums, and the properties of a row"> | **Code**<br><img src="https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/pictures/code.webp" width="400" alt="Code with colors, numbers and blocks that fold"> |
 | **Form and print**<br><img src="https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/pictures/report.webp" width="400" alt="A form, and the page that it prints"> | **Charts and lists**<br><img src="https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/pictures/greenhouse.png" width="400" alt="A list with a row pulled aside, beside a picture of a plant and two charts"> |
 | **Where money goes**<br><img src="https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/pictures/takings.webp" width="400" alt="Bands from what came in to where it went, goals, sums by day and waiting times"> | **Counter with codes**<br><img src="https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/pictures/counter.webp" width="400" alt="A keyboard on the screen, a square code and a barcode"> |
+
+## Conversations and tools
+
+| | |
+|---|---|
+| **Assistant**<br><img src="https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/pictures/assistant.webp" width="400" alt="A conversation, the steps of an answer and a permission"> | **Spreadsheet and ribbon**<br><img src="https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/pictures/spreadsheet.webp" width="400" alt="A table with formulas, and tools in groups"> |
+| **JSON, terminal and toolbar**<br><img src="https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/pictures/tools.webp" width="400" alt="A tree of JSON, the output of a shell and a page with tools above it"> | **Sunburst, film and watermark**<br><img src="https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/pictures/parts.webp" width="400" alt="A ring of costs in two steps, a moving picture and an invoice marked as a draft"> |
+| **Rewind**<br><img src="https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/pictures/past.webp" width="400" alt="A picture of tiles, and a bar that steps back through every state it had"> | |
 
 ## Up close
 
