@@ -101,14 +101,15 @@ fn number(n: f64) -> String {
 /// A number that was written by hand, also one with a percent sign.
 pub(super) fn written_number(text: &str) -> Option<f64> {
     let text = text.trim();
-    let (digits, part) = text.strip_suffix('%').map_or((text, 1.0), |t| (t.trim_end(), 0.01));
+    // A formula divides as well. Many hundredths times 0.01 would be other numbers.
+    let (digits, whole) = text.strip_suffix('%').map_or((text, 1.0), |t| (t.trim_end(), 100.0));
     // The words for infinity and for no number are texts here.
     if !digits.ends_with(|c: char| c.is_ascii_digit() || c == '.')
         || digits.contains(|c: char| c.is_alphabetic() && !matches!(c, 'e' | 'E'))
     {
         return None;
     }
-    digits.parse::<f64>().ok().map(|n| n * part).filter(|n| n.is_finite())
+    digits.parse::<f64>().ok().map(|n| n / whole).filter(|n| n.is_finite())
 }
 
 impl CellValue {

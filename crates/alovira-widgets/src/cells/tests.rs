@@ -102,6 +102,16 @@ fn functions_work_like_elsewhere() {
     }
 }
 
+
+#[test]
+fn a_part_of_a_hundred_is_the_same_everywhere() {
+    for n in 0..1000 {
+        let written = format!("{n}%");
+        let cells = sheet(&[("A1", &written), ("A2", &format!("=A1={written}"))]);
+        assert_eq!(cells.shown(at("A2")), "TRUE", "{written}");
+    }
+}
+
 #[test]
 fn what_cannot_be_worked_out_says_why() {
     for (formula, shown) in [
