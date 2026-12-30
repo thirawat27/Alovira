@@ -22,6 +22,13 @@ Android.
 | `accesskit_unix`, through `accesskit_winit` | `nexaccess-unix`, through `nexaccess-winit` | It reaches screen readers through zbus 6. `nexaccess-winit` is a fork of `accesskit_winit` with the same methods. On macOS it brings `nexaccess-macos`, which is on `objc2` 0.6. |
 | `ksni` 0.3, through `tray-icon` | `ksni` 0.4 directly | `tray-icon` 0.29 has not moved yet. It is still used on Windows and macOS. |
 
+## What came with 0.13
+
+| Library | For what | When it is built |
+| --- | --- | --- |
+| `image-webp` | Unpacks the pictures of WebP files | With the feature `webp` |
+| `web-time`, `web-sys`, `wasm-bindgen`, `wasm-bindgen-futures` | The clock, the clipboard and the page of a browser. `winit` and `wgpu` bring them anyway. | Only for browsers |
+
 ## What came with 0.12
 
 | Library | For what | When it is built |
@@ -29,9 +36,7 @@ Android.
 | `icu_segmenter` | Finds words in Thai, Lao, Khmer and Burmese | Always |
 | `toml` | Themes in files | With the feature `theme-files` |
 | `hayro` | Reads and draws PDF files, without a program or library of the system | With the feature `pdf` |
-| `image-webp` | Unpacks the pictures of WebP files | With the feature `webp` |
 | `miniz_oxide` | Packs the pictures of printed pages, and those that an assistant takes | With the features `print` and `mcp` |
-| `web-time`, `web-sys`, `wasm-bindgen`, `wasm-bindgen-futures` | The clock, the clipboard and the page of a browser. `winit` and `wgpu` bring them anyway. | Only for browsers |
 | `ureq` | Gets the map | Only in the showcase |
 
 ## What is left
