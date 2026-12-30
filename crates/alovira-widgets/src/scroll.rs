@@ -157,6 +157,12 @@ impl Scroll {
         ui.ctx.get::<State>(ui.id().with(self.id)).offset(ui)
     }
 
+    /// How much content lies below what was seen in the last frame.
+    pub(crate) fn below(&self, ui: &mut Ui) -> f32 {
+        let s: State = ui.ctx.get(ui.id().with(self.id));
+        s.end.map_or(0.0, |end| end - s.shown.y.value)
+    }
+
     /// Scrolls at once. Call it before the area is shown.
     pub fn scroll_to(&self, ui: &mut Ui, offset: Vec2) {
         let id = ui.id().with(self.id);
