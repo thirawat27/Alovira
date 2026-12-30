@@ -125,9 +125,8 @@ impl<'a> MaskField<'a> {
 
 impl Widget for MaskField<'_> {
     fn show(self, ui: &mut Ui) -> Response {
-        let hint: String =
-            self.form.chars().map(|c| if matches!(c, 'A' | '*') { '_' } else { c }).collect();
-        let hint = hint.replace(['#', '_'], "\u{2007}_").replace('\u{2007}', "");
+        let place = |c: char| matches!(c, '#' | 'A' | '*');
+        let hint: String = self.form.chars().map(|c| if place(c) { '_' } else { c }).collect();
         let mut field = TextField::new(hint, self.text).name(self.name).error(self.error);
         if let Some(width) = self.width {
             field = field.width(width);
