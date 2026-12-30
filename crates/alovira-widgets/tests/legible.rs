@@ -3,6 +3,7 @@
 mod common;
 mod person;
 
+use alovira_core::context::Viewport;
 use alovira_core::input::{Event, Key};
 use alovira_core::paint::Op;
 use alovira_core::{Icon, Ui, rect, vec2};
@@ -44,13 +45,16 @@ fn a_full_tab_bar_has_icons_and_tells_their_names() {
     ];
     let page = |ui: &mut Ui, (index, count): &mut (usize, usize)| {
         let tabs = NAMES.map(|n| (Icon::Star, n));
-        TabBar::new(index, &tabs[..*count]).center(vec2(400.0, 500.0)).show(ui);
+        let center = vec2(ui.ctx.screen().center().x, 500.0);
+        TabBar::new(index, &tabs[..*count]).center(center).show(ui);
     };
     let mut s = Sim::new((0, 5), page);
     s.rests();
     assert!(NAMES[..5].iter().all(|n| is_written(&s, n)), "there is room for five");
 
     let mut s = Sim::new((0, 12), page);
+    // Too narrow for the names in any font.
+    s.view = Viewport::new(vec2(480.0, 600.0), 1.0);
     s.rests();
     assert_eq!(shortened(&s), [""; 0]);
     assert!(!is_written(&s, "Home"), "all or none");

@@ -46,7 +46,11 @@ impl Sim<Book> {
 
     /// Presses a shortcut, and returns what it copied.
     fn shortcut(&mut self, key: char) -> Option<String> {
-        self.hold(true, false);
+        self.shortcut_with(key, false)
+    }
+
+    fn shortcut_with(&mut self, key: char, shift: bool) -> Option<String> {
+        self.hold(true, shift);
         self.frame([Event::Key(Key::Char(key))]);
         let copied = self.out.commands.iter().find_map(|c| match c {
             Command::Copy(text) => Some(text.clone()),
@@ -152,10 +156,15 @@ fn changes_are_taken_back() {
     s.click(s.place("C5"));
     s.shortcut('z');
     assert_eq!((s.text("A1"), s.state.at), ("1", Some(at("A1"))));
-    s.shortcut('y');
+    s.shortcut_with('z', true);
     assert_eq!((s.text("A1"), s.state.changes), ("2", 3));
-    s.shortcut('y');
+    s.shortcut_with('z', true);
     assert_eq!(s.state.changes, 3, "there is nothing more");
+    // Macs have no other keys for it.
+    let mac = cfg!(target_os = "macos");
+    s.shortcut('z');
+    s.shortcut('y');
+    assert_eq!((s.text("A1"), s.state.changes), if mac { ("1", 4) } else { ("2", 5) });
 }
 
 #[test]

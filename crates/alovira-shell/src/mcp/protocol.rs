@@ -520,7 +520,8 @@ mod tests {
             ("screenshot", r#"{"scale":100}"#, "0.25 to 3"),
             ("type_text", "{}", "text"),
             ("press_key", r#"{"key":"Hyper+a"}"#, "no key"),
-            ("press_key", r#"{"key":"Ctrl+V"}"#, "type_text"),
+            // It pastes on every system. On a Mac, Control does something else.
+            ("press_key", r#"{"key":"Cmd+V"}"#, "type_text"),
             ("press_key", r#"{"key":"a","times":100000}"#, "1 to 100"),
         ] {
             let said = call(tool, arguments).expect_err("it is wrong");
