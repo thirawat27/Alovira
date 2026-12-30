@@ -186,7 +186,7 @@ impl Club {
         trips.show(ui, |ui, i| {
             let (name, text, icon, color) = TRIPS[i];
             let area = ui.area();
-            let (light, dark) = (color.lerp(Color::WHITE, 0.2), color.lerp(Color::BLACK, 0.3));
+            let (light, dark) = (color.lerp(Color::BLACK, 0.2), color.lerp(Color::BLACK, 0.5));
             let corners = ui.ctx.theme.corners(20.0, area.size());
             let mut painter = ui.painter();
             painter.fill(area, corners, Paint::diagonal(light, dark));
