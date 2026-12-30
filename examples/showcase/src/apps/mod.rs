@@ -1,6 +1,7 @@
 //! The apps.
 
 pub mod bakery;
+pub mod cinema;
 pub mod club;
 pub mod files;
 pub mod focus;

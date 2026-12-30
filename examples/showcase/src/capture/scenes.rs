@@ -7,6 +7,7 @@ use alovira::prelude::*;
 
 use super::{Result, Studio, file_name, pages};
 use crate::apps::bakery::Bakery;
+use crate::apps::cinema::Cinema;
 use crate::apps::club::Club;
 use crate::apps::files;
 use crate::apps::nursery::Nursery;
@@ -351,6 +352,49 @@ pub(super) fn waterworks(s: &mut Studio<'_>) -> Result {
     }
     s.h.resize(1770, 1200, 1.5);
     s.app.waterworks = Waterworks::default();
+    Ok(())
+}
+
+/// The pages of the cinema, each with its name.
+const CINEMA: [&str; 7] = ["seats", "counter", "takings", "guests", "crew", "posters", "printer"];
+
+/// Every page of the cinema, small and large, and what can be done there.
+pub(super) fn cinema(s: &mut Studio<'_>) -> Result {
+    let open = |s: &mut Studio<'_>, page: usize| {
+        s.app.cinema.page = page;
+        s.open("Cinema", 3)?;
+        s.rests(CINEMA[page])
+    };
+    for (look, name) in [(1, "light"), (2, "dark")] {
+        s.app.appearance = look;
+        for (page, part) in CINEMA.into_iter().enumerate() {
+            open(s, page)?;
+            s.save(&format!("cinema-{part}-{name}"))?;
+        }
+    }
+    s.app.appearance = 0;
+    open(s, 0)?;
+    s.click_on("Show")?;
+    s.save_after(60, "still-cascade")?;
+    s.key(Key::Escape);
+    open(s, 1)?;
+    s.click_on("ไทย")?;
+    s.save_after(30, "still-keyboard")?;
+    open(s, 2)?;
+    let flow = s.place("Where it goes")?;
+    s.send([Event::PointerMoved(flow.min.lerp(flow.max, 0.3))]);
+    s.save_after(90, "still-flow")?;
+    let waiting = s.place("Waiting at the counter")?;
+    s.send([Event::PointerMoved(waiting.min.lerp(waiting.max, 0.6))]);
+    s.save_after(90, "still-boxes")?;
+    s.app.cinema = Cinema::default();
+    s.h.resize(620, 1200, 1.5);
+    for (page, part) in CINEMA.into_iter().enumerate() {
+        open(s, page)?;
+        s.save(&format!("narrow-cinema-{part}"))?;
+    }
+    s.h.resize(1770, 1200, 1.5);
+    s.app.cinema = Cinema::default();
     Ok(())
 }
 

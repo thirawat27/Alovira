@@ -10,9 +10,9 @@ use alovira::prelude::*;
 use alovira::{AccessNode, Headless, Role};
 
 use self::scenes::{
-    bakery, club, every_corner, every_finish, every_page, every_style, icons, more_contrast,
-    moving_tasks, music_and_messages, nursery, own_theme, popups, small_window, waterworks,
-    weather_and_photos,
+    bakery, cinema, club, every_corner, every_finish, every_page, every_style, icons,
+    more_contrast, moving_tasks, music_and_messages, nursery, own_theme, popups, small_window,
+    waterworks, weather_and_photos,
 };
 use crate::shell::{PAGES, Showcase};
 
@@ -22,7 +22,7 @@ pub const FRAME: f64 = 1.0 / 60.0;
 
 /// Every page, with the wallpaper that it is shown on.
 pub fn pages() -> impl Iterator<Item = (&'static str, usize)> {
-    PAGES.iter().map(|p| p.1).zip([0, 1, 3, 2, 5, 0, 4, 1, 3, 4, 2, 0])
+    PAGES.iter().map(|p| p.1).zip([0, 1, 3, 2, 5, 0, 4, 1, 3, 4, 3, 2, 0])
 }
 
 /// Name of a file for a page.
@@ -130,13 +130,15 @@ impl<'a> Studio<'a> {
     }
 }
 
-/// Saves all pictures and a report in a folder, or only those of the styles, the corners or the waterworks.
+/// Saves all pictures and a report in a folder, or only those of the styles, the corners, the waterworks or the
+/// cinema.
 pub fn run(folder: &Path, only: Option<&str>) -> Result {
     std::fs::create_dir_all(folder)?;
     let mut s = Studio::new((1770, 1200, 1.5), folder)?;
     match only {
         Some("styles") => return every_style(&mut s),
         Some("corners") => return every_corner(&mut s),
+        Some("cinema") => return cinema(&mut s),
         Some("waterworks") => return waterworks(&mut s),
         Some(other) => return Err(format!("no part is called {other}").into()),
         None => {}
@@ -151,6 +153,7 @@ pub fn run(folder: &Path, only: Option<&str>) -> Result {
     club(&mut s)?;
     bakery(&mut s)?;
     waterworks(&mut s)?;
+    cinema(&mut s)?;
     more_contrast(&mut s)?;
     every_finish(&mut s)?;
     every_style(&mut s)?;
