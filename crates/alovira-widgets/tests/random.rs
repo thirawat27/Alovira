@@ -9,13 +9,16 @@ use alovira_core::context::{Repaint, Viewport};
 use alovira_core::input::{Event, Key, Modifiers, Touch};
 use alovira_core::{Color, Context, Icon, Id, Ui, Vec2, rect, vec2};
 use alovira_widgets::{
-    Accordion, Autocomplete, Board, Breakdown, Carousel, Checklist, ChoiceCards, CodeBlock,
-    CodeField, ColorPicker, Column, ComboBox, Compare, Countdown, CurveEditor, DataGrid, Date,
-    DiffView, Dock, DockArea, Drawer, FileDrop, FontPicker, Gantt, GradientEditor, GridCell,
-    GridEvent, Heatmap, IconPicker, Knob, ListRow, LogLevel, LogView, MonthView, MultiSelect,
-    NavFrame, Nesting, NumberField, NumberPad, PageHeader, PlayerBar, Poll, RangeSlider, Rating,
-    ResponseExt, Shortcut, ShortcutField, SignaturePad, Sort, SpeedDial, Tabs, TagField, TextField,
-    Time, ToggleGroup, Tour, TransferList, Tree, Treemap, Waveform, WeekClick, WeekView, Widgets,
+    Accordion, Answer, Approval, Autocomplete, Board, Breakdown, Carousel, Cells, ChatInput,
+    ChatList, Checklist, ChoiceCards, CodeBlock, CodeField, ColorPicker, Column, ComboBox, Compare,
+    Countdown, CurveEditor, DataGrid, Date, DiffView, Dock, DockArea, Drawer, EmojiPicker,
+    FileDrop, FontPicker, Gantt, GradientEditor, GridCell, GridEvent, Heatmap, IconPicker,
+    JsonView, Knob, ListRow, LogLevel, LogView, MentionField, MonthView, MultiSelect, NavFrame,
+    Nesting, NumberField, NumberPad, PageHeader, PlayerBar, Poll, QuarterPicker, Question,
+    Questionnaire, RangeSlider, Rating, ResponseExt, Ribbon, Shortcut, ShortcutField, SignaturePad,
+    Sort, SpeedDial, Spreadsheet, Sunburst, Tabs, TagField, Terminal, TerminalView, TextField,
+    Time, ToggleGroup, Toolbar, Tour, TransferList, Tree, TreeSelect, Treemap, Waveform, WeekClick,
+    WeekPicker, WeekView, Widgets,
 };
 use common::{Sim, VIEWPORT};
 
@@ -429,6 +432,93 @@ fn random_input_breaks_no_work_and_design() {
             assert!(y.amount.is_empty() || y.amount.parse::<f64>().is_ok(), "{:?}", y.amount);
             assert!((0.0..=90.0).contains(&y.at) && y.curve.iter().all(|v| v.is_finite()));
             assert!(y.colors.len() >= 2 && y.colors.iter().all(|c| (0.0..=1.0).contains(&c.0)));
+        }
+        s.frame([Event::Touch(Touch::Canceled, Vec2::ZERO)]);
+        s.frame([Event::PointerUp, Event::PointerLeft, Event::Focus(false)]);
+        s.idle(300);
+        assert_ne!(s.out.repaint, Repaint::Now, "seed {seed}");
+    }
+}
+
+/// What a page keeps where people talk, choose and count.
+struct Office {
+    answers: Vec<Answer>,
+    text: String,
+    group: Option<u8>,
+    day: Date,
+    terminal: Terminal,
+    cells: Cells,
+    page: usize,
+    count: usize,
+}
+
+fn office(ui: &mut Ui, s: &mut Office) {
+    ui.scroll(|ui| match s.count % 4 {
+        0 => {
+            ChatList::new("Talk").height(120.0).show(ui, |ui| ui.label(&s.text));
+            _ = ChatInput::new("Ask", &mut s.text).show(ui);
+            _ = Approval::new("Delete it?").show(ui);
+            ui.add(MentionField::new("Comment", &mut s.text, &["Ada", "Grace"]));
+            if let Some(emoji) = EmojiPicker::new("Emoji").show(ui) {
+                s.text.push_str(emoji);
+            }
+        }
+        1 => {
+            let questions = [Question::one("How?", &["Bus", "Car"]), Question::words("What?")];
+            Questionnaire::new("Visit", &questions, &mut s.answers).show(ui);
+            TreeSelect::new("Group", "Choose", &mut s.group).show(ui, |t| {
+                t.branch(1, Icon::Folder, "Fruit", |t| _ = t.leaf(2, Icon::Leaf, "Apple"));
+            });
+            ui.add(WeekPicker::new("Week", &mut s.day));
+            ui.add(QuarterPicker::new("Quarter", &mut s.day));
+        }
+        2 => {
+            _ = JsonView::new("Data", r#"{"a": [1, {"b": null}]}"#).height(120.0).show(ui);
+            let typed = TerminalView::new("Shell", &mut s.terminal).height(120.0).show(ui);
+            s.terminal.write(&typed);
+            _ = Sunburst::new("Costs").part(0, "Rent", 3.0).part(0, "Food", 1.0).show(ui);
+        }
+        _ => {
+            let tools = Ribbon::new("Tools", &mut s.page).tab("Home").group("Change");
+            let tools = tools.large(1, Icon::Undo, "Undo").small(2, Icon::Redo, "Redo");
+            match tools.tab("View").small(3, Icon::Star, "Next").show(ui) {
+                Some(1) => _ = s.cells.undo(),
+                Some(2) => _ = s.cells.redo(),
+                _ => {}
+            }
+            Spreadsheet::new("Costs", &mut s.cells).height(260.0).show(ui);
+        }
+    });
+    let bar = Toolbar::new("Pages").item(Icon::Plus, "Turn").separator().item(Icon::Star, "Stay");
+    s.count += usize::from(bar.show(ui) == Some(0));
+}
+
+#[test]
+fn random_input_breaks_no_office() {
+    for seed in 1..=8_u64 {
+        let mut dice = Dice(seed.wrapping_mul(0x9FB2_1C65_1E98_DF25));
+        let at = |name| Cells::cell(name).unwrap();
+        let start = Office {
+            answers: Vec::new(),
+            text: "Hello @A".into(),
+            group: None,
+            day: Date::from_days(20_000),
+            terminal: Terminal::new(),
+            cells: Cells::with(30, 6, [(at("A1"), "2"), (at("B2"), "=SUM(A1:A9)")]),
+            page: 0,
+            count: seed as usize,
+        };
+        let mut s = Sim::start(Context::default(), 0, start, office);
+        for _ in 0..1200 {
+            let events = (0..dice.below(4)).map(|_| match dice.below(30) {
+                0..=9 => dice.touch(),
+                10 => Event::Paste("=A1*2\t7\n=B$1".into()),
+                _ => dice.event(),
+            });
+            let events: Vec<_> = events.collect();
+            s.frame(events);
+            let cells = &s.state.cells;
+            assert!(cells.written().all(|(c, _)| c.row < 30 && c.column < 6), "seed {seed}");
         }
         s.frame([Event::Touch(Touch::Canceled, Vec2::ZERO)]);
         s.frame([Event::PointerUp, Event::PointerLeft, Event::Focus(false)]);

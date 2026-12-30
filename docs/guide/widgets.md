@@ -3,6 +3,7 @@
 [The guide](README.md) ·
 [Text with styles](#text-with-styles) ·
 [Large data](#large-data) ·
+[Spreadsheets](#spreadsheets) ·
 [Forms](#forms) ·
 [Dashboards](#dashboards) ·
 [Code](#code) ·
@@ -57,6 +58,9 @@ Every widget has a short method. Where you need more options, build it and pass 
 | | `Poll::new("Which day?", &mut mine).answer("Monday", 12).answer("Friday", 31)`, one answer, and what others chose |
 | | `SignaturePad::new("Signature", &mut lines).hint("Sign here")`, a field to write in by hand |
 | | `Tabs::new(&mut index).tab("Open").icon(Icon::Mail).count(3).tab("Done")`, the tabs of a page |
+| | `Toolbar::new("Tools").item(Icon::Undo, "Undo").separator().item(Icon::Eye, "Grid").on(grid).show(ui)`, tools of which those without room are in a menu |
+| | `Ribbon::new("Tools", &mut page).tab("Home").group("Edit").large(Do::Paste, icon, "Paste").small(…).show(ui)`, tools in groups that fold |
+| | `StatusBar::new().show(ui, …, …)`, a low bar for what a program tells all the time |
 | | `PageHeader::new("Members").text("Since 1998").show(ui, …)`, a title with buttons at its end |
 | `nav_list` `tab_bar` | `TabBar::new(&mut index, &tabs).center(point).show(ui)` |
 | | `NavFrame::new(&mut page, &pages).show(ui, …)`, see [Layouts that adapt](basics.md#layouts-that-adapt) |
@@ -76,6 +80,7 @@ Every widget has a short method. Where you need more options, build it and pass 
 | | `Radar::new("Bread", &["Taste", "Crust", "Price"], 10.0).series("Rye", &values)`, several qualities at once |
 | | `Funnel::new("Shop").step("Looked", 640).step("Bought", 352)`, how many are left after each step |
 | | `Sankey::new("Energy").flow("Sun", "House", 4.0).unit(" kWh")`, what goes where, as bands |
+| | `Sunburst::new("Costs").part(0, "Home", 0.0).part(1, "Rent", 900.0).show(ui)`, parts of parts as rings |
 | | `BoxPlot::new("Waiting").group("Monday", &values).unit(" min")`, how values spread |
 | | `Bullet::new("Sales", 270.0, 250.0).bands(&[150.0, 225.0])`, a number beside its goal |
 | | `Sparkline::new("Price", &week)`, also `.bars()`, as small as a word |
@@ -114,8 +119,19 @@ Every widget has a short method. Where you need more options, build it and pass 
 | | `Chart::new("Week").line("High", &high).labels(&days).unit("°")`, also `.area(…)` and `.bars(…)` |
 | | `DateRangePicker::new("Stay", &mut (from, to)).show(ui)` |
 | | `MonthView::new("Trips", &mut date).mark(day, "Race").tint(Color::RED)`, a month that is always open |
+| | `WeekPicker::new("Week", &mut date)`, `QuarterPicker::new("Report", &mut date)` |
 | | `WeekView::new("Week", monday).event("Race", day, from, to).show(ui)`, days beside each other with their hours |
 | | `DataGrid::new("Parts", &columns)` and `Tree::new("Files")`, see [Large data](#large-data) |
+| | `Spreadsheet::new("Costs", &mut cells).show(ui)`, a table with formulas, see [Spreadsheets](#spreadsheets) |
+| | `ChatList::new("Talk").show(ui, …)`, `ChatInput::new("Ask anything", &mut text).show(ui)`, a conversation that stays at the newest message |
+| | `Trace::new("Work", &steps)`, `Approval::new("Delete it?").show(ui)`, `Sources::new(&titles).show(ui)`, for assistants |
+| | `MentionField::new("Comment", &mut text, &people)`, suggests names after an `@` |
+| | `EmojiPicker::new("Emoji").show(ui)`, `TreeSelect::new("Group", label, &mut group).show(ui, …)` |
+| | `Questionnaire::new("Visit", &questions, &mut answers).show(ui)`, one question after the other |
+| | `JsonView::new("Answer", text).show(ui)`, a tree that tells the way to a value |
+| | `TerminalView::new("Shell", &mut terminal).show(ui)`, shows what programs write, and returns what is typed |
+| | `Watermark::new("Draft").show(ui, …)`, words over a page |
+| | `Film::new("A cat", &mut animation)`, a picture that moves, such as a GIF file |
 | | `DockArea::new("tools").show(ui, &mut dock, …)`, panes that are arranged by dragging their tabs |
 | | `Split::new("main", &mut width).open(&mut shown).show(ui, …)`, two panes with a line to drag |
 | | `Swipe::new(key).action(Icon::Trash, "Delete", Color::RED).show(ui, …)`, a row to pull aside |
@@ -364,6 +380,31 @@ fn files(ui: &mut Ui, selected: &mut Option<&'static str>) {
     }
 }
 ```
+
+## Spreadsheets
+
+`Cells` hold what is written, and work out the formulas. A `Spreadsheet` shows them:
+
+```rust
+use alovira::prelude::*;
+
+fn costs(ui: &mut Ui, cells: &mut Cells, saved: &mut bool) {
+    if Spreadsheet::new("Costs", cells).show(ui) {
+        *saved = false;
+    }
+}
+
+fn trip() -> Cells {
+    let texts = [("A1", "3"), ("B1", "84"), ("C1", "=A1*B1")];
+    Cells::with(50, 8, texts.map(|(name, text)| (Cells::cell(name).unwrap(), text)))
+}
+```
+
+`cells.written()` goes through everything to save it, `cells.value(cell)` is a result, and `cells.undo()` takes the
+last change back. The user selects, copies, cuts and pastes like in other spreadsheets, also from and to them, and
+formulas move along. The page of `Cells` in the documentation names all functions. Decimals have a point, and a
+circle of formulas shows `#CYCLE!`. Every change works out all formulas again, so write many cells with
+one `change`.
 
 ## Forms
 

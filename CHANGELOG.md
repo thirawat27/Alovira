@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+Conversations, tools for larger programs, and a spreadsheet. No program has to change.
+
+Added:
+
+- For conversations and assistants: `ChatList`, which stays at the newest message, `ChatInput`, `Trace` for the
+  steps of an answer, `Approval` and `Sources`.
+- `Spreadsheet` and `Cells`, a table with formulas, 34 functions, undo, and copying from and to other programs.
+- `Toolbar`, `Ribbon` and `StatusBar`. Tools without room go into a menu, or their group folds into a button.
+- `WeekPicker`, `QuarterPicker`, `MentionField`, `TreeSelect`, `EmojiPicker` and `Questionnaire`.
+- `JsonView`, `Terminal` with `TerminalView`, `Sunburst` and `Watermark`.
+- `Animation` and `Film` play pictures that move, also from GIF files.
+- `DataGrid::written`, for cells that are written into with something else than what they show.
+
 ## 0.12.0
 
 Seven styles, one theme for a whole project, and larger pieces for work: a code editor, nodes, maps, dashboards,
