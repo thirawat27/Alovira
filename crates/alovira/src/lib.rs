@@ -117,10 +117,10 @@ pub mod prelude {
         Properties, PropertyGrid, QrCode, QrLevel, Radar, RangeSlider, Rating, ResponseExt,
         RichText, Rings, RollingNumber, Rule, Sankey, Scatter, ScreenKeyboard, Scroll, SeatMap,
         Segmented, Setting, Shortcut, ShortcutField, SignaturePad, Slider, Sort, Sources,
-        Sparkline, SpeedDial, Spinner, Split, Stage, Stat, Stepper, StrengthMeter, StyledText,
-        Swipe, Syntax, TabBar, Tabs, TagField, TextField, Tile, Time, TimePicker, Timeline,
-        TitleBar, Toggle, ToggleGroup, Tour, Trace, TraceState, TraceStep, TransferList, Tree,
-        Treemap, Waveform, WeekClick, WeekView, Wheel, Widgets, Window,
+        Sparkline, SpeedDial, Spinner, Split, Stage, Stat, StatusBar, Stepper, StrengthMeter,
+        StyledText, Swipe, Syntax, TabBar, Tabs, TagField, TextField, Tile, Time, TimePicker,
+        Timeline, TitleBar, Toggle, ToggleGroup, Toolbar, Tour, Trace, TraceState, TraceStep,
+        TransferList, Tree, Treemap, Waveform, WeekClick, WeekView, Wheel, Widgets, Window,
     };
 }
 

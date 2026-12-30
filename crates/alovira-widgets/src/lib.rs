@@ -17,6 +17,7 @@
 //! }
 //! ```
 
+mod bars;
 mod blend;
 mod board;
 mod button;
@@ -98,6 +99,7 @@ mod widgets;
 mod window;
 
 pub use alovira_core::CalendarNames;
+pub use bars::{StatusBar, Toolbar};
 pub use blend::{CurveEditor, GradientEditor};
 pub use board::Board;
 pub use button::{Button, tinted_glass};
