@@ -197,6 +197,21 @@ impl<'a> Dashboard<'a> {
         self
     }
 
+    /// What the user still holds of these tiles from the last frame.
+    fn kept(&self, ui: &mut Ui, id: Id, tiles: &[Tile]) -> Option<Hold> {
+        let mut hold = ui.ctx.take::<Option<Hold>>(id).flatten().filter(|h| {
+            let same = |(a, b): (&Tile, &Tile)| a.name == b.name;
+            h.before.len() == tiles.len() && h.before.iter().zip(tiles).all(same)
+        })?;
+        // There may be fewer columns than when it was taken.
+        settle(&mut hold.before, self.columns, None);
+        if ui.ctx.take_escape() {
+            ui.ctx.request_repaint();
+            return None;
+        }
+        Some(hold)
+    }
+
     /// Shows what is in each tile. The response tells whether the user changed the arrangement.
     pub fn show(
         self,
@@ -215,18 +230,7 @@ impl<'a> Dashboard<'a> {
             stack(&mut shown);
         }
         let movable = !self.fixed && !narrow && ui.is_enabled();
-        let mut hold = ui.ctx.take::<Option<Hold>>(id).flatten().filter(|h| {
-            let same = |(a, b): (&Tile, &Tile)| a.name == b.name;
-            movable && h.before.len() == tiles.len() && h.before.iter().zip(&*tiles).all(same)
-        });
-        if let Some(h) = &mut hold {
-            // There may be fewer columns than when it was taken.
-            settle(&mut h.before, self.columns, None);
-        }
-        if hold.is_some() && ui.ctx.take_escape() {
-            hold = None;
-            ui.ctx.request_repaint();
-        }
+        let mut hold = if movable { self.kept(ui, id, tiles) } else { None };
         let cells = Cells { min: ui.cursor(), pace, gap: self.gap };
         if let Some(h) = &hold {
             shown.clone_from(&h.before);
@@ -246,21 +250,8 @@ impl<'a> Dashboard<'a> {
             let goal = cells.place(&shown[i]);
             let tile = id.with(("tile", &shown[i].name));
             let mine = hold.as_ref().filter(|h| h.tile == i);
-            let place = if let Some(h) = mine.filter(|h| h.moves()) {
-                let corners = ui.ctx.theme.corners_of(Part::Card, 20.0, goal.size());
-                let accent = ui.ctx.theme.accent;
-                ui.painter().fill(goal, corners, accent.alpha(0.18));
-                let place = cells.pulled(h);
-                // It goes on from there when it is let go. Measured from the page, like below.
-                let on_page = place.translate(-whole.min);
-                ui.ctx.set(tile.with("center"), SpringVec2::new(on_page.center()));
-                ui.ctx.set(tile.with("size"), SpringVec2::new(on_page.size()));
-                place
-            } else {
-                // Measured from the page, so that nothing lags behind when that scrolls.
-                let goal = goal.translate(-whole.min);
-                ui.ctx.animate_rect(tile, goal, Motion::SMOOTH).translate(whole.min)
-            };
+            let pulled = mine.filter(|h| h.moves()).map(|h| cells.pulled(h));
+            let place = place_now(ui, tile, goal, pulled, whole.min);
             let lifted = mine.is_some_and(|h| h.moves() && !h.resizes);
             let surface = draw_back(ui, tile, place, lifted);
             let name = &shown[i].name;
@@ -313,6 +304,22 @@ fn stack(tiles: &mut [Tile]) {
         (t.x, t.y, t.width) = (0, y, 1);
         y += t.height;
     }
+}
+
+/// Where a tile is now: where the user pulls it, or on its way to its cells. `page` is the corner of the
+/// dashboard, from which it is measured, so that nothing lags behind when that scrolls.
+fn place_now(ui: &mut Ui, tile: Id, goal: Rect, pulled: Option<Rect>, page: Vec2) -> Rect {
+    let Some(place) = pulled else {
+        return ui.ctx.animate_rect(tile, goal.translate(-page), Motion::SMOOTH).translate(page);
+    };
+    let corners = ui.ctx.theme.corners_of(Part::Card, 20.0, goal.size());
+    let accent = ui.ctx.theme.accent;
+    ui.painter().fill(goal, corners, accent.alpha(0.18));
+    // It goes on from there when it is let go.
+    let on_page = place.translate(-page);
+    ui.ctx.set(tile.with("center"), SpringVec2::new(on_page.center()));
+    ui.ctx.set(tile.with("size"), SpringVec2::new(on_page.size()));
+    place
 }
 
 /// The surface of a tile, with a shadow while it is lifted.
