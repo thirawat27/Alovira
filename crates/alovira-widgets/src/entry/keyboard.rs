@@ -130,6 +130,57 @@ impl<'a> ScreenKeyboard<'a> {
         }
         fits
     }
+
+    /// Shows the rows of letters, and returns the one that was pressed.
+    fn show_letters(
+        &self,
+        ui: &mut Ui,
+        id: Id,
+        rows: [&str; 4],
+        (area, wide, gap): (Rect, f32, f32),
+    ) -> Option<char> {
+        let mut pressed = None;
+        for (row, letters) in rows.iter().enumerate() {
+            let count = letters.chars().count() as f32;
+            let left = area.min.x + 0.5 * (area.width() - count * (wide + gap) + gap);
+            for (i, c) in letters.chars().enumerate() {
+                let x = left + i as f32 * (wide + gap);
+                let y = area.min.y + row as f32 * (self.key + GAP);
+                let place = rect(x, y, wide, self.key);
+                let name = c.to_string();
+                // A mark that belongs above or below a letter needs one to be seen well.
+                let label = if is_mark(c) { format!("\u{25CC}{c}") } else { name.clone() };
+                if key(ui, id.with((row, i)), place, false, (None, &label, &name)).clicked {
+                    pressed = Some(c);
+                }
+            }
+        }
+        pressed
+    }
+
+    /// Shows the key that takes the last letter away, again and again while it is held. Returns whether it
+    /// did.
+    fn show_remove(&mut self, ui: &mut Ui, id: Id, place: Rect, s: &mut State) -> bool {
+        /// Seconds until a held key begins again, and from then on.
+        const AGAIN: (f64, f64) = (0.5, 0.07);
+        let name = ui.ctx.theme.words.remove;
+        let r = ui.enabled(!self.text.is_empty(), |ui| {
+            key(ui, id, place, false, (Some(BACKSPACE), "", name))
+        });
+        let time = ui.ctx.time();
+        if r.pressed || !(r.held || r.clicked) {
+            (s.again, s.repeated) = (time + AGAIN.0, false);
+        }
+        let again = r.held && time >= s.again;
+        if again {
+            (s.again, s.repeated) = (time + AGAIN.1, true);
+        }
+        if r.held {
+            ui.ctx.request_repaint();
+        }
+        // Letting go of a key that was held takes no more away.
+        (again || (r.clicked && !s.repeated)) && self.text.pop().is_some()
+    }
 }
 
 /// Whether a sign of Thai lies above or below the letter before it.
@@ -185,21 +236,9 @@ impl Widget for ScreenKeyboard<'_> {
         // The widest row fills the width, and the others have keys of the same size.
         let wide = (width + gap) / 12.0 - gap;
         let mut edited = false;
-        for (row, letters) in rows.iter().enumerate() {
-            let count = letters.chars().count() as f32;
-            let left = area.min.x + 0.5 * (width - count * (wide + gap) + gap);
-            for (i, c) in letters.chars().enumerate() {
-                let x = left + i as f32 * (wide + gap);
-                let y = area.min.y + row as f32 * (self.key + GAP);
-                let place = rect(x, y, wide, self.key);
-                let name = c.to_string();
-                // A mark that belongs above or below a letter needs one to be seen well.
-                let label = if is_mark(c) { format!("\u{25CC}{c}") } else { name.clone() };
-                if key(ui, id.with((row, i)), place, false, (None, &label, &name)).clicked {
-                    edited |= self.write(c);
-                    s.shift = false;
-                }
-            }
+        if let Some(c) = self.show_letters(ui, id, rows, (area, wide, gap)) {
+            edited |= self.write(c);
+            s.shift = false;
         }
         let y = area.min.y + 4.0 * (self.key + GAP);
         let several = self.layouts.len() > 1;
@@ -237,25 +276,7 @@ impl Widget for ScreenKeyboard<'_> {
                     }
                 }
                 Special::Remove => {
-                    let usable = !self.text.is_empty();
-                    let r = ui.enabled(usable, |ui| {
-                        key(ui, id, place, false, (Some(BACKSPACE), "", words.remove))
-                    });
-                    let time = ui.ctx.time();
-                    if r.pressed || !(r.held || r.clicked) {
-                        (s.again, s.repeated) = (time + 0.5, false);
-                    }
-                    let again = r.held && time >= s.again;
-                    if again {
-                        (s.again, s.repeated) = (time + 0.07, true);
-                    }
-                    // Letting go of a key that was held takes no more away.
-                    if again || (r.clicked && !s.repeated) {
-                        edited |= self.text.pop().is_some();
-                    }
-                    if r.held {
-                        ui.ctx.request_repaint();
-                    }
+                    edited |= self.show_remove(ui, id, place, &mut s);
                 }
                 Special::Enter => {
                     sent = key(ui, id, place, true, (Some(ENTER), "", words.enter)).clicked;
