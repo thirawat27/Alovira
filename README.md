@@ -132,7 +132,7 @@ cargo run --release -p showcase
 
 ## Versions
 
-Until 1.0, a new number in the middle may break programs, such as 0.11 to 0.12. The last number never does.
+Until 1.0, a new number in the middle may break programs, such as 0.12 to 0.13. The last number never does.
 [Upgrading](https://github.com/thirawat27/Alovira/blob/main/docs/upgrading.md) shows what to change, and [Versions](https://github.com/thirawat27/Alovira/blob/main/docs/versions.md) what is promised.
 
 ## Contributing
