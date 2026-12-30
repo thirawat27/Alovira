@@ -1,5 +1,7 @@
 //! A field for something that is always written in the same form.
 
+use std::ops::Range;
+
 use alovira_core::{Response, Ui, Widget};
 
 use super::digit;
@@ -43,18 +45,39 @@ fn taken(sign: char, c: char) -> Option<Option<char>> {
     }
 }
 
+/// Where a text has the fixed signs of a form from a byte on. Digits among them are no input.
+fn written_at(fixed: &str, text: &str, from: usize) -> Range<usize> {
+    let rest = &text[from..];
+    // Signs that nobody types are also known behind what was typed in front of them.
+    let place = if fixed.chars().all(char::is_alphanumeric) {
+        rest.starts_with(fixed).then_some(0)
+    } else {
+        rest.find(fixed)
+    };
+    place.map_or(from..from, |i| from + i..from + i + fixed.len())
+}
+
 /// Writes what was typed into the form, as far as it goes. What does not fit is left out. Also returns where
 /// the caret is afterwards that was in front of the byte `caret`.
 fn formed(form: &str, text: &str, caret: usize) -> (String, usize) {
     let (mut out, mut at) = (String::new(), 0);
+    // Where the text has what the form puts there, up to this byte.
+    let mut written = 0..0;
     let mut signs = form.chars();
     let mut fixed = String::new();
     let mut next = signs.next();
     for (i, c) in text.char_indices() {
         // What stands before the next place is only written with something behind it.
+        let known = fixed.len();
         while let Some(sign) = next.filter(|s| !matches!(s, '#' | 'A' | '*')) {
             fixed.push(sign);
             next = signs.next();
+        }
+        if fixed.len() > known {
+            written = written_at(&fixed, text, i);
+        }
+        if written.contains(&i) {
+            continue;
         }
         let Some(sign) = next else { break };
         // A line that was pasted with the rest is no letter of its own.
@@ -110,7 +133,8 @@ impl<'a> MaskField<'a> {
         }
     }
 
-    /// Only the letters and digits, without what the form puts between them.
+    /// Only the letters and digits, without the lines and gaps between them. Those that belong to the form,
+    /// such as the `66` of `+66 ##`, stay.
     pub fn plain(text: &str) -> String {
         text.chars().filter(char::is_ascii_alphanumeric).collect()
     }
@@ -162,6 +186,24 @@ mod tests {
         assert_eq!(formed("AA-####", "ab12", 4), ("AB-12".into(), 5));
         assert_eq!(formed("+66 #", "7", 1), ("+66 7".into(), 5));
         assert_eq!(formed("", "7", 1), (String::new(), 0));
+    }
+
+    #[test]
+    fn digits_of_the_form_are_no_input() {
+        let typed = |form: &str, keys: &str| {
+            keys.chars().fold(String::new(), |text, key| {
+                let text = format!("{text}{key}");
+                formed(form, &text, text.len()).0
+            })
+        };
+        assert_eq!(typed("+66 ##-###-####", "812345678"), "+66 81-234-5678");
+        assert_eq!(typed("0##-####", "81234"), "081-234");
+        assert_eq!(typed("##-66-##", "1234"), "12-66-34");
+        assert_eq!(typed("TH-A##", "h12"), "TH-H12");
+        // A digit that comes in front of them, or between them and the next line, is input.
+        assert_eq!(formed("+66 ##-##", "9+66 78", 1), ("+66 97-8".into(), 5));
+        assert_eq!(formed("##-66-##", "129-66-3", 3), ("12-66-93".into(), 7));
+        assert_eq!(formed("+66 #", "+66 ", 4), (String::new(), 0));
     }
 
     #[test]

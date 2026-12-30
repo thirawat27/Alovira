@@ -67,6 +67,7 @@ Fixed:
 - `Context::move_focus_to` also reaches a widget that comes with the next frame.
 - The weave and the edge of a finish grow with what is made of it.
 - A theme with a font that is not there no longer looks for it in every frame, and finds it when it comes later.
+- A `MaskField` whose form has digits of its own, such as `+66 ##-###`, no longer takes them for input.
 
 ## 0.12.0
 
