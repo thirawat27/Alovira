@@ -10,6 +10,7 @@ mod radar;
 mod rings;
 mod sankey;
 mod sparkline;
+mod sunburst;
 mod treemap;
 mod waveform;
 
@@ -27,6 +28,7 @@ pub use self::radar::Radar;
 pub use self::rings::Rings;
 pub use self::sankey::Sankey;
 pub use self::sparkline::Sparkline;
+pub use self::sunburst::Sunburst;
 pub use self::treemap::Treemap;
 pub use self::waveform::Waveform;
 use crate::chart::Chart;
