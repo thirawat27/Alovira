@@ -110,7 +110,9 @@ cd Alovira
 cargo run --release -p showcase
 ```
 
-![A tour through music, messages, photos, tasks, settings and glass](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/motion/tour.webp)
+[![Glass, looks, cards, icons, charts, a map, a spreadsheet and an assistant, one after the other](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/motion/tour.webp)](https://github.com/thirawat27/Alovira/blob/main/assets/motion/showcase.mp4)
+
+[The whole film](https://github.com/thirawat27/Alovira/blob/main/assets/motion/showcase.mp4) shows all of it in five minutes.
 
 | | |
 |---|---|

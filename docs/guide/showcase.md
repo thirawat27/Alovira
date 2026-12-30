@@ -26,7 +26,8 @@ cargo run --release -p showcase -- --film films
 ```
 
 This films all of it as one long film, chapter by chapter, or only one chapter such as `maps`. The map
-of Thailand in it comes from OpenFreeMap, with the data of OpenStreetMap, so it needs the network:
+of Thailand in it comes from OpenFreeMap, with the data of OpenStreetMap, so it needs the network.
+[This is the film](https://github.com/thirawat27/Alovira/blob/main/assets/motion/showcase.mp4):
 
 ```sh
 cargo run --release -p showcase -- --reel films

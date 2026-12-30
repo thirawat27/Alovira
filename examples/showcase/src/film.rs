@@ -11,7 +11,6 @@ mod shop;
 
 use std::path::Path;
 
-use alovira::input::Key;
 use alovira::prelude::*;
 
 use self::apps::{board, glass, messages, photos, queue, records, settings, weather};
@@ -44,8 +43,7 @@ const fn scene(
     Scene { name, view, scale, width, play }
 }
 
-const SCENES: [Scene; 26] = [
-    scene("tour", (0.0, 0.0, SIZE.x, SIZE.y), (1.5, 960), tour),
+const SCENES: [Scene; 25] = [
     scene("records", (0.0, 0.0, SIZE.x, SIZE.y), (1.5, 960), records),
     scene("queue", (0.0, 0.0, SIZE.x, SIZE.y), (1.5, 800), queue),
     scene("icons", (0.0, 0.0, SIZE.x, SIZE.y), (1.5, 800), icons),
@@ -93,62 +91,4 @@ pub fn run(folder: &Path, only: Option<&str>) -> Result {
         println!("{:10} {:5.1} s", scene.name, frames as f64 * FRAME);
     }
     Ok(())
-}
-
-/// The part of the tour behind the messages.
-fn photos_and_tasks(c: &mut Camera) -> Result {
-    c.studio.app.appearance = 1;
-    c.go("Messages", "Photos", 0.6)?;
-    c.wait(0.4)?;
-    let (from, to) = (c.on_slider("Corners", 0.15)?, c.on_slider("Corners", 0.95)?);
-    c.drag(from, to, 0.8)?;
-    c.click_on("Share")?;
-    c.wait(1.2)?;
-    c.click(vec2(590.0, 120.0))?;
-    c.wait(0.5)?;
-
-    c.go("Photos", "Tasks", 0.4)?;
-    c.wait(0.4)?;
-    let venue = c.studio.find("Choose a venue")?;
-    c.drag(venue, c.studio.find("Compare caterers")? + vec2(10.0, 50.0), 0.9)?;
-    c.wait(0.5)?;
-    c.click_on("Focus timer, 4")?;
-    c.wait(0.5)?;
-    c.click_on("Play")?;
-    c.wait(1.3)?;
-    c.click(vec2(620.0, 490.0))?;
-    c.wait(0.4)?;
-    Ok(())
-}
-
-fn tour(c: &mut Camera) -> Result {
-    c.begin("tour", "Music", (0, 2), vec2(700.0, 420.0))?;
-    c.click_on("Nine Evenings")?;
-    c.wait(1.2)?;
-    let (from, to) = (c.on_slider("Position", 0.0)?, c.on_slider("Position", 0.55)?);
-    c.drag(from, to, 0.8)?;
-    c.wait(0.3)?;
-
-    c.go("Music", "Messages", 0.4)?;
-    c.wait(0.4)?;
-    c.click_on("Message")?;
-    c.type_text("The map is on its way")?;
-    c.key(Key::Enter)?;
-    c.wait(1.6)?;
-
-    photos_and_tasks(c)?;
-    c.go("Tasks", "Settings", 0.6)?;
-    c.wait(0.3)?;
-    for name in ["hologram", "fabric", "of glass"] {
-        c.command(name)?;
-        c.wait(0.9)?;
-    }
-
-    c.go("Settings", "Glass", 0.4)?;
-    c.wait(0.3)?;
-    let (round, wide) = (vec2(277.0, 257.0), vec2(328.0, 535.0));
-    c.drag(round, vec2(520.0, 430.0), 0.8)?;
-    c.wait(0.5)?;
-    c.drag(wide, vec2(480.0, 220.0), 0.8)?;
-    c.wait(1.2)
 }

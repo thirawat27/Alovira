@@ -6,7 +6,7 @@ mod words;
 
 use std::io::Write;
 use std::path::Path;
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, Command, ExitStatus, Stdio};
 
 use alovira::prelude::*;
 use alovira::{Picture, Role};
@@ -123,8 +123,7 @@ impl Reel {
 
     fn end(mut self) -> Result {
         drop(self.ffmpeg.stdin.take());
-        let status = self.ffmpeg.wait()?;
-        if status.success() { Ok(()) } else { Err(format!("ffmpeg failed: {status}").into()) }
+        succeeded(self.ffmpeg.wait()?)
     }
 }
 
@@ -147,7 +146,11 @@ pub fn run(folder: &Path, only: Option<&str>) -> Result {
         reel.map_or(Ok(()), |r| r.end())?;
         println!("{:10} {:5.1} s", chapter.name, frames as f64 * FRAME);
     }
-    if only.is_none() { join(folder) } else { Ok(()) }
+    if only.is_some() {
+        return Ok(());
+    }
+    join(folder)?;
+    cut(folder)
 }
 
 /// Puts the chapters behind each other.
@@ -160,6 +163,38 @@ fn join(folder: &Path) -> Result {
     ffmpeg.args(["-c", "copy", "-movflags", "+faststart"]).arg(folder.join("showcase.mp4"));
     let status = ffmpeg.status()?;
     std::fs::remove_file(list)?;
+    succeeded(status)
+}
+
+/// Some seconds of some chapters: the name, the first second, and how many.
+const TOUR: [(&str, f32, f32); 10] = [
+    ("music", 2.0, 3.2),
+    ("glass", 7.6, 3.0),
+    ("looks", 3.6, 2.4),
+    ("looks", 8.2, 4.2),
+    ("moving", 2.2, 3.2),
+    ("rows", 6.0, 3.0),
+    ("figures", 13.4, 2.6),
+    ("maps", 8.6, 7.6),
+    ("sheets", 2.2, 3.2),
+    ("assistant", 8.0, 3.0),
+];
+
+/// Makes a short moving picture of the best parts, which plays inside of a README.
+fn cut(folder: &Path) -> Result {
+    let mut ffmpeg = Command::new("ffmpeg");
+    ffmpeg.args(["-y", "-v", "error"]);
+    for (name, start, length) in TOUR {
+        ffmpeg.args(["-ss", &start.to_string(), "-t", &length.to_string(), "-i"]);
+        ffmpeg.arg(folder.join(format!("{name}.mp4")));
+    }
+    let shape = format!("concat=n={},fps=30,scale=960:-2:flags=lanczos", TOUR.len());
+    ffmpeg.args(["-filter_complex", &shape, "-c:v", "libwebp_anim", "-quality", "50"]);
+    ffmpeg.args(["-compression_level", "4", "-loop", "0"]).arg(folder.join("tour.webp"));
+    succeeded(ffmpeg.status()?)
+}
+
+fn succeeded(status: ExitStatus) -> Result {
     if status.success() { Ok(()) } else { Err(format!("ffmpeg failed: {status}").into()) }
 }
 

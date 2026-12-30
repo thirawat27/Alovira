@@ -302,10 +302,4 @@ impl Camera<'_> {
         let n = (seconds / FRAME).round().max(1.0);
         (0..n as usize).try_for_each(|_| self.step([Event::Scroll(vec2(0.0, by / n as f32))]))
     }
-
-    /// Pulls the mark in the dock to another page.
-    pub(super) fn go(&mut self, from: &str, to: &str, seconds: f64) -> Result {
-        let (from, to) = (self.studio.find(from)?, self.studio.find(to)?);
-        self.drag(from, to, seconds)
-    }
 }
