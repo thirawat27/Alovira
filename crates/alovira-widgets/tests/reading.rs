@@ -67,9 +67,10 @@ fn keys_go_to_the_program() {
     s.state.1.clear();
     s.state.0.write("\x1B[?1h\x1B[?2004h\x1B[6n");
     s.key(Key::Down);
-    s.frame([Event::Paste("a\nb\x1B[201~".into())]);
+    // Neither the end of a paste nor what ends a line may come with it.
+    s.frame([Event::Paste("a\n\tb\x1B[201~\x03\x04\x15\x7F\u{9B}c".into())]);
     s.idle(1);
-    assert_eq!(s.state.1, b"\x1B[3;3R\x1BOB\x1B[200~a\rb[201~\x1B[201~");
+    assert_eq!(s.state.1, b"\x1B[3;3R\x1BOB\x1B[200~a\r\tb[201~c\x1B[201~");
 }
 
 #[test]

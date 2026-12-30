@@ -325,8 +325,9 @@ impl<'a> TerminalView<'a> {
         }
         out.extend(typed.bytes());
         if let Some(text) = pasted {
-            // The end of a paste must not be in it, or the rest would count as typed.
-            let text = text.replace("\r\n", "\r").replace('\n', "\r").replace('\x1B', "");
+            // Text from a web page may hold what ends a paste or a line, and the rest would count as typed.
+            let text = text.replace("\r\n", "\r").replace('\n', "\r");
+            let text = text.replace(|c: char| c.is_control() && !matches!(c, '\r' | '\t'), "");
             let marks = self.terminal.reader.marks_paste;
             let [from, to]: [&[u8]; 2] =
                 if marks { [b"\x1B[200~", b"\x1B[201~"] } else { [b""; 2] };
@@ -546,6 +547,46 @@ mod tests {
     }
 
     #[test]
+    fn the_usual_screen_keeps_its_newest_lines_behind_another_one() {
+        let mut t = with(10, 4, "one\r\ntwo\r\nthree\r\nfour\r\n$ \x1B[?1049hmenu");
+        t.screen.resize(10, 2);
+        assert!(!t.text().contains("one"), "the other one has no past");
+        t.write("\x1B[?1049l");
+        assert_eq!((t.text().as_str(), t.screen.at), ("one\ntwo\nthree\nfour\n$", (2, 1)));
+    }
+
+    #[test]
+    fn a_text_for_the_terminal_without_an_end_does_not_take_the_rest() {
+        for text in
+            ["\x1B]0;no end\x18b", "\x1BPq1\x1B[0mb", "\x1B]0;no\x1B(Bb", "\x1B]0;a\x1B\x1B[mb"]
+        {
+            let t = with(10, 2, text);
+            assert_eq!((t.text().as_str(), t.title()), ("b", ""), "{text:?}");
+        }
+    }
+
+    #[test]
+    fn a_byte_that_begins_no_letter_shows_once() {
+        let mut t = with(10, 2, "");
+        t.write(b"a\xFFb\xF5c\xC3\xC3\xA9");
+        assert_eq!(t.text(), "a\u{FFFD}b\u{FFFD}c\u{FFFD}é");
+    }
+
+    #[test]
+    fn numbers_may_say_more_about_the_one_before() {
+        let look = |text: &str| with(9, 1, &format!("{text}x")).screen.lines[0][0].look;
+        let red = Look { ink: Ink::Rgb(255, 0, 9), ..Look::default() };
+        for text in ["\x1B[38:2::255:0:9m", "\x1B[38:2:255:0:9m", "\x1B[38;2;255;0;9m"] {
+            assert_eq!(look(text), red, "{text:?}");
+        }
+        assert_eq!(look("\x1B[4:3m"), Look { underline: true, ..Look::default() });
+        let bold = Look { bold: true, ..Look::default() };
+        assert_eq!(look("\x1B[1;4m\x1B[4:0m"), bold);
+        assert_eq!(look("\x1B[58;2;3;4;7;1m"), bold, "the color of a line has no other meaning");
+        assert_eq!(look("\x1B[58:5:4;1m"), bold);
+    }
+
+    #[test]
     fn nonsense_never_panics() {
         let mut t = Terminal::new().history(10);
         let mut seed = 7u64;
@@ -554,7 +595,7 @@ mod tests {
             for _ in 0..20 {
                 seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
                 let b = (seed >> 40) as u8;
-                bytes.push(b"\x1B[0123456789;?ABCDHJKLMPSTXr@hlmsu\n\t\x08"[usize::from(b) % 37]);
+                bytes.push(b"\x1B[0123456789;?ABCDHJKLMPSTXr@hlmsu\n\t\x08:"[usize::from(b) % 38]);
                 if b > 200 {
                     bytes.extend([b"\x1B[", "語".as_bytes(), &[b]].concat());
                 }

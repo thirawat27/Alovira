@@ -24,6 +24,8 @@ pub(super) struct Reader {
     /// What stands before the numbers of a command, such as `?`.
     mark: u8,
     numbers: Vec<u16>,
+    /// For each of them, whether it only says more about the one before, as behind a `:`.
+    belongs: Vec<bool>,
     words: Vec<u8>,
     pub title: String,
     /// What the terminal has to answer.
@@ -31,6 +33,22 @@ pub(super) struct Reader {
     /// The arrows write other bytes, which programs with their own screen ask for.
     pub other_arrows: bool,
     pub marks_paste: bool,
+}
+
+/// Gives letters a color, which is a number or made of red, green and blue. Lines below them (58) have none
+/// of their own here.
+fn set_color(look: &mut Look, what: u16, kind: u16, parts: &[u16]) {
+    let part = |i: usize| parts.get(i).map_or(0, |n| (*n).min(255) as u8);
+    let ink = match kind {
+        5 => Ink::Number(part(0)),
+        2 => Ink::Rgb(part(0), part(1), part(2)),
+        _ => return,
+    };
+    match what {
+        38 => look.ink = ink,
+        48 => look.behind = ink,
+        _ => {}
+    }
 }
 
 impl Reader {
@@ -45,9 +63,14 @@ impl Reader {
         match (self.state, b) {
             (State::Words(_), 0x07) => self.end_words(),
             (State::Words(true), b'\\') => self.end_words(),
-            (State::Words(_), 0x1B) => self.state = State::Words(true),
-            (State::Words(_), _) => {
-                self.state = State::Words(false);
+            // Without its end, all that comes later would belong to it.
+            (State::Words(_), 0x18 | 0x1A) => self.state = State::Text,
+            (State::Words(true), _) => {
+                self.state = State::Escape;
+                self.take(screen, b);
+            }
+            (State::Words(false), 0x1B) => self.state = State::Words(true),
+            (State::Words(false), _) => {
                 if self.words.len() < LONGEST {
                     self.words.push(b);
                 }
@@ -62,19 +85,16 @@ impl Reader {
             (State::Escape, _) => self.escape(screen, b),
             (State::Letters, _) => self.state = State::Text,
             (State::Command, b'0'..=b'9') => {
-                if self.numbers.is_empty() {
-                    self.numbers.push(0);
-                }
+                self.begin_numbers();
                 if let Some(n) = self.numbers.last_mut() {
                     *n = n.saturating_mul(10).saturating_add(u16::from(b - b'0'));
                 }
             }
             (State::Command, b';' | b':') => {
-                if self.numbers.is_empty() {
-                    self.numbers.push(0);
-                }
+                self.begin_numbers();
                 if self.numbers.len() < 32 {
                     self.numbers.push(0);
+                    self.belongs.push(b == b':');
                 }
             }
             (State::Command, b'<'..=b'?') => self.mark = b,
@@ -83,6 +103,13 @@ impl Reader {
                 self.state = State::Text;
                 self.command(screen, b);
             }
+        }
+    }
+
+    fn begin_numbers(&mut self) {
+        if self.numbers.is_empty() {
+            self.numbers.push(0);
+            self.belongs.push(false);
         }
     }
 
@@ -126,7 +153,7 @@ impl Reader {
                 // The byte that did not fit may begin the next letter.
                 if b < 0x80 {
                     s.put(char::from(b));
-                } else if b >= 0xC2 {
+                } else if (0xC2..=0xF4).contains(&b) {
                     self.letter.push(b);
                 }
             }
@@ -140,6 +167,7 @@ impl Reader {
             b'[' => {
                 self.state = State::Command;
                 self.numbers.clear();
+                self.belongs.clear();
                 self.mark = 0;
             }
             b']' | b'P' | b'X' | b'^' | b'_' => {
@@ -254,8 +282,26 @@ impl Reader {
         if self.numbers.is_empty() {
             *look = Look::default();
         }
-        let mut all = self.numbers.iter().copied();
-        while let Some(n) = all.next() {
+        let mut at = 0;
+        while at < self.numbers.len() {
+            let n = self.numbers[at];
+            at += 1;
+            let more = self.belongs[at..].iter().take_while(|b| **b).count();
+            let (own, rest) = self.numbers[at..].split_at(more);
+            at += more;
+            // Some write a kind of line or a color with `:`, as in `4:3` or `38:2::255:0:0`.
+            if let Some(first) = own.first() {
+                match n {
+                    4 => look.underline = *first != 0,
+                    38 | 48 => {
+                        let [kind, color @ ..] = own else { continue };
+                        let skipped = usize::from(*kind == 2 && color.len() > 3);
+                        set_color(look, n, *kind, &color[skipped..]);
+                    }
+                    _ => {}
+                }
+                continue;
+            }
             match n {
                 0 => *look = Look::default(),
                 1 => look.bold = true,
@@ -277,14 +323,14 @@ impl Reader {
                 100..=107 => look.behind = Ink::Number(n as u8 - 100 + 8),
                 39 => look.ink = Ink::Usual,
                 49 => look.behind = Ink::Usual,
-                38 | 48 => {
-                    let part = |n: Option<u16>| n.unwrap_or(0).min(255) as u8;
-                    let ink = match all.next() {
-                        Some(5) => Ink::Number(part(all.next())),
-                        Some(2) => Ink::Rgb(part(all.next()), part(all.next()), part(all.next())),
+                38 | 48 | 58 => {
+                    let Some((kind, color)) = rest.split_first() else { return };
+                    set_color(look, n, *kind, color);
+                    at += match kind {
+                        5 => 2,
+                        2 => 4,
                         _ => return,
                     };
-                    if n == 38 { look.ink = ink } else { look.behind = ink }
                 }
                 _ => {}
             }

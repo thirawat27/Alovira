@@ -131,6 +131,16 @@ pub(super) struct Screen {
     other: Option<(VecDeque<Line>, Saved)>,
 }
 
+/// Takes lines away until so many are left, and returns those from the top. Those below the caret go first,
+/// then the oldest ones.
+fn shorten(lines: &mut VecDeque<Line>, caret: &mut usize, rows: usize) -> Vec<Line> {
+    let below = lines.len().saturating_sub(rows).min(lines.len().saturating_sub(*caret + 1));
+    lines.truncate(lines.len() - below);
+    let old: Vec<Line> = lines.drain(..lines.len().saturating_sub(rows)).collect();
+    *caret -= old.len();
+    old
+}
+
 impl Screen {
     pub fn new(columns: usize, rows: usize) -> Self {
         let mut s = Self {
@@ -169,19 +179,12 @@ impl Screen {
         if (columns, rows) == (self.columns, self.rows) {
             return;
         }
-        let alone = self.other.is_some();
-        // Empty lines below the caret go first, then the oldest ones.
-        while self.lines.len() > rows {
-            let below = self.at.1 + 1 < self.lines.len();
-            if below {
-                self.lines.pop_back();
-            } else if let Some(line) = self.lines.pop_front() {
-                self.at.1 -= 1;
-                if !alone {
-                    self.keep(line);
-                }
-            }
+        let mut old = shorten(&mut self.lines, &mut self.at.1, rows);
+        if let Some((lines, saved)) = &mut self.other {
+            // The usual screen is the one with a past.
+            old = shorten(lines, &mut saved.at.1, rows);
         }
+        old.into_iter().for_each(|line| self.keep(line));
         for line in &mut self.lines {
             line.resize(columns, Cell::default());
         }
