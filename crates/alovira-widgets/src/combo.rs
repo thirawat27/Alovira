@@ -1,10 +1,12 @@
 //! Long lists of options that are found by typing.
 
+mod cascade;
 mod complete;
 mod multi;
 
 use alovira_core::{Id, Rect, Response, Ui, Vec2, Widget, vec2};
 
+pub use self::cascade::Cascade;
 pub use self::complete::Autocomplete;
 pub use self::multi::MultiSelect;
 use crate::field::TextField;

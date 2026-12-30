@@ -1,6 +1,7 @@
 //! Charts of numbers: lines, areas and bars over one axis.
 
 mod axis;
+mod boxes;
 mod histogram;
 mod plot;
 mod scatter;
@@ -13,6 +14,7 @@ use std::ops::{Range, RangeInclusive};
 use alovira_core::access::{AccessNode, Role};
 use alovira_core::{Color, Corners, Rect, Response, Sense, Ui, Vec2, Widget, rect, vec2};
 
+pub use self::boxes::BoxPlot;
 pub use self::histogram::Histogram;
 pub use self::scatter::Scatter;
 

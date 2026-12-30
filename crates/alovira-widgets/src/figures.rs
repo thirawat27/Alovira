@@ -1,10 +1,15 @@
 //! Numbers to see at a glance.
 
 mod breakdown;
+mod bullet;
 mod funnel;
 mod heatmap;
+mod people;
+mod pivot;
 mod radar;
 mod rings;
+mod sankey;
+mod sparkline;
 mod treemap;
 mod waveform;
 
@@ -13,10 +18,15 @@ use alovira_core::{Color, Corners, Icon, Rect, Response, Sense, Ui, Widget, rect
 
 pub use self::breakdown::Breakdown;
 use self::breakdown::percent;
+pub use self::bullet::Bullet;
 pub use self::funnel::Funnel;
 pub use self::heatmap::Heatmap;
+pub use self::people::OrgChart;
+pub use self::pivot::Pivot;
 pub use self::radar::Radar;
 pub use self::rings::Rings;
+pub use self::sankey::Sankey;
+pub use self::sparkline::Sparkline;
 pub use self::treemap::Treemap;
 pub use self::waveform::Waveform;
 use crate::chart::Chart;

@@ -1,6 +1,8 @@
 //! Fields for something shorter than a text: a number or a code.
 
 mod code;
+mod keyboard;
+mod mask;
 mod pad;
 mod shortcut;
 mod strength;
@@ -12,6 +14,8 @@ use alovira_core::input::Key;
 use alovira_core::{Icon, Id, Response, Sense, Ui, Widget, rect, vec2};
 
 pub use self::code::CodeField;
+pub use self::keyboard::{KeyLayout, ScreenKeyboard};
+pub use self::mask::MaskField;
 pub use self::pad::NumberPad;
 pub use self::shortcut::{Shortcut, ShortcutField};
 pub use self::strength::StrengthMeter;
