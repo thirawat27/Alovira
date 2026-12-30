@@ -76,6 +76,7 @@ Fixed:
 - A `ColorPicker` without `alpha` keeps the opacity when a color of its palette is chosen.
 - A `Histogram` with many steps has numbers up to its end, and they are round.
 - A `Watermark` covers a long page to both ends.
+- The up key moves a tile of a `Dashboard` past a tall one.
 
 ## 0.12.0
 

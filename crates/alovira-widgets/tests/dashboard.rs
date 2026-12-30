@@ -116,3 +116,12 @@ fn fewer_columns_while_a_tile_is_held_do_no_harm() {
         s.rests();
     }
 }
+
+#[test]
+fn a_tile_goes_up_past_a_tall_one() {
+    let mut s = page();
+    let id = s.find("Notes").expect("a tile").id;
+    s.ctx.set_focus(Some(id));
+    s.key(Key::Up);
+    assert_eq!(places(&s), [[0, 1, 6, 2], [6, 1, 6, 2], [0, 0, 12, 1]]);
+}

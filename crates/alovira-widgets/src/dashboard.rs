@@ -373,17 +373,16 @@ fn moved_by_keys(ui: &mut Ui, tiles: &[Tile], i: usize, columns: usize) -> Optio
     }
     let mut all = tiles.to_vec();
     all[i] = moved(&tiles[i], (x, y), resizes, columns);
-    // Down it goes past the tile that is below, or it would come back up.
-    let below = |o: &&Tile| {
-        o.y >= tiles[i].y + tiles[i].height
-            && o.x < tiles[i].x + tiles[i].width
-            && tiles[i].x < o.x + o.width
+    // It goes past the tile that is below or above, or it would come back.
+    let t = &tiles[i];
+    let beside = tiles.iter().filter(|o| o.x < t.x + t.width && t.x < o.x + o.width);
+    let next = if y > 0 {
+        beside.filter(|o| o.y >= t.y + t.height).map(|o| o.y + 1).min()
+    } else {
+        beside.filter(|o| y < 0 && o.y + o.height == t.y).map(|o| o.y).min()
     };
-    if y > 0
-        && !resizes
-        && let Some(next) = tiles.iter().filter(below).min_by_key(|t| t.y)
-    {
-        all[i].y = next.y + 1;
+    if let Some(y) = next.filter(|_| !resizes) {
+        all[i].y = y;
     }
     settle(&mut all, columns, Some(i));
     Some(all)
