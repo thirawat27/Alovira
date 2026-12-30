@@ -121,7 +121,7 @@ fn steps_show_more_when_they_have_it() {
     let mut s = Sim::new((), |ui: &mut Ui, ()| {
         let steps = [
             TraceStep::new("Read"),
-            TraceStep::new("Look").detail("Bangkok to Rayong"),
+            TraceStep::new("Look").detail("Paris to Rome"),
             TraceStep::new("Broken").state(TraceState::Failed),
         ];
         ui.add(Trace::new("Work", &steps));

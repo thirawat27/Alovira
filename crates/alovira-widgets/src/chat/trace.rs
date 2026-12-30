@@ -68,7 +68,7 @@ impl<'a> TraceStep<'a> {
 /// fn work(ui: &mut Ui) {
 ///     ui.add(Trace::new("Work", &[
 ///         TraceStep::new("Read the question"),
-///         TraceStep::new("Looked for trains").icon(Icon::Search).detail("Bangkok to Rayong, Friday"),
+///         TraceStep::new("Looked for trains").icon(Icon::Search).detail("Paris to Rome, Friday"),
 ///         TraceStep::new("Comparing prices").state(TraceState::Running),
 ///     ]));
 /// }
@@ -184,7 +184,7 @@ fn show_step(ui: &mut Ui, step: &TraceStep, r: &Response, open: bool) {
 /// use alovira_widgets::Sources;
 ///
 /// fn sources(ui: &mut Ui) {
-///     let pages = ["State Railway of Thailand", "Weather in Rayong"];
+///     let pages = ["Timetable of the railway", "Weather in Rome"];
 ///     if let Some(i) = Sources::new(&pages).show(ui) {
 ///         // Open page `i`, after a look at its address.
 ///     }
