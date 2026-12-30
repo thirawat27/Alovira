@@ -178,6 +178,30 @@ pub struct Words {
     pub replace: &'static str,
     /// The same everywhere.
     pub replace_all: &'static str,
+    /// The sum of all others in a table.
+    pub total: &'static str,
+    /// A condition: exactly this.
+    pub is: &'static str,
+    /// A condition: anything but this.
+    pub is_not: &'static str,
+    /// A condition: this is somewhere in it.
+    pub contains: &'static str,
+    /// A condition for a number.
+    pub more_than: &'static str,
+    /// A condition for a number.
+    pub less_than: &'static str,
+    /// A condition: there is nothing.
+    pub is_empty: &'static str,
+    /// All conditions must be true.
+    pub match_all: &'static str,
+    /// One condition that is true is enough.
+    pub match_any: &'static str,
+    /// A key for the room between words.
+    pub space: &'static str,
+    /// A key for the other signs of a keyboard.
+    pub shift: &'static str,
+    /// A key that ends what is typed.
+    pub enter: &'static str,
 }
 
 impl Words {
@@ -262,6 +286,18 @@ impl Words {
         replace_with: "Replace with",
         replace: "Replace",
         replace_all: "Replace all",
+        total: "Total",
+        is: "is",
+        is_not: "is not",
+        contains: "contains",
+        more_than: "is more than",
+        less_than: "is less than",
+        is_empty: "is empty",
+        match_all: "All of these",
+        match_any: "Any of these",
+        space: "Space",
+        shift: "Shift",
+        enter: "Enter",
     };
 
     /// Thai, with years of the Buddhist Era.
@@ -345,6 +381,18 @@ impl Words {
         replace_with: "แทนที่ด้วย",
         replace: "แทนที่",
         replace_all: "แทนที่ทั้งหมด",
+        total: "รวม",
+        is: "เท่ากับ",
+        is_not: "ไม่เท่ากับ",
+        contains: "มีคำว่า",
+        more_than: "มากกว่า",
+        less_than: "น้อยกว่า",
+        is_empty: "ว่างอยู่",
+        match_all: "ตรงทุกข้อ",
+        match_any: "ตรงอย่างน้อยหนึ่งข้อ",
+        space: "เว้นวรรค",
+        shift: "Shift",
+        enter: "Enter",
     };
 }
 
