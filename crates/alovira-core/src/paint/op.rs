@@ -203,6 +203,8 @@ impl Op {
                 g.shapes.iter_mut().for_each(|(s, _)| *s = s.place(to));
                 g.material = g.material.scaled(k);
                 g.material.blur *= k;
+                g.material.finish.weave_size *= k;
+                g.material.finish.bevel_width *= k;
                 g.fuse *= k;
                 if let Some((at, _)) = &mut g.glow {
                     *at = to.apply(*at);

@@ -61,6 +61,7 @@ Fixed:
 - `controls` in a theme file also changes what is held, as a `Style` does.
 - The ring around what has the focus is parallel to cut and scooped corners too.
 - `Context::move_focus_to` also reaches a widget that comes with the next frame.
+- The weave and the edge of a finish grow with what is made of it.
 - A theme with a font that is not there no longer looks for it in every frame, and finds it when it comes later.
 
 ## 0.12.0

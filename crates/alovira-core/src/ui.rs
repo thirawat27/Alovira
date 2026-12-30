@@ -772,6 +772,30 @@ mod tests {
             assert_eq!(rings.collect::<Vec<_>>(), [corners.concentric(-3.5)]);
         }
     }
+
+    #[test]
+    fn a_finish_grows_with_what_is_made_of_it() {
+        use crate::paint::{Op, Outline};
+        use crate::{Finish, Material, Transform};
+
+        let mut b = Bench::new();
+        let out = b.run(&[], |ui| {
+            ui.transformed(Transform::default().scaled(2.0), |ui| {
+                let id = ui.name("cloth");
+                let place = ui.allocate(vec2(60.0, 40.0));
+                let cloth = Material::REGULAR.made_of(Finish::FABRIC);
+                ui.glass(id, Glass::new(Outline::new(place, 6.0), cloth), false);
+            });
+        });
+        let glass = out.draws.draws.iter().find_map(|d| match &d.op {
+            Op::Glass(g) => Some(g.material.finish),
+            _ => None,
+        });
+        let glass = glass.expect("it is drawn");
+        assert_eq!(glass.weave_size, 2.0 * Finish::FABRIC.weave_size);
+        assert_eq!(glass.bevel_width, 2.0 * Finish::FABRIC.bevel_width);
+    }
+
     #[test]
     fn disabled_and_hidden_widgets_do_not_react() {
         let mut b = Bench::new();
