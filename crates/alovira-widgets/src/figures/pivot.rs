@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 
 use alovira_core::access::{AccessNode, Role};
-use alovira_core::{Color, Rect, Response, Sense, Ui, Widget, rect, vec2};
+use alovira_core::{Color, Rect, Response, Sense, TextStyle, Ui, Widget, rect, vec2};
 
 use crate::numbers::{digits, with_commas};
 use crate::scroll::Scroll;
@@ -59,6 +59,22 @@ struct Sums<'a> {
 }
 
 impl<'a> Sums<'a> {
+    /// What is in a cell. Behind the last row and the last column are the totals.
+    fn at(&self, row: usize, column: usize) -> Option<Sum> {
+        match (row < self.rows.len(), column < self.columns.len()) {
+            (true, true) => self.cells.get(&(row, column)).copied(),
+            (true, false) => Some(self.by_row[row]),
+            (false, true) => Some(self.by_column[column]),
+            (false, false) => Some(self.all),
+        }
+    }
+
+    /// The smallest and the largest number in a cell.
+    fn ends(&self, average: bool) -> (f64, f64) {
+        let all = self.cells.values().filter_map(|s| s.value(average));
+        all.fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), v| (a.min(v), b.max(v)))
+    }
+
     fn of<S: AsRef<str>>(entries: &'a [(S, S, f64)]) -> Self {
         let mut out = Self::default();
         let mut places: [HashMap<&str, usize>; 2] = Default::default();
@@ -116,6 +132,36 @@ impl<'a, S: AsRef<str>> Pivot<'a, S> {
     }
 }
 
+impl<S> Pivot<'_, S> {
+    fn say(&self, s: Sum) -> Option<String> {
+        s.value(self.average).map(|v| with_commas(&digits(v, self.decimals)))
+    }
+
+    /// The least width of a column, in which all totals have room.
+    fn column_width(&self, ui: &mut Ui, sums: &Sums, style: &TextStyle) -> f32 {
+        let mut wide = 56f32;
+        for s in sums.by_column.iter().chain(&sums.by_row).chain([&sums.all]) {
+            if let Some(text) = self.say(*s) {
+                wide = wide.max(ui.layout_text(&text, style, None).size.x + 20.0);
+            }
+        }
+        for name in &sums.columns {
+            wide = wide.max((ui.layout_text(name, style, None).size.x + 20.0).min(140.0));
+        }
+        wide
+    }
+
+    /// All numbers of a row in words. The last row has the totals.
+    fn row_in_words(&self, sums: &Sums, row: usize, total: &str) -> String {
+        let columns = sums.columns.iter().enumerate();
+        let said =
+            columns.filter_map(|(c, name)| Some(format!("{name} {}", self.say(sums.at(row, c)?)?)));
+        let all = sums.at(row, sums.columns.len()).filter(|_| self.totals);
+        let all = all.and_then(|s| self.say(s)).map(|s| format!("{total} {s}"));
+        said.chain(all).collect::<Vec<_>>().join(", ")
+    }
+}
+
 impl<S: AsRef<str>> Widget for Pivot<'_, S> {
     fn show(self, ui: &mut Ui) -> Response {
         let id = ui.name(("pivot", &*self.name));
@@ -126,9 +172,8 @@ impl<S: AsRef<str>> Widget for Pivot<'_, S> {
         let size = vec2(ui.available_width().max(1.0), line * (rows + 1 + more) as f32);
         let r = ui.allocate_response(id, size, Sense::Hover);
         let words = ui.ctx.theme.words;
-        let say = |s: Sum| s.value(self.average).map(|v| with_commas(&digits(v, self.decimals)));
         ui.describe(|| {
-            let all = say(sums.all).unwrap_or_else(|| words.nothing_here.into());
+            let all = self.say(sums.all).unwrap_or_else(|| words.nothing_here.into());
             AccessNode::new(id, Role::Group, r.rect, &*self.name).value(all)
         });
         // The names stay while the numbers beside them move.
@@ -138,18 +183,9 @@ impl<S: AsRef<str>> Widget for Pivot<'_, S> {
             names = names.max(ui.layout_text(name, &bold, None).size.x);
         }
         let names = (names + 20.0).clamp(60.0, (0.4 * size.x).max(60.0));
-        let mut wide = 56f32;
-        let totals = sums.by_column.iter().chain(&sums.by_row).chain([&sums.all]);
-        for s in totals {
-            if let Some(text) = say(*s) {
-                wide = wide.max(ui.layout_text(&text, &bold, None).size.x + 20.0);
-            }
-        }
-        for name in &sums.columns {
-            wide = wide.max((ui.layout_text(name, &bold, None).size.x + 20.0).min(140.0));
-        }
         let cells = columns + more;
-        let wide = wide.max((size.x - names) / cells.max(1) as f32);
+        let least = self.column_width(ui, &sums, &bold);
+        let wide = least.max((size.x - names) / cells.max(1) as f32);
         let top = r.rect.min;
         let (ink, quiet) = (ui.surface.text(), ui.surface.secondary());
         for row in 0..rows + more {
@@ -159,22 +195,11 @@ impl<S: AsRef<str>> Widget for Pivot<'_, S> {
             let at = vec2(place.min.x + 4.0, place.center().y - 0.5 * text.size.y);
             ui.painter().text(at, &text, ink);
             ui.describe(|| {
-                let said = (0..columns).filter_map(|c| {
-                    let sum =
-                        if row < rows { sums.cells.get(&(row, c)) } else { sums.by_column.get(c) };
-                    Some(format!("{} {}", sums.columns[c], say(*sum?)?))
-                });
-                let all = if row < rows { sums.by_row[row] } else { sums.all };
-                let all = say(all).filter(|_| self.totals).map(|s| format!("{} {s}", words.total));
-                let said = said.chain(all).collect::<Vec<_>>().join(", ");
+                let said = self.row_in_words(&sums, row, words.total);
                 AccessNode::new(id.with(row), Role::ListItem, place, name).value(said)
             });
         }
-        let (least, most) = sums
-            .cells
-            .values()
-            .filter_map(|s| s.value(self.average))
-            .fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), v| (a.min(v), b.max(v)));
+        let (least, most) = sums.ends(self.average);
         let accent = ui.ctx.theme.accent;
         let area = Rect::from_min_max(vec2(top.x + names, top.y), r.rect.max);
         ui.at(id.with("cells"), area, |ui| {
@@ -197,13 +222,8 @@ impl<S: AsRef<str>> Widget for Pivot<'_, S> {
                     let head = sums.columns.get(column).copied().unwrap_or(words.total);
                     show(ui, 0, head, false, quiet);
                     for row in 0..rows + more {
-                        let sum = match (row < rows, column < columns) {
-                            (true, true) => sums.cells.get(&(row, column)).copied(),
-                            (true, false) => Some(sums.by_row[row]),
-                            (false, true) => Some(sums.by_column[column]),
-                            (false, false) => Some(sums.all),
-                        };
-                        let Some(text) = sum.and_then(say) else { continue };
+                        let sum = sums.at(row, column);
+                        let Some(text) = sum.and_then(|s| self.say(s)) else { continue };
                         let inside = row < rows && column < columns;
                         if self.shaded && inside && most > least {
                             let v = sum.and_then(|s| s.value(self.average)).unwrap_or(least);

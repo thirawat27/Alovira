@@ -3,7 +3,7 @@
 use std::collections::HashSet;
 
 use alovira_core::access::{AccessNode, Role};
-use alovira_core::{Corners, Icon, Response, Sense, Ui, Vec2, Widget, rect, vec2};
+use alovira_core::{Corners, Icon, Id, Rect, Response, Sense, Ui, Vec2, Widget, rect, vec2};
 
 use crate::scroll::Scroll;
 use crate::util::{Text, changed, fade, medium, offer_hand, one_line, semibold};
@@ -138,10 +138,105 @@ impl<'a, S: AsRef<str>> OrgChart<'a, S> {
     }
 }
 
+/// Size of the button that hides those below.
+const FOLD: f32 = 20.0;
+
+/// The button at the lower edge of a card.
+struct Fold {
+    id: Id,
+    place: Rect,
+    /// Whether those below are hidden.
+    closed: bool,
+}
+
+impl Fold {
+    fn is_clicked(&self, ui: &mut Ui, name: &str) -> bool {
+        let r = ui.interact(self.id, self.place, Sense::Click);
+        ui.focusable(&r);
+        offer_hand(ui, &r);
+        let words = ui.ctx.theme.words;
+        let word = if self.closed { words.unfold } else { words.fold };
+        ui.describe(|| {
+            let node = AccessNode::new(self.id, Role::Button, self.place, format!("{word} {name}"));
+            node.expanded(!self.closed)
+        });
+        r.clicked
+    }
+
+    fn draw(&self, ui: &mut Ui, below: usize) {
+        // It lies on the edge of the card, so nothing may shine through.
+        let ground = ui.ctx.theme.accent;
+        let ink = ground.contrasting();
+        ui.painter().fill(self.place, Corners::Capsule, ground);
+        if self.closed {
+            let count = ui.layout_text(&below.to_string(), &semibold(11.0), None);
+            ui.painter().text_centered(self.place, &count, ink, 1.0);
+        } else {
+            ui.painter().icon(self.place.center(), 12.0, Icon::Minus, ink);
+        }
+        ui.focus_ring(self.id, self.place, Corners::Capsule);
+    }
+}
+
+/// Draws the lines from each card to those below it.
+fn draw_lines(
+    ui: &mut Ui,
+    plan: &Plan,
+    folded: &HashSet<usize>,
+    middles: &[f32],
+    top: impl Fn(usize) -> f32,
+    tall: f32,
+) {
+    let (ppp, line) = (ui.ctx.pixels_per_point(), ui.surface.strong_fill());
+    for (i, _, level) in plan.places.iter().filter(|p| !folded.contains(&p.0)) {
+        let below = &plan.below[*i];
+        let Some((first, last)) = below.first().zip(below.last()) else { continue };
+        let (x, y) = (middles[*i], top(*level) + tall);
+        let bend = y + 0.5 * DOWN + 4.0;
+        let mut painter = ui.painter();
+        painter.fill(rect(x - 0.75, y, 1.5, bend - y).snap(ppp), 0.0, line);
+        let (from, to) = (middles[*first].min(x), middles[*last].max(x));
+        painter.fill(rect(from - 0.75, bend, to - from + 1.5, 1.5).snap(ppp), 0.0, line);
+        for b in below {
+            let down = rect(middles[*b] - 0.75, bend, 1.5, y + DOWN - bend);
+            painter.fill(down.snap(ppp), 0.0, line);
+        }
+    }
+}
+
+fn draw_card(
+    ui: &mut Ui,
+    id: Id,
+    place: Rect,
+    (name, more): (&str, &str),
+    (on, hovered): (bool, bool),
+) {
+    let hover = fade(ui.ctx, id.with("hover"), hovered);
+    let corners = ui.ctx.theme.corners(14.0, place.size());
+    let (s, accent) = (ui.surface, ui.ctx.theme.accent);
+    let mut painter = ui.painter();
+    painter.fill(place, corners, s.fill().fade(1.0 + 0.6 * hover));
+    if on {
+        painter.fill(place, corners, accent.fade(0.14));
+        painter.stroke(place, corners, 2.0, accent);
+    }
+    let room = place.width() - 20.0;
+    let name = one_line(ui, name, &semibold(13.5), room);
+    let more = (!more.is_empty()).then(|| one_line(ui, more, &medium(11.5), room));
+    let both = name.size.y + more.as_ref().map_or(0.0, |m| m.size.y);
+    let y = place.center().y - 0.5 * both;
+    let x = |wide: f32| place.center().x - 0.5 * wide;
+    ui.painter().text(vec2(x(name.size.x), y), &name, s.text());
+    if let Some(more) = more {
+        let at = vec2(x(more.size.x), y + name.size.y);
+        ui.painter().text(at, &more, s.secondary());
+    }
+    ui.focus_ring(id, place, corners);
+}
+
 impl<S: AsRef<str>> Widget for OrgChart<'_, S> {
     /// The response tells whether another one was chosen.
     fn show(self, ui: &mut Ui) -> Response {
-        const FOLD: f32 = 20.0;
         let id = ui.name(("org chart", &*self.name));
         let mut folded: HashSet<usize> = ui.ctx.take(id).unwrap_or_default();
         let above: Vec<_> = self.people.iter().map(|p| p.2).collect();
@@ -177,26 +272,8 @@ impl<S: AsRef<str>> Widget for OrgChart<'_, S> {
                 let top = |level: usize| start.y + level as f32 * (card.y + DOWN);
                 let mut middles = vec![0.0; self.people.len()];
                 plan.places.iter().for_each(|(i, x, _)| middles[*i] = start.x + x);
-                let (seen, ppp) = (ui.clip(), ui.ctx.pixels_per_point());
-                let line = ui.surface.strong_fill();
-                for (i, _, level) in plan.places.iter().filter(|p| !folded.contains(&p.0)) {
-                    let below = &plan.below[*i];
-                    let Some((first, last)) = below.first().zip(below.last()) else { continue };
-                    let (x, y) = (middles[*i], top(*level) + card.y);
-                    let bend = y + 0.5 * DOWN + 4.0;
-                    let mut painter = ui.painter();
-                    painter.fill(rect(x - 0.75, y, 1.5, bend - y).snap(ppp), 0.0, line);
-                    let (from, to) = (middles[*first].min(x), middles[*last].max(x));
-                    painter.fill(
-                        rect(from - 0.75, bend, to - from + 1.5, 1.5).snap(ppp),
-                        0.0,
-                        line,
-                    );
-                    for b in below {
-                        let down = rect(middles[*b] - 0.75, bend, 1.5, y + DOWN - bend);
-                        painter.fill(down.snap(ppp), 0.0, line);
-                    }
-                }
+                let seen = ui.clip();
+                draw_lines(ui, &plan, &folded, &middles, top, card.y);
                 for (i, _, level) in &plan.places {
                     let i = *i;
                     let place = rect(middles[i] - 0.5 * card.x, top(*level), card.x, card.y);
@@ -214,63 +291,24 @@ impl<S: AsRef<str>> Widget for OrgChart<'_, S> {
                         AccessNode::new(own, Role::Button, place, name).value(more).selected(on)
                     });
                     let below = plan.below[i].len();
-                    if below > 0 {
-                        let closed = folded.contains(&i);
-                        let at = vec2(middles[i], place.max.y);
-                        let spot = rect(at.x - 0.5 * FOLD, at.y - 0.5 * FOLD, FOLD, FOLD);
-                        let fold = ui.interact(own.with("fold"), spot, Sense::Click);
-                        ui.focusable(&fold);
-                        offer_hand(ui, &fold);
-                        if fold.clicked {
-                            turned = Some(i);
-                        }
-                        let words = ui.ctx.theme.words;
-                        let word = if closed { words.unfold } else { words.fold };
-                        ui.describe(|| {
-                            let said = format!("{word} {name}");
-                            let node = AccessNode::new(fold.id, Role::Button, spot, said);
-                            node.expanded(!closed)
-                        });
+                    let fold = Fold {
+                        id: own.with("fold"),
+                        place: Rect::from_center_size(
+                            vec2(middles[i], place.max.y),
+                            Vec2::splat(FOLD),
+                        ),
+                        closed: folded.contains(&i),
+                    };
+                    if below > 0 && fold.is_clicked(ui, name) {
+                        turned = Some(i);
                     }
                     // Many that are far away take no time.
                     if !seen.intersects(place.expand(FOLD)) {
                         continue;
                     }
-                    let hover = fade(ui.ctx, own.with("hover"), one.hovered);
-                    let corners = ui.ctx.theme.corners(14.0, place.size());
-                    let (s, accent) = (ui.surface, ui.ctx.theme.accent);
-                    let mut painter = ui.painter();
-                    painter.fill(place, corners, s.fill().fade(1.0 + 0.6 * hover));
-                    if on {
-                        painter.fill(place, corners, accent.fade(0.14));
-                        painter.stroke(place, corners, 2.0, accent);
-                    }
-                    let room = card.x - 20.0;
-                    let name = one_line(ui, name, &semibold(13.5), room);
-                    let more = (!more.is_empty()).then(|| one_line(ui, more, &medium(11.5), room));
-                    let both = name.size.y + more.as_ref().map_or(0.0, |m| m.size.y);
-                    let y = place.center().y - 0.5 * both;
-                    let x = |wide: f32| place.center().x - 0.5 * wide;
-                    ui.painter().text(vec2(x(name.size.x), y), &name, s.text());
-                    if let Some(more) = more {
-                        let at = vec2(x(more.size.x), y + name.size.y);
-                        ui.painter().text(at, &more, s.secondary());
-                    }
-                    ui.focus_ring(own, place, corners);
+                    draw_card(ui, own, place, (name, more), (on, one.hovered));
                     if below > 0 {
-                        let spot = Vec2::new(middles[i], place.max.y);
-                        let round = rect(spot.x - 0.5 * FOLD, spot.y - 0.5 * FOLD, FOLD, FOLD);
-                        // It lies on the edge of the card, so nothing may shine through.
-                        let ground = accent;
-                        ui.painter().fill(round, Corners::Capsule, ground);
-                        let ink = ground.contrasting();
-                        if folded.contains(&i) {
-                            let count = ui.layout_text(&below.to_string(), &semibold(11.0), None);
-                            ui.painter().text_centered(round, &count, ink, 1.0);
-                        } else {
-                            ui.painter().icon(round.center(), 12.0, Icon::Minus, ink);
-                        }
-                        ui.focus_ring(own.with("fold"), round, Corners::Capsule);
+                        fold.draw(ui, below);
                     }
                 }
             });

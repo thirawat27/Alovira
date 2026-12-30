@@ -2,7 +2,7 @@
 
 use alovira_core::access::{AccessNode, Role};
 use alovira_core::input::Key;
-use alovira_core::{Color, Corners, Rect, Response, Sense, Ui, Widget, rect, vec2};
+use alovira_core::{Color, Corners, Id, Rect, Response, Sense, Ui, Vec2, Widget, rect, vec2};
 
 use crate::numbers::steps;
 use crate::scroll::Scroll;
@@ -38,6 +38,9 @@ pub struct SeatMap<'a, S> {
     kinds: Vec<(char, Color)>,
     size: f32,
 }
+
+/// The row of a seat, and its place in the text of the row.
+type Seat = (usize, usize);
 
 const fn is_seat(c: char) -> bool {
     !matches!(c, ' ' | '_')
@@ -103,12 +106,12 @@ impl<'a, S: AsRef<str>> SeatMap<'a, S> {
         }
     }
 
-    fn at(&self, (row, place): (usize, usize)) -> Option<char> {
+    fn at(&self, (row, place): Seat) -> Option<char> {
         self.rows.get(row)?.as_ref().chars().nth(place)
     }
 
     /// The next seat in a direction, over aisles and seats that are taken.
-    fn next(&self, from: (usize, usize), (down, right): (isize, isize)) -> (usize, usize) {
+    fn next(&self, from: Seat, (down, right): (isize, isize)) -> Seat {
         let (mut row, mut place) = from;
         let widest = self.rows.iter().map(|r| r.as_ref().chars().count()).max().unwrap_or(0);
         loop {
@@ -124,7 +127,7 @@ impl<'a, S: AsRef<str>> SeatMap<'a, S> {
         }
     }
 
-    fn turn(&mut self, seat: (usize, usize)) {
+    fn turn(&mut self, seat: Seat) {
         if let Some(i) = self.chosen.iter().position(|s| *s == seat) {
             self.chosen.remove(i);
         } else {
@@ -132,6 +135,67 @@ impl<'a, S: AsRef<str>> SeatMap<'a, S> {
             let over = self.chosen.len().saturating_sub(self.most);
             self.chosen.drain(..over);
         }
+    }
+}
+
+impl<S: AsRef<str>> SeatMap<'_, S> {
+    /// The seat that the keys are at, after what they did in this frame.
+    fn walk(&mut self, ui: &mut Ui, id: Id, focused: bool) -> Option<Seat> {
+        let kept = ui.ctx.try_get::<Seat>(id).filter(|s| self.at(*s).is_some_and(is_seat));
+        let mut at = kept.or_else(|| {
+            let free = |c: char| is_seat(c) && c != 'x';
+            let mut rows = self.rows.iter().enumerate();
+            rows.find_map(|(row, r)| Some((row, r.as_ref().chars().position(free)?)))
+        })?;
+        if focused {
+            for (keys, way) in [([Key::Down, Key::Up], (1, 0)), ([Key::Right, Key::Left], (0, 1))] {
+                let by = steps(ui, keys) as isize;
+                for _ in 0..by.abs() {
+                    at = self.next(at, (way.0 * by.signum(), way.1 * by.signum()));
+                }
+            }
+            if ui.ctx.input.take_key(Key::Space) || ui.ctx.input.take_key(Key::Enter) {
+                self.turn(at);
+            }
+        }
+        Some(at)
+    }
+
+    /// Shows one seat with its number in the row. Returns whether it was clicked.
+    fn show_seat(
+        &mut self,
+        ui: &mut Ui,
+        id: Id,
+        (seat, number): (Seat, usize),
+        c: char,
+        (min, size): (Vec2, f32),
+    ) -> bool {
+        let place = Rect::from_min_size(min, Vec2::splat(size));
+        let (own, taken) = (id.with(seat), c == 'x');
+        let (mut hovered, mut clicked) = (false, false);
+        if !taken {
+            let r = ui.interact(own, place, Sense::Click);
+            offer_hand(ui, &r);
+            (hovered, clicked) = (r.hovered, r.clicked);
+            if clicked {
+                self.turn(seat);
+            }
+        }
+        let on = self.chosen.contains(&seat);
+        ui.describe(|| {
+            let name = format!("{}{number}", letters(seat.0));
+            AccessNode::new(own, Role::CheckBox, place, name).toggled(on).disabled(taken)
+        });
+        let hover = fade(ui.ctx, own.with("hover"), hovered);
+        let kind = self.kinds.iter().find(|k| k.0 == c).map(|k| k.1);
+        draw_seat(ui, place, (taken, on), kind, hover);
+        if on {
+            let style = medium((0.42 * size).max(9.0));
+            let text = one_line(ui, &number.to_string(), &style, size);
+            let ink = ui.ctx.theme.accent.contrasting();
+            ui.painter().text_centered(place, &text, ink, 1.0);
+        }
+        clicked
     }
 }
 
@@ -159,26 +223,7 @@ impl<S: AsRef<str>> Widget for SeatMap<'_, S> {
         // One stop for the whole hall, and the arrow keys go from seat to seat.
         ui.focusable(&r);
         r.focused = ui.ctx.focus() == Some(id);
-        let first = (0..self.rows.len()).find_map(|row| {
-            let free = |c: char| is_seat(c) && c != 'x';
-            Some((row, self.rows[row].as_ref().chars().position(free)?))
-        });
-        let kept =
-            ui.ctx.try_get::<(usize, usize)>(id).filter(|s| self.at(*s).is_some_and(is_seat));
-        let mut cursor = kept.or(first);
-        if r.focused
-            && let Some(at) = &mut cursor
-        {
-            for (keys, way) in [([Key::Down, Key::Up], (1, 0)), ([Key::Right, Key::Left], (0, 1))] {
-                let by = steps(ui, keys) as isize;
-                for _ in 0..by.abs() {
-                    *at = self.next(*at, (way.0 * by.signum(), way.1 * by.signum()));
-                }
-            }
-            if ui.ctx.input.take_key(Key::Space) || ui.ctx.input.take_key(Key::Enter) {
-                self.turn(*at);
-            }
-        }
+        let mut cursor = self.walk(ui, id, r.focused);
         ui.describe(|| {
             let names: Vec<_> =
                 self.chosen.iter().map(|s| Self::seat_name(self.rows, *s)).collect();
@@ -189,8 +234,7 @@ impl<S: AsRef<str>> Widget for SeatMap<'_, S> {
             Scroll::horizontal().id(id).height(r.rect.height()).show(ui, |ui| {
                 let all = ui.allocate(vec2(wide.max(room), r.rect.height()));
                 let start = all.min + vec2(0.5 * (all.width() - wide), 0.0);
-                let (s, theme) = (ui.surface, &ui.ctx.theme);
-                let accent = theme.accent;
+                let s = ui.surface;
                 if front > 0.0 {
                     let place = rect(start.x + NAMES, start.y, wide - NAMES, 22.0);
                     let corners = theme_corners(ui, 8.0, place);
@@ -203,41 +247,14 @@ impl<S: AsRef<str>> Widget for SeatMap<'_, S> {
                     let name = one_line(ui, &letters(row), &medium(11.0), NAMES);
                     let at = vec2(start.x, y + 0.5 * (size - name.size.y));
                     ui.painter().text(at, &name, s.tertiary());
-                    let text = self.rows[row].as_ref();
-                    let mut number = 0;
-                    for (i, c) in text.chars().enumerate().filter(|(_, c)| is_seat(*c)) {
-                        number += 1;
-                        let seat = (row, i);
+                    let seats = self.rows[row].as_ref().chars().enumerate();
+                    for (n, (i, c)) in seats.filter(|(_, c)| is_seat(*c)).enumerate() {
                         let x = start.x + NAMES + step * i as f32;
-                        let place = rect(x, y, size, size);
-                        let (own, taken) = (id.with(seat), c == 'x');
-                        let mut hovered = false;
-                        if !taken {
-                            let r = ui.interact(own, place, Sense::Click);
-                            offer_hand(ui, &r);
-                            hovered = r.hovered;
-                            if r.clicked {
-                                self.turn(seat);
-                                cursor = Some(seat);
-                            }
+                        if self.show_seat(ui, id, ((row, i), n + 1), c, (vec2(x, y), size)) {
+                            cursor = Some((row, i));
                         }
-                        let on = self.chosen.contains(&seat);
-                        ui.describe(|| {
-                            let name = format!("{}{number}", letters(row));
-                            let node =
-                                AccessNode::new(own, Role::CheckBox, place, name).toggled(on);
-                            node.disabled(taken)
-                        });
-                        let hover = fade(ui.ctx, own.with("hover"), hovered);
-                        let kind = self.kinds.iter().find(|k| k.0 == c).map(|k| k.1);
-                        draw_seat(ui, place, (taken, on), kind, hover);
-                        if on {
-                            let text = number.to_string();
-                            let style = medium((0.42 * size).max(9.0));
-                            let text = one_line(ui, &text, &style, size);
-                            ui.painter().text_centered(place, &text, accent.contrasting(), 1.0);
-                        }
-                        if cursor == Some(seat) {
+                        if cursor == Some((row, i)) {
+                            let place = rect(x, y, size, size);
                             let corners = theme_corners(ui, 0.28 * size, place);
                             ui.focus_ring(id, place, corners);
                         }

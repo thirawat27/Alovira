@@ -161,93 +161,77 @@ fn hold_at(shown: Rect, at: Vec2, reach: f32) -> Option<Hold> {
     Some((near(at.x, shown.min.x, shown.max.x), near(at.y, shown.min.y, shown.max.y)))
 }
 
-impl Widget for Crop<'_> {
-    /// The response tells whether the part changed.
-    fn show(self, ui: &mut Ui) -> Response {
+/// The same part at another place inside of the picture.
+fn moved(part: Rect, to: Vec2) -> Rect {
+    let min = to.max(Vec2::ZERO).min(Vec2::splat(1.0) - part.size());
+    Rect::from_min_size(min, part.size())
+}
+
+/// Where a part is on the screen.
+fn on_screen(part: Rect, picture: Rect) -> Rect {
+    let at = |p: Vec2| picture.min + vec2(p.x * picture.width(), p.y * picture.height());
+    Rect::from_min_max(at(part.min), at(part.max))
+}
+
+/// Moves the part or its edges with the pointer. Returns what is held.
+fn pull(
+    ui: &mut Ui,
+    r: &Response,
+    part: &mut Rect,
+    shape: Option<f32>,
+    reach: f32,
+) -> Option<Hold> {
+    let to_part = |p: Vec2| {
+        let at = p - r.rect.min;
+        vec2(at.x / r.rect.width(), at.y / r.rect.height())
+    };
+    // What is held, and how far the pointer is from it.
+    let mut held: Option<(Hold, Vec2)> = ui.ctx.take(r.id);
+    if r.pressed {
+        held = r.pointer.and_then(|p| {
+            let hold = hold_at(on_screen(*part, r.rect), p, reach)?;
+            let edge = |hold: i8, from: f32, till: f32| if hold > 0 { till } else { from };
+            let x = edge(hold.0, part.min.x, part.max.x);
+            let y = edge(hold.1, part.min.y, part.max.y);
+            Some((hold, vec2(x, y) - to_part(p)))
+        });
+    }
+    let (hold, off) = held.filter(|_| r.held)?;
+    ui.ctx.set(r.id, (hold, off));
+    if let Some(p) = r.pointer {
+        let to = to_part(p) + off;
+        if hold == (0, 0) {
+            *part = moved(*part, to);
+        } else if r.delta != Vec2::ZERO {
+            *part = pulled(*part, hold, to, shape);
+        }
+    }
+    Some(hold)
+}
+
+/// Shows which way something can be pulled.
+fn cursor_of(hold: Hold) -> Cursor {
+    match hold {
+        (0, 0) => Cursor::Grab,
+        (_, 0) => Cursor::ResizeHorizontal,
+        (0, _) => Cursor::ResizeVertical,
+        (a, b) if a == b => Cursor::ResizeDiagonal,
+        _ => Cursor::ResizeAntiDiagonal,
+    }
+}
+
+impl Crop<'_> {
+    /// Draws the picture, dark but for the part, which has lines and corners.
+    fn draw(&self, ui: &mut Ui, picture: Rect, part: Rect, held: bool) {
         const DIM: f32 = 0.55;
-        let id = ui.name(("crop", &*self.name));
-        let before = *self.part;
-        let shape = self.shape();
-        let mut part = mended(before, shape);
-        // Rounding is no change.
-        let near = |a: Rect, b: Rect| (a.min - b.min).length() + (a.max - b.max).length() < 1e-4;
-        if near(part, before) {
-            part = before;
-        }
-        let room = ui.available_width().max(1.0);
-        let k = (room / self.size.x).min(self.height / self.size.y);
-        let mut r = ui.allocate_response(id, self.size * k, Sense::Press);
-        ui.focusable(&r);
-        let picture = r.rect;
-        let to_part = |p: Vec2| {
-            let at = p - picture.min;
-            vec2(at.x / picture.width(), at.y / picture.height())
-        };
-        let to_screen = |part: Rect| {
-            let at = |p: Vec2| picture.min + vec2(p.x * picture.width(), p.y * picture.height());
-            Rect::from_min_max(at(part.min), at(part.max))
-        };
-        let reach = if ui.ctx.input.touch { 26.0 } else { 14.0 };
-        // What is held, and how far the pointer is from it.
-        let mut held: Option<(Hold, Vec2)> = ui.ctx.try_get(id);
-        let shown = to_screen(part);
-        if r.pressed {
-            held = r.pointer.and_then(|p| {
-                let hold = hold_at(shown, p, reach)?;
-                let edge = |hold: i8, from: f32, till: f32| if hold > 0 { till } else { from };
-                let at = vec2(
-                    edge(hold.0, part.min.x, part.max.x),
-                    edge(hold.1, part.min.y, part.max.y),
-                );
-                Some((hold, at - to_part(p)))
-            });
-        }
-        if !r.held {
-            held = None;
-        }
-        if let Some(((hold, off), p)) = held.zip(r.pointer) {
-            let to = to_part(p) + off;
-            if hold == (0, 0) {
-                let min = to.max(Vec2::ZERO).min(Vec2::splat(1.0) - part.size());
-                part = Rect::from_min_size(min, part.size());
-            } else if r.delta != Vec2::ZERO {
-                part = pulled(part, hold, to, shape);
-            }
-        }
-        if let Some(held) = held {
-            ui.ctx.set(id, held);
-        } else {
-            ui.ctx.take::<(Hold, Vec2)>(id);
-        }
-        if r.focused {
-            let step = if ui.ctx.input.modifiers.shift { 0.1 } else { 0.01 };
-            let x = steps(ui, [Key::Right, Key::Left]) as f32;
-            let y = steps(ui, [Key::Down, Key::Up]) as f32;
-            if x != 0.0 || y != 0.0 {
-                let to = part.min + vec2(x, y) * step;
-                let min = to.max(Vec2::ZERO).min(Vec2::splat(1.0) - part.size());
-                part = Rect::from_min_size(min, part.size());
-            }
-        }
-        let pointer = r.pointer.filter(|_| r.hovered || r.held);
-        let over = held.map(|h| h.0).or_else(|| hold_at(to_screen(part), pointer?, reach));
-        if let Some(hold) = over {
-            ui.ctx.set_cursor(match hold {
-                (0, 0) => Cursor::Grab,
-                (_, 0) => Cursor::ResizeHorizontal,
-                (0, _) => Cursor::ResizeVertical,
-                (a, b) if a == b => Cursor::ResizeDiagonal,
-                _ => Cursor::ResizeAntiDiagonal,
-            });
-        }
-        let shown = to_screen(part);
+        let shown = on_screen(part, picture);
         let corners = if self.round { Corners::Capsule } else { Corners::Sharp };
         let accent = ui.ctx.theme.accent;
         let mut painter = ui.painter();
         painter.image(picture, Corners::Sharp, self.image);
         painter.fill(picture, Corners::Sharp, Color::BLACK.alpha(DIM));
         painter.image_part(shown, corners, self.image, part, Color::WHITE);
-        let line = Color::WHITE.alpha(if held.is_some() { 0.55 } else { 0.28 });
+        let line = Color::WHITE.alpha(if held { 0.55 } else { 0.28 });
         let mut inside = painter.clipped(shown);
         for i in 1..3 {
             let k = i as f32 / 3.0;
@@ -270,10 +254,46 @@ impl Widget for Crop<'_> {
                 let along = Rect::from_min_max(at, at + vec2(right * 4.0, down * long));
                 for bar in [across, along] {
                     let bar = Rect::from_min_max(bar.min.min(bar.max), bar.min.max(bar.max));
-                    painter.fill(bar, 0.0, if held.is_some() { accent } else { Color::WHITE });
+                    painter.fill(bar, 0.0, if held { accent } else { Color::WHITE });
                 }
             }
         }
+    }
+}
+
+impl Widget for Crop<'_> {
+    /// The response tells whether the part changed.
+    fn show(self, ui: &mut Ui) -> Response {
+        let id = ui.name(("crop", &*self.name));
+        let before = *self.part;
+        let shape = self.shape();
+        let mut part = mended(before, shape);
+        // Rounding is no change.
+        let near = |a: Rect, b: Rect| (a.min - b.min).length() + (a.max - b.max).length() < 1e-4;
+        if near(part, before) {
+            part = before;
+        }
+        let room = ui.available_width().max(1.0);
+        let k = (room / self.size.x).min(self.height / self.size.y);
+        let mut r = ui.allocate_response(id, self.size * k, Sense::Press);
+        ui.focusable(&r);
+        let picture = r.rect;
+        let reach = if ui.ctx.input.touch { 26.0 } else { 14.0 };
+        let held = pull(ui, &r, &mut part, shape, reach);
+        if r.focused {
+            let step = if ui.ctx.input.modifiers.shift { 0.1 } else { 0.01 };
+            let x = steps(ui, [Key::Right, Key::Left]) as f32;
+            let y = steps(ui, [Key::Down, Key::Up]) as f32;
+            if x != 0.0 || y != 0.0 {
+                part = moved(part, part.min + vec2(x, y) * step);
+            }
+        }
+        let shown = on_screen(part, picture);
+        let pointer = r.pointer.filter(|_| r.hovered || r.held);
+        if let Some(hold) = held.or_else(|| hold_at(shown, pointer?, reach)) {
+            ui.ctx.set_cursor(cursor_of(hold));
+        }
+        self.draw(ui, picture, part, held.is_some());
         ui.focus_ring(id, shown, Corners::Sharp);
         let new = part != before;
         *self.part = part;

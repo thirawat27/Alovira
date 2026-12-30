@@ -136,6 +136,16 @@ impl Cells {
         Rect::from_min_size(min, size - Vec2::splat(self.gap))
     }
 
+    /// Where a tile is while the pointer has it.
+    fn pulled(self, hold: &Hold) -> Rect {
+        let from = self.place(&hold.before[hold.tile]);
+        if !hold.resizes {
+            return from.translate(hold.way);
+        }
+        let least = Vec2::splat(self.pace.y.min(self.pace.x) - self.gap).max(Vec2::splat(24.0));
+        Rect::from_min_size(from.min, (from.size() + hold.way).max(least))
+    }
+
     /// The tile after a drag this far.
     fn moved(self, t: &Tile, hold: &Hold, columns: usize) -> Tile {
         let cells = (hold.way.x / self.pace.x, hold.way.y / self.pace.y);
@@ -201,16 +211,8 @@ impl<'a> Dashboard<'a> {
         let mut shown = tiles.to_vec();
         let narrow = pace.x < self.least;
         if narrow {
-            // From the top to the bottom, each as wide as there is room for.
             pace.x = width + self.gap;
-            let mut order: Vec<usize> = (0..shown.len()).collect();
-            order.sort_by_key(|i| (shown[*i].y, shown[*i].x));
-            let mut y = 0;
-            for i in order {
-                let height = shown[i].height;
-                shown[i] = Tile { x: 0, y, width: 1, height, name: shown[i].name.clone() };
-                y += height;
-            }
+            stack(&mut shown);
         }
         let movable = !self.fixed && !narrow && ui.is_enabled();
         let mut hold = ui.ctx.take::<Option<Hold>>(id).flatten().filter(|h| {
@@ -241,29 +243,20 @@ impl<'a> Dashboard<'a> {
             let tile = id.with(("tile", &shown[i].name));
             let mine = hold.as_ref().filter(|h| h.tile == i);
             let place = if let Some(h) = mine.filter(|h| h.moves()) {
-                let accent = ui.ctx.theme.accent;
                 let corners = ui.ctx.theme.corners_of(Part::Card, 20.0, goal.size());
+                let accent = ui.ctx.theme.accent;
                 ui.painter().fill(goal, corners, accent.alpha(0.18));
-                let from = cells.place(&h.before[i]);
-                let least = Vec2::splat(self.row.min(pace.x) - self.gap).max(Vec2::splat(24.0));
-                if h.resizes {
-                    Rect::from_min_size(from.min, (from.size() + h.way).max(least))
-                } else {
-                    from.translate(h.way)
-                }
-            } else {
-                goal
-            };
-            // Measured from the page, so that nothing lags behind when that scrolls.
-            let place = place.translate(-whole.min);
-            let place = if mine.is_some_and(|h| h.moves()) {
-                ui.ctx.set(tile.with("center"), SpringVec2::new(place.center()));
-                ui.ctx.set(tile.with("size"), SpringVec2::new(place.size()));
+                let place = cells.pulled(h);
+                // It goes on from there when it is let go. Measured from the page, like below.
+                let on_page = place.translate(-whole.min);
+                ui.ctx.set(tile.with("center"), SpringVec2::new(on_page.center()));
+                ui.ctx.set(tile.with("size"), SpringVec2::new(on_page.size()));
                 place
             } else {
-                ui.ctx.animate_rect(tile, place, Motion::SMOOTH)
+                // Measured from the page, so that nothing lags behind when that scrolls.
+                let goal = goal.translate(-whole.min);
+                ui.ctx.animate_rect(tile, goal, Motion::SMOOTH).translate(whole.min)
             };
-            let place = place.translate(whole.min);
             let lifted = mine.is_some_and(|h| h.moves() && !h.resizes);
             let surface = draw_back(ui, tile, place, lifted);
             let name = &shown[i].name;
@@ -319,6 +312,17 @@ impl<'a> Dashboard<'a> {
             (r.pressed, r.held, r.released) = (false, false, false);
         }
         r
+    }
+}
+
+/// Lays the tiles below each other, each as wide as there is room for.
+fn stack(tiles: &mut [Tile]) {
+    let mut order: Vec<&mut Tile> = tiles.iter_mut().collect();
+    order.sort_by_key(|t| (t.y, t.x));
+    let mut y = 0;
+    for t in order {
+        (t.x, t.y, t.width) = (0, y, 1);
+        y += t.height;
     }
 }
 

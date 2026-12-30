@@ -32,6 +32,7 @@ pub(super) struct Find {
 }
 
 /// What the user asked for in the bar.
+#[derive(Clone, Copy)]
 enum Ask {
     Go(bool),
     Replace,
@@ -143,98 +144,26 @@ impl CodeEditor<'_> {
     /// Shows the bar, and does what the user asks for there.
     pub(super) fn show_find(&mut self, ui: &mut Ui, id: Id, s: &mut State, bar: Rect) {
         let Some(mut find) = s.find.take() else { return };
-        let (words, writes) = (ui.ctx.theme.words, !self.read_only);
         let time = ui.ctx.time();
         let mut ask = None;
         if find.focused && ui.ctx.take_escape() {
             ask = Some(Ask::Close);
         }
-        let row = ui.ctx.theme.control_height;
-        let small = 0.8 * row;
-        let gap = 6.0;
-        // What stands behind the field gets as much as it needs, and the field the rest.
-        let width = bar.width() - 16.0;
-        let narrow = width < 420.0;
-        let buttons = 3.0 * (small + gap) + 44.0;
-        let count = if narrow { 0.0 } else { 84.0 };
-        let field = (width - buttons - count).max(60.0);
+        let room = Room::new(bar.width() - 16.0, ui.ctx.theme.control_height);
         let line = |i: f32| {
-            let min = bar.min + vec2(8.0, 6.0 + i * (row + 8.0));
-            Rect::from_min_size(min, vec2(width, row))
+            let min = bar.min + vec2(8.0, 6.0 + i * (room.row + 8.0));
+            Rect::from_min_size(min, vec2(room.width, room.row))
         };
         let before = (find.words.clone(), find.case);
-        let mut focused = false;
+        find.focused = false;
         ui.at(id.with("find"), line(0.0), |ui| {
-            ui.row(|ui| {
-                ui.spacing = gap;
-                let r = ui.add(TextField::new(words.search, &mut find.words).search().width(field));
-                if std::mem::take(&mut find.wants_focus) {
-                    ui.ctx.set_focus(Some(r.id));
-                }
-                if r.submitted(ui) {
-                    ask = Some(Ask::Go(!ui.ctx.input.modifiers.shift));
-                    ui.ctx.set_focus(Some(r.id));
-                }
-                focused |= ui.ctx.focus() == Some(r.id);
-                if count > 0.0 {
-                    let chosen = s.editor.selection();
-                    let places = find.places(self.text);
-                    let at = places.iter().position(|p| *p == chosen);
-                    let text = match (places.len(), at) {
-                        _ if find.words.is_empty() => String::new(),
-                        (0, _) => words.nothing_found.into(),
-                        (many, Some(at)) => format!("{} / {many}", at + 1),
-                        (many, None) => many.to_string(),
-                    };
-                    let ink = ui.surface.secondary();
-                    let layout = ui.layout_text(&text, &medium(12.0).max_lines(1), Some(count));
-                    let place = ui.allocate(vec2(count - gap, row));
-                    let y = place.center().y - 0.5 * layout.size.y;
-                    ui.painter().text(vec2(place.min.x, y), &layout, ink);
-                }
-                for (icon, name, asks) in [
-                    (Icon::ArrowUp, words.find_previous, Ask::Go(false)),
-                    (Icon::ArrowDown, words.find_next, Ask::Go(true)),
-                ] {
-                    let r = ui.add(Button::icon_only(icon).plain().small().name(name));
-                    tooltip(ui, &r, name);
-                    if r.clicked {
-                        ask = Some(asks);
-                    }
-                }
-                let case = Button::new("Aa").plain().small().selected(find.case);
-                let r = ui.add(case.name(words.match_case).width(44.0));
-                tooltip(ui, &r, words.match_case);
-                find.case ^= r.clicked;
-                let r = ui.add(Button::icon_only(Icon::Close).plain().small().name(words.close));
-                if r.clicked {
-                    ask = Some(Ask::Close);
-                }
-            });
+            ui.row(|ui| ask = self.find_row(ui, &mut find, s.editor.selection(), &room).or(ask));
         });
-        if find.replaces && writes {
+        if find.replaces && !self.read_only {
             ui.at(id.with("replace"), line(1.0), |ui| {
-                ui.row(|ui| {
-                    ui.spacing = gap;
-                    let r = ui.add(TextField::new(words.replace_with, &mut find.with).width(field));
-                    if r.submitted(ui) {
-                        ask = Some(Ask::Replace);
-                        ui.ctx.set_focus(Some(r.id));
-                    }
-                    focused |= ui.ctx.focus() == Some(r.id);
-                    let room = width - field - 2.0 * gap;
-                    let one = Button::new(words.replace).small().width(0.4 * room);
-                    if ui.add(one).clicked {
-                        ask = Some(Ask::Replace);
-                    }
-                    let every = Button::new(words.replace_all).small().width(0.6 * room);
-                    if ui.add(every).clicked {
-                        ask = Some(Ask::ReplaceAll);
-                    }
-                });
+                ui.row(|ui| ask = replace_row(ui, &mut find, &room).or(ask));
             });
         }
-        find.focused = focused;
         let changed = before != (find.words.clone(), find.case);
         s.find = Some(find);
         if changed {
@@ -256,6 +185,102 @@ impl CodeEditor<'_> {
         }
         ui.ctx.request_repaint();
     }
+
+    /// The field for what is looked for, with everything behind it.
+    fn find_row(
+        &self,
+        ui: &mut Ui,
+        find: &mut Find,
+        chosen: Range<usize>,
+        room: &Room,
+    ) -> Option<Ask> {
+        let words = ui.ctx.theme.words;
+        let mut ask = None;
+        ui.spacing = Room::GAP;
+        let field = TextField::new(words.search, &mut find.words).search().width(room.field);
+        let r = ui.add(field);
+        if std::mem::take(&mut find.wants_focus) {
+            ui.ctx.set_focus(Some(r.id));
+        }
+        if r.submitted(ui) {
+            ask = Some(Ask::Go(!ui.ctx.input.modifiers.shift));
+            ui.ctx.set_focus(Some(r.id));
+        }
+        find.focused |= ui.ctx.focus() == Some(r.id);
+        if room.count > 0.0 {
+            let places = find.places(self.text);
+            let at = places.iter().position(|p| *p == chosen);
+            let text = match (places.len(), at) {
+                _ if find.words.is_empty() => String::new(),
+                (0, _) => words.nothing_found.into(),
+                (many, Some(at)) => format!("{} / {many}", at + 1),
+                (many, None) => many.to_string(),
+            };
+            let ink = ui.surface.secondary();
+            let layout = ui.layout_text(&text, &medium(12.0).max_lines(1), Some(room.count));
+            let place = ui.allocate(vec2(room.count - Room::GAP, room.row));
+            let y = place.center().y - 0.5 * layout.size.y;
+            ui.painter().text(vec2(place.min.x, y), &layout, ink);
+        }
+        for (icon, name, asks) in [
+            (Icon::ArrowUp, words.find_previous, Ask::Go(false)),
+            (Icon::ArrowDown, words.find_next, Ask::Go(true)),
+        ] {
+            let r = ui.add(Button::icon_only(icon).plain().small().name(name));
+            tooltip(ui, &r, name);
+            if r.clicked {
+                ask = Some(asks);
+            }
+        }
+        let case = Button::new("Aa").plain().small().selected(find.case);
+        let r = ui.add(case.name(words.match_case).width(44.0));
+        tooltip(ui, &r, words.match_case);
+        find.case ^= r.clicked;
+        let r = ui.add(Button::icon_only(Icon::Close).plain().small().name(words.close));
+        if r.clicked { Some(Ask::Close) } else { ask }
+    }
+}
+
+/// How the bar shares its width.
+struct Room {
+    width: f32,
+    /// Height of a line.
+    row: f32,
+    field: f32,
+    /// For how many places were found. Nothing in a narrow bar.
+    count: f32,
+}
+
+impl Room {
+    const GAP: f32 = 6.0;
+
+    /// What stands behind the field gets as much as it needs, and the field the rest.
+    fn new(width: f32, row: f32) -> Self {
+        let buttons = 3.0 * (0.8 * row + Self::GAP) + 44.0;
+        let count = if width < 420.0 { 0.0 } else { 84.0 };
+        Self { width, row, field: (width - buttons - count).max(60.0), count }
+    }
+}
+
+/// The field for what is written instead, with its buttons.
+fn replace_row(ui: &mut Ui, find: &mut Find, room: &Room) -> Option<Ask> {
+    let words = ui.ctx.theme.words;
+    let mut ask = None;
+    ui.spacing = Room::GAP;
+    let r = ui.add(TextField::new(words.replace_with, &mut find.with).width(room.field));
+    if r.submitted(ui) {
+        ask = Some(Ask::Replace);
+        ui.ctx.set_focus(Some(r.id));
+    }
+    find.focused |= ui.ctx.focus() == Some(r.id);
+    let rest = room.width - room.field - 2.0 * Room::GAP;
+    if ui.add(Button::new(words.replace).small().width(0.4 * rest)).clicked {
+        ask = Some(Ask::Replace);
+    }
+    if ui.add(Button::new(words.replace_all).small().width(0.6 * rest)).clicked {
+        ask = Some(Ask::ReplaceAll);
+    }
+    ask
 }
 
 #[cfg(test)]
