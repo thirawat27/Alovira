@@ -10,12 +10,14 @@ repository.workspace = true
 
 [dependencies]
 hayro = { workspace = true, optional = true }
+image-webp = { workspace = true, optional = true }
 alovira-core.workspace = true
 unicode-segmentation.workspace = true
 
 [features]
 # See the features of `alovira`.
 pdf = ["dep:hayro"]
+webp = ["dep:image-webp"]
 
 [package.metadata.docs.rs]
 all-features = true

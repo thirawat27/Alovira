@@ -28,7 +28,9 @@ zeno = "0.3.3"
 toml = { version = "1.2", default-features = false, features = ["std", "parse", "serde"] }
 # Draws the pages of a PDF file. Only with the feature `pdf`.
 hayro = "0.10"
-# Packs the pictures of printed pages. Only with the feature `print`.
+# Unpacks the pictures of WebP files. Only with the feature `webp`.
+image-webp = "0.2"
+# Packs the pictures of printed pages and those for assistants. Only with the features `print` and `mcp`.
 miniz_oxide = "0.9"
 # Without OpenGL and the web, which nothing here uses.
 wgpu = { version = "31", default-features = false, features = ["std", "wgsl", "vulkan", "dx12", "metal"] }

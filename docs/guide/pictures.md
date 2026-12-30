@@ -88,6 +88,10 @@ difference. `ctx.remove_image` frees an image.
 camera or a drawing. Only the places that show it are drawn again. The example `live_image` fills
 a whole window like this.
 
+With the feature `webp`, `Animation::webp(bytes)` reads WebP files. A `Film` shows them, also when nothing in
+them moves, and `pixels` hands out what `add_image` takes. Pictures of other formats come from a crate that
+reads them, such as `image`.
+
 Files that were dropped on the window are in `ui.ctx.input.files`.
 
 ## Inside of a game

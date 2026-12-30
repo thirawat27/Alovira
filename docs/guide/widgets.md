@@ -131,7 +131,7 @@ Every widget has a short method. Where you need more options, build it and pass 
 | | `JsonView::new("Answer", text).show(ui)`, a tree that tells the way to a value |
 | | `TerminalView::new("Shell", &mut terminal).show(ui)`, shows what programs write, and returns what is typed |
 | | `Watermark::new("Draft").show(ui, …)`, words over a page |
-| | `Film::new("A cat", &mut animation)`, a picture that moves, such as a GIF file |
+| | `Film::new("A cat", &mut animation)`, a picture that moves, from a GIF file, or a WebP file with the feature `webp` |
 | | `DockArea::new("tools").show(ui, &mut dock, …)`, panes that are arranged by dragging their tabs |
 | | `Split::new("main", &mut width).open(&mut shown).show(ui, …)`, two panes with a line to drag |
 | | `Swipe::new(key).action(Icon::Trash, "Delete", Color::RED).show(ui, …)`, a row to pull aside |

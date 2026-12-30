@@ -36,6 +36,8 @@ theme-files = ["alovira-core/theme-files"]
 print = ["alovira-shell/print"]
 # Shows PDF files.
 pdf = ["alovira-widgets/pdf"]
+# Films and pictures in WebP files.
+webp = ["alovira-widgets/webp"]
 # The program `alovira-live`, which starts yours again whenever its files change.
 live = []
 # Lets an agent on the same computer see and use a program that you develop.

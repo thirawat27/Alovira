@@ -1,6 +1,8 @@
 //! Pictures that move.
 
 mod gif;
+#[cfg(feature = "webp")]
+mod webp;
 
 use std::time::Duration;
 
@@ -8,19 +10,23 @@ use alovira_core::access::{AccessNode, Role};
 use alovira_core::{Context, Corners, ImageId, Response, Sense, Ui, Widget, vec2};
 
 use self::gif::Gif;
+#[cfg(feature = "webp")]
+use self::webp::Webp;
 use crate::util::Text;
 
 #[derive(Clone, Debug)]
 enum Source {
     Gif(Box<Gif>),
+    #[cfg(feature = "webp")]
+    Webp(Box<Webp>),
     /// Pixels of whole pictures, and how long each is seen.
     Pictures(Vec<(Vec<u8>, Duration)>),
 }
 
 /// A picture that moves, for a [`Film`]. Keep it with the other things of the program.
 ///
-/// It reads GIF files by itself. Pictures of other formats, such as WebP, come from a crate that reads them, by
-/// [`Animation::from_pictures`].
+/// It reads GIF files by itself, and WebP files with the feature `webp`. Pictures of other formats come from a crate
+/// that reads them, by [`Animation::from_pictures`].
 #[derive(Debug)]
 pub struct Animation {
     source: Source,
@@ -43,6 +49,20 @@ impl Animation {
         let gif = Gif::new(file.into())?;
         let (width, height, plays) = (gif.width as u32, gif.height as u32, gif.plays);
         Some(Self::new(Source::Gif(Box::new(gif)), (width, height), plays))
+    }
+
+    /// The film in a WebP file, or its picture when there is only one. `None` if there is none in it.
+    ///
+    /// ```
+    /// use alovira_widgets::Animation;
+    ///
+    /// assert!(Animation::webp(*b"no picture").is_none());
+    /// ```
+    #[cfg(feature = "webp")]
+    pub fn webp(file: impl Into<Vec<u8>>) -> Option<Self> {
+        let webp = Webp::new(file.into())?;
+        let (width, height, plays) = (webp.width as u32, webp.height as u32, webp.plays);
+        Some(Self::new(Source::Webp(Box::new(webp)), (width, height), plays))
     }
 
     /// A film of pictures that all have the same size, with how long each is seen. They are 8 bit RGBA, row by
@@ -79,6 +99,8 @@ impl Animation {
     pub fn count(&self) -> usize {
         match &self.source {
             Source::Gif(gif) => gif.count(),
+            #[cfg(feature = "webp")]
+            Source::Webp(webp) => webp.count(),
             Source::Pictures(all) => all.len(),
         }
     }
@@ -86,6 +108,17 @@ impl Animation {
     /// The picture that is seen, counted from zero.
     pub fn at(&self) -> usize {
         self.at
+    }
+
+    /// The pixels of the picture that is seen: 8 bit RGBA, row by row, not premultiplied. This is what
+    /// [`Context::add_image`] takes, for a picture that is shown without a [`Film`].
+    pub fn pixels(&mut self) -> &[u8] {
+        match &mut self.source {
+            Source::Gif(gif) => gif.picture(self.at),
+            #[cfg(feature = "webp")]
+            Source::Webp(webp) => webp.picture(self.at),
+            Source::Pictures(all) => &all[self.at].0,
+        }
     }
 
     /// Goes to a picture. The first one starts the film anew.
@@ -115,6 +148,8 @@ impl Animation {
         const LEAST: f64 = 0.01;
         let wait = match &self.source {
             Source::Gif(gif) => gif.wait(i),
+            #[cfg(feature = "webp")]
+            Source::Webp(webp) => webp.wait(i),
             Source::Pictures(all) => all[i].1,
         };
         wait.as_secs_f64().max(LEAST)
@@ -152,11 +187,8 @@ impl Animation {
     fn give(&mut self, ctx: &mut Context) -> ImageId {
         let image = *self.image.get_or_insert_with(|| ctx.new_image());
         if self.given != Some(self.at) {
-            let pixels = match &mut self.source {
-                Source::Gif(gif) => gif.picture(self.at),
-                Source::Pictures(all) => &all[self.at].0,
-            };
-            ctx.update_image(image, self.width, self.height, pixels.to_vec());
+            let pixels = self.pixels().to_vec();
+            ctx.update_image(image, self.width, self.height, pixels);
             self.given = Some(self.at);
         }
         image

@@ -12,7 +12,8 @@ Added:
 - `Toolbar`, `Ribbon` and `StatusBar`. Tools without room go into a menu, or their group folds into a button.
 - `WeekPicker`, `QuarterPicker`, `MentionField`, `TreeSelect`, `EmojiPicker` and `Questionnaire`.
 - `JsonView`, `Terminal` with `TerminalView`, `Sunburst` and `Watermark`.
-- `Animation` and `Film` play pictures that move, also from GIF files.
+- `Animation` and `Film` play pictures that move, also from GIF files, and from WebP files with the feature `webp`.
+  `Animation::pixels` has the picture that is seen, also of a file with only one.
 - `DataGrid::written`, for cells that are written into with something else than what they show.
 - `Rewind` keeps the states of a program while you develop it, goes back through them, and goes on from any.
 - `ScreenCheck` draws a program in windows of several sizes, light and dark, also with longer labels, and finds

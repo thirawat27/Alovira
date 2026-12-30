@@ -97,6 +97,7 @@ changed. There are no messages and no widget objects to keep.
 | `dialogs` `tray` `notifications` | File dialogs, an icon next to the clock, and messages of the system |
 | `theme-files` | Themes in TOML files, which are read again when they change |
 | `print` `pdf` | Draw pages and save them as PDF files, and show PDF files |
+| `webp` | Show WebP files, also those that move |
 | `live` | The program `alovira-live`, which starts yours again whenever its files change |
 | `mcp` | An assistant on the same computer sees your program and uses it, while you develop it |
 | `unstable` | What belongs to wgpu and winit. It may change in every version |
