@@ -51,9 +51,10 @@ impl Shortcut {
         usable && self.is_held(ui.ctx.input.modifiers) && ui.ctx.input.take_key(self.key)
     }
 
-    /// Whether exactly these keys are held. Control is the command key on most systems.
+    /// Whether exactly these keys are held. Control is the command key, but not on macOS.
     fn is_held(&self, held: Modifiers) -> bool {
-        let sides = |m: Modifiers| (m.command, m.alt, m.shift, m.ctrl && !m.command);
+        let own = |m: Modifiers| m.ctrl && (cfg!(target_os = "macos") || !m.command);
+        let sides = |m: Modifiers| (m.command, m.alt, m.shift, own(m));
         sides(held) == sides(self.modifiers)
     }
 

@@ -82,6 +82,7 @@ Fixed:
 - A `Marquee` that is out of sight no longer keeps the window drawing, and a dialog that closes no longer gets pale
   at once.
 - The line around a highlighted `PriceCard` has the corners that the theme gives cards.
+- On macOS, Control with Command is no longer taken for Command alone in a `Shortcut`.
 
 ## 0.12.0
 
