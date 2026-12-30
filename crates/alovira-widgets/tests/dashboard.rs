@@ -96,3 +96,23 @@ fn what_is_in_a_tile_works() {
     s.state.tiles.clear();
     s.rests();
 }
+
+#[test]
+fn fewer_columns_while_a_tile_is_held_do_no_harm() {
+    let tiles = vec![Tile::new("Sales", 6, 2).at(0, 0), Tile::new("Visits", 6, 2).at(6, 0)];
+    for corner in [true, false] {
+        let mut s = Sim::new((tiles.clone(), 12), |ui: &mut Ui, (tiles, columns)| {
+            ui.at(Id::new("at"), rect(20.0, 20.0, 760.0, 500.0), |ui| {
+                Dashboard::new("Home").columns(*columns).show(ui, tiles, |_, _| {});
+            });
+        });
+        let place = s.rect("Visits");
+        let from = if corner { place.max - vec2(8.0, 8.0) } else { place.min + vec2(20.0, 8.0) };
+        s.pull(from, from - vec2(100.0, 0.0));
+        s.state.1 = 4;
+        s.idle(3);
+        assert!(s.state.0.iter().all(|t| t.x + t.width <= 4), "{:?}", s.state.0);
+        s.frame([Event::PointerUp]);
+        s.rests();
+    }
+}

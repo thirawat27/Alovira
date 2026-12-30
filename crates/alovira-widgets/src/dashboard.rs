@@ -219,6 +219,10 @@ impl<'a> Dashboard<'a> {
             let same = |(a, b): (&Tile, &Tile)| a.name == b.name;
             movable && h.before.len() == tiles.len() && h.before.iter().zip(&*tiles).all(same)
         });
+        if let Some(h) = &mut hold {
+            // There may be fewer columns than when it was taken.
+            settle(&mut h.before, self.columns, None);
+        }
         if hold.is_some() && ui.ctx.take_escape() {
             hold = None;
             ui.ctx.request_repaint();

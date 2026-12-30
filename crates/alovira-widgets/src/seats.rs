@@ -154,7 +154,9 @@ impl<S: AsRef<str>> SeatMap<'_, S> {
                     at = self.next(at, (way.0 * by.signum(), way.1 * by.signum()));
                 }
             }
-            if ui.ctx.input.take_key(Key::Space) || ui.ctx.input.take_key(Key::Enter) {
+            let pressed = ui.ctx.input.take_key(Key::Space) || ui.ctx.input.take_key(Key::Enter);
+            // Somebody else may have taken it since the keys went there.
+            if pressed && self.at(at) != Some('x') {
                 self.turn(at);
             }
         }

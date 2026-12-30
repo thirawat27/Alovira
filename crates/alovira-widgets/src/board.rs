@@ -34,11 +34,17 @@ pub struct Board<'a, S> {
 /// A card on its way, with the board it belongs to.
 struct Carried {
     board: Id,
-    from: (usize, usize),
+    /// Its place may change on the way, when the program changes the lists.
+    card: Id,
 }
 
 /// From a column and a row to others. The row counts without the card itself.
 type Move = ((usize, usize), (usize, usize));
+
+fn place_of<T: Hash>(lists: &[Vec<T>], card: Id) -> Option<(usize, usize)> {
+    let row = |cards: &Vec<T>| cards.iter().position(|c| Id::new(c) == card);
+    lists.iter().enumerate().find_map(|(column, cards)| Some((column, row(cards)?)))
+}
 
 /// Takes a card out of its column and puts it into another one, or to another place in it. Returns
 /// whether that changed something.
@@ -167,8 +173,8 @@ impl<'a, S: AsRef<str>> Board<'a, S> {
             Scroll::vertical().id("cards").height(body.height()).fade(8.0, 8.0).show(ui, |ui| {
                 ui.spacing = INSET;
                 for (row, item) in cards.iter().enumerate() {
-                    let carried = Carried { board: id, from: (column, row) };
-                    let one = id.with(("card", Id::new(item)));
+                    let carried = Carried { board: id, card: Id::new(item) };
+                    let one = id.with(("card", carried.card));
                     let r = drag_source(ui, one, carried, |ui| plate(ui, one, |ui| card(ui, item)));
                     ui.focusable(&r);
                     ui.focus_ring(one, r.rect, 12.0);
@@ -185,10 +191,9 @@ impl<'a, S: AsRef<str>> Board<'a, S> {
             });
         });
         let pointer = ui.ctx.input.pointer.filter(|_| over);
-        let Some((y, from)) = pointer.map(|p| p.y).zip(ui.ctx.dragged::<Carried>().map(|c| c.from))
-        else {
-            return moved;
-        };
+        let carried = pointer.and(ui.ctx.dragged::<Carried>()).map(|c| c.card);
+        let from = carried.and_then(|card| place_of(lists, card));
+        let Some((y, from)) = pointer.map(|p| p.y).zip(from) else { return moved };
         let own_row = (from.0 == column).then_some(from.1);
         let above = |(row, r): &(usize, &Rect)| Some(*row) != own_row && r.center().y < y;
         let slot = places.iter().enumerate().filter(above).count();
@@ -198,7 +203,7 @@ impl<'a, S: AsRef<str>> Board<'a, S> {
         let line = rect(body.min.x + 4.0, line - 1.0, body.width() - 8.0, 2.5);
         ui.painter().clipped(place).fill(line, Corners::Capsule, accent);
         let dropped = ui.ctx.take_drop::<Carried>(seen);
-        dropped.map(|c| (c.from, (column, slot))).or(moved)
+        dropped.map(|_| (from, (column, slot))).or(moved)
     }
 }
 

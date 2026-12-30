@@ -143,6 +143,32 @@ fn seats_are_taken_with_the_mouse_and_with_keys() {
     s.rests();
 }
 
+#[test]
+fn keys_do_not_take_a_seat_that_somebody_else_took() {
+    let mut s = Sim::new((false, vec![(1, 0)], 0), |ui: &mut Ui, (taken, chosen, changes)| {
+        let rows = [if *taken { "xoo" } else { "ooo" }, "ooo"];
+        let map = SeatMap::new("Hall", &rows, chosen).most(1);
+        *changes += usize::from(ui.add(map).changed);
+    });
+    s.key(Key::Tab);
+    s.state.0 = true;
+    s.idle(3);
+    s.key(Key::Space);
+    s.idle(3);
+    assert_eq!((&s.state.1[..], s.state.2), (&[(1, 0)][..], 0));
+    s.key(Key::Right);
+    s.key(Key::Space);
+    assert_eq!(s.state.1, [(0, 1)], "the next one is free");
+}
+
+#[test]
+fn a_part_that_is_none_is_all_of_the_picture() {
+    for v in [f32::NAN, f32::INFINITY] {
+        let part = Rect::from_min_max(vec2(v, 0.0), vec2(1.0, 1.0));
+        assert_eq!(Crop::pixels(part, vec2(100.0, 50.0)), [0, 0, 100, 50]);
+    }
+}
+
 const PROVINCES: [&str; 3] = ["Bangkok", "Chiang Mai", "Yala"];
 
 fn districts(path: &[usize]) -> &'static [&'static str] {

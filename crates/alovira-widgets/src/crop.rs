@@ -71,6 +71,7 @@ impl<'a> Crop<'a> {
     /// Left edge, upper edge, width and height of a part in whole pixels. It has at least one, and lies inside
     /// of the picture.
     pub fn pixels(part: Rect, size: Vec2) -> [u32; 4] {
+        let part = if is_finite(part) { part } else { WHOLE };
         let axis = |from: f32, to: f32, size: f32| {
             let size = size.max(1.0).round();
             let from = (from * size).round().clamp(0.0, size - 1.0);
@@ -88,11 +89,16 @@ impl<'a> Crop<'a> {
     }
 }
 
+const WHOLE: Rect = Rect::from_min_max(Vec2::ZERO, Vec2::splat(1.0));
+
+fn is_finite(part: Rect) -> bool {
+    [part.min.x, part.min.y, part.max.x, part.max.y].iter().all(|v| v.is_finite())
+}
+
 /// The part made right: inside of the picture, and with its shape.
 fn mended(part: Rect, shape: Option<f32>) -> Rect {
-    let sides = [part.min.x, part.min.y, part.max.x, part.max.y];
-    let good = sides.iter().all(|v| v.is_finite()) && part.width() > 0.0 && part.height() > 0.0;
-    let part = if good { part } else { rect(0.0, 0.0, 1.0, 1.0) };
+    let good = is_finite(part) && part.width() > 0.0 && part.height() > 0.0;
+    let part = if good { part } else { WHOLE };
     let mut size = part.size().min(Vec2::splat(1.0)).max(Vec2::splat(LEAST));
     if let Some(shape) = shape {
         // The largest with this shape that fits into it.

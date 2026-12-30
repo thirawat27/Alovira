@@ -186,6 +186,32 @@ fn a_map_is_moved_and_zoomed() {
 }
 
 #[test]
+fn a_map_shows_nothing_beside_the_earth() {
+    struct World(MapView, MapTiles, f32);
+    let mut s =
+        Sim::new(World(MapView::new(MapPlace::new(10.0, 20.0), 0.0), gray(), 0.0), |ui, w| {
+            let north = MapPlace::new(85.051, 0.0);
+            w.2 = Map::new("World", &mut w.0, &mut w.1).height(400.0).show(ui, |m| m.at(north).y);
+        });
+    let area = s.rect("World");
+    // The middle stays where it is when it cannot become smaller.
+    s.frame([Event::PointerMoved(vec2(area.min.x + 20.0, area.center().y))]);
+    let before = s.state.0;
+    for _ in 0..10 {
+        s.frame([Event::Scroll(vec2(0.0, -120.0))]);
+        s.idle(2);
+    }
+    assert!((s.state.0.center.longitude - before.center.longitude).abs() < 0.01, "{:?}", s.state.0);
+    s.state.0 = MapView::new(MapPlace::new(10.0, 20.0), 2.0);
+    s.idle(2);
+    s.frame([Event::PointerMoved(area.center()), Event::PointerDown]);
+    for i in 1..40 {
+        s.frame([Event::PointerMoved(area.center() + vec2(0.0, 25.0 * i as f32))]);
+        assert!(s.state.2 <= area.min.y + 0.5, "{} is below {}", s.state.2, area.min.y);
+    }
+}
+
+#[test]
 fn a_map_takes_what_does_not_work() {
     let tries = Arc::new(AtomicUsize::new(0));
     let count = tries.clone();

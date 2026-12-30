@@ -78,6 +78,12 @@ pub struct MapView {
     pub zoom: f64,
 }
 
+/// The nearest zoom with which the earth fills a map of this size, and has pictures.
+fn within(zoom: f64, size: Vec2, deepest: u8) -> f64 {
+    let least = (f64::from(size.x.max(size.y)) / SIDE).log2().max(0.0);
+    zoom.clamp(least, f64::from(deepest).max(least) + 1.0)
+}
+
 impl MapView {
     /// Looks at a place.
     pub const fn new(center: MapPlace, zoom: f64) -> Self {
@@ -110,8 +116,7 @@ impl MapView {
     /// Stays on the earth, and shows nothing beside it.
     pub(super) fn settle(&mut self, size: Vec2, deepest: u8) {
         let zoom = if self.zoom.is_finite() { self.zoom } else { 0.0 };
-        let least = (f64::from(size.x.max(size.y)) / SIDE).log2().max(0.0);
-        self.zoom = zoom.clamp(least, f64::from(deepest).max(least) + 1.0);
+        self.zoom = within(zoom, size, deepest);
         let (x, y) = self.center.flat();
         let half = 0.5 * f64::from(size.y) / self.size();
         self.center = MapPlace::from_flat((x, y.clamp(half.min(0.5), (1.0 - half).max(0.5))));
@@ -125,9 +130,9 @@ impl MapView {
         self.center = MapPlace::from_flat(to);
     }
 
-    /// Zooms by some steps, around a point that is this far from the middle.
-    pub(super) fn zoom_at(&mut self, point: Vec2, by: f64, deepest: u8) {
-        let zoom = (self.zoom + by).clamp(0.0, f64::from(deepest) + 1.0);
+    /// Zooms by some steps, around a point that is this far from the middle of a map of this size.
+    pub(super) fn zoom_at(&mut self, point: Vec2, by: f64, size: Vec2, deepest: u8) {
+        let zoom = within(self.zoom + by, size, deepest);
         self.go(point);
         self.zoom = zoom;
         self.go(-point);
@@ -257,8 +262,8 @@ mod tests {
             assert!(view.zoom.is_finite() && view.center.latitude > -86.0, "{view:?}");
         }
         let mut view = MapView::new(BANGKOK, 12.0);
-        view.zoom_at(vec2(50.0, 20.0), 1.0, 19);
-        view.zoom_at(vec2(50.0, 20.0), -1.0, 19);
+        view.zoom_at(vec2(50.0, 20.0), 1.0, vec2(600.0, 400.0), 19);
+        view.zoom_at(vec2(50.0, 20.0), -1.0, vec2(600.0, 400.0), 19);
         assert!(view.center.meters_to(BANGKOK) < 0.01);
     }
 

@@ -283,6 +283,24 @@ fn cards_are_dragged_between_columns() {
 }
 
 #[test]
+fn the_card_that_is_dragged_stays_the_same_when_others_come() {
+    let mut s = Sim::new([vec!["Roof", "Door"], vec!["Paint"], vec![]], board);
+    s.pull(s.rect("Door").center(), s.rect("Done").center());
+    s.state[0].insert(0, "Garden");
+    s.idle(5);
+    s.frame([Event::PointerUp]);
+    s.idle(90);
+    assert_eq!(s.state, [vec!["Garden", "Roof"], vec!["Paint"], vec!["Door"]]);
+    // One that is gone is not moved, and nor is another one.
+    s.pull(s.rect("Roof").center(), s.rect("Done").center());
+    s.state[0].remove(1);
+    s.idle(5);
+    s.frame([Event::PointerUp]);
+    s.idle(90);
+    assert_eq!(s.state, [vec!["Garden"], vec!["Paint"], vec!["Door"]]);
+}
+
+#[test]
 fn cards_are_moved_with_the_keys() {
     let mut s = Sim::new([vec!["Roof", "Door"], vec!["Paint"], vec![]], board);
     s.key(Key::Tab);

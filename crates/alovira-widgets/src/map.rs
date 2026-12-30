@@ -118,7 +118,7 @@ impl<'a> Map<'a> {
         let clicked = ui.at(id.with("buttons"), place, |ui| button_group(ui, &items)).inner;
         if let Some(i) = clicked {
             let by = if i == 0 { -1.0 } else { 1.0 };
-            self.view.zoom_at(Vec2::ZERO, by, deepest);
+            self.view.zoom_at(Vec2::ZERO, by, area.size(), deepest);
             ui.ctx.request_repaint();
         }
         ui.focus_ring(id, area, corners);
@@ -131,16 +131,16 @@ fn navigate(ui: &mut Ui, r: &Response, view: &mut MapView, deepest: u8) {
     const TURN: f32 = 240.0;
     let area = r.rect;
     let seen = area.intersect(ui.clip());
-    let before = *view;
+    let (before, size) = (*view, area.size());
     if let Some(p) = ui.ctx.pinch(r.id, seen) {
         view.go(-p.moved);
-        view.zoom_at(p.center - area.center(), p.scale.max(1e-3).log2().into(), deepest);
+        view.zoom_at(p.center - area.center(), p.scale.max(1e-3).log2().into(), size, deepest);
     }
     let turned = ui.ctx.wheel(r.id, seen, false, true).y;
     if turned != 0.0
         && let Some(p) = r.pointer.or(ui.ctx.input.pointer)
     {
-        view.zoom_at(p - area.center(), (turned / TURN).into(), deepest);
+        view.zoom_at(p - area.center(), (turned / TURN).into(), size, deepest);
     }
     if r.pressed {
         ui.ctx.set_focus(Some(r.id));
@@ -152,7 +152,7 @@ fn navigate(ui: &mut Ui, r: &Response, view: &mut MapView, deepest: u8) {
     if r.double_clicked
         && let Some(p) = r.pointer
     {
-        view.zoom_at(p - area.center(), 1.0, deepest);
+        view.zoom_at(p - area.center(), 1.0, size, deepest);
     }
     if r.focused {
         let x = steps(ui, [Key::Right, Key::Left]) as f32;
@@ -160,12 +160,13 @@ fn navigate(ui: &mut Ui, r: &Response, view: &mut MapView, deepest: u8) {
         view.go(vec2(x, y) * 60.0);
         for key in std::mem::take(&mut ui.ctx.input.text).chars() {
             match key {
-                '+' | '=' => view.zoom_at(Vec2::ZERO, 1.0, deepest),
-                '-' => view.zoom_at(Vec2::ZERO, -1.0, deepest),
+                '+' | '=' => view.zoom_at(Vec2::ZERO, 1.0, size, deepest),
+                '-' => view.zoom_at(Vec2::ZERO, -1.0, size, deepest),
                 _ => {}
             }
         }
     }
+    view.settle(size, deepest);
     if *view != before {
         ui.ctx.request_repaint();
     }
