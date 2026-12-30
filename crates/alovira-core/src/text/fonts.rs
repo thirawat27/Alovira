@@ -157,6 +157,7 @@ impl TextEngine {
         new.hopeless.clone_from(&self.hopeless);
         (new.family, new.mono_family) = (self.family.clone(), self.mono_family.clone());
         (new.asked, new.usual) = (self.asked.clone(), self.usual.clone());
+        new.missed.clone_from(&self.missed);
         new.fallbacks.clone_from(&self.fallbacks);
         new.retention = self.retention;
         new
@@ -279,6 +280,13 @@ impl TextEngine {
             if self.asked[i].as_deref() == name {
                 continue;
             }
+            let count = self.fonts.db().len() + self.others.len();
+            let missed = |(missed, there): &(String, usize)| {
+                Some(missed.as_str()) == name && *there == count
+            };
+            if self.missed[i].as_ref().is_some_and(missed) {
+                continue;
+            }
             let found = name.map(|names| {
                 names.split(',').map(str::trim).find(|name| {
                     let is = |f: &fontdb::FaceInfo| f.families.iter().any(|(n, _)| n == name);
@@ -286,16 +294,18 @@ impl TextEngine {
                     self.fonts.db().faces().any(is)
                 })
             });
-            // Its file may still come.
-            if found == Some(None) {
+            // Its file may still come, and then there is a font more. Until then it is as without one.
+            self.missed[i] = name.filter(|_| found == Some(None)).map(|n| (n.to_owned(), count));
+            let found = found.flatten();
+            if self.asked[i].is_none() && found.is_none() {
                 continue;
             }
             let family = if i == 0 { &mut self.family } else { &mut self.mono_family };
             if self.asked[i].is_none() {
                 self.usual[i].clone_from(family);
             }
-            *family = found.flatten().map_or_else(|| self.usual[i].take(), |n| Some(n.to_owned()));
-            self.asked[i] = name.map(str::to_owned);
+            *family = found.map_or_else(|| self.usual[i].take(), |n| Some(n.to_owned()));
+            self.asked[i] = name.filter(|_| found.is_some()).map(str::to_owned);
             self.forget_layouts();
         }
     }

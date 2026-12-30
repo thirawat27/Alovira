@@ -64,6 +64,8 @@ pub struct TextEngine {
     /// The fonts of the theme, for text and for code, and what they replaced.
     asked: [Option<String>; 2],
     usual: [Option<String>; 2],
+    /// Those that are not there, and how many fonts there were when they were looked for.
+    missed: [Option<(String, usize)>; 2],
     /// The weights that the two families have, once they are known.
     weights: [Option<Vec<(f32, f32)>>; 2],
     /// The weights of the fonts that texts and parts of them asked for. `None` is not there.
@@ -99,6 +101,7 @@ impl TextEngine {
             mono_family: None,
             asked: [None, None],
             usual: [None, None],
+            missed: [None, None],
             weights: [None, None],
             named: HashMap::new(),
             fallbacks: Vec::new(),
@@ -612,7 +615,25 @@ mod tests {
             assert_eq!((e.family.as_ref(), &e.mono_family), (Some(&name), &usual.1));
             e.follow([None, None], &[]);
             assert_eq!((e.family.clone(), e.mono_family.clone()), usual);
+            // One that is missing leaves nothing of the one before.
+            e.follow([Some(&name), None], &[]);
+            e.follow([Some("There is no such font"), None], &[]);
+            assert_eq!((e.family.clone(), e.mono_family.clone()), usual);
         }
+    }
+
+    #[test]
+    fn a_font_of_the_theme_may_come_later() {
+        let file = include_bytes!("../tests/fonts/latin.ttf").to_vec();
+        let mut e = TextEngine::from_fonts([]);
+        let name = TextEngine::from_fonts([file.clone()]).families().remove(0);
+        for _ in 0..2 {
+            e.follow([Some(&name), None], &[]);
+            assert_eq!(e.family, None);
+        }
+        e.add_font(file);
+        e.follow([Some(&name), None], &[]);
+        assert_eq!(e.family, Some(name));
     }
 
     #[test]
