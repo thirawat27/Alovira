@@ -437,6 +437,13 @@ fn a_log_stays_at_its_end_and_leaves_out_what_is_unimportant() {
     assert!(s.draws("line 19900") && !s.draws("new"));
     assert_eq!(s.says("Server"), "200");
     s.rests();
+    s.frame([Event::PointerMoved(vec2(200.0, 150.0)), Event::Scroll(vec2(0.0, 1e6))]);
+    s.idle(120);
+    assert!(s.draws("line 0") && s.draws("line 100") && !s.draws("line 1"));
+    s.state.0[1].0 = LogLevel::Error;
+    s.idle(2);
+    assert!(s.draws("line 1"), "a line may change at any time");
+    assert_eq!(s.says("Server"), "201");
 }
 
 // ---- Over the page ----

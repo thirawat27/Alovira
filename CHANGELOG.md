@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+Changed:
+
+- A `LogView` that leaves lines out needs much less time and memory with very many lines.
+
 ## 0.13.0
 
 Conversations, tools for larger programs, and a spreadsheet. No program has to change.

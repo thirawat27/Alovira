@@ -1,5 +1,7 @@
 //! Things to tick off, to vote for, and to read as they come in.
 
+use std::ops::Range;
+
 use alovira_core::access::{AccessNode, Role};
 use alovira_core::{Color, Corners, Icon, Id, Motion, Response, Sense, Ui, Widget, rect, vec2};
 
@@ -289,12 +291,10 @@ impl<'a, S: AsRef<str>> LogView<'a, S> {
         let corners = ui.ctx.theme.corners(12.0, all.size());
         let fill = ui.surface.fill();
         ui.painter().fill(all, corners, fill);
-        // The places of those that are shown, unless that is all of them.
-        let some = (self.least > LogLevel::Debug).then(|| {
-            let shown = |i: &usize| self.lines[*i].0 >= self.least;
-            (0..self.lines.len()).filter(shown).collect::<Vec<_>>()
-        });
-        let count = some.as_ref().map_or(self.lines.len(), Vec::len);
+        let count = match self.least {
+            LogLevel::Debug => self.lines.len(),
+            least => self.lines.iter().filter(|l| l.0 >= least).count(),
+        };
         ui.describe(|| AccessNode::new(id, Role::Group, all, &*self.name).value(count.to_string()));
         let style = medium(12.0).monospace();
         let row = ui.layout_text("0", &style, None).size.y + 3.0;
@@ -305,13 +305,27 @@ impl<'a, S: AsRef<str>> LogView<'a, S> {
             let area =
                 Scroll::vertical().id(("log", self.least)).height(self.height - 2.0 * PADDING);
             area.stick_to_end().show_rows(ui, row, count, |ui, rows| {
-                for i in rows {
-                    let i = some.as_ref().map_or(i, |s| s[i]);
+                for i in self.places(rows, count) {
                     self.show_line(ui, id.with(i), i, (row, tag));
                 }
             });
         });
         Response::idle(id, all)
+    }
+
+    /// Where these of the `count` lines that are shown lie among all lines. It looks for them from the
+    /// closer end, which is the last one most of the time.
+    fn places(&self, rows: Range<usize>, count: usize) -> Vec<usize> {
+        if count == self.lines.len() {
+            return rows.collect();
+        }
+        let shown = (0..self.lines.len()).filter(|i| self.lines[*i].0 >= self.least);
+        if rows.start < count / 2 {
+            return shown.skip(rows.start).take(rows.len()).collect();
+        }
+        let mut found: Vec<_> = shown.rev().skip(count - rows.end).take(rows.len()).collect();
+        found.reverse();
+        found
     }
 
     fn show_line(&self, ui: &mut Ui, id: Id, i: usize, (row, tag): (f32, f32)) {
