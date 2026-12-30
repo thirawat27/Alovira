@@ -13,6 +13,13 @@ use alovira_core::{Context, ImageId};
 /// Width, height and the pixels: 8 bit RGBA, row by row, not premultiplied.
 pub(crate) type Pixels = (u32, u32, Vec<u8>);
 
+/// What a thread made for a key, in which round.
+struct Made<K> {
+    key: K,
+    round: u32,
+    pixels: Option<Pixels>,
+}
+
 /// Seconds until something that did not work is tried again.
 const AGAIN: f64 = 15.0;
 
@@ -20,6 +27,8 @@ struct Queue<K> {
     /// What to do next is at the end.
     wanted: Vec<K>,
     stops: bool,
+    /// How often everything was let go of. What was asked for before is not wanted any more.
+    round: u32,
     waker: Option<Waker>,
 }
 
@@ -37,7 +46,7 @@ impl<K> Shared<K> {
 /// The side of a thread.
 pub(crate) struct Desk<K> {
     shared: Arc<Shared<K>>,
-    done: Sender<(K, Option<Pixels>)>,
+    done: Sender<Made<K>>,
     /// There is no other thread, so this one only does what waits, one picture at a time.
     alone: bool,
 }
@@ -59,10 +68,11 @@ impl<K: Copy> Desk<K> {
                 }
                 queue = self.shared.news.wait(queue).unwrap_or_else(PoisonError::into_inner);
             };
+            let round = queue.round;
             drop(queue);
             // Something wrong with one picture must not end the thread for the others.
             let made = catch_unwind(AssertUnwindSafe(|| load(next))).ok().flatten();
-            if self.done.send((next, made)).is_err() {
+            if self.done.send(Made { key: next, round, pixels: made }).is_err() {
                 return;
             }
             let waker = self.shared.queue().waker.clone();
@@ -89,7 +99,7 @@ enum Entry {
 /// Pictures by their keys, which come from other threads.
 pub(crate) struct Loader<K> {
     shared: Arc<Shared<K>>,
-    done: Receiver<(K, Option<Pixels>)>,
+    done: Receiver<Made<K>>,
     entries: HashMap<K, Entry>,
     /// What this frame asked for, and which one that is.
     asked: Vec<K>,
@@ -109,7 +119,7 @@ impl<K: Copy + Eq + Hash + Send + 'static> Loader<K> {
         most: usize,
         run: impl Fn(Desk<K>) + Send + Sync + 'static,
     ) -> Self {
-        let queue = Queue { wanted: Vec::new(), stops: false, waker: None };
+        let queue = Queue { wanted: Vec::new(), stops: false, round: 0, waker: None };
         let shared = Arc::new(Shared { queue: Mutex::new(queue), news: Condvar::new() });
         let own = shared.clone();
         let (sender, done) = channel();
@@ -137,10 +147,14 @@ impl<K: Copy + Eq + Hash + Send + 'static> Loader<K> {
     pub(crate) fn begin(&mut self, ctx: &mut Context) {
         self.frame = ctx.frame();
         self.asked.clear();
-        while let Ok((key, made)) = self.done.try_recv() {
-            let image = made.and_then(|(w, h, rgba)| ctx.add_image(w, h, rgba));
-            let now = Entry::Failed(ctx.time());
-            let entry = image.map_or(now, |id| Entry::Here(id, self.frame));
+        let now = self.shared.queue().round;
+        while let Ok(Made { key, round, pixels }) = self.done.try_recv() {
+            if round != now {
+                continue;
+            }
+            let image = pixels.and_then(|(w, h, rgba)| ctx.add_image(w, h, rgba));
+            let failed = Entry::Failed(ctx.time());
+            let entry = image.map_or(failed, |id| Entry::Here(id, self.frame));
             if let Some(Entry::Here(old, _)) = self.entries.insert(key, entry) {
                 ctx.remove_image(old);
             }
@@ -200,6 +214,9 @@ impl<K: Copy + Eq + Hash + Send + 'static> Loader<K> {
                 (work.0)();
             }
         }
+        // Later nothing depends on them any more.
+        let time = ctx.time();
+        self.entries.retain(|_, e| !matches!(e, Entry::Failed(at) if time - *at >= AGAIN));
         let here = |e: &Entry| if let Entry::Here(_, used) = e { Some(*used) } else { None };
         let mut used: Vec<(u64, K)> =
             self.entries.iter().filter_map(|(k, e)| Some((here(e)?, *k))).collect();
@@ -226,11 +243,13 @@ impl<K: Copy + Eq + Hash + Send + 'static> Loader<K> {
 
     /// Lets go of all pictures, to load them again.
     pub(crate) fn clear(&mut self, ctx: &mut Context) {
-        let keys: Vec<K> = self.entries.keys().copied().collect();
-        for key in keys {
-            if !matches!(self.entries.get(&key), Some(Entry::Asked)) {
-                self.remove(ctx, key);
-                self.entries.remove(&key);
+        let mut queue = self.shared.queue();
+        queue.wanted.clear();
+        queue.round = queue.round.wrapping_add(1);
+        drop(queue);
+        for (_, entry) in self.entries.drain() {
+            if let Entry::Here(id, _) = entry {
+                ctx.remove_image(id);
             }
         }
         ctx.request_repaint();
@@ -249,6 +268,60 @@ mod tests {
     use alovira_core::TextEngine;
 
     use super::*;
+
+    #[test]
+    fn what_was_asked_for_before_all_was_let_go_of_does_not_come() {
+        let (begun, begins) = channel();
+        let (go, wait) = channel::<u8>();
+        let (begun, wait) = (Mutex::new(begun), Mutex::new(wait));
+        let mut l = Loader::start(1, 8, move |desk| {
+            desk.work(|_: u32| {
+                begun.lock().ok()?.send(()).ok()?;
+                let v = wait.lock().ok()?.recv().ok()?;
+                Some((1, 1, vec![v; 4]))
+            });
+        });
+        let mut ctx = Context::new(TextEngine::from_fonts([]));
+        let mut frame = |l: &mut Loader<u32>| {
+            l.begin(&mut ctx);
+            let there = l.get(&mut ctx, 1).is_some();
+            l.end(&mut ctx);
+            there
+        };
+        assert!(!frame(&mut l));
+        begins.recv().expect("the thread began");
+        l.clear(&mut Context::new(TextEngine::from_fonts([])));
+        assert!(!frame(&mut l));
+        go.send(1).expect("it waits");
+        // It begins again after it is done with the old one.
+        begins.recv().expect("it was asked again");
+        assert!(!frame(&mut l), "that is the old one");
+        assert!(l.is_busy());
+        go.send(2).expect("it waits");
+        for _ in 0..500 {
+            if frame(&mut l) {
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        panic!("the new one never came");
+    }
+
+    #[test]
+    fn what_did_not_work_is_forgotten_after_a_while() {
+        let mut l = Loader::start(0, 8, |desk| desk.work(|_: u32| None));
+        let mut ctx = Context::new(TextEngine::from_fonts([]));
+        let view = alovira_core::context::Viewport::new(alovira_core::vec2(9.0, 9.0), 1.0);
+        for key in 0..50 {
+            // Each frame wants another one, as a map does that is moved.
+            ctx.run(view, f64::from(key), [], |ctx| {
+                l.begin(ctx);
+                l.get(ctx, key);
+                l.end(ctx);
+            });
+        }
+        assert!(l.entries.len() < 20, "{}", l.entries.len());
+    }
 
     #[test]
     fn without_threads_the_window_prepares_a_picture_after_each_frame() {
