@@ -11,7 +11,7 @@ use super::error::{Error, ErrorKind};
 use super::kept::Kept;
 use super::shown::{Common, Shown};
 use super::spare::Spare;
-use super::{Host, Message};
+use super::{Beside, Host, Message};
 use crate::clipboard::Clipboard;
 use crate::{Options, Place, Program, TitleBarColors};
 
@@ -212,15 +212,19 @@ impl App {
     }
 
     /// Opens the window, describes it with `ui` for every frame, and returns when it is closed.
+    ///
+    /// In a browser it never returns, and what follows it does not run.
     pub fn run(self, ui: impl FnMut(&mut Ui)) -> Result<(), Error> {
         self.run_program(ui)
     }
 
     /// Like [`App::run`], for a [`Program`] that also takes part in the start and the end.
     pub fn run_program(self, program: impl Program) -> Result<(), Error> {
+        #[cfg(target_family = "wasm")]
+        super::page::tell_panics();
         // These take long and need no window, so they run beside its creation.
-        let fonts = std::thread::spawn(TextEngine::new);
-        let instance = std::thread::spawn(Gpu::quick_instance);
+        let fonts = Beside::start(TextEngine::new);
+        let instance = Beside::start(Gpu::quick_instance);
         let events = EventLoop::<Message>::with_user_event().build().map_err(|e| {
             let text = format_args!("no connection to the window system: {e}");
             Error::new(ErrorKind::WindowSystem, text)

@@ -1,7 +1,5 @@
 //! Puts an interface into a program that has its own window and its own graphics.
 
-use std::time::Instant;
-
 use alovira_core::context::{Command, FrameOutput, Repaint};
 use alovira_core::input::{Event, Touch};
 use alovira_core::{Color, Context, Cursor, ImageId, Rect, TextEngine, rect, vec2};
@@ -10,6 +8,7 @@ use winit::event::WindowEvent;
 
 use crate::clipboard::Clipboard;
 use crate::events::{Translator, open_url};
+use crate::time::Instant;
 use crate::{Program, viewport};
 
 /// An interface inside of a program that already draws with wgpu, such as a game or a viewer.

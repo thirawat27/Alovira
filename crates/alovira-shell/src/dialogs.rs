@@ -2,12 +2,23 @@
 
 use std::path::PathBuf;
 
-use alovira_core::{FileChoice, FileDialog};
+#[cfg(not(any(target_os = "android", target_os = "ios", target_family = "wasm")))]
+use alovira_core::FileChoice;
+use alovira_core::FileDialog;
+#[cfg(not(any(target_os = "android", target_os = "ios", target_family = "wasm")))]
 use rfd::{AsyncFileDialog, FileHandle};
 use winit::window::Window;
 
+/// Phones and browsers hand out files without a path, which this cannot take yet. It is as if the user
+/// closed the dialog.
+#[cfg(any(target_os = "android", target_os = "ios", target_family = "wasm"))]
+pub fn open(_: FileDialog, _: &Window, answer: impl FnOnce(Vec<PathBuf>) + Send + 'static) {
+    answer(Vec::new());
+}
+
 /// Opens a dialog in front of a window. `answer` gets the files on another thread, or none when
 /// the user closed it. This has to be called on the thread of the window.
+#[cfg(not(any(target_os = "android", target_os = "ios", target_family = "wasm")))]
 pub fn open(d: FileDialog, window: &Window, answer: impl FnOnce(Vec<PathBuf>) + Send + 'static) {
     let mut new = AsyncFileDialog::new().set_parent(window);
     if !d.title.is_empty() {

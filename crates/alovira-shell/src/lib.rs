@@ -20,6 +20,17 @@ mod print;
 #[cfg(feature = "tray")]
 mod tray;
 
+#[cfg(all(target_family = "wasm", not(feature = "web")))]
+compile_error!("a program for browsers needs the feature `web` of `alovira`");
+
+/// The clock, which browsers keep in a way of their own.
+mod time {
+    #[cfg(not(target_family = "wasm"))]
+    pub use std::time::{Duration, Instant};
+    #[cfg(target_family = "wasm")]
+    pub use web_time::{Duration, Instant};
+}
+
 use std::path::PathBuf;
 
 use alovira_core::context::Viewport;

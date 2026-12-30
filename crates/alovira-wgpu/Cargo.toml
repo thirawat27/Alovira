@@ -13,6 +13,10 @@ alovira-core.workspace = true
 bytemuck.workspace = true
 wgpu.workspace = true
 
+[features]
+# Draws in browsers. A page has one thread, on which what belongs to the graphics card may be handed around.
+web = ["wgpu/webgpu", "wgpu/fragile-send-sync-non-atomic-wasm"]
+
 [dev-dependencies]
 pollster.workspace = true
 

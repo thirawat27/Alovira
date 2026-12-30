@@ -42,6 +42,8 @@ webp = ["alovira-widgets/webp"]
 live = []
 # Lets an agent on the same computer see and use a program that you develop.
 mcp = ["alovira-shell/mcp"]
+# Runs in browsers that have WebGPU, on `wasm32-unknown-unknown`.
+web = ["alovira-shell/web"]
 # What belongs to wgpu and winit or to the inside of Alovira. It may change in every version.
 unstable = ["alovira-shell/unstable"]
 

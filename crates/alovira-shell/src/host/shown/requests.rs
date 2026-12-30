@@ -5,7 +5,7 @@ use alovira_core::input::Event;
 #[cfg(feature = "tray")]
 use winit::event::WindowEvent;
 
-#[cfg(feature = "dialogs")]
+#[cfg(any(feature = "dialogs", target_family = "wasm"))]
 use super::super::Message;
 use super::super::window::level;
 use super::{Common, Shown};
@@ -13,7 +13,10 @@ use crate::Program;
 use crate::events::open_url;
 
 /// Shows a message of the system. That may take a moment, so it happens on another thread.
-#[cfg(feature = "notifications")]
+#[cfg(all(
+    feature = "notifications",
+    not(any(target_os = "android", target_os = "ios", target_family = "wasm"))
+))]
 fn notify(id: Option<String>, title: String, body: String) {
     std::thread::spawn(move || {
         let mut new = notify_rust::Notification::new();
@@ -34,6 +37,13 @@ fn notify(id: Option<String>, title: String, body: String) {
         _ = new.show();
     });
 }
+
+/// Phones and browsers have messages of their own kind, which this cannot reach yet.
+#[cfg(all(
+    feature = "notifications",
+    any(target_os = "android", target_os = "ios", target_family = "wasm")
+))]
+fn notify(_: Option<String>, _: String, _: String) {}
 
 /// Text for systems that read some marks of HTML in a message. A message has none, and would lose
 /// what looks like one, or show a link that came from elsewhere.
@@ -71,6 +81,8 @@ impl Shown {
             }
             Command::SetTitle(title) => {
                 open.window.set_title(&title);
+                #[cfg(target_family = "wasm")]
+                super::super::page::set_title(&open.window, &title);
                 self.options.title = title;
             }
             Command::UploadImage { .. } | Command::RemoveImage(_) => c.images.push(command),
@@ -110,9 +122,22 @@ impl Shown {
     }
 
     pub(super) fn paste(&mut self, c: &mut Common<impl Program>) {
+        #[cfg(target_family = "wasm")]
+        {
+            let proxy = c.proxy.clone();
+            // It can only fail when the program is ending anyway.
+            c.clipboard.ask(move |text| _ = proxy.send_event(Message::Pasted(text)));
+        }
+        #[cfg(not(target_family = "wasm"))]
         if let Some(t) = c.clipboard.text() {
             self.push(Event::Paste(t));
         }
+    }
+
+    /// The browser gave what was copied.
+    #[cfg(target_family = "wasm")]
+    pub fn insert(&mut self, text: String) {
+        self.push(Event::Paste(text));
     }
 
     /// The user wants to close the window.

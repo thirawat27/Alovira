@@ -31,6 +31,7 @@ Android.
 | `hayro` | Reads and draws PDF files, without a program or library of the system | With the feature `pdf` |
 | `image-webp` | Unpacks the pictures of WebP files | With the feature `webp` |
 | `miniz_oxide` | Packs the pictures of printed pages, and those that an assistant takes | With the features `print` and `mcp` |
+| `web-time`, `web-sys`, `wasm-bindgen`, `wasm-bindgen-futures` | The clock, the clipboard and the page of a browser. `winit` and `wgpu` bring them anyway. | Only for browsers |
 | `ureq` | Gets the map | Only in the showcase |
 
 ## What is left

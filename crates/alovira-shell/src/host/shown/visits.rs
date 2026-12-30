@@ -1,12 +1,12 @@
 //! Does what agents want of a window.
 
 use std::collections::VecDeque;
-use std::time::{Duration, Instant};
 
 use super::frames::Frame;
 use super::{Common, Shown};
 use crate::Program;
 use crate::mcp::{Ask, Finish, Sight, Visit, describe};
+use crate::time::{Duration, Instant};
 
 /// The wishes of agents, one after the other.
 #[derive(Default)]

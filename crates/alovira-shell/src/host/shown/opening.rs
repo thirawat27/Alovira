@@ -1,8 +1,8 @@
 //! Opens a window and its graphics card, also again after the card was lost.
 
+#[cfg(not(target_family = "wasm"))]
 use std::panic::AssertUnwindSafe;
 use std::sync::Arc;
-use std::time::{Duration, Instant};
 
 use alovira_core::{Context, NewWindow};
 use alovira_wgpu::{Gpu, wgpu};
@@ -10,11 +10,16 @@ use winit::event_loop::ActiveEventLoop;
 use winit::window::Window;
 
 use super::super::kept::Kept;
+#[cfg(target_family = "wasm")]
+use super::super::page;
 use super::super::picture::Picture;
-use super::super::window::{attributes, beside, bytes, card_of, fit, is_dark, set_title_bar};
-use super::super::{Error, ErrorKind, Loading, Message, no_window};
+#[cfg(not(target_family = "wasm"))]
+use super::super::window::card_of;
+use super::super::window::{attributes, beside, bytes, fit, is_dark, set_title_bar};
+use super::super::{Beside, Error, ErrorKind, Loading, Message, no_window};
 use super::{Common, Open, Shown};
 use crate::access::Adapter;
+use crate::time::{Duration, Instant};
 use crate::{Options, Program, display};
 
 impl Shown {
@@ -53,12 +58,12 @@ impl Shown {
             display::fill(&window, bytes(self.ctx.clear));
         }
 
-        let (fonts, instance) = loading.map_or((None, None), |(f, i)| (Some(f), i.join().ok()));
+        let (fonts, instance) = loading.map_or((None, None), |(f, i)| (Some(f), i.end()));
         let instance = instance.unwrap_or_else(Gpu::instance);
         self.window = Some((window.clone(), access));
 
         let beside = self.connect(c, window.clone(), instance);
-        self.ctx.text = fonts.and_then(|f| f.join().ok()).unwrap_or_default();
+        self.ctx.text = fonts.and_then(Beside::end).unwrap_or_default();
         c.program.setup(&mut self.ctx);
         self.first = self.describe(c, &window, Instant::now());
         if beside { Ok(()) } else { self.show(c, None) }
@@ -75,6 +80,9 @@ impl Shown {
             .picture
             .as_ref()
             .ok_or_else(|| Error::new(ErrorKind::GraphicsCard, "no graphics card"))?;
+        if cfg!(target_family = "wasm") {
+            return Err(no_window("a page has only one"));
+        }
         let options = Options::beside(&self.options, &new);
         let window = events.create_window(attributes(&options)).map_err(no_window)?;
         let window = Arc::new(window);
@@ -109,6 +117,7 @@ impl Shown {
     /// frame is described in the meantime. Nothing here waits for the other thread, because the
     /// driver may send messages to the window, which this one has to answer. A see-through window
     /// may need a second surface, and only this thread can create those.
+    #[cfg(not(target_family = "wasm"))]
     fn connect(
         &mut self,
         c: &Common<impl Program>,
@@ -139,6 +148,19 @@ impl Shown {
         true
     }
 
+    /// Opens the graphics card for a page, which cannot wait for it. That always happens beside the rest.
+    #[cfg(target_family = "wasm")]
+    fn connect(
+        &mut self,
+        c: &Common<impl Program>,
+        window: Arc<Window>,
+        instance: wgpu::Instance,
+    ) -> bool {
+        let proxy = c.proxy.clone();
+        page::open_picture(instance, window, &self.options, move |m| _ = proxy.send_event(m));
+        true
+    }
+
     /// Shows the window with its first frame. Opens the graphics card when there is no picture
     /// yet.
     pub fn show(
@@ -149,10 +171,13 @@ impl Shown {
         let Some((window, access)) = self.window.take() else { return Ok(()) };
         let picture = match picture {
             Some(p) => *p,
+            #[cfg(not(target_family = "wasm"))]
             None => {
                 let instance = self.instance.take().unwrap_or_else(Gpu::instance);
                 self.open_picture(&window, instance)?
             }
+            #[cfg(target_family = "wasm")]
+            None => return Ok(()),
         };
         let visible = self.options.visible;
         self.keep(c, picture);
@@ -170,6 +195,7 @@ impl Shown {
     }
 
     /// Opens a graphics card for a window and waits for it.
+    #[cfg(not(target_family = "wasm"))]
     fn open_picture(
         &self,
         window: &Arc<Window>,
@@ -205,7 +231,25 @@ impl Shown {
     pub fn reopen(&mut self, c: &mut Common<impl Program>) {
         let Some(open) = &self.open else { return };
         let window = open.window.clone();
-        match self.open_picture(&window, Gpu::quick_instance()) {
+        #[cfg(target_family = "wasm")]
+        {
+            // The answer comes to `reopened`.
+            self.reopen_at = None;
+            let proxy = c.proxy.clone();
+            page::open_picture(Gpu::instance(), window, &self.options, move |m| {
+                _ = proxy.send_event(m)
+            });
+        }
+        #[cfg(not(target_family = "wasm"))]
+        {
+            let picture = self.open_picture(&window, Gpu::quick_instance());
+            self.reopened(c, picture);
+        }
+    }
+
+    /// There is a graphics card again, or still none.
+    pub fn reopened(&mut self, c: &mut Common<impl Program>, picture: Result<Picture, Error>) {
+        match picture {
             Ok(picture) => {
                 self.remark(c, "opened the graphics card again");
                 self.keep(c, picture);

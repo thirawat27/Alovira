@@ -1,7 +1,5 @@
 //! Runs a program without a window.
 
-use std::time::Instant;
-
 #[cfg(feature = "mcp")]
 use alovira_core::Vec2;
 use alovira_core::context::{Command, FrameOutput, Repaint, Viewport};
@@ -10,6 +8,7 @@ use alovira_core::paint::Op;
 use alovira_core::{Color, Context, TextEngine};
 use alovira_wgpu::{Gpu, Power, Quality, Renderer, Stats, read_pixels, wgpu};
 
+use crate::time::Instant;
 use crate::{Error, Program, drawable, viewport};
 
 /// Pixels of a frame: 8 bit RGBA, row by row from the top.
@@ -110,6 +109,10 @@ impl Headless {
     }
 
     fn with_opacity(width: u32, height: u32, scale: f32, see_through: bool) -> Result<Self, Error> {
+        if cfg!(target_family = "wasm") {
+            let text = "a browser only draws into its page, not into pictures";
+            return Err(Error::new(crate::ErrorKind::GraphicsCard, text));
+        }
         // Fonts and graphics card take their time, so they start together.
         let text = std::thread::spawn(TextEngine::new);
         let gpu = pollster::block_on(Gpu::without_window(Power::Low))?;

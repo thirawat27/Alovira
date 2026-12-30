@@ -21,6 +21,8 @@ Added:
   window, so it fits into the tests of a program.
 - The feature `mcp` lets an assistant on the same computer see a program and use it while you develop it, over the
   Model Context Protocol. `App::mcp` turns it on for a window, and `Headless::serve` without one.
+- The feature `web` runs a program in a browser that has WebGPU. [In a browser](docs/guide/web.md) shows how, and
+  what does not work there yet.
 
 Changed, after `ScreenCheck` looked at the showcase:
 

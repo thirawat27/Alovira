@@ -1,11 +1,30 @@
 //! An icon in the tray next to the clock, with a menu.
 
+#![cfg_attr(
+    any(target_os = "ios", target_os = "android", target_family = "wasm"),
+    expect(dead_code, reason = "phones and browsers have no tray")
+)]
+
 #[cfg(any(windows, target_os = "macos"))]
 #[path = "tray/native.rs"]
 mod system;
-#[cfg(not(any(windows, target_os = "macos")))]
+#[cfg(all(unix, not(any(target_os = "macos", target_os = "ios", target_os = "android"))))]
 #[path = "tray/linux.rs"]
 mod system;
+
+#[cfg(any(target_os = "ios", target_os = "android", target_family = "wasm"))]
+mod system {
+    use super::{Pixels, Tray, Wish};
+
+    /// Phones and browsers have no tray.
+    pub enum Installed {}
+
+    impl Installed {
+        pub fn new(_: &Tray, _: Pixels, _: impl Fn(Wish)) -> Option<Self> {
+            None
+        }
+    }
+}
 
 pub(crate) use self::system::Installed;
 

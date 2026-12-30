@@ -38,6 +38,8 @@ impl<K> Shared<K> {
 pub(crate) struct Desk<K> {
     shared: Arc<Shared<K>>,
     done: Sender<(K, Option<Pixels>)>,
+    /// There is no other thread, so this one only does what waits, one picture at a time.
+    alone: bool,
 }
 
 impl<K: Copy> Desk<K> {
@@ -52,6 +54,9 @@ impl<K: Copy> Desk<K> {
                 if let Some(next) = queue.wanted.pop() {
                     break next;
                 }
+                if self.alone {
+                    return;
+                }
                 queue = self.shared.news.wait(queue).unwrap_or_else(PoisonError::into_inner);
             };
             drop(queue);
@@ -63,6 +68,9 @@ impl<K: Copy> Desk<K> {
             let waker = self.shared.queue().waker.clone();
             if let Some(waker) = waker {
                 waker.wake();
+            }
+            if self.alone {
+                return;
             }
         }
     }
@@ -88,10 +96,13 @@ pub(crate) struct Loader<K> {
     frame: u64,
     /// Pictures that are kept.
     most: usize,
+    /// Prepares a picture on the thread of the window, where there are no others.
+    alone: Option<Box<dyn Fn() + Send>>,
 }
 
 impl<K: Copy + Eq + Hash + Send + 'static> Loader<K> {
-    /// Starts some threads, each of which calls `run` once.
+    /// Starts some threads, each of which calls `run` once. A browser has none, and there the window
+    /// itself prepares one picture after each frame.
     pub(crate) fn start(
         threads: usize,
         most: usize,
@@ -99,14 +110,24 @@ impl<K: Copy + Eq + Hash + Send + 'static> Loader<K> {
     ) -> Self {
         let queue = Queue { wanted: Vec::new(), stops: false, waker: None };
         let shared = Arc::new(Shared { queue: Mutex::new(queue), news: Condvar::new() });
+        let own = shared.clone();
         let (sender, done) = channel();
         let run = Arc::new(run);
-        for _ in 0..threads {
-            let desk = Desk { shared: shared.clone(), done: sender.clone() };
-            let run = run.clone();
-            std::thread::spawn(move || run(desk));
+        let desk = move |alone| Desk { shared: shared.clone(), done: sender.clone(), alone };
+        let started = (0..threads).filter(|_| {
+            let (desk, run) = (desk(false), run.clone());
+            std::thread::Builder::new().spawn(move || run(desk)).is_ok()
+        });
+        let alone = (started.count() == 0).then(|| Box::new(move || run(desk(true))) as Box<_>);
+        Self {
+            shared: own,
+            done,
+            entries: HashMap::new(),
+            asked: Vec::new(),
+            frame: 0,
+            most,
+            alone,
         }
-        Self { shared, done, entries: HashMap::new(), asked: Vec::new(), frame: 0, most }
     }
 
     /// Takes what is done, before anything is asked for in a frame.
@@ -172,6 +193,9 @@ impl<K: Copy + Eq + Hash + Send + 'static> Loader<K> {
         drop(queue);
         if new {
             self.shared.news.notify_all();
+            if let Some(work) = &self.alone {
+                work();
+            }
         }
         let here = |e: &Entry| if let Entry::Here(_, used) = e { Some(*used) } else { None };
         let mut used: Vec<(u64, K)> =
@@ -214,5 +238,30 @@ impl<K> Drop for Loader<K> {
     fn drop(&mut self) {
         self.shared.queue().stops = true;
         self.shared.news.notify_all();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use alovira_core::TextEngine;
+
+    use super::*;
+
+    #[test]
+    fn without_threads_the_window_prepares_a_picture_after_each_frame() {
+        let load = |k: u32| (k != 2).then(|| (1, 1, vec![k as u8; 4]));
+        let mut l = Loader::start(0, 8, move |desk| desk.work(load));
+        let mut ctx = Context::new(TextEngine::from_fonts([]));
+        let mut frame = |l: &mut Loader<u32>| {
+            l.begin(&mut ctx);
+            let there = [1, 2, 3].map(|k| l.get(&mut ctx, k).is_some());
+            l.end(&mut ctx);
+            there
+        };
+        assert_eq!(frame(&mut l), [false; 3]);
+        assert_eq!(frame(&mut l), [true, false, false], "what is asked for first comes first");
+        assert_eq!(frame(&mut l), [true, false, false], "one that does not work holds nothing up");
+        assert_eq!(frame(&mut l), [true, false, true]);
+        assert!(!l.is_busy());
     }
 }

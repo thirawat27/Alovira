@@ -1,7 +1,6 @@
 //! When a window draws its next frame.
 
-use std::time::{Duration, Instant};
-
+use crate::time::{Duration, Instant};
 use alovira_core::context::Repaint;
 
 /// Decides when a frame is needed, and when the system is asked for a chance to draw it.

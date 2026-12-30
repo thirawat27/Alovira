@@ -8,13 +8,13 @@ mod requests;
 mod visits;
 
 use std::sync::Arc;
-use std::time::{Duration, Instant};
 
 use alovira_core::context::Command;
 #[cfg(any(feature = "tray", feature = "mcp"))]
 use alovira_core::context::Viewport;
 use alovira_core::input::Event;
 use alovira_core::{Context, Cursor, Rect, Theme};
+#[cfg(not(target_family = "wasm"))]
 use alovira_wgpu::wgpu;
 use winit::dpi::{LogicalPosition, LogicalSize};
 use winit::event::WindowEvent;
@@ -31,6 +31,7 @@ use crate::access::Adapter;
 use crate::clipboard::Clipboard;
 use crate::events::Translator;
 use crate::performance::remark;
+use crate::time::{Duration, Instant};
 use crate::{Options, Program, TitleBarColors};
 
 /// Everything that exists while the window does.
@@ -78,9 +79,10 @@ pub struct Shown {
     pub ctx: Context,
     events: Vec<(Event, Instant)>,
     /// What looks for a graphics card when that does not happen beside the rest.
+    #[cfg(not(target_family = "wasm"))]
     instance: Option<wgpu::Instance>,
     /// The window while its graphics card opens.
-    window: Option<(Arc<Window>, Adapter)>,
+    pub(super) window: Option<(Arc<Window>, Adapter)>,
     /// What happened to the window while its graphics card opened.
     early: Vec<WindowEvent>,
     /// The first frame, described while the graphics card opens.
@@ -121,6 +123,7 @@ impl Shown {
             kept: None,
             ctx,
             events: Vec::new(),
+            #[cfg(not(target_family = "wasm"))]
             instance: None,
             window: None,
             early: Vec::new(),

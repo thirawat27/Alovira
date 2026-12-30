@@ -60,6 +60,14 @@ pub fn attributes(o: &Options) -> WindowAttributes {
     };
     #[cfg(not(windows))]
     let _ = large;
+    // The page decides how large the canvas is.
+    #[cfg(target_family = "wasm")]
+    let attributes = {
+        use winit::platform::web::WindowAttributesExtWebSys;
+        let mut attributes = attributes.with_canvas(super::page::canvas(&o.title));
+        (attributes.inner_size, attributes.min_inner_size) = (None, None);
+        attributes
+    };
     attributes
 }
 

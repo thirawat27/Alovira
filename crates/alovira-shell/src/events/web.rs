@@ -1,6 +1,8 @@
 //! Opens web addresses in the browser.
 
+#[cfg(not(target_family = "wasm"))]
 use std::ffi::OsStr;
+#[cfg(not(target_family = "wasm"))]
 use std::path::{Path, PathBuf};
 
 /// Opens web addresses only: the text may come from outside of the program.
@@ -8,14 +10,26 @@ pub fn open_url(url: &str) {
     if !is_web(url) {
         return;
     }
+    #[cfg(target_family = "wasm")]
+    show_in_tab(url);
     // The address is one argument and never seen by a shell.
+    #[cfg(not(target_family = "wasm"))]
     if let Ok(mut child) = opener(&as_argument(url)).spawn() {
         std::thread::spawn(move || child.wait());
     }
 }
 
+/// Opens an address in a new tab, which gets no hold of this one.
+#[cfg(target_family = "wasm")]
+fn show_in_tab(url: &str) {
+    if let Some(window) = web_sys::window() {
+        // The browser may keep it from opening, and tells the user.
+        _ = window.open_with_url_and_target_and_features(url, "_blank", "noopener");
+    }
+}
+
 /// Opens a file that this program wrote itself, with the program that the system has for it.
-#[cfg(feature = "print")]
+#[cfg(all(feature = "print", not(target_family = "wasm")))]
 pub fn open_file(path: &Path) -> std::io::Result<()> {
     let path = path.to_str().ok_or(std::io::ErrorKind::InvalidInput)?;
     let mut child = opener(path).spawn()?;
@@ -23,7 +37,14 @@ pub fn open_file(path: &Path) -> std::io::Result<()> {
     Ok(())
 }
 
+/// A browser has no files, and nothing in it writes one.
+#[cfg(all(feature = "print", target_family = "wasm"))]
+pub fn open_file(_: &std::path::Path) -> std::io::Result<()> {
+    Err(std::io::ErrorKind::Unsupported.into())
+}
+
 /// The program of the system that opens an address in the browser.
+#[cfg(not(target_family = "wasm"))]
 fn opener(url: &str) -> std::process::Command {
     use std::process::Command;
     if cfg!(windows) {
@@ -40,12 +61,14 @@ fn opener(url: &str) -> std::process::Command {
 
 /// The full path of a program of Windows. A bare name would first be looked for next to this program,
 /// where somebody may have put another one.
+#[cfg(not(target_family = "wasm"))]
 fn program_of_windows(root: Option<&OsStr>, name: &str) -> PathBuf {
     root.map_or_else(|| name.into(), |root| Path::new(root).join("System32").join(name))
 }
 
 /// Spells out what has no place in an address, and could end the argument of a program that reads
 /// its command line on its own.
+#[cfg(not(target_family = "wasm"))]
 fn as_argument(url: &str) -> String {
     let odd = |c: char| c.is_control() || c.is_whitespace() || c == '"';
     let spell = |c: char| {

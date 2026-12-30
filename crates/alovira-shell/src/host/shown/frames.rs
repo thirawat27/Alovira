@@ -1,7 +1,5 @@
 //! Runs the program for a frame and draws it.
 
-use std::time::{Duration, Instant};
-
 use alovira_core::context::{FrameOutput, Repaint, Viewport};
 use winit::window::Window;
 
@@ -10,6 +8,7 @@ use super::super::window::{edge_cursor, viewport_of};
 use super::{Common, Shown};
 use crate::events::cursor_icon;
 use crate::performance::{Cause, name_of, record, trace};
+use crate::time::{Duration, Instant};
 use crate::{Program, access};
 
 /// A frame that was described and not drawn yet.

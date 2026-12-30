@@ -52,7 +52,13 @@ impl Picture {
         // Colors are mixed as they are, so the surface must not convert them.
         let formats = surface.get_capabilities(&gpu.adapter).formats;
         let wanted = [wgpu::TextureFormat::Bgra8Unorm, wgpu::TextureFormat::Rgba8Unorm];
-        if let Some(f) = wanted.into_iter().find(|f| formats.contains(f)) {
+        let known = if cfg!(target_family = "wasm") {
+            // The browser would have to copy every frame of any other than its first one.
+            formats.iter().copied().find(|f| wanted.contains(f))
+        } else {
+            wanted.into_iter().find(|f| formats.contains(f))
+        };
+        if let Some(f) = known {
             config.format = f;
         }
         config.present_mode =

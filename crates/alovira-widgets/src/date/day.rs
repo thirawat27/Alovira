@@ -48,7 +48,11 @@ impl Date {
     /// Today, at a distance from Greenwich in minutes: 420 in Bangkok. The time zone is not
     /// looked up.
     pub fn today(offset_minutes: i32) -> Self {
-        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
+        #[cfg(not(target_family = "wasm"))]
+        use std::time::{SystemTime, UNIX_EPOCH};
+        #[cfg(target_family = "wasm")]
+        use web_time::{SystemTime, UNIX_EPOCH};
+        let now = SystemTime::now().duration_since(UNIX_EPOCH);
         let seconds = now.map_or(0, |d| d.as_secs() as i64) + 60 * i64::from(offset_minutes);
         Self::from_days(seconds.div_euclid(86_400))
     }

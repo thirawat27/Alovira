@@ -2,8 +2,8 @@
 
 use std::fs::File;
 use std::io::Write;
-use std::time::{Duration, Instant};
 
+use crate::time::{Duration, Instant};
 use alovira_core::context::Performance;
 use alovira_core::input::{Event, Touch};
 use alovira_wgpu::Stats;

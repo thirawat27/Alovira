@@ -12,5 +12,6 @@ Every example is compiled by the tests. The [documentation of every type](https:
 | [Icons, images and games](pictures.md) | More than 2,500 icons, images, and Alovira inside of a program with its own wgpu |
 | [Keyboard and touch](input.md) | Shortcuts, focus, fingers and touch pads |
 | [Windows and the desktop](desktop.md) | Icon and size, several windows, menus, file dialogs, the tray and messages |
+| [In a browser](web.md) | A program in a page, and what is different there |
 | [Own widgets and tests](own.md) | Widgets of your own, tests without a window, a check of what can be read and hit, and assistants that use your program |
 | [Showcase](showcase.md) | Fourteen small apps to try and to copy from |

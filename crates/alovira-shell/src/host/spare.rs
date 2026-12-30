@@ -1,6 +1,6 @@
 //! When a program gives back memory that it does not use.
 
-use std::time::{Duration, Instant};
+use crate::time::{Duration, Instant};
 
 /// Most memory of a small program belongs to the driver of the graphics card, which fills it while
 /// it starts and hardly looks at it again.

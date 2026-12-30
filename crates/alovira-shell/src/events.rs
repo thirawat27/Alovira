@@ -27,7 +27,14 @@ fn modifiers(s: ModifiersState) -> Modifiers {
         shift: s.shift_key(),
         ctrl: s.control_key(),
         alt: s.alt_key(),
-        command: if cfg!(target_os = "macos") { s.super_key() } else { s.control_key() },
+        command: if cfg!(target_family = "wasm") {
+            // The page may be open on any system. The other key does nothing there.
+            s.control_key() || s.super_key()
+        } else if cfg!(target_os = "macos") {
+            s.super_key()
+        } else {
+            s.control_key()
+        },
     }
 }
 
@@ -96,7 +103,9 @@ impl Translator {
         if e.state != ElementState::Pressed {
             return false;
         }
-        let shortcut = makes_shortcut(self.modifiers, cfg!(windows));
+        // A browser on Windows reports AltGr like Windows itself.
+        let windows = cfg!(any(windows, target_family = "wasm"));
+        let shortcut = makes_shortcut(self.modifiers, windows);
         let desktop =
             !cfg!(any(target_vendor = "apple", target_os = "android", target_family = "wasm"));
         let types = !shortcut && !takes_letters(self.modifiers, desktop);

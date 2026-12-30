@@ -30,6 +30,15 @@ tray-icon = { workspace = true, optional = true }
 [target.'cfg(all(unix, not(any(target_os = "macos", target_os = "ios", target_os = "android"))))'.dependencies]
 ksni = { workspace = true, optional = true }
 
+[target.'cfg(target_family = "wasm")'.dependencies]
+wasm-bindgen.workspace = true
+wasm-bindgen-futures.workspace = true
+web-time.workspace = true
+web-sys = { workspace = true, features = [
+    "Clipboard", "CssStyleDeclaration", "Document", "Element", "HtmlCanvasElement",
+    "HtmlElement", "Navigator", "Node", "Window", "console",
+] }
+
 # Tells which graphics card a screen is connected to.
 [target.'cfg(windows)'.dependencies]
 winsafe.workspace = true
@@ -45,6 +54,8 @@ tray = ["dep:ksni", "dep:tray-icon", "alovira-core/tray"]
 notifications = ["dep:notify-rust", "alovira-core/notifications"]
 print = ["dep:miniz_oxide"]
 mcp = ["dep:miniz_oxide"]
+# Runs in browsers.
+web = ["alovira-wgpu/web"]
 unstable = []
 
 [package.metadata.docs.rs]

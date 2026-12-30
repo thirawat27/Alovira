@@ -1,7 +1,5 @@
 //! Takes what the system tells about a window.
 
-use std::time::Instant;
-
 use alovira_core::Id;
 use alovira_core::input::Event;
 use nexaccess_winit::WindowEvent as AccessEvent;
@@ -12,6 +10,7 @@ use winit::window::ResizeDirection;
 use super::super::window::{bytes, edge_at};
 use super::{Common, Open, Shown};
 use crate::events::at;
+use crate::time::Instant;
 use crate::{Program, access, display};
 
 impl Open {

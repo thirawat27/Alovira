@@ -4,6 +4,8 @@ mod app;
 mod error;
 mod kept;
 mod pace;
+#[cfg(target_family = "wasm")]
+mod page;
 mod picture;
 mod shown;
 mod spare;
@@ -11,8 +13,6 @@ mod window;
 
 #[cfg(feature = "dialogs")]
 use std::path::PathBuf;
-use std::thread::JoinHandle;
-use std::time::Instant;
 
 use alovira_core::TextEngine;
 use alovira_core::context::Command;
@@ -29,13 +29,21 @@ use self::picture::Picture;
 use self::shown::{Common, Shown};
 use self::spare::Spare;
 use self::window::is_dark;
+use crate::time::Instant;
 use crate::{Program, display};
 
 enum Message {
     Wake,
     Access(nexaccess_winit::Event),
     /// The graphics card is open, or `None` when that went wrong.
+    #[cfg(not(target_family = "wasm"))]
     Ready(Option<Box<Picture>>),
+    /// The graphics card is open, or cannot be, in a page.
+    #[cfg(target_family = "wasm")]
+    Opened(Result<Box<Picture>, Error>),
+    /// The browser gave what was copied.
+    #[cfg(target_family = "wasm")]
+    Pasted(String),
     /// What the user picked in a dialog of this name.
     #[cfg(feature = "dialogs")]
     Files(WindowId, String, Vec<PathBuf>),
@@ -56,7 +64,38 @@ impl From<nexaccess_winit::Event> for Message {
 }
 
 /// What is prepared on other threads until the window opens.
-type Loading = (JoinHandle<TextEngine>, JoinHandle<wgpu::Instance>);
+type Loading = (Beside<TextEngine>, Beside<wgpu::Instance>);
+
+/// Work that another thread does in the meantime.
+#[cfg(not(target_family = "wasm"))]
+struct Beside<T>(std::thread::JoinHandle<T>);
+
+#[cfg(not(target_family = "wasm"))]
+impl<T: Send + 'static> Beside<T> {
+    fn start(work: fn() -> T) -> Self {
+        Self(std::thread::spawn(work))
+    }
+
+    /// What came out of it, or nothing if it went wrong.
+    fn end(self) -> Option<T> {
+        self.0.join().ok()
+    }
+}
+
+/// Work that has to wait until its turn, because a page has only one thread.
+#[cfg(target_family = "wasm")]
+struct Beside<T>(fn() -> T);
+
+#[cfg(target_family = "wasm")]
+impl<T> Beside<T> {
+    fn start(work: fn() -> T) -> Self {
+        Self(work)
+    }
+
+    fn end(self) -> Option<T> {
+        Some((self.0)())
+    }
+}
 
 struct Host<P> {
     /// The first one is the main window, with which the program ends.
@@ -74,6 +113,9 @@ struct Host<P> {
 
 impl<P: Program> Host<P> {
     fn fail(&mut self, events: &ActiveEventLoop, e: Error) {
+        // There, `run` returns to nobody.
+        #[cfg(target_family = "wasm")]
+        page::show_error(self.windows[0].window().map(|w| &**w), &e);
         self.failed = Some(e);
         events.exit();
     }
@@ -244,6 +286,20 @@ impl<P: Program> ApplicationHandler<Message> for Host<P> {
                     w.access(e.window_event);
                 }
             }
+            #[cfg(target_family = "wasm")]
+            Message::Opened(picture) => {
+                let first = &mut self.windows[0];
+                let opening = first.is_opening();
+                match picture {
+                    Ok(p) if opening => _ = first.show(&mut self.common, Some(p)),
+                    Err(e) if opening => return self.fail(events, e),
+                    picture => first.reopened(&mut self.common, picture.map(|p| *p)),
+                }
+                self.share(0, events);
+            }
+            #[cfg(target_family = "wasm")]
+            Message::Pasted(text) => self.windows[0].insert(text),
+            #[cfg(not(target_family = "wasm"))]
             Message::Ready(picture) => match self.windows[0].show(&mut self.common, picture) {
                 Ok(()) => self.share(0, events),
                 Err(e) => self.fail(events, e),
