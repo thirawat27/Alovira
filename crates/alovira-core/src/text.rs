@@ -696,6 +696,22 @@ mod tests {
         }
     }
 
+    /// The line before ends where the next one starts. Nothing is drawn behind its end.
+    #[test]
+    fn lines_that_break_without_a_space_are_decorated_once() {
+        let mut t = TextEngine::from_fonts([include_bytes!("../tests/fonts/latin.ttf").to_vec()]);
+        let text = "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz";
+        let all = [Span::new(0..text.len(), Mark::UNDERLINE)];
+        let l = t.layout_marked(text, &all, &BODY, Some(70.0));
+        assert!(l.lines.len() > 2 && l.lines[0].end == l.lines[1].start);
+        assert_eq!(l.decorations.len(), l.lines.len());
+        let second = l.lines[1].start;
+        let areas = l.areas(second, second + 2);
+        assert_eq!(areas.len(), 1);
+        assert_eq!(areas[0].min.y, l.lines[1].rect.min.y);
+        assert!(l.areas(second, second).is_empty());
+    }
+
     /// How the work grows from a text to one that is `BY` times as long. It takes the best of some
     /// tries, because other programs run as well. Both take turns, so that a busy moment does not
     /// fall on only one of them.

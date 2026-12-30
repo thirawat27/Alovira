@@ -52,6 +52,28 @@ pub struct TextLine {
 }
 
 impl TextLine {
+    /// Adds the areas of its letters between two bytes, of which the first one is not behind the second.
+    fn add_areas(&self, from: usize, to: usize, areas: &mut Vec<Rect>) {
+        let first = areas.len();
+        for c in &*self.clusters {
+            let (start, end) = (self.start + c.start as usize, self.start + c.end as usize);
+            let (s, e) = (start.max(from), end.min(to));
+            if s >= e {
+                continue;
+            }
+            let len = (end - start) as f32;
+            let (a, b) = ((s - start) as f32 / len, (e - start) as f32 / len);
+            let (a, b) = if c.rtl { (1.0 - b, 1.0 - a) } else { (a, b) };
+            let (x, width) = (c.x + c.width * a, c.width * (b - a));
+            let r = rect(x, self.rect.min.y, width, self.rect.height());
+            match areas[first..].last_mut() {
+                Some(l) if (l.max.x - r.min.x).abs() < 0.01 => l.max.x = r.max.x,
+                Some(l) if (l.min.x - r.max.x).abs() < 0.01 => l.min.x = r.min.x,
+                _ => areas.push(r),
+            }
+        }
+    }
+
     pub(super) fn x_of(&self, index: usize) -> f32 {
         let index = index.saturating_sub(self.start) as u32;
         if let Some(x) = self.clusters.iter().find_map(|c| c.x_of(index)) {
@@ -223,14 +245,15 @@ impl TextLayout {
             let (whole, size) = (size, mark.letters(size));
             let thick = (size * 0.075).max(1.0);
             let mut new = Vec::new();
+            let mut areas = Vec::new();
             for l in self.lines_between(range.start + 1, range.end) {
                 let glyphs = &self.glyphs[l.glyphs.clone()];
                 if glyphs.is_empty() {
                     continue;
                 }
                 let base = l.rect.min.y + l.base - mark.above(whole);
-                let (from, to) = (range.start.max(l.start), range.end.min(l.end));
-                for r in self.selection(from, to) {
+                l.add_areas(range.start, range.end, &mut areas);
+                for r in areas.drain(..) {
                     let across = |y: f32, h: f32| rect(r.min.x, y, r.width(), h);
                     if let Some(color) = mark.background {
                         let area = across(base - 0.95 * size, 1.25 * size).expand2(vec2(2.5, 0.0));
@@ -468,29 +491,22 @@ impl TextLayout {
         best.0
     }
 
-    /// Areas covered by the text between two bytes.
+    /// Areas of the letters between two bytes, such as those of a link. A line without any of them has
+    /// none.
+    pub fn areas(&self, from: usize, to: usize) -> Vec<Rect> {
+        let (from, to) = (from.min(to), from.max(to));
+        let mut areas = Vec::new();
+        self.lines_between(from, to).for_each(|l| l.add_areas(from, to, &mut areas));
+        areas
+    }
+
+    /// Areas to show that the text between two bytes is selected, line breaks as well.
     pub fn selection(&self, from: usize, to: usize) -> Vec<Rect> {
         let (from, to) = (from.min(to), from.max(to));
         let mut areas: Vec<Rect> = Vec::new();
         for line in self.lines_between(from, to) {
             let first = areas.len();
-            for c in &*line.clusters {
-                let (start, end) = (line.start + c.start as usize, line.start + c.end as usize);
-                let (s, e) = (start.max(from), end.min(to));
-                if s >= e {
-                    continue;
-                }
-                let len = (end - start) as f32;
-                let (a, b) = ((s - start) as f32 / len, (e - start) as f32 / len);
-                let (a, b) = if c.rtl { (1.0 - b, 1.0 - a) } else { (a, b) };
-                let r =
-                    rect(c.x + c.width * a, line.rect.min.y, c.width * (b - a), line.rect.height());
-                match areas[first..].last_mut() {
-                    Some(l) if (l.max.x - r.min.x).abs() < 0.01 => l.max.x = r.max.x,
-                    Some(l) if (l.min.x - r.max.x).abs() < 0.01 => l.min.x = r.min.x,
-                    _ => areas.push(r),
-                }
-            }
+            line.add_areas(from, to, &mut areas);
             // A selected line break shows as a narrow block.
             if from <= line.end && to > line.end && areas.len() == first {
                 areas.push(rect(line.x_of(line.end), line.rect.min.y, 4.0, line.rect.height()));

@@ -56,6 +56,8 @@ Fixed:
 - The same people of an `OrgChart` stay folded when others come or go.
 - A long `DiffView` only lays out the lines that are seen.
 - `HexView::chosen` can also be used with the keys.
+- A line under or through a text is drawn once where a long word breaks, and a link there is only where its
+  letters are.
 - A theme with a font that is not there no longer looks for it in every frame, and finds it when it comes later.
 
 ## 0.12.0

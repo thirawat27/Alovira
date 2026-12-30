@@ -92,6 +92,23 @@ fn a_link_that_wraps_is_one_link() {
     assert_eq!(sim.state, ["x"], "the second line is a part of it");
 }
 
+/// The keyboard gets the link itself, and not the end of the line before it.
+#[test]
+fn a_link_at_the_start_of_a_line_is_where_its_letters_are() {
+    const WORD: &str =
+        "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz";
+    let sim = Sim::new(0, |ui: &mut Ui, second: &mut usize| {
+        let layout = ui.layout_text(WORD, &ui.ctx.theme.body(), Some(120.0));
+        *second = layout.lines[1].start;
+        ui.column(120.0, |ui| {
+            let (before, link) = WORD.split_at(*second);
+            RichText::new(before).link(link, "x").show(ui);
+        });
+    });
+    let (link, whole) = (sim.rect(&WORD[sim.state..]), sim.rect(WORD));
+    assert!(link.min.x < whole.min.x + 1.0 && link.width() > 20.0, "{link:?}");
+}
+
 #[test]
 fn the_inspector_changes_nothing_but_the_picture() {
     let mut sim = notes(NOTES);

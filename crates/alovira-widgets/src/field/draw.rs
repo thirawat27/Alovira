@@ -172,7 +172,7 @@ impl TextField<'_> {
             }
         }
         painter.text(at, &c.layout, surface.text());
-        for part in c.layout.selection(c.composed.start, c.composed.end) {
+        for part in c.layout.areas(c.composed.start, c.composed.end) {
             let part = part.translate(at);
             let line = rect(part.min.x, part.max.y - 2.0, part.width(), 1.4);
             painter.fill(line, Corners::Sharp, surface.text().fade(0.8));

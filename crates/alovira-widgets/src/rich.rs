@@ -163,7 +163,7 @@ impl RichText {
         for (i, (range, part)) in self.parts.iter().enumerate() {
             let Part::Link(address, _) = part else { continue };
             // A link that wraps has a part on every line, and the first one gets the keyboard.
-            for (n, area) in layout.selection(range.start, range.end).iter().enumerate() {
+            for (n, area) in layout.areas(range.start, range.end).iter().enumerate() {
                 let area = area.translate(place.min);
                 let r = ui.interact(id.with((i, n)), area, Sense::Click);
                 if n == 0 {
