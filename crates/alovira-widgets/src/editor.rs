@@ -139,11 +139,12 @@ impl Editor {
         }
     }
 
-    /// Start and end of the line between line breaks.
+    /// Start and end of the line between line breaks, which have two signs in files of Windows.
     pub fn line(text: &str, at: usize) -> Range<usize> {
         let start = text[..at].rfind('\n').map_or(0, |i| i + 1);
         let end = text[at..].find('\n').map_or(text.len(), |i| at + i);
-        start..end
+        let two = end < text.len() && text[start..end].ends_with('\r');
+        start..end - usize::from(two)
     }
 
     /// Selects the word, or the gap between words, at the caret.

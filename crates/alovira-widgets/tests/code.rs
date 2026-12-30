@@ -312,3 +312,18 @@ fn the_program_may_change_the_text() {
     s.idle(3);
     assert_eq!(s.state.code, "new\ntext");
 }
+
+#[test]
+fn breaks_of_windows_stay_whole() {
+    let mut s = page("abc\r\n\r\ndef");
+    s.key(Key::End);
+    s.write("x");
+    assert_eq!(s.state.code, "abcx\r\n\r\ndef");
+    s.with(false, true, Key::Char('a'));
+    s.key(Key::Tab);
+    assert_eq!(s.state.code, "    abcx\r\n\r\n    def", "an empty line stays empty");
+    // Cutting takes the whole line with its break.
+    s.with(false, true, Key::Home);
+    s.with(false, true, Key::Char('x'));
+    assert_eq!(s.state.code, "\r\n    def");
+}

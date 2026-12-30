@@ -78,7 +78,8 @@ impl CodeEditor<'_> {
                 let whole = chosen.is_empty();
                 let part = if whole {
                     let line = Editor::line(self.text, e.caret);
-                    line.start..(line.end + 1).min(self.text.len())
+                    // With its break.
+                    line.start..Editor::after(self.text, line.end, Step::Letter)
                 } else {
                     chosen
                 };
@@ -234,7 +235,11 @@ impl CodeEditor<'_> {
         let most = self.indent;
         self.change_lines(s, time, move |line| {
             if !out {
-                return if line.is_empty() { String::new() } else { format!("{unit}{line}") };
+                return if line.trim_end_matches('\r').is_empty() {
+                    line.into()
+                } else {
+                    format!("{unit}{line}")
+                };
             }
             if let Some(rest) = line.strip_prefix('\t') {
                 return rest.into();
