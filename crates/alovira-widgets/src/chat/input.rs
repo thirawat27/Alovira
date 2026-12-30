@@ -6,6 +6,7 @@ use alovira_core::input::Key;
 use alovira_core::{Icon, Id, Ui};
 
 use crate::button::Button;
+use crate::exchange::take_files;
 use crate::field::{TextField, lines_of};
 use crate::status::Chip;
 use crate::util::Text;
@@ -138,11 +139,7 @@ impl<'a> ChatInput<'a> {
 
 /// Takes the files that were dropped, and shows all of them.
 fn show_files(ui: &mut Ui, files: &mut Vec<PathBuf>) {
-    let behind = ui.ctx.is_covered() || !ui.ctx.has_keyboard();
-    if ui.is_enabled() && !ui.ctx.is_hidden() && !behind && !ui.ctx.input.files.is_empty() {
-        files.append(&mut ui.ctx.input.files);
-        ui.ctx.request_repaint();
-    }
+    take_files(ui, files);
     if files.is_empty() {
         return;
     }

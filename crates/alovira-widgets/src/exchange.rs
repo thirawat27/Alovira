@@ -39,6 +39,20 @@ pub struct FileDrop<'a> {
     height: f32,
 }
 
+/// Puts what was dropped on the window at the end of `files`, where the user can do something. Returns
+/// whether there was something.
+pub(crate) fn take_files(ui: &mut Ui, files: &mut Vec<PathBuf>) -> bool {
+    // The pointer does not move while the system drags a file, so a dialog has to be asked for
+    // as well.
+    let behind = ui.ctx.is_covered() || !ui.ctx.has_keyboard();
+    let takes = ui.is_enabled() && !ui.ctx.is_hidden() && !behind && !ui.ctx.input.files.is_empty();
+    if takes {
+        files.append(&mut ui.ctx.input.files);
+        ui.ctx.request_repaint();
+    }
+    takes
+}
+
 impl<'a> FileDrop<'a> {
     /// A place that says what to do.
     pub fn new(title: impl Into<Text<'a>>) -> Self {
@@ -71,14 +85,7 @@ impl<'a> FileDrop<'a> {
         let mut r = ui.allocate_response(id, size, Sense::Click);
         ui.focusable(&r);
         offer_hand(ui, &r);
-        // The pointer does not move while the system drags a file, so a dialog has to be asked for
-        // as well.
-        let behind = ui.ctx.is_covered() || !ui.ctx.has_keyboard();
-        if ui.is_enabled() && !ui.ctx.is_hidden() && !behind && !ui.ctx.input.files.is_empty() {
-            files.append(&mut ui.ctx.input.files);
-            r.changed = true;
-            ui.ctx.request_repaint();
-        }
+        r.changed |= take_files(ui, files);
         self.draw(ui, &r);
         ui.describe(|| {
             let node = AccessNode::new(id, Role::Button, r.rect, self.title);
