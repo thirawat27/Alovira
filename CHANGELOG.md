@@ -1,5 +1,38 @@
 # Changelog
 
+## Unreleased
+
+Changed:
+
+- A `PdfFile` keeps no more than 256 MB of pictures for pages that are out of sight.
+- A formula that puts a number into a text writes it with 15 digits, as other spreadsheets do. It had 10, so an
+  amount of a billion lost what is behind the point.
+- What Markdown and GIF files need no longer grows without a limit: a text with many addresses without an end, or
+  a picture far larger than its canvas, could hold up the window for minutes.
+- In a browser input methods work, which Chinese, Japanese and Korean need, and phones open their keyboard for a
+  field. No program has to change.
+- On Android `App::follow_system_theme` and `ui.ctx.system_dark` tell whether the phone is dark.
+
+Fixed:
+
+- A window that got another size in a frame without anything to draw ended the program.
+- `animate` with a large number, such as an amount of money, never came to rest, and kept drawing for ever beside
+  its target.
+- Cells that are copied keep their last row when they are pasted, also when it is empty.
+- `QrCode::prompt_pay` took a phone number that begins with 0066 for that of a citizen.
+- A `Cascade` without options yet, because they are still on their way, ended a debug build when it was opened.
+- A text with marks that `max_lines` cuts at a line break has its dots again. Those of a line that is too long
+  have the color of what they stand for, not that of the first word.
+- `Embedded::event` told for a moved pointer whether the place before belongs to the interface.
+- A click into the middle of a `Sunburst` chose the part that the arrow keys were at.
+- Emoji such as a check mark take two places in a `Terminal`, and what was selected is let go of when a program
+  changes the screen.
+- A `ThemeFile` that another program held for a moment was not read again until it changed.
+- `Theme::font` takes a better font of its list also when that is added later.
+- A filter for numbers understands the minus sign that this library writes.
+- An agent that sends too much over `Mcp` is told so. The connection broke before the answer arrived.
+- A very small preview of a very large printed page had wrong colors.
+
 ## 0.13.1
 
 Changed:
