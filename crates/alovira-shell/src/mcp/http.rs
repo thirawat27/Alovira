@@ -1,7 +1,7 @@
 //! The little of HTTP that an agent on the same computer needs: one request for each connection.
 
 use std::io::{self, BufRead, BufReader, Read, Write};
-use std::net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream};
+use std::net::{Ipv4Addr, Shutdown, SocketAddr, TcpListener, TcpStream};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
@@ -182,7 +182,19 @@ fn serve(mut stream: TcpStream, answer: &impl Fn(&Request) -> Reply) -> io::Resu
     stream.set_write_timeout(Some(PATIENCE))?;
     let mut arriving = Arriving { stream: &stream, until: Instant::now() + PATIENCE };
     let Some(request) = read(&mut arriving)? else { return Ok(()) };
-    request.map_or_else(|refused| refused, |r| answer(&r)).write(&mut stream)
+    match request {
+        Ok(r) => answer(&r).write(&mut stream),
+        Err(refused) => refuse(&stream, &refused, PATIENCE),
+    }
+}
+
+/// Answers a request that was not read to its end, and lets the rest of it come for a while. The system
+/// would tear the connection down otherwise, and the answer with it.
+fn refuse(mut stream: &TcpStream, reply: &Reply, patience: Duration) -> io::Result<()> {
+    reply.write(&mut stream)?;
+    stream.shutdown(Shutdown::Write)?;
+    let mut rest = Arriving { stream, until: Instant::now() + patience };
+    io::copy(&mut rest, &mut io::sink()).map(|_| ())
 }
 
 /// Takes requests from this computer on its own threads until the program ends. Returns the port,
@@ -196,7 +208,7 @@ pub(super) fn listen(
     let (answer, open) = (Arc::new(answer), Arc::new(AtomicUsize::new(0)));
     let accept = move || {
         for stream in listener.incoming() {
-            let Ok(mut stream) = stream else {
+            let Ok(stream) = stream else {
                 // The system may be out of files for a moment.
                 std::thread::sleep(Duration::from_millis(50));
                 continue;
@@ -205,7 +217,8 @@ pub(super) fn listen(
                 continue;
             }
             if open.load(Ordering::Acquire) >= MOST {
-                _ = Reply::new(503, "").write(&mut stream);
+                // Others wait behind it, so it does not get long.
+                _ = refuse(&stream, &Reply::new(503, ""), Duration::from_millis(20));
                 continue;
             }
             open.fetch_add(1, Ordering::AcqRel);
@@ -261,6 +274,22 @@ mod tests {
         assert!(end.is_err() && begin.elapsed() < Duration::from_secs(5), "{:?}", begin.elapsed());
         drop(stream);
         sends.join().expect("it ends as well");
+    }
+
+    #[test]
+    fn what_is_refused_is_told_also_while_the_rest_still_comes() {
+        let port = listen(0, |_| Reply::new(200, "")).expect("there is a free port");
+        let mut lost = 0;
+        for size in [BODY + 1, 8 * BODY] {
+            let mut s = TcpStream::connect((Ipv4Addr::LOCALHOST, port)).expect("it listens");
+            let head =
+                format!("POST /mcp HTTP/1.1\r\nHost: localhost\r\nContent-Length: {size}\r\n\r\n");
+            let sent = s.write_all(head.as_bytes()).and_then(|()| s.write_all(&vec![b'a'; size]));
+            let mut answer = String::new();
+            let read = sent.and_then(|()| s.read_to_string(&mut answer));
+            lost += u32::from(read.is_err() || !answer.starts_with("HTTP/1.1 413 "));
+        }
+        assert_eq!(lost, 0);
     }
 
     #[test]
