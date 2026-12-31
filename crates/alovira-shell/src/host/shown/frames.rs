@@ -38,7 +38,7 @@ impl Shown {
             self.viewport
         };
         let viewport = viewport?;
-        #[cfg(target_family = "wasm")]
+        #[cfg(any(target_family = "wasm", all(target_os = "android", feature = "android")))]
         self.take_typed();
         self.pace.describe();
         let time = (begin - self.start).as_secs_f64();

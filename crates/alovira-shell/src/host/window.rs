@@ -168,7 +168,16 @@ fn free_part(window: &Window) -> Option<((i32, i32), (i32, i32))> {
     use winit::platform::android::WindowExtAndroid;
     let r = window.content_rect();
     // It is empty until the system tells it.
-    (r.right > r.left && r.bottom > r.top).then_some(((r.left, r.top), (r.right, r.bottom)))
+    let free =
+        (r.right > r.left && r.bottom > r.top).then_some(((r.left, r.top), (r.right, r.bottom)));
+    // Since Android 15 it is the whole window, and only the view for the keyboard knows what covers that.
+    #[cfg(feature = "android")]
+    let free = free.map(|(min, max)| {
+        let ([left, top, right, bottom], size) = (crate::android::covered(), window.inner_size());
+        let end = (size.width as i32 - right, size.height as i32 - bottom);
+        ((min.0.max(left), min.1.max(top)), (max.0.min(end.0), max.1.min(end.1)))
+    });
+    free
 }
 
 /// The corners of the part of the window that the system does not cover, in pixels.

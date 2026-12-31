@@ -1,14 +1,20 @@
-//! Where a page takes text from.
+//! Where a page or a phone takes text from.
 //!
 //! A browser only gives a keyboard to phones, and the words of input methods, where it knows that text is
 //! written. A canvas is no such place. So a field that nobody sees lies at the caret and has the focus for as
 //! long as somebody writes. What it gets goes to the program, and it stays empty itself.
 
+#[cfg(any(test, all(target_os = "android", feature = "android")))]
+mod mirror;
+#[cfg(all(target_os = "android", feature = "android"))]
+mod phone;
+
 #[cfg(target_family = "wasm")]
 pub use self::page::Typing;
+#[cfg(all(target_os = "android", feature = "android"))]
+pub use self::phone::Typing;
 
-/// The byte of a place in a text that a browser counts in units of UTF-16.
-#[cfg(any(test, target_family = "wasm"))]
+/// The byte of a place in a text that a browser or Android counts in units of UTF-16.
 fn byte_at(text: &str, units: usize) -> usize {
     let mut left = units;
     let part = text.chars().take_while(|c| {
@@ -23,6 +29,7 @@ fn byte_at(text: &str, units: usize) -> usize {
 mod page {
     use std::cell::{Cell, RefCell};
     use std::rc::Rc;
+    use std::sync::Arc;
 
     use alovira_core::Rect;
     use alovira_core::input::{Event, Key};
@@ -263,7 +270,7 @@ mod page {
 
     impl Typing {
         /// Puts the field next to the canvas. `wake` is called when there is something new.
-        pub fn new(window: &Window, wake: impl Fn() + 'static) -> Option<Self> {
+        pub fn new(window: Arc<Window>, wake: impl Fn() + 'static) -> Option<Self> {
             let canvas = window.canvas()?;
             let made = canvas.owner_document()?.create_element("textarea").ok()?;
             let field: HtmlTextAreaElement = made.dyn_into().ok()?;

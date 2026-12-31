@@ -6,3 +6,4 @@
 *.ico binary
 *.res binary
 *.ttf binary
+*.dex binary

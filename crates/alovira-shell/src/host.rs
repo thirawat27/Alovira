@@ -9,7 +9,7 @@ mod page;
 mod picture;
 mod shown;
 mod spare;
-#[cfg(any(test, target_family = "wasm"))]
+#[cfg(any(test, target_family = "wasm", all(target_os = "android", feature = "android")))]
 mod typing;
 mod window;
 

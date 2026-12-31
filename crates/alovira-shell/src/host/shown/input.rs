@@ -97,10 +97,24 @@ impl Shown {
         }
     }
 
+    /// A finger or a key may move the caret, so what the keyboard of the phone composes ends before.
+    #[cfg(all(target_os = "android", feature = "android"))]
+    fn settle_typed(&mut self, e: &WindowEvent) {
+        let moves = match e {
+            WindowEvent::Touch(t) => t.phase == winit::event::TouchPhase::Started,
+            WindowEvent::KeyboardInput { event, .. } => event.state == ElementState::Pressed,
+            _ => false,
+        };
+        let typing = self.open.as_mut().and_then(|o| o.typing.as_mut()).filter(|_| moves);
+        typing.map(|t| t.settle()).into_iter().flatten().for_each(|e| self.push(e));
+    }
+
     /// Something happens to the window.
     pub fn window_event(&mut self, c: &mut Common<impl Program>, e: WindowEvent) {
-        #[cfg(target_family = "wasm")]
+        #[cfg(any(target_family = "wasm", all(target_os = "android", feature = "android")))]
         self.take_typed();
+        #[cfg(all(target_os = "android", feature = "android"))]
+        self.settle_typed(&e);
         let Some(open) = &mut self.open else {
             return self.early_event(c, e);
         };
@@ -124,7 +138,7 @@ impl Shown {
         if matches!(&e, WindowEvent::Touch(t) if t.phase == winit::event::TouchPhase::Ended)
             && open.caret.is_some()
         {
-            open.window.set_ime_allowed(true);
+            open.allow_typing(true);
         }
         let scale = open.window.scale_factor();
         match e {

@@ -48,6 +48,14 @@ winsafe.workspace = true
 [target.'cfg(target_os = "macos")'.dependencies]
 muda.workspace = true
 
+# Takes text from the keyboard. The same version as that of `winit`, which has started it.
+[target.'cfg(target_os = "android")'.dependencies]
+jni = { workspace = true, optional = true }
+unicode-segmentation = { workspace = true, optional = true }
+
+[dev-dependencies]
+unicode-segmentation.workspace = true
+
 [features]
 # See the features of `alovira`.
 dialogs = ["dep:rfd", "alovira-core/dialogs"]
@@ -56,7 +64,7 @@ notifications = ["dep:notify-rust", "alovira-core/notifications"]
 print = ["dep:miniz_oxide"]
 mcp = ["dep:miniz_oxide"]
 # Runs on Android.
-android = ["winit/android-native-activity"]
+android = ["winit/android-native-activity", "dep:jni", "dep:unicode-segmentation"]
 # Runs in browsers.
 web = ["alovira-wgpu/web"]
 unstable = []

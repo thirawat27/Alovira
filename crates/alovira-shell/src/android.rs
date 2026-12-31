@@ -14,6 +14,9 @@ use crate::{Error, ErrorKind};
 /// What the system gave the program.
 static APP: Mutex<Option<AndroidApp>> = Mutex::new(None);
 
+/// What the system said covers the window at the left, the top, the right and the bottom, in pixels.
+static COVERED: Mutex<[i32; 4]> = Mutex::new([0; 4]);
+
 /// Runs `main` with what the system gave, and ends the program after it.
 pub fn start<E: Display>(app: AndroidApp, main: impl FnOnce() -> Result<(), E>) {
     *APP.lock().unwrap_or_else(PoisonError::into_inner) = Some(app);
@@ -46,6 +49,16 @@ pub(crate) fn is_dark() -> Option<bool> {
         UiModeNight::No => Some(false),
         _ => None,
     }
+}
+
+/// Keeps what covers the window at the left, the top, the right and the bottom, in pixels.
+pub(crate) fn set_covered(sides: [i32; 4]) {
+    *COVERED.lock().unwrap_or_else(PoisonError::into_inner) = sides;
+}
+
+/// What covers the window at the left, the top, the right and the bottom, in pixels.
+pub(crate) fn covered() -> [i32; 4] {
+    *COVERED.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 /// Notices that the system waits for the program to end while its window is gone. It does so when it

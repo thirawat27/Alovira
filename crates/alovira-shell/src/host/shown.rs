@@ -50,8 +50,8 @@ struct Open {
     /// The edge below the pointer, when the system has none to pull.
     edge: Option<ResizeDirection>,
     last_frame: Option<Instant>,
-    /// Takes the text for it in a page.
-    #[cfg(target_family = "wasm")]
+    /// Takes the text for it in a page, and on Android.
+    #[cfg(any(target_family = "wasm", all(target_os = "android", feature = "android")))]
     typing: Option<super::typing::Typing>,
 }
 
@@ -199,11 +199,11 @@ impl Shown {
         self.pace.need();
     }
 
-    /// Takes what was written in a page, before anything that happened later.
-    #[cfg(target_family = "wasm")]
+    /// Takes what was written in a page or on Android, before anything that happened later.
+    #[cfg(any(target_family = "wasm", all(target_os = "android", feature = "android")))]
     fn take_typed(&mut self) {
-        let typing = self.open.as_ref().and_then(|o| o.typing.as_ref());
-        typing.map(super::typing::Typing::take).into_iter().flatten().for_each(|e| self.push(e));
+        let typing = self.open.as_mut().and_then(|o| o.typing.as_mut());
+        typing.map(|t| t.take()).into_iter().flatten().for_each(|e| self.push(e));
     }
 
     /// Some time has passed.
@@ -275,7 +275,7 @@ impl Open {
             through: false,
             edge: None,
             last_frame: None,
-            #[cfg(target_family = "wasm")]
+            #[cfg(any(target_family = "wasm", all(target_os = "android", feature = "android")))]
             typing: None,
         }
     }
@@ -286,12 +286,21 @@ impl Open {
         Duration::from_secs_f64(1000.0 / f64::from(rate.unwrap_or(60_000).clamp(24_000, 1_000_000)))
     }
 
+    /// Shows the keyboard of a phone, and lets input methods work, or not any more.
+    fn allow_typing(&mut self, on: bool) {
+        #[cfg(all(target_os = "android", feature = "android"))]
+        if let Some(t) = &mut self.typing {
+            return t.allow(on);
+        }
+        self.window.set_ime_allowed(on);
+    }
+
     fn sync_caret(&mut self, caret: Option<Rect>) {
         if caret == self.caret {
             return;
         }
         if caret.is_some() != self.caret.is_some() {
-            self.window.set_ime_allowed(caret.is_some());
+            self.allow_typing(caret.is_some());
         }
         if let Some(r) = caret {
             self.window.set_ime_cursor_area(
