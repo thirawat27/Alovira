@@ -224,10 +224,12 @@ impl TextEngine {
         names.iter().find(|n| has(n)).map(|n| n.to_string())
     }
 
-    /// Adds a font file and returns the names of its families.
+    /// Adds a font file and returns the names of its families. It counts before a font of the system
+    /// with the same name.
     pub fn add_font(&mut self, file: Vec<u8>) -> Vec<String> {
-        let db = self.fonts.db_mut();
-        let ids = db.load_font_source(fontdb::Source::Binary(Arc::new(file)));
+        let ids = self.fonts.db_mut().load_font_source(fontdb::Source::Binary(Arc::new(file)));
+        self.leave_out_same(&ids);
+        let db = self.fonts.db();
         let mut names: Vec<String> = ids
             .iter()
             .filter_map(|id| db.face(*id))
@@ -237,6 +239,30 @@ impl TextEngine {
         names.dedup();
         self.forget_layouts();
         names
+    }
+
+    /// Leaves out the fonts of the system that these stand for. Android has a Noto Sans Thai without
+    /// digits, and text would get some of its weights from there.
+    fn leave_out_same(&mut self, added: &[fontdb::ID]) {
+        let db = self.fonts.db();
+        let added: Vec<_> = added
+            .iter()
+            .filter_map(|id| db.face(*id))
+            .map(|f| (f.clone(), weights_of(db, f)))
+            .collect();
+        let same = |f: &&fontdb::FaceInfo| {
+            let weight = f32::from(f.weight.0);
+            !matches!(f.source, fontdb::Source::Binary(_))
+                && added.iter().any(|(new, (light, bold))| {
+                    new.style == f.style
+                        && (light.min(*bold)..=light.max(*bold)).contains(&weight)
+                        && new.families.iter().any(|(name, _)| is_named(f, name))
+                })
+        };
+        for db in [self.fonts.db_mut(), &mut self.others] {
+            let old: Vec<_> = db.faces().filter(same).map(|f| f.id).collect();
+            old.into_iter().for_each(|id| db.remove_face(id));
+        }
     }
 
     /// The names of all font families, those of the system and those that were added, in the order of

@@ -703,6 +703,22 @@ mod tests {
         assert_eq!(e.family, Some(name));
     }
 
+    /// Android has fonts such as Noto Sans Thai without digits. A program brings the whole one along.
+    #[test]
+    fn a_font_that_was_added_counts_before_one_of_the_system_with_its_name() {
+        let system = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fonts/latin.ttf");
+        for near in [true, false] {
+            let mut e = TextEngine::from_fonts([]);
+            let db = if near { e.fonts.db_mut() } else { &mut e.others };
+            db.load_font_file(system).unwrap();
+            let names = e.add_font(include_bytes!("../tests/fonts/digits.ttf").to_vec());
+            e.follow([Some(&names[0]), None], &[]);
+            let layout = e.layout("a1", &BODY, None);
+            assert!(layout.glyphs.iter().all(|g| g.index != 0), "{near}");
+            assert_eq!(layout.glyphs[0].font, layout.glyphs[1].font);
+        }
+    }
+
     #[test]
     fn a_better_font_of_the_theme_may_come_later() {
         let latin = include_bytes!("../tests/fonts/latin.ttf").to_vec();
