@@ -172,8 +172,8 @@ fn lines(orders: &[u64], extent: f32) -> Option<Vec<Vec<Vec2>>> {
                     }
                     all.last_mut()?.push(vec2(x as f32, y as f32) / extent);
                 }
-                // The areas are closed anyway.
-                7 => {}
+                // The areas are closed anyway. It has no numbers, so it could say so for years.
+                7 => break,
                 _ => return None,
             }
         }
@@ -222,5 +222,7 @@ mod tests {
         assert!(read(&whole[..whole.len() - 3]).is_none());
         assert!(read(&[0xff; 12]).is_none());
         assert_eq!(read(&[]).map(|l| l.len()), Some(0));
+        // It says that it closes a ring more often than anybody could wait for.
+        assert_eq!(lines(&[u64::MAX], 1.0), Some(Vec::new()));
     }
 }

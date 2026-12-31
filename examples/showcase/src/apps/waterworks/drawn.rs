@@ -119,7 +119,7 @@ fn tile(
     let deeper = t.zoom.saturating_sub(DEEPEST);
     let mut from = t;
     (from.x, from.y, from.zoom) = (t.x >> deeper, t.y >> deeper, t.zoom - deeper);
-    let layers = shapes::read(&server.shapes(address, from)?)?;
+    let layers = server.shapes(address, from, shapes::read)?;
     remember(&layers, from, labels);
     let part = vec2((t.x - (from.x << deeper)) as f32, (t.y - (from.y << deeper)) as f32);
     let place = |p: Vec2| (p * (1u32 << deeper) as f32 - part) * SIDE as f32;
