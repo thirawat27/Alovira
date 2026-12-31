@@ -40,7 +40,7 @@ fn note(text: &str) {
     web_sys::console::error_1(&text.into());
 }
 
-/// The canvas to draw into, and whether the whole page belongs to the program.
+/// The canvas to draw into: the one that the page has for the program, or a new one that fills the page.
 pub fn canvas(title: &str) -> Option<HtmlCanvasElement> {
     let document = document()?;
     if let Some(own) = document.get_element_by_id(NAME) {

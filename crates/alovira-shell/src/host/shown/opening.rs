@@ -13,6 +13,8 @@ use super::super::kept::Kept;
 #[cfg(target_family = "wasm")]
 use super::super::page;
 use super::super::picture::Picture;
+#[cfg(target_family = "wasm")]
+use super::super::typing::Typing;
 #[cfg(not(target_family = "wasm"))]
 use super::super::window::card_of;
 #[cfg(not(target_family = "wasm"))]
@@ -184,6 +186,12 @@ impl Shown {
         let visible = self.options.visible;
         self.keep(c, picture);
         self.open = Some(Open::new(window.clone(), access));
+        #[cfg(target_family = "wasm")]
+        if let Some(open) = &mut self.open {
+            let proxy = c.proxy.clone();
+            // It can only fail when the program is ending anyway.
+            open.typing = Typing::new(&window, move || _ = proxy.send_event(Message::Wake));
+        }
         // Where the window does not appear early, its first frame is ready before it does.
         self.draw(c);
         if visible {

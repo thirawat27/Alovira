@@ -9,6 +9,8 @@ mod page;
 mod picture;
 mod shown;
 mod spare;
+#[cfg(any(test, target_family = "wasm"))]
+mod typing;
 mod window;
 
 #[cfg(feature = "dialogs")]

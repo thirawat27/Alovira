@@ -35,8 +35,9 @@ wasm-bindgen.workspace = true
 wasm-bindgen-futures.workspace = true
 web-time.workspace = true
 web-sys = { workspace = true, features = [
-    "Clipboard", "CssStyleDeclaration", "Document", "Element", "HtmlCanvasElement",
-    "HtmlElement", "Navigator", "Node", "Window", "console",
+    "Clipboard", "ClipboardEvent", "CssStyleDeclaration", "DataTransfer", "Document", "DomRect", "Element",
+    "EventTarget", "FocusEvent", "FocusOptions", "HtmlCanvasElement", "HtmlElement", "HtmlTextAreaElement",
+    "InputEvent", "KeyboardEvent", "KeyboardEventInit", "Navigator", "Node", "Window", "console",
 ] }
 
 # Tells which graphics card a screen is connected to.

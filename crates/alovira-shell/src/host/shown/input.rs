@@ -99,9 +99,20 @@ impl Shown {
 
     /// Something happens to the window.
     pub fn window_event(&mut self, c: &mut Common<impl Program>, e: WindowEvent) {
+        #[cfg(target_family = "wasm")]
+        self.take_typed();
         let Some(open) = &mut self.open else {
             return self.early_event(c, e);
         };
+        #[cfg(target_family = "wasm")]
+        if let (WindowEvent::Focused(on), Some(typing)) = (&e, &open.typing) {
+            if *on {
+                typing.canvas_has_focus();
+            } else if typing.is_on() {
+                // The canvas gave it to the field that takes its text.
+                return;
+            }
+        }
         open.access.process_event(&open.window, &e);
         #[cfg(target_os = "android")]
         if is_back(&e) {

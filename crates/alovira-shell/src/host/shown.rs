@@ -50,6 +50,9 @@ struct Open {
     /// The edge below the pointer, when the system has none to pull.
     edge: Option<ResizeDirection>,
     last_frame: Option<Instant>,
+    /// Takes the text for it in a page.
+    #[cfg(target_family = "wasm")]
+    typing: Option<super::typing::Typing>,
 }
 
 /// What all windows have in common.
@@ -196,6 +199,13 @@ impl Shown {
         self.pace.need();
     }
 
+    /// Takes what was written in a page, before anything that happened later.
+    #[cfg(target_family = "wasm")]
+    fn take_typed(&mut self) {
+        let typing = self.open.as_ref().and_then(|o| o.typing.as_ref());
+        typing.map(super::typing::Typing::take).into_iter().flatten().for_each(|e| self.push(e));
+    }
+
     /// Some time has passed.
     pub fn tick(&mut self) {
         self.pace.tick(Instant::now());
@@ -265,6 +275,8 @@ impl Open {
             through: false,
             edge: None,
             last_frame: None,
+            #[cfg(target_family = "wasm")]
+            typing: None,
         }
     }
 
@@ -286,6 +298,10 @@ impl Open {
                 LogicalPosition::new(r.min.x, r.min.y),
                 LogicalSize::new(r.width().max(1.0), r.height().max(1.0)),
             );
+        }
+        #[cfg(target_family = "wasm")]
+        if let Some(t) = &self.typing {
+            t.follow(caret);
         }
         self.caret = caret;
     }

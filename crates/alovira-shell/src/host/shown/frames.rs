@@ -38,6 +38,8 @@ impl Shown {
             self.viewport
         };
         let viewport = viewport?;
+        #[cfg(target_family = "wasm")]
+        self.take_typed();
         self.pace.describe();
         let time = (begin - self.start).as_secs_f64();
         let input = std::mem::take(&mut self.events);

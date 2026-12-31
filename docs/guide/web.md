@@ -93,5 +93,8 @@ style says how large it is:
   `localhost`.
 - File dialogs are answered as if the user closed them. There is no tray, there are no messages of the system, and
   `Print`, `Headless` and `ScreenCheck` do not work.
-- Screen readers cannot see into it yet, and phones do not open their keyboard for a field. Input methods, which
-  Chinese, Japanese and Korean need, do not work either. For a page that everyone has to use, that is too little.
+- While somebody writes, a field that nobody sees lies at the caret and has the focus of the page. Through it
+  phones open their keyboard, and input methods work, which Chinese, Japanese and Korean need. On an iPhone,
+  where nobody tried it yet, the keyboard may only come with the second tap. Keyboards of phones do not know that
+  a field is for a password, and may suggest what was written there.
+- Screen readers cannot see into it yet. For a page that everyone has to use, that is too little.
