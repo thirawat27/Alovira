@@ -528,7 +528,7 @@ impl<'a> Ui<'a> {
 mod tests {
     use super::*;
     use crate::context::{FrameOutput, Viewport};
-    use crate::geometry::rect;
+    use crate::geometry::{Insets, rect};
     use crate::input::{Event, Key};
     use crate::text::TextEngine;
 
@@ -920,5 +920,25 @@ mod tests {
             ui.row(|ui| _ = boxed(ui, "a", 20.0, 20.0));
         });
         assert_eq!(out.repaint, Repaint::Wait);
+    }
+
+    /// Such as a card on a page that is longer than the window.
+    #[test]
+    fn padding_stays_where_no_room_is_left() {
+        let pad = Insets { left: 7.0, top: 16.0, right: 9.0, bottom: 5.0 };
+        for direction in [Direction::Down, Direction::Right] {
+            for before in [0.0, 290.0, 395.0, 2000.0] {
+                let mut b = Bench::new();
+                let (mut inner, mut outer) = (Rect::ZERO, Rect::ZERO);
+                b.run(&[], |ui| {
+                    ui.direction = direction;
+                    ui.space(before);
+                    let placed = ui.padded(pad, |ui| ui.allocate(vec2(30.0, 20.0)));
+                    (inner, outer) = (placed.inner, placed.rect);
+                });
+                assert_eq!(inner.min - outer.min, vec2(7.0, 16.0), "{direction:?} {before}");
+                assert_eq!(outer.max.y - inner.max.y, 5.0, "{direction:?} {before}");
+            }
+        }
     }
 }

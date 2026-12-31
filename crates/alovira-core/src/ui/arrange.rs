@@ -98,7 +98,10 @@ impl Ui<'_> {
     ) -> Placed<R> {
         let p = padding.into();
         let id = self.name("padded");
-        let area = self.part(id).inset(p);
+        // On a page that scrolls there may be no room left, but the space around stays the same.
+        let whole = self.part(id);
+        let min = whole.min + vec2(p.left, p.top);
+        let area = Rect::from_min_max(min, (whole.max - vec2(p.right, p.bottom)).max(min));
         let (inner, size) = self.nested_alike(id, area, Direction::Down, 0.0, f);
         let width = if self.is_horizontal() { size.x } else { area.width().max(size.x) };
         let rect = self.take_part(id, vec2(width, size.y) + p.size());
