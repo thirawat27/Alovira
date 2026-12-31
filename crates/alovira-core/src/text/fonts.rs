@@ -36,6 +36,11 @@ pub(super) fn nearest(there: &[(f32, f32)], w: f32) -> fontdb::Weight {
     fontdb::Weight(closest.unwrap_or(w) as u16)
 }
 
+/// Whether a font is for emoji, by the same rule as the shaper has.
+pub(super) fn is_emoji(face: &fontdb::FaceInfo) -> bool {
+    face.post_script_name.contains("Emoji")
+}
+
 /// The lightest and the boldest weight of a font.
 pub(super) fn weights_of(db: &fontdb::Database, face: &fontdb::FaceInfo) -> (f32, f32) {
     use skrifa::MetadataProvider;
@@ -263,6 +268,16 @@ impl TextEngine {
             let old: Vec<_> = db.faces().filter(same).map(|f| f.id).collect();
             old.into_iter().for_each(|id| db.remove_face(id));
         }
+    }
+
+    /// The best font with all digits that is not for emoji, and its weights.
+    pub(super) fn font_with_digits(&self) -> Option<(String, Vec<(f32, f32)>)> {
+        let db = self.fonts.db();
+        let others = db.faces().filter(|f| !is_emoji(f)).filter_map(|f| f.families.first());
+        let mut names = Self::FAMILIES.iter().copied().chain(others.map(|(name, _)| name.as_str()));
+        let name = names.find(|name| self.covers(name, "0123456789"))?;
+        let faces = db.faces().filter(|f| is_named(f, name));
+        Some((name.to_owned(), faces.map(|f| weights_of(db, f)).collect()))
     }
 
     /// The names of all font families, those of the system and those that were added, in the order of

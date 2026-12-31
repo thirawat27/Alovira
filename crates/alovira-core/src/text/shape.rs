@@ -11,7 +11,7 @@ use cosmic_text::{
 
 use unicode_segmentation::UnicodeSegmentation;
 
-use super::fonts::{is_named, near_weight, nearest, weights_of};
+use super::fonts::{is_emoji, is_named, near_weight, nearest, weights_of};
 use super::layout::{LINE_ENDS, TextLayout};
 use super::mark::Span;
 use super::words::{BREAK, Breaks};
@@ -139,6 +139,23 @@ fn torn_letters(buffer: &Buffer, db: &fontdb::Database) -> Vec<Torn> {
         Some((letters.clone(), family, weights))
     };
     SPLIT_VOWELS.iter().filter_map(torn).collect()
+}
+
+/// The key at the end of an emoji such as the one of a digit on a key.
+const KEY_CAP: char = '\u{20e3}';
+
+/// Whether digits come from a font of emoji. It has them for key caps, and nothing is seen of them
+/// on their own. When the main font has no digits, the shaper may still look there first.
+fn has_unseen_digits(buffer: &Buffer, text: &str, db: &fontdb::Database) -> bool {
+    if !text.contains(|c: char| c.is_ascii_digit()) || text.contains(KEY_CAP) {
+        return false;
+    }
+    buffer.layout_runs().any(|run| {
+        // The dots of a shortened line may stand behind its last letter.
+        let is_digit =
+            |g: &&LayoutGlyph| run.text.as_bytes().get(g.start).is_some_and(u8::is_ascii_digit);
+        run.glyphs.iter().filter(is_digit).any(|g| db.face(g.font_id).is_some_and(is_emoji))
+    })
 }
 
 impl TextEngine {
@@ -394,10 +411,14 @@ impl TextEngine {
             buffer.set_rich_text(cut_at_lines(text, &marked), &attrs, Shaping::Advanced, None);
         }
         buffer.shape_until_scroll(&mut self.fonts, false);
-        if !SPLIT_VOWELS.iter().any(|(_, vowel)| text.contains(*vowel)) {
-            return buffer;
+        let mut torn = Vec::new();
+        if SPLIT_VOWELS.iter().any(|(_, vowel)| text.contains(*vowel)) {
+            torn = torn_letters(&buffer, self.fonts.db());
         }
-        let torn = torn_letters(&buffer, self.fonts.db());
+        if has_unseen_digits(&buffer, text, self.fonts.db()) {
+            let font = self.font_with_digits();
+            torn.extend(font.map(|(family, weights)| ('0'..='9', family, weights)));
+        }
         if !torn.is_empty() {
             // Asked for their font by its name, they come out as one piece.
             let all = if marked.is_empty() { vec![(0..text.len(), attrs.clone())] } else { marked };

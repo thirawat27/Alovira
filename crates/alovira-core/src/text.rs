@@ -198,7 +198,7 @@ impl TextEngine {
 
 #[cfg(test)]
 mod tests {
-    use super::fonts::near_weight;
+    use super::fonts::{is_emoji, near_weight};
     use super::*;
     use crate::color::Color;
     use crate::geometry::Vec2;
@@ -717,6 +717,30 @@ mod tests {
             assert!(layout.glyphs.iter().all(|g| g.index != 0), "{near}");
             assert_eq!(layout.glyphs[0].font, layout.glyphs[1].font);
         }
+    }
+
+    /// The fonts of emoji have digits for their key caps, of which nothing is seen on their own.
+    #[test]
+    fn digits_do_not_come_from_a_font_of_emoji() {
+        let mut e = TextEngine::from_fonts([
+            include_bytes!("../tests/fonts/emoji.ttf").to_vec(),
+            include_bytes!("../tests/fonts/thai-apple.ttf").to_vec(),
+            include_bytes!("../tests/fonts/digits.ttf").to_vec(),
+        ]);
+        e.follow([Some("Alovira Test Thai"), None], &[]);
+        for text in ["12", "\u{e01}1 2"] {
+            for weight in [Weight::Regular, Weight::Semibold] {
+                let layout = e.layout(text, &BODY.weight(weight), None);
+                let last = layout.glyphs.last().unwrap();
+                assert!(e.rasterize(last.key(2.0)).is_some(), "{text:?} {weight:?}");
+            }
+        }
+        for width in [1.0, 20.0, 60.0] {
+            assert!(!e.layout("12 34 56 78", &BODY.max_lines(1), Some(width)).glyphs.is_empty());
+        }
+        let cap = e.layout("1\u{20e3}", &BODY, None);
+        let face = e.fonts.db().face(cap.glyphs[0].font).unwrap();
+        assert!(is_emoji(face), "a key cap stays in one piece");
     }
 
     #[test]
