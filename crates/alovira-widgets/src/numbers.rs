@@ -229,22 +229,26 @@ impl<T: Number> Widget for Slider<'_, T> {
     }
 }
 
-/// Puts commas between the thousands of a number that is written out, and gives it a real minus sign.
-/// Nothing is below zero.
-pub(crate) fn with_commas(written: &str) -> String {
-    let plain = written.trim_start_matches('-');
-    let (whole, rest) = plain.split_at(plain.find('.').unwrap_or(plain.len()));
-    let mut out = String::with_capacity(written.len() + whole.len() / 3);
-    if plain.len() < written.len() && plain.bytes().any(|b| (b'1'..=b'9').contains(&b)) {
-        out.push('\u{2212}');
-    }
+/// Puts commas between the thousands of a whole number that is written out.
+pub(crate) fn thousands(whole: &str) -> String {
+    let mut out = String::with_capacity(whole.len() + whole.len() / 3);
     for (i, c) in whole.chars().enumerate() {
         if i > 0 && (whole.len() - i).is_multiple_of(3) {
             out.push(',');
         }
         out.push(c);
     }
-    out + rest
+    out
+}
+
+/// Puts commas between the thousands of a number that is written out, and gives it a real minus sign.
+/// Nothing is below zero.
+pub(crate) fn with_commas(written: &str) -> String {
+    let plain = written.trim_start_matches('-');
+    let (whole, rest) = plain.split_at(plain.find('.').unwrap_or(plain.len()));
+    let below = plain.len() < written.len() && plain.bytes().any(|b| (b'1'..=b'9').contains(&b));
+    let sign = if below { "\u{2212}" } else { "" };
+    format!("{sign}{}{rest}", thousands(whole))
 }
 
 /// Writes a number with some decimals. One that is rounded to zero is not below it.

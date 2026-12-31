@@ -4,6 +4,7 @@ use alovira_core::access::{AccessNode, Role};
 use alovira_core::{Color, Response, Sense, TextStyle, Ui, Widget, rect, vec2};
 
 use super::countdown::roll;
+use crate::numbers::thousands;
 use crate::util::{Text, semibold};
 
 /// A number whose digits roll to their new place when it changes, with a mark between thousands.
@@ -34,18 +35,8 @@ fn written(value: i64, decimals: usize) -> String {
     let digits = value.unsigned_abs().to_string();
     let digits = format!("{digits:0>width$}", width = decimals + 1);
     let (whole, part) = digits.split_at(digits.len() - decimals);
-    let mut out = String::from(if value < 0 { "-" } else { "" });
-    for (i, c) in whole.chars().enumerate() {
-        if i > 0 && (whole.len() - i).is_multiple_of(3) {
-            out.push(',');
-        }
-        out.push(c);
-    }
-    if !part.is_empty() {
-        out.push('.');
-        out.push_str(part);
-    }
-    out
+    let (sign, point) = (if value < 0 { "-" } else { "" }, if part.is_empty() { "" } else { "." });
+    format!("{sign}{}{point}{part}", thousands(whole))
 }
 
 impl<'a> RollingNumber<'a> {

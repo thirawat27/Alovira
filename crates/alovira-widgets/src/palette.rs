@@ -8,7 +8,7 @@ use crate::dialog::modal;
 use crate::field::TextField;
 use crate::scroll::Scroll;
 use crate::search::{Found, LOOSE};
-use crate::util::{Text, in_view, medium, offer_hand};
+use crate::util::{Text, in_view, medium, offer_hand, opens};
 
 /// One command in a [`CommandPalette`].
 #[derive(Clone, Debug)]
@@ -86,17 +86,12 @@ struct State {
 }
 
 impl State {
-    /// The state in this frame, and whether the palette has just been opened. One that closes is on
-    /// its way out, and starts anew when it opens again.
+    /// The state in this frame, and whether the palette has just been opened.
     fn load(ui: &mut Ui, id: Id, usable: bool) -> (Self, bool) {
-        let frame = ui.ctx.frame();
         let mut s: Self = ui.ctx.take(id).unwrap_or_default();
-        let fresh = usable && s.seen + 1 < frame;
+        let fresh = opens(ui.ctx, &mut s.seen, usable);
         if fresh {
-            s = Self { before: ui.ctx.focus(), ..Self::default() };
-        }
-        if usable {
-            s.seen = frame;
+            s = Self { seen: s.seen, before: ui.ctx.focus(), ..Self::default() };
         }
         (s, fresh)
     }

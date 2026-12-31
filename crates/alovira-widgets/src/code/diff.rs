@@ -7,7 +7,7 @@ use alovira_core::{
     Color, Corners, Id, Rect, Response, Sense, TextStyle, Ui, Vec2, Widget, rect, vec2,
 };
 
-use super::{PADDING, code_style};
+use super::{HEAD, PADDING, code_style};
 use crate::scroll::Scroll;
 use crate::util::{Text, medium, one_line};
 
@@ -189,7 +189,6 @@ impl DiffView<'_> {
 
 impl Widget for DiffView<'_> {
     fn show(self, ui: &mut Ui) -> Response {
-        const HEAD: f32 = 36.0;
         let id = ui.name(("diff", &*self.title));
         let (before, after): (Vec<&str>, Vec<&str>) =
             (self.before.lines().collect(), self.after.lines().collect());

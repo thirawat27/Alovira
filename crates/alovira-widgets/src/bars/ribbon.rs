@@ -3,6 +3,7 @@
 use alovira_core::access::{AccessNode, Role};
 use alovira_core::{Corners, Icon, Id, Motion, Rect, Sense, TextStyle, Ui, Widget, rect, vec2};
 
+use super::tool_node;
 use crate::pages::Tabs;
 use crate::popup::{close_shown, popover};
 use crate::scroll::Scroll;
@@ -374,13 +375,7 @@ impl<K> Tool<'_, K> {
             painter.text(vec2(spot.min.x + ROW + 2.0, y), &label, ink);
         }
         ui.focus_ring(id, plate, corners);
-        ui.describe(|| {
-            let node = AccessNode::new(id, Role::Button, spot, &*self.name).disabled(self.disabled);
-            match self.on {
-                Some(on) => node.toggled(on),
-                None => node,
-            }
-        });
+        ui.describe(|| tool_node(id, spot, &self.name, (self.on, self.disabled)));
         r.clicked
     }
 }

@@ -77,6 +77,13 @@ pub(crate) fn fade(ctx: &mut Context, id: Id, on: bool) -> f32 {
     follow(ctx, id, target, target, motion, Spring::PRECISION).clamp(0.0, 1.0)
 }
 
+/// Whether something opens in this frame, which was not `seen` in the last one. What closes is on its way
+/// out and cannot be used, and starts anew when it opens again.
+pub(crate) fn opens(ctx: &Context, seen: &mut u64, usable: bool) -> bool {
+    let frame = ctx.frame();
+    usable && std::mem::replace(seen, frame) + 1 < frame
+}
+
 /// How much of its way something goes in `dt` seconds that is `slack` seconds behind what it
 /// follows, however many frames there are in a second.
 pub(crate) fn catch_up(dt: f32, slack: f32) -> f32 {

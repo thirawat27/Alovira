@@ -3,6 +3,7 @@
 use alovira_core::access::{AccessNode, Role};
 use alovira_core::{Corners, Icon, Id, Rect, Sense, Ui, rect, vec2};
 
+use super::tool_node;
 use crate::popup::{MenuButton, MenuItem};
 use crate::tooltip::tooltip;
 use crate::util::{Text, fade, medium, offer_hand};
@@ -191,13 +192,7 @@ impl Tool<'_> {
             tooltip(ui, &r, &self.name);
         }
         ui.focus_ring(id, plate, corners);
-        ui.describe(|| {
-            let node = AccessNode::new(id, Role::Button, spot, &*self.name).disabled(self.disabled);
-            match self.on {
-                Some(on) => node.toggled(on),
-                None => node,
-            }
-        });
+        ui.describe(|| tool_node(id, spot, &self.name, (self.on, self.disabled)));
         r.clicked
     }
 }

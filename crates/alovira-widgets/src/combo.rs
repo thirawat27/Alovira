@@ -18,7 +18,7 @@ use crate::palette::{Keys, say_empty, scroll_to_row};
 use crate::popup::{MenuButton, MenuItem, close_shown};
 use crate::scroll::Scroll;
 use crate::search::{Found, LOOSE};
-use crate::util::Text;
+use crate::util::{Text, opens};
 
 const ROW: f32 = 36.0;
 const GAP: f32 = 2.0;
@@ -198,16 +198,11 @@ struct Menu<'a, S> {
 impl Search {
     /// Also returns whether it can be used, and whether it was just opened.
     fn load(ui: &mut Ui, id: Id) -> (Self, bool, bool) {
-        let frame = ui.ctx.frame();
         let mut s: Self = ui.ctx.take(id).unwrap_or_default();
-        // One that closes is on its way out, and starts anew when it opens again.
         let usable = ui.is_enabled();
-        let fresh = usable && s.seen + 1 < frame;
+        let fresh = opens(ui.ctx, &mut s.seen, usable);
         if fresh {
-            s = Self::default();
-        }
-        if usable {
-            s.seen = frame;
+            s = Self { seen: s.seen, ..Self::default() };
         }
         (s, usable, fresh)
     }
