@@ -297,7 +297,10 @@ impl TextLayout {
         let first = self.glyphs.len();
         self.glyphs.reserve(run.glyphs.len());
         for g in glyphs {
-            let mark = parts.get(g.metadata).map(|p| p.mark);
+            // The shaper gives the dots at the end of a line the look of the first part.
+            let has = |p: &&Span| p.range.contains(&(base + g.start));
+            let part = parts.get(g.metadata).filter(has).or_else(|| parts.iter().find(has));
+            let mark = part.map(|p| p.mark);
             let line = run.line_y - mark.map_or(0.0, |m| m.above(size));
             self.glyphs.push(glyph_of(g, line, mark.and_then(|m| m.color)));
             add_cluster(&mut clusters, g);

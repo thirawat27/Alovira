@@ -80,6 +80,8 @@ impl ThemeFile {
         let text = match std::fs::read_to_string(&self.path) {
             Ok(text) => text,
             Err(e) => {
+                // Another program may hold it for a moment, so it is read again at the next look.
+                self.seen = Some(None);
                 let place = self.path.display().to_string();
                 self.problem = Some(ThemeError::new(place, e.to_string()));
                 return;
@@ -144,6 +146,17 @@ mod tests {
         assert_eq!(frame(&mut ctx, &mut file), None);
         assert_eq!(ctx.theme.roundness, 0.0);
         assert_eq!(ctx.theme.accent, Theme::default().accent, "what is gone is forgotten");
+        // Another program holds it for a moment, as editors do. It does not change after that.
+        #[cfg(windows)]
+        {
+            use std::os::windows::fs::OpenOptionsExt;
+            std::fs::write(&path, "accent = \"#405060\"").expect("a file");
+            let held = std::fs::File::options().read(true).share_mode(0).open(&path);
+            assert!(frame(&mut ctx, &mut file).is_some(), "it cannot be read");
+            drop(held.expect("it is there"));
+            assert_eq!(frame(&mut ctx, &mut file), None);
+            assert_eq!(ctx.theme.accent, Color::hex(0x405060));
+        }
         _ = std::fs::remove_file(&path);
     }
 }

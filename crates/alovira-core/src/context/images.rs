@@ -7,7 +7,7 @@ use super::frame::Command;
 use crate::paint::ImageId;
 
 /// Whether there are as many bytes as an image of this size needs.
-pub(super) fn fits(width: u32, height: u32, rgba: &[u8]) -> bool {
+fn fits(width: u32, height: u32, rgba: &[u8]) -> bool {
     let bytes = (width as usize).checked_mul(height as usize).and_then(|n| n.checked_mul(4));
     bytes.is_some_and(|n| n > 0 && n == rgba.len())
 }

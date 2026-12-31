@@ -61,11 +61,12 @@ pub struct TextEngine {
     longer: f32,
     family: Option<String>,
     mono_family: Option<String>,
-    /// The fonts of the theme, for text and for code, and what they replaced.
-    asked: [Option<String>; 2],
+    /// The fonts that the theme wants, for text and for code, and how many there were when they were
+    /// looked for.
+    asked: [Option<(String, usize)>; 2],
+    /// Which of them it got, and what they replaced.
+    given: [Option<String>; 2],
     usual: [Option<String>; 2],
-    /// Those that are not there, and how many fonts there were when they were looked for.
-    missed: [Option<(String, usize)>; 2],
     /// The weights that the two families have, once they are known.
     weights: [Option<Vec<(f32, f32)>>; 2],
     /// The weights of the fonts that texts and parts of them asked for. `None` is not there.
@@ -100,8 +101,8 @@ impl TextEngine {
             family: None,
             mono_family: None,
             asked: [None, None],
+            given: [None, None],
             usual: [None, None],
-            missed: [None, None],
             weights: [None, None],
             named: HashMap::new(),
             fallbacks: Vec::new(),
@@ -703,6 +704,24 @@ mod tests {
     }
 
     #[test]
+    fn a_better_font_of_the_theme_may_come_later() {
+        let latin = include_bytes!("../tests/fonts/latin.ttf").to_vec();
+        let thai = include_bytes!("../tests/fonts/thai-apple.ttf").to_vec();
+        let name = |f: &Vec<u8>| TextEngine::from_fonts([f.clone()]).families().remove(0);
+        let (best, other) = (name(&thai), name(&latin));
+        let names = format!("{best}, {other}");
+        let mut e = TextEngine::from_fonts([latin]);
+        let usual = e.family.clone();
+        e.follow([Some(&names), None], &[]);
+        assert_eq!(e.family.as_ref(), Some(&other));
+        e.add_font(thai);
+        e.follow([Some(&names), None], &[]);
+        assert_eq!(e.family.as_ref(), Some(&best), "the first that is there counts");
+        e.follow([None, None], &[]);
+        assert_eq!(e.family, usual);
+    }
+
+    #[test]
     fn fonts_of_the_system_are_found_when_a_character_is_missing() {
         let mut engine = TextEngine::new();
         let all = engine.fonts.db().len() + engine.others.len();
@@ -999,6 +1018,20 @@ mod tests {
         let l = t.layout("one\ntwo", &BODY.max_lines(1), None);
         assert_eq!(l.text(), "one\ntwo", "all of it can be copied");
         assert_eq!((l.lines[0].start, l.lines[0].end), (0, 7), "the dots stand for the rest");
+        // The same with a mark.
+        let marks = [Span::new(0..3, Mark::color(Color::RED))];
+        let dots = t.layout("\u{2026}", &BODY, None).glyphs[0].index;
+        for (text, width) in [("one\ntwo", None), ("one two three four five", Some(80.0))] {
+            let l = t.layout_marked(text, &marks, &BODY.max_lines(1), width);
+            let plain = t.layout(text, &BODY.max_lines(1), width);
+            let last = l.glyphs.last().expect("letters");
+            assert!(l.is_shortened() && last.index == dots, "{text:?}");
+            assert_eq!(l.lines[0].clusters, plain.lines[0].clusters);
+            assert_eq!(l.glyphs[0].color, Some(Color::RED));
+            if width.is_some() {
+                assert_eq!(last.color, None, "they stand for letters without the mark");
+            }
+        }
         assert_eq!(l.size.y, t.layout("one", &BODY, None).size.y);
         for text in ["one\ntwo", "\u{5d0}\u{5d1}\n\u{5d2}", "\n\nx"] {
             for align in [TextAlign::Center, TextAlign::End, TextAlign::Justify] {

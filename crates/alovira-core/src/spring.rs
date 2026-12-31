@@ -103,6 +103,11 @@ impl Spring {
         self.value = target + nx;
         self.velocity = nv;
 
+        // Near a large number, what is left moves by less in a frame than the number can tell apart. There
+        // it would stand still beside the target for ever.
+        let slowest = if z > 1.0 { w / (z + (z * z - 1.0).sqrt()) } else { w * z.max(0.1) };
+        let part = (slowest * dt.max(1e-3)).min(1.0);
+        let precision = precision.max(2.0 * f32::EPSILON * target.abs() / part);
         // Bounds everything still to come, so a spring that swings through the target with
         // speed left does not count as resting.
         if nx.abs() + nv.abs() / (w * z.max(0.1)) <= precision {
@@ -210,6 +215,18 @@ mod tests {
             let frames = (1..).find(|_| !s.step(1.0, m, 1.0 / 60.0)).unwrap();
             assert_eq!(s, Spring::new(1.0));
             assert!(frames < 180, "{m:?} took {frames}");
+        }
+    }
+
+    #[test]
+    fn it_comes_to_rest_at_large_numbers_too() {
+        for m in ALL {
+            for (hz, target) in [(60.0, 20_000.0), (144.0, -1e6), (240.0, 1e7), (240.0, 3000.0)] {
+                let mut s = Spring::new(0.0);
+                let rests = (0..4000).any(|_| !s.step(target, m, 1.0 / hz));
+                assert!(rests, "{m:?} to {target} at {hz}: {s:?}");
+                assert_eq!(s, Spring::new(target));
+            }
         }
     }
 

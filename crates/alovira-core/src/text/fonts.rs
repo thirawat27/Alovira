@@ -16,7 +16,7 @@ pub(super) fn near_weight(there: &[(f32, f32)], wanted: Weight) -> fontdb::Weigh
 /// How many letters to remember fonts for.
 const MOST_CHOSEN: usize = 10_000;
 
-fn is_named(face: &fontdb::FaceInfo, name: &str) -> bool {
+pub(super) fn is_named(face: &fontdb::FaceInfo, name: &str) -> bool {
     face.families.iter().any(|(n, _)| n == name)
 }
 
@@ -156,8 +156,8 @@ impl TextEngine {
         new.others = self.others.clone();
         new.hopeless.clone_from(&self.hopeless);
         (new.family, new.mono_family) = (self.family.clone(), self.mono_family.clone());
-        (new.asked, new.usual) = (self.asked.clone(), self.usual.clone());
-        new.missed.clone_from(&self.missed);
+        (new.asked, new.given) = (self.asked.clone(), self.given.clone());
+        new.usual.clone_from(&self.usual);
         new.fallbacks.clone_from(&self.fallbacks);
         new.retention = self.retention;
         new
@@ -220,8 +220,7 @@ impl TextEngine {
     }
 
     pub(super) fn first_installed(&self, names: &[&str]) -> Option<String> {
-        let has =
-            |name: &str| self.fonts.db().faces().any(|f| f.families.iter().any(|(n, _)| n == name));
+        let has = |name: &str| self.fonts.db().faces().any(|f| is_named(f, name));
         names.iter().find(|n| has(n)).map(|n| n.to_string())
     }
 
@@ -277,35 +276,28 @@ impl TextEngine {
             self.forget_layouts();
         }
         for (i, name) in wanted.into_iter().enumerate() {
-            if self.asked[i].as_deref() == name {
-                continue;
-            }
+            // The file of a better one may still come, and then there is a font more.
             let count = self.fonts.db().len() + self.others.len();
-            let missed = |(missed, there): &(String, usize)| {
-                Some(missed.as_str()) == name && *there == count
-            };
-            if self.missed[i].as_ref().is_some_and(missed) {
+            let wanted = name.map(|n| (n, count));
+            if self.asked[i].as_ref().map(|(n, count)| (n.as_str(), *count)) == wanted {
                 continue;
             }
-            let found = name.map(|names| {
-                names.split(',').map(str::trim).find(|name| {
-                    let is = |f: &fontdb::FaceInfo| f.families.iter().any(|(n, _)| n == name);
-                    self.bring_in(is);
-                    self.fonts.db().faces().any(is)
-                })
+            self.asked[i] = wanted.map(|(n, count)| (n.to_owned(), count));
+            let found = name.into_iter().flat_map(|names| names.split(',')).map(str::trim);
+            let found = found.map(str::to_owned).find(|name| {
+                let is = |f: &fontdb::FaceInfo| is_named(f, name);
+                self.bring_in(is);
+                self.fonts.db().faces().any(is)
             });
-            // Its file may still come, and then there is a font more. Until then it is as without one.
-            self.missed[i] = name.filter(|_| found == Some(None)).map(|n| (n.to_owned(), count));
-            let found = found.flatten();
-            if self.asked[i].is_none() && found.is_none() {
+            if self.given[i] == found {
                 continue;
             }
             let family = if i == 0 { &mut self.family } else { &mut self.mono_family };
-            if self.asked[i].is_none() {
+            if self.given[i].is_none() {
                 self.usual[i].clone_from(family);
             }
-            *family = found.map_or_else(|| self.usual[i].take(), |n| Some(n.to_owned()));
-            self.asked[i] = name.filter(|_| found.is_some()).map(str::to_owned);
+            *family = found.clone().or_else(|| self.usual[i].take());
+            self.given[i] = found;
             self.forget_layouts();
         }
     }

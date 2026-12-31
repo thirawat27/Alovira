@@ -11,7 +11,7 @@ use cosmic_text::{
 
 use unicode_segmentation::UnicodeSegmentation;
 
-use super::fonts::{near_weight, nearest, weights_of};
+use super::fonts::{is_named, near_weight, nearest, weights_of};
 use super::layout::{LINE_ENDS, TextLayout};
 use super::mark::Span;
 use super::words::{BREAK, Breaks};
@@ -134,7 +134,7 @@ fn torn_letters(buffer: &Buffer, db: &fontdb::Database) -> Vec<Torn> {
             })
         })?;
         let family = face.families.first()?.0.clone();
-        let same = |f: &&fontdb::FaceInfo| f.families.iter().any(|(name, _)| *name == family);
+        let same = |f: &&fontdb::FaceInfo| is_named(f, &family);
         let weights = db.faces().filter(same).map(|f| weights_of(db, f)).collect();
         Some((letters.clone(), family, weights))
     };
@@ -243,7 +243,7 @@ impl TextEngine {
         let is_all = without_last_break(text).len() == first.len();
         let end = if is_all { text.len() } else { first.len() };
         let parts = parts.iter().filter(|p| p.range.end > start && p.range.start < start + end);
-        let parts: Vec<Span> = parts
+        let mut parts: Vec<Span> = parts
             .map(|p| Span {
                 range: p.range.start.max(start) - start..(p.range.end - start).min(end),
                 ..p.clone()
@@ -253,6 +253,10 @@ impl TextEngine {
             return self.shape_lines(text, &parts, style, width);
         }
         let dots = if first.ends_with(DOTS) { "" } else { DOTS };
+        // The parts go through the whole text, so the dots belong to the last one.
+        if let Some(last) = parts.last_mut() {
+            last.range.end = first.len() + dots.len();
+        }
         let mut line = self.shape_lines(&format!("{first}{dots}"), &parts, style, width);
         line.stand_for(first.len(), text.len());
         line
