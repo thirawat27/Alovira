@@ -36,7 +36,7 @@ impl MapTiles {
     pub fn new(
         load: impl Fn(MapTile) -> Option<(u32, u32, Vec<u8>)> + Send + Sync + 'static,
     ) -> Self {
-        let pictures = Loader::start(4, MOST, move |desk| desk.work(&load));
+        let pictures = Loader::start(4, (MOST, usize::MAX), move |desk| desk.work(&load));
         Self { pictures, deepest: 19 }
     }
 

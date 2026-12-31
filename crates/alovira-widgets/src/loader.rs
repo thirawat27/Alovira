@@ -92,8 +92,8 @@ enum Entry {
     Asked,
     /// It did not work at this time.
     Failed(f64),
-    /// The picture, and the last frame that used it.
-    Here(ImageId, u64),
+    /// The picture, the last frame that used it, and how many bytes it has.
+    Here(ImageId, u64, usize),
 }
 
 /// Pictures by their keys, which come from other threads.
@@ -104,8 +104,9 @@ pub(crate) struct Loader<K> {
     /// What this frame asked for, and which one that is.
     asked: Vec<K>,
     frame: u64,
-    /// Pictures that are kept.
+    /// Pictures that are kept, and their bytes.
     most: usize,
+    room: usize,
     /// Prepares a picture on the thread of the window, where there are no others. `Desk::work` catches what
     /// goes wrong there, so the maps and files that have a loader stay safe to use after a panic.
     alone: Option<AssertUnwindSafe<Box<dyn Fn() + Send>>>,
@@ -113,10 +114,11 @@ pub(crate) struct Loader<K> {
 
 impl<K: Copy + Eq + Hash + Send + 'static> Loader<K> {
     /// Starts some threads, each of which calls `run` once. A browser has none, and there the window
-    /// itself prepares one picture after each frame.
+    /// itself prepares one picture after each frame. So many pictures are kept, and so many bytes of them,
+    /// but always those that are in sight.
     pub(crate) fn start(
         threads: usize,
-        most: usize,
+        (most, room): (usize, usize),
         run: impl Fn(Desk<K>) + Send + Sync + 'static,
     ) -> Self {
         let queue = Queue { wanted: Vec::new(), stops: false, round: 0, waker: None };
@@ -139,6 +141,7 @@ impl<K: Copy + Eq + Hash + Send + 'static> Loader<K> {
             asked: Vec::new(),
             frame: 0,
             most,
+            room,
             alone,
         }
     }
@@ -152,10 +155,11 @@ impl<K: Copy + Eq + Hash + Send + 'static> Loader<K> {
             if round != now {
                 continue;
             }
+            let bytes = pixels.as_ref().map_or(0, |p| p.2.len());
             let image = pixels.and_then(|(w, h, rgba)| ctx.add_image(w, h, rgba));
             let failed = Entry::Failed(ctx.time());
-            let entry = image.map_or(failed, |id| Entry::Here(id, self.frame));
-            if let Some(Entry::Here(old, _)) = self.entries.insert(key, entry) {
+            let entry = image.map_or(failed, |id| Entry::Here(id, self.frame, bytes));
+            if let Some(Entry::Here(old, ..)) = self.entries.insert(key, entry) {
                 ctx.remove_image(old);
             }
         }
@@ -164,7 +168,7 @@ impl<K: Copy + Eq + Hash + Send + 'static> Loader<K> {
     /// The picture, or nothing until it is there. What is asked for first comes first.
     pub(crate) fn get(&mut self, ctx: &mut Context, key: K) -> Option<ImageId> {
         match self.entries.get_mut(&key) {
-            Some(Entry::Here(id, used)) => {
+            Some(Entry::Here(id, used, _)) => {
                 *used = self.frame;
                 Some(*id)
             }
@@ -183,7 +187,7 @@ impl<K: Copy + Eq + Hash + Send + 'static> Loader<K> {
     /// The picture if it is there, without asking for it.
     pub(crate) fn peek(&mut self, key: K) -> Option<ImageId> {
         match self.entries.get_mut(&key) {
-            Some(Entry::Here(id, used)) => {
+            Some(Entry::Here(id, used, _)) => {
                 *used = self.frame;
                 Some(*id)
             }
@@ -217,21 +221,26 @@ impl<K: Copy + Eq + Hash + Send + 'static> Loader<K> {
         // Later nothing depends on them any more.
         let time = ctx.time();
         self.entries.retain(|_, e| !matches!(e, Entry::Failed(at) if time - *at >= AGAIN));
-        let here = |e: &Entry| if let Entry::Here(_, used) = e { Some(*used) } else { None };
-        let mut used: Vec<(u64, K)> =
-            self.entries.iter().filter_map(|(k, e)| Some((here(e)?, *k))).collect();
-        let now = self.frame;
-        if used.len() > self.most {
-            used.sort_by_key(|u| u.0);
-            let old = used.len() - self.most;
-            for (_, key) in used.into_iter().take(old).take_while(|u| u.0 < now) {
+        let here = |(key, e): (&K, &Entry)| match e {
+            Entry::Here(_, used, bytes) => Some((*used, *bytes, *key)),
+            _ => None,
+        };
+        let mut kept: Vec<(u64, usize, K)> = self.entries.iter().filter_map(here).collect();
+        let (mut count, mut bytes) = (kept.len(), kept.iter().map(|k| k.1).sum::<usize>());
+        if count > self.most || bytes > self.room {
+            kept.sort_by_key(|k| k.0);
+            for (used, size, key) in kept {
+                if used >= self.frame || (count <= self.most && bytes <= self.room) {
+                    break;
+                }
                 self.remove(ctx, key);
+                (count, bytes) = (count - 1, bytes - size);
             }
         }
     }
 
     fn remove(&mut self, ctx: &mut Context, key: K) {
-        if let Some(Entry::Here(id, _)) = self.entries.remove(&key) {
+        if let Some(Entry::Here(id, ..)) = self.entries.remove(&key) {
             ctx.remove_image(id);
         }
     }
@@ -248,7 +257,7 @@ impl<K: Copy + Eq + Hash + Send + 'static> Loader<K> {
         queue.round = queue.round.wrapping_add(1);
         drop(queue);
         for (_, entry) in self.entries.drain() {
-            if let Entry::Here(id, _) = entry {
+            if let Entry::Here(id, ..) = entry {
                 ctx.remove_image(id);
             }
         }
@@ -274,7 +283,7 @@ mod tests {
         let (begun, begins) = channel();
         let (go, wait) = channel::<u8>();
         let (begun, wait) = (Mutex::new(begun), Mutex::new(wait));
-        let mut l = Loader::start(1, 8, move |desk| {
+        let mut l = Loader::start(1, (8, usize::MAX), move |desk| {
             desk.work(|_: u32| {
                 begun.lock().ok()?.send(()).ok()?;
                 let v = wait.lock().ok()?.recv().ok()?;
@@ -309,7 +318,7 @@ mod tests {
 
     #[test]
     fn what_did_not_work_is_forgotten_after_a_while() {
-        let mut l = Loader::start(0, 8, |desk| desk.work(|_: u32| None));
+        let mut l = Loader::start(0, (8, usize::MAX), |desk| desk.work(|_: u32| None));
         let mut ctx = Context::new(TextEngine::from_fonts([]));
         let view = alovira_core::context::Viewport::new(alovira_core::vec2(9.0, 9.0), 1.0);
         for key in 0..50 {
@@ -324,9 +333,36 @@ mod tests {
     }
 
     #[test]
+    fn large_pictures_leave_room_for_fewer() {
+        // Each has 64 bytes, so two of them fit.
+        let load = |k: u32| Some((4, 4, vec![k as u8; 64]));
+        let mut l = Loader::start(0, (8, 150), move |desk| desk.work(load));
+        let mut ctx = Context::new(TextEngine::from_fonts([]));
+        let view = alovira_core::context::Viewport::new(alovira_core::vec2(9.0, 9.0), 1.0);
+        let mut time = 0.0;
+        let mut show = |l: &mut Loader<u32>, keys: &[u32]| {
+            for _ in 0..6 {
+                time += 1.0;
+                ctx.run(view, time, [], |ctx| {
+                    l.begin(ctx);
+                    keys.iter().for_each(|k| _ = l.get(ctx, *k));
+                    l.end(ctx);
+                });
+            }
+            let mut there: Vec<_> = l.entries.keys().copied().collect();
+            there.sort_unstable();
+            there
+        };
+        assert_eq!(show(&mut l, &[1]), [1]);
+        assert_eq!(show(&mut l, &[2]), [1, 2]);
+        assert_eq!(show(&mut l, &[3]), [2, 3], "the oldest one goes");
+        assert_eq!(show(&mut l, &[4, 5, 6]), [4, 5, 6], "what is in sight stays");
+    }
+
+    #[test]
     fn without_threads_the_window_prepares_a_picture_after_each_frame() {
         let load = |k: u32| (k != 2).then(|| (1, 1, vec![k as u8; 4]));
-        let mut l = Loader::start(0, 8, move |desk| desk.work(load));
+        let mut l = Loader::start(0, (8, usize::MAX), move |desk| desk.work(load));
         let mut ctx = Context::new(TextEngine::from_fonts([]));
         let mut frame = |l: &mut Loader<u32>| {
             l.begin(&mut ctx);

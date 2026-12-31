@@ -160,11 +160,15 @@ impl Gif {
         let frame = &self.frames[i];
         let [x, y, w, h] = frame.place;
         let colors = frame.colors.clone().map_or(&[][..], |c| &self.bytes[c]);
+        // A picture can be far larger than the canvas. Nobody sees what is below it, and no picture has more
+        // pixels than the largest canvas.
+        let seen = if frame.interlaced { h } else { h.min(self.height.saturating_sub(y)) };
+        let most = (w * seen).min(Self::MOST);
         let mut rows = rows(h, frame.interlaced);
         let (mut row, mut column) = (rows.next(), 0);
         let canvas = &mut self.canvas;
         let (width, height) = (self.width, self.height);
-        unpack(&self.bytes[frame.data..], w * h, |pixels| {
+        unpack(&self.bytes[frame.data..], most, |pixels| {
             for pixel in pixels {
                 let Some(now) = row else { return };
                 let at = (x + column, y + now);
@@ -423,6 +427,44 @@ pub(super) mod tests {
     fn rows_may_come_in_four_passes() {
         assert_eq!(rows(10, true).collect::<Vec<_>>(), [0, 8, 4, 2, 6, 1, 3, 5, 7, 9]);
         assert_eq!(rows(3, false).collect::<Vec<_>>(), [0, 1, 2]);
+    }
+
+    #[test]
+    fn a_picture_far_beyond_the_canvas_does_not_take_long() {
+        let (mut bits, mut there, mut bytes) = (0u64, 0, Vec::new());
+        let mut put = |code: u32, size: u32| {
+            bits |= u64::from(code) << there;
+            there += size;
+            while there >= 8 {
+                bytes.push(bits as u8);
+                bits >>= 8;
+                there -= 8;
+            }
+        };
+        // Each code stands for one pixel more than the last, so few bytes are billions of pixels.
+        let mut size = 9;
+        for _ in 0..600 {
+            put(256, size);
+            put(0, 9);
+            for code in 258..4096u32 {
+                size = (32 - code.leading_zeros()).max(9);
+                put(code, size);
+            }
+        }
+        for lines in [0, 0x40] {
+            let mut f = b"GIF89a\x02\0\x02\0\x81\0\0".to_vec();
+            f.extend([255, 0, 0, 0, 0, 255, 9, 9, 9, 0, 0, 0]);
+            f.extend([0x2C, 0, 0, 0, 0, 255, 255, 255, 255, lines, 8]);
+            for block in bytes.chunks(255) {
+                f.push(block.len() as u8);
+                f.extend(block);
+            }
+            f.extend([0, 0x3B]);
+            let mut g = Gif::new(f).unwrap();
+            let start = std::time::Instant::now();
+            assert_eq!(colors(g.picture(0))[..2], [RED; 2]);
+            assert!(start.elapsed().as_secs() < 8, "{:?}", start.elapsed());
+        }
     }
 
     #[test]

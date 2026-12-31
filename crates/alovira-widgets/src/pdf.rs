@@ -60,6 +60,9 @@ pub struct PdfFile {
 /// More pixels than this are not drawn for a page.
 const MOST: f32 = 40e6;
 
+/// Bytes that are kept for pages that were in sight, also in other sizes. A large page alone has 160 MB.
+const ROOM: usize = 256 << 20;
+
 fn draw(desk: Desk<(usize, u32)>, pdf: &Pdf) {
     let (cache, settings) = (RenderCache::new(), InterpreterSettings::default());
     desk.work(|(page, width)| -> Option<Pixels> {
@@ -94,7 +97,7 @@ impl PdfFile {
         }
         let pdf = Arc::new(pdf);
         let file = pdf.clone();
-        let pictures = Loader::start(1, 12, move |desk| draw(desk, &file));
+        let pictures = Loader::start(1, (12, ROOM), move |desk| draw(desk, &file));
         Ok(Self { pdf, pictures, last: vec![None; count] })
     }
 

@@ -427,7 +427,8 @@ fn address_at(rest: &str) -> Option<(&str, usize)> {
     if !(inside.starts_with("https://") || inside.starts_with("http://")) {
         return None;
     }
-    let end = inside.find(|c: char| c == '>' || c.is_whitespace())?;
+    // It cannot have another bracket. Looking behind that would take long where many of them follow.
+    let end = inside.find(|c: char| matches!(c, '<' | '>') || c.is_whitespace())?;
     inside[end..].starts_with('>').then(|| (&inside[..end], end + 2))
 }
 
@@ -519,6 +520,14 @@ mod tests {
             let left = inline(&text).text().len();
             assert!(left + 1 >= n, "{left} of {}", text.len());
         }
+        assert!(start.elapsed().as_secs() < 5, "{:?}", start.elapsed());
+    }
+
+    #[test]
+    fn addresses_without_an_end_do_not_take_long() {
+        let start = std::time::Instant::now();
+        let text = "<http://".repeat(125_000);
+        assert_eq!(inline(&text).text(), text);
         assert!(start.elapsed().as_secs() < 5, "{:?}", start.elapsed());
     }
 
