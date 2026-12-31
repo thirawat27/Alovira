@@ -11,10 +11,20 @@ Changed:
   a picture far larger than its canvas, could hold up the window for minutes.
 - In a browser input methods work, which Chinese, Japanese and Korean need, and phones open their keyboard for a
   field. No program has to change.
+- On Android 10 and later the keyboard writes all languages, such as Thai, Chinese and Japanese, and its suggested
+  words. It could only type single keys. No program has to change.
 - On Android `App::follow_system_theme` and `ui.ctx.system_dark` tell whether the phone is dark.
 
 Fixed:
 
+- On Android 15 and later the bars, the camera and the keyboard covered what a program shows, if it is built for
+  these versions.
+- Cards and everything else in `Ui::padded` lost the space at their upper edge where a page is longer than its
+  window.
+- A font from `add_font` or `Theme::font` counts before one of the system with the same name. On Android, which has a
+  Noto Sans Thai of its own, a text got some weights from there.
+- Digits stay to be seen when the font has none. They could come from the font for emoji, which draws nothing for
+  them.
 - A window that got another size in a frame without anything to draw ended the program.
 - `animate` with a large number, such as an amount of money, never came to rest, and kept drawing for ever beside
   its target.
