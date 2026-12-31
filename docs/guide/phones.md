@@ -6,8 +6,8 @@
 [What is covered](#what-is-covered) ·
 [What is different](#what-is-different)
 
-A program also runs on Android, drawn with Vulkan by the same code. So far it was tried only in the emulator, with
-Android 14. For iOS it is only known to compile, and nobody ran it there yet.
+A program also runs on Android, drawn with Vulkan by the same code. It was tried in the emulator with
+Android 14, and on a phone. For iOS it is only known to compile, and nobody ran it there yet.
 
 ## Android
 
@@ -38,6 +38,7 @@ target_sdk_version = 35
 
 [package.metadata.android.application]
 label = "Hello"
+theme = "@android:style/Theme.DeviceDefault.NoActionBar"
 
 [package.metadata.android.application.activity]
 config_changes = "orientation|screenSize|screenLayout|smallestScreenSize|density|keyboard|keyboardHidden|navigation|touchscreen|uiMode|fontScale|locale|layoutDirection|colorMode|mcc|mnc"
@@ -72,6 +73,8 @@ cargo install cargo-apk
 cargo apk run --lib
 ```
 
+Without this `theme` Android keeps room at the top for a bar with the name of the program.
+
 `config_changes` is what the program goes on through. After any other change, such as new colors for the whole phone,
 Android wants to start it anew, and it closes instead. Android also ends programs that the user left, without
 telling them. So save what matters when it changes, not at the end.
@@ -99,9 +102,9 @@ In a test, `Viewport::with_insets` covers a part of a window without a phone.
 - While the user is elsewhere, the program stands still and nothing wakes it. Threads go on until Android stops them.
 - Copying and pasting work only inside of the program. Links do not open, file dialogs are answered as if the user
   closed them, and there is no tray and there are no messages of the system.
-- The keyboard of Android types what single keys can. Input methods, which Chinese, Japanese and Korean need, and
-  suggested words do not work.
+- The keyboard of Android writes all languages, and its suggested words, since Android 10. Before that it types what
+  single keys can, which leaves out Thai, Chinese, Japanese and Korean, among others.
 - Screen readers cannot see into a program on Android yet.
-- On Android `App::follow_system_theme` follows the phone, which was not tried on one yet. On iOS the program does
-  not know whether the phone is light or dark. The clock in the bar of Android stays white.
+- On Android `App::follow_system_theme` follows the phone. On iOS the program does not know whether the
+  phone is light or dark. The clock in the bar of Android stays white.
 - On iOS the keyboard is not counted in what is covered, so it may hide the field.
