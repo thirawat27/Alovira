@@ -339,7 +339,7 @@ impl Syntax {
                 found(start..at, Kind::Comment);
                 continue;
             }
-            if self.line_comments.iter().any(|c| rest.starts_with(c)) {
+            if self.line_comments.iter().any(|c| begins(rest, c)) {
                 found(start..line.len(), Kind::Comment);
                 return Open::Nothing;
             }
@@ -550,6 +550,7 @@ mod tests {
     #[test]
     fn signs_without_a_letter_begin_nothing() {
         let odd = Syntax::PLAIN.block_comment("", "").strings(&["", "\""]).long_strings(&[""]);
+        let odd = odd.line_comments(&[""]);
         let spans = odd.spans("a \"b\" c", &Theme::default());
         assert!(spans.len() == 1 && spans[0].range == (2..5));
     }

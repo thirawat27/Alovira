@@ -48,7 +48,12 @@ impl Terminal {
 
     /// Takes what a program wrote. A letter may be cut in two between two calls.
     pub fn write(&mut self, bytes: impl AsRef<[u8]>) {
+        let was_alone = self.screen.is_alone();
         self.reader.read(&mut self.screen, bytes.as_ref());
+        // The selection was on the other screen, and other text has its place now.
+        if self.screen.is_alone() != was_alone {
+            self.chosen = None;
+        }
     }
 
     /// Columns and rows. The program has to be told when they change.
@@ -511,6 +516,12 @@ mod tests {
         }
         assert_eq!(t.text(), "語e\u{301}é");
         assert_eq!(t.screen.at, (4, 0));
+        for wide in "⌚⏩⚡⛔✅✨❌❓➕⬛⭐⭕🆗🟢".chars() {
+            assert_eq!(screen::width(wide), 2, "{wide}");
+        }
+        for usual in "✓✔✗→•│█☀❤".chars() {
+            assert_eq!(screen::width(usual), 1, "{usual}");
+        }
         t.write("漢字");
         assert_eq!(t.text(), "語e\u{301}é漢\n字");
         // Half of a wide letter does not stay.
@@ -558,6 +569,16 @@ mod tests {
         t.write("\x1B[?1049l");
         assert_eq!(t.text(), "one\ntwo\nthree\nfour");
         assert_eq!(t.screen.at, (4, 2));
+    }
+
+    #[test]
+    fn what_was_selected_on_another_screen_is_not_selected_any_more() {
+        let mut t = with(10, 3, "one\r\ntwo\r\nthree\r\nfour\x1B[?1049hmenu");
+        t.chosen = Some([(1, 0), (1, 4)]);
+        t.write("\x1B[1;31mmore");
+        assert!(t.selection().is_some(), "it is still there");
+        t.write("\x1B[?1049l");
+        assert_eq!(t.selection(), None);
     }
 
     #[test]

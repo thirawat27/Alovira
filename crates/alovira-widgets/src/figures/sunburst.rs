@@ -217,7 +217,8 @@ impl<'a> Sunburst<'a> {
             let share = percent(places[i].share as f32);
             tooltip(ui, &r, &format!("{} {share}", self.parts[i].name));
         }
-        at.filter(|_| r.clicked)
+        // A click beside the parts means none of them, whichever one the keys went to.
+        if r.released { under } else { at }.filter(|_| r.clicked)
     }
 
     fn show_middle(&self, ui: &mut Ui, center: Vec2, hole: f32, at: Option<(usize, f64)>) {

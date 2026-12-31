@@ -41,7 +41,7 @@ impl GridRange {
 }
 
 /// A cell of a table in text, as other programs put it on the clipboard.
-pub(crate) fn quoted(text: Cow<'_, str>) -> Cow<'_, str> {
+pub(super) fn quoted(text: Cow<'_, str>) -> Cow<'_, str> {
     if text.contains(['\t', '\n', '\r']) || text.starts_with('"') {
         return format!("\"{}\"", text.replace('"', "\"\"")).into();
     }
@@ -216,12 +216,20 @@ fn scroll_on(ui: &mut Ui, r: &Response, p: Vec2, scroll: &Scroll) {
 }
 
 /// The text of several cells, which other programs take as a table.
-pub(super) fn copied_range(range: GridRange, table: &Table) -> String {
+pub(crate) fn copied_range<'t>(
+    range: GridRange,
+    text: impl Fn(GridCell) -> Cow<'t, str>,
+) -> String {
     let row = |row| {
-        let texts = range.columns().map(|column| quoted((table.text)(GridCell { row, column })));
+        let texts = range.columns().map(|column| quoted(text(GridCell { row, column })));
         texts.collect::<Vec<_>>().join("\t")
     };
-    range.rows().map(row).collect::<Vec<_>>().join("\n")
+    let mut all = range.rows().map(row).collect::<Vec<_>>().join("\n");
+    // Whoever reads it takes one break at the end as that of the last row, not as an empty row.
+    if all.ends_with('\n') {
+        all.push('\n');
+    }
+    all
 }
 
 #[cfg(test)]
@@ -232,6 +240,14 @@ mod tests {
     fn a_table_in_text_is_read() {
         assert_eq!(cells("a"), [["a"]]);
         assert_eq!(cells(""), [[""]]);
+        // An empty cell at the end is one as well.
+        for rows in [&["a", ""][..], &["", ""], &["", "", ""], &["a\n", ""], &["a", "b"], &[""]] {
+            let last = GridCell { row: rows.len() - 1, column: 0 };
+            let range = GridRange::new(GridCell::default(), last);
+            let read = cells(&copied_range(range, |c| rows[c.row].into()));
+            let want: Vec<_> = rows.iter().map(|r| [r.replace('\n', " ")]).collect();
+            assert_eq!(read, want);
+        }
         assert_eq!(cells("a\tb\r\nc\td\r\n"), [["a", "b"], ["c", "d"]]);
         assert_eq!(cells("a\n\nb"), [["a"], [""], ["b"]]);
         assert_eq!(

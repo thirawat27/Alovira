@@ -166,7 +166,7 @@ impl DataGrid<'_> {
                 }
                 (Key::Char('c'), Some(c)) if ui.ctx.input.modifiers.command => {
                     let range = self.chosen(s, *at);
-                    let text = range.map(|r| copied_range(r, table));
+                    let text = range.map(|r| copied_range(r, table.text));
                     ui.ctx.copy_text(text.unwrap_or_else(|| self.copied(c, table)));
                 }
                 (Key::Char('a'), _) if ui.ctx.input.modifiers.command && self.range.is_some() => {

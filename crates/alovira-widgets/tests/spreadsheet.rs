@@ -106,6 +106,16 @@ fn formulas_are_written_into_cells() {
 }
 
 #[test]
+fn an_empty_cell_at_the_end_is_copied_too() {
+    let mut s = book(&[("A1", "x"), ("C1", "old"), ("C2", "old")]);
+    s.select("A1", "A2");
+    let text = s.shortcut('c').expect("two cells");
+    s.click(s.place("C1"));
+    s.paste(&text);
+    assert_eq!((s.text("C1"), s.text("C2")), ("x", ""));
+}
+
+#[test]
 fn an_emptied_cell_stays_selected() {
     let mut s = book(&[("A1", "2")]);
     s.click(s.place("A1"));

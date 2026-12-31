@@ -92,6 +92,8 @@ impl<'a> QrCode<'a> {
         let (tag, number) = match digits.len() {
             10 if digits.starts_with('0') => ("01", format!("0066{}", &digits[1..])),
             11 if digits.starts_with("66") => ("01", format!("00{digits}")),
+            // No number of a citizen or a company begins with two zeros.
+            13 if digits.starts_with("0066") => ("01", digits),
             13 => ("02", digits),
             15 => ("03", digits),
             _ => return None,
@@ -553,6 +555,11 @@ mod tests {
         assert_eq!(
             QrCode::prompt_pay("080-123-4567", None).as_deref(),
             Some("00020101021129370016A000000677010111011300668012345675802TH530376463046197")
+        );
+        // The same phone from abroad. It has as many digits as the number of a citizen.
+        assert_eq!(
+            QrCode::prompt_pay("0066 80 123 4567", None),
+            QrCode::prompt_pay("080-123-4567", None)
         );
         let phone = QrCode::prompt_pay("+66 80 123 4567", Some(420.0));
         assert!(phone.is_some_and(|p| p.contains("0113006680123456") && p.contains("5406420.00")));

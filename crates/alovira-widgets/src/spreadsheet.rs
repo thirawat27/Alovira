@@ -5,7 +5,7 @@ use alovira_core::{Corners, Id, Ui, rect, vec2};
 
 use crate::cells::{CellValue, Cells};
 use crate::field::TextField;
-use crate::grid::{CellLook, Column, DataGrid, GridCell, GridEvent, GridRange, quoted};
+use crate::grid::{CellLook, Column, DataGrid, GridCell, GridEvent, GridRange, copied_range};
 use crate::util::{Text, medium};
 use crate::widgets::ResponseExt;
 
@@ -278,13 +278,11 @@ impl<'a> Spreadsheet<'a> {
         }
         let range = s.range.unwrap_or(GridRange::new(at, at));
         let cells = &*self.cells;
-        let each = |text: &dyn Fn(GridCell) -> String| -> Vec<Vec<String>> {
-            let row = |row| range.columns().map(|column| text(GridCell { row, column })).collect();
-            range.rows().map(row).collect()
+        let text = copied_range(range, |c| cells.shown(c));
+        let row = |row| {
+            range.columns().map(|column| cells.text(GridCell { row, column }).into()).collect()
         };
-        let shown = each(&|c| quoted(cells.shown(c)).into_owned());
-        let text = shown.iter().map(|r| r.join("\t")).collect::<Vec<_>>().join("\n");
-        let rows = each(&|c| cells.text(c).into());
+        let rows = range.rows().map(row).collect();
         ui.ctx.copy_text(text.clone());
         s.copied = Some(Copied { text, from: top_left(range), rows, cut });
         if !cut {

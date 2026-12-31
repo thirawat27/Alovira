@@ -233,6 +233,21 @@ fn a_long_row_of_formulas_is_no_problem() {
     assert_eq!(cells.shown(cell(25_000)), "#CYCLE!");
 }
 
+#[test]
+fn a_number_keeps_its_digits_in_a_text() {
+    for (number, shown, text) in [
+        ("=12345678901.25", "12345678901", "12345678901.25"),
+        ("=0.1+0.2", "0.3", "0.3"),
+        ("=1/3", "0.3333333333", "0.333333333333333"),
+        ("=-1234567890123456", "-1.23457E15", "-1.23456789012346E15"),
+        ("=250", "250", "250"),
+    ] {
+        let cells = sheet(&[("A1", number), ("B1", "=A1&\"\""), ("C1", "=CONCAT(A1:A1)")]);
+        let all = ["A1", "B1", "C1"].map(|c| cells.shown(at(c)).into_owned());
+        assert_eq!(all, [shown, text, text]);
+    }
+}
+
 /// Whatever is written, it ends with a value.
 #[test]
 fn nonsense_does_no_harm() {

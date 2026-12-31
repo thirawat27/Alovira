@@ -15,13 +15,14 @@ pub(crate) fn in_text(text: &str) -> Option<f64> {
         (!before.ends_with(char::is_alphanumeric)).then_some(before.len())
     };
     let start = sign(first, '.').unwrap_or(first);
-    let start = sign(start, '-').unwrap_or(start);
+    // The real sign is what this library writes itself.
+    let start = sign(start, '-').or_else(|| sign(start, '\u{2212}')).unwrap_or(start);
     let (mut number, mut has_point) = (String::new(), false);
     let mut rest = text[start..].chars().peekable();
     while let Some(c) = rest.next() {
         let goes_on = rest.peek().is_some_and(|c| is_digit(*c));
         match c {
-            '-' if number.is_empty() => number.push(c),
+            '-' | '\u{2212}' if number.is_empty() => number.push('-'),
             ',' if goes_on && !has_point => {}
             '.' if goes_on && !has_point => {
                 has_point = true;
@@ -43,6 +44,7 @@ mod tests {
         for (text, number) in [
             ("1,250.50 USD", 1250.5),
             ("฿ -3", -3.0),
+            ("฿ \u{2212}1,250.5", -1250.5),
             ("-.5", -0.5),
             ("5-pack", 5.0),
             ("2024-01-05", 2024.0),

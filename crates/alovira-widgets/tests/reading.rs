@@ -120,6 +120,17 @@ fn a_part_of_a_sunburst_is_clicked() {
     s.state = None;
     s.click(area.center());
     assert_eq!(s.state, None, "nothing is in the middle");
+
+    // The keys choose a part, which the pointer beside all of them does not click.
+    s.frame([Event::Key(Key::Tab)]);
+    s.frame([Event::Key(Key::Right)]);
+    s.click(area.center());
+    s.click(area.min + alovira_core::vec2(4.0, 4.0));
+    assert_eq!(s.state, None);
+    s.frame([Event::Key(Key::Tab)]);
+    s.frame([Event::Key(Key::Right)]);
+    s.frame([Event::Key(Key::Enter)]);
+    assert!(s.state.is_some());
 }
 
 #[test]

@@ -87,7 +87,7 @@ impl<'a> Cascade<'a> {
         let button = MenuButton::new(label).name(&*self.name).chevron().min_width(width);
         let button = button.menu_width((shown as f32 * COLUMN).max(width));
         let (mut r, chosen) = button.show_with_button(ui, |ui| {
-            show_columns(ui, id, &path, (depth - shown)..depth, &mut options)
+            show_columns(ui, id, &path, depth.saturating_sub(shown)..depth, &mut options)
         });
         if let Some((column, i)) = chosen.flatten() {
             path.truncate(column);

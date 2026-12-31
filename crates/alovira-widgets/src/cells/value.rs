@@ -68,7 +68,8 @@ impl fmt::Display for CellValue {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         match self {
             Self::Empty => Ok(()),
-            Self::Number(n) => f.write_str(&number(*n)),
+            // The last digits are never exact, and nobody wants to see all of them.
+            Self::Number(n) => f.write_str(&number(*n, 10, 5)),
             Self::Text(t) => f.write_str(t),
             Self::Truth(on) => f.write_str(if *on { "TRUE" } else { "FALSE" }),
             Self::Error(e) => e.fmt(f),
@@ -76,21 +77,20 @@ impl fmt::Display for CellValue {
     }
 }
 
-/// A number as short as it can be read, without the last digits, which are never exact.
-fn number(n: f64) -> String {
-    const DIGITS: i32 = 10;
+/// A number as short as it can be read, with so many digits, or behind the point when it has a power.
+fn number(n: f64, digits: i32, with_power: usize) -> String {
     let size = n.abs();
     if size == 0.0 {
         return "0".into();
     }
     if !(1e-6..1e15).contains(&size) {
-        let text = format!("{n:.5e}");
+        let text = format!("{n:.with_power$e}");
         let (digits, power) = text.split_once('e').expect("it is written with one");
         let digits = digits.trim_end_matches('0').trim_end_matches('.');
         return format!("{digits}E{power}");
     }
     let before = size.log10().floor() as i32 + 1;
-    let after = (DIGITS - before).max(0) as usize;
+    let after = (digits - before).max(0) as usize;
     let text = format!("{n:.after$}");
     if after == 0 {
         return text;
@@ -162,6 +162,8 @@ impl CellValue {
     pub(super) fn as_text(&self) -> Result<String, CellError> {
         match self {
             Self::Error(e) => Err(*e),
+            // All digits that are exact. A formula may still count with the text.
+            Self::Number(n) => Ok(number(*n, 15, 14)),
             other => Ok(other.to_string()),
         }
     }
@@ -207,7 +209,7 @@ mod tests {
             (1.5e-9, "1.5E-9"),
             (-2.5, "-2.5"),
         ] {
-            assert_eq!(number(n), text);
+            assert_eq!(CellValue::Number(n).to_string(), text);
         }
     }
 

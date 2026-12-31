@@ -19,7 +19,7 @@ pub use self::column::Column;
 use self::column::{Places, Slide};
 use self::editor::Edit;
 pub use self::range::GridRange;
-pub(crate) use self::range::quoted;
+pub(crate) use self::range::copied_range;
 use self::rows::Origin;
 use self::titles::draw_edge;
 use crate::scroll::Scroll;

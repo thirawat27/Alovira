@@ -358,17 +358,14 @@ impl Function {
 /// The texts of all cells after each other.
 fn concat(given: &[Given], look: Look) -> Outcome {
     let mut whole = String::new();
+    let mut add = |v: &CellValue| {
+        whole += &v.as_text()?;
+        if whole.len() > CellValue::MOST_BYTES { Err(CellError::Value) } else { Ok(()) }
+    };
     for g in given {
         match g {
-            Given::One(v) | Given::Cell(_, v) => whole += &v.as_text()?,
-            Given::Cells(from, to) => {
-                for v in between(*from, *to).map(look) {
-                    whole += &v.as_text()?;
-                    if whole.len() > CellValue::MOST_BYTES {
-                        return Err(CellError::Value);
-                    }
-                }
-            }
+            Given::One(v) | Given::Cell(_, v) => add(v)?,
+            Given::Cells(from, to) => between(*from, *to).try_for_each(|c| add(&look(c)))?,
         }
     }
     CellValue::text(whole)

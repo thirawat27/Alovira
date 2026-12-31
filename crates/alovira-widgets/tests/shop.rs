@@ -210,6 +210,16 @@ fn a_choice_goes_on_step_by_step() {
 }
 
 #[test]
+fn a_choice_whose_options_are_not_there_yet_opens() {
+    let mut s = Sim::new(Vec::new(), |ui, path| {
+        Cascade::new("Area", path).show(ui, |_| -> &[&str] { &[] });
+    });
+    s.click(s.rect("Area").center());
+    s.rests();
+    assert!(s.state.is_empty());
+}
+
+#[test]
 fn conditions_are_put_together() {
     let mut s = Sim::new(FilterSet::default(), |ui, set| {
         let fields = [
