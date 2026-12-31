@@ -123,8 +123,8 @@ impl Embedded {
                 *self.owns_press.insert(own)
             }
             // A press belongs to where it began until it ends.
-            Event::PointerMoved(_) | Event::Touch(Touch::Moved, _) => {
-                self.owns_press.unwrap_or_else(|| self.is_over())
+            Event::PointerMoved(p) | Event::Touch(Touch::Moved, p) => {
+                self.owns_press.unwrap_or_else(|| self.ctx.is_widget_at(*p))
             }
             Event::PointerUp | Event::Touch(Touch::Up | Touch::Canceled, _) => {
                 self.owns_press.take().unwrap_or(false)
@@ -145,15 +145,11 @@ impl Embedded {
     /// Whether the pointer is over a widget, also when it only just got there.
     fn is_over(&self) -> bool {
         let moved = self.events.iter().rev().find_map(|e| match e {
-            Event::PointerMoved(p) => Some(*p),
+            Event::PointerMoved(p) => Some(Some(*p)),
+            Event::PointerLeft => Some(None),
             _ => None,
         });
-        self.ctx
-            .input
-            .pointer
-            .filter(|_| moved.is_none())
-            .or(moved)
-            .is_some_and(|p| self.ctx.is_widget_at(p))
+        moved.unwrap_or(self.ctx.input.pointer).is_some_and(|p| self.ctx.is_widget_at(p))
     }
 
     /// Runs the interface and draws it over all of `target`, whose size is in pixels. `scale` is

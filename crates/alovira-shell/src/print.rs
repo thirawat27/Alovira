@@ -197,13 +197,13 @@ impl Sheet {
         for y in 0..to_h {
             for x in 0..to_w {
                 let (rows, columns) = (part(y, h, to_h), part(x, w, to_w));
-                let count = (rows.len() * columns.len()) as u32;
-                let mut sum = [0u32; 3];
+                let count = (rows.len() * columns.len()) as u64;
+                let mut sum = [0u64; 3];
                 for row in rows {
                     for pixel in rgb[3 * (row * w + columns.start)..][..3 * columns.len()].chunks(3)
                     {
                         for (s, v) in sum.iter_mut().zip(pixel) {
-                            *s += u32::from(*v);
+                            *s += u64::from(*v);
                         }
                     }
                 }
@@ -311,9 +311,10 @@ impl Pages for Printout {
 
     fn end(&mut self, ctx: &mut Context) {
         while self.shown.len() > SHOWN {
-            let oldest = self.shown.iter().min_by_key(|s| s.1.1).map(|s| (*s.0, *s.1));
-            let Some((key, (id, used))) = oldest.filter(|o| o.1.1 != self.frame) else { break };
-            _ = used;
+            // Those of this frame stay.
+            let old = self.shown.iter().filter(|(_, (_, used))| *used != self.frame);
+            let oldest = old.min_by_key(|(_, (_, used))| *used);
+            let Some((key, id)) = oldest.map(|(key, (id, _))| (*key, *id)) else { break };
             self.shown.remove(&key);
             ctx.remove_image(id);
         }
@@ -333,6 +334,9 @@ mod tests {
         let long = Sheet::new(3, 100, &[7; 1200]);
         let (w, h, rgba) = long.smaller(2).expect("a picture");
         assert!((w, h) == (2, 67) && rgba.chunks(4).all(|p| p == [7, 7, 7, 255]));
+        // So many that their sum needs more than 32 bits.
+        let white = Sheet::new(17_000_000, 1, &vec![255; 4 * 17_000_000]);
+        assert_eq!(white.smaller(1), Some((1, 1, vec![255; 4])));
     }
 
     #[test]

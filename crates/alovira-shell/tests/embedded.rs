@@ -127,6 +127,13 @@ fn a_game_keeps_its_picture_and_its_input() {
     assert_eq!(painted.commands, [Command::Close]);
     assert_eq!(painted.cursor, Cursor::Hand);
 
+    // It is told at once when the pointer goes from one to the other, also without a frame between.
+    assert!(!step(&mut ui, &mut menu, Event::PointerMoved(outside)).0);
+    assert!(step(&mut ui, &mut menu, Event::PointerMoved(button)).0);
+    assert!(!ui.event(Event::PointerMoved(outside)) && ui.event(Event::PointerMoved(button)));
+    ui.event(Event::PointerLeft);
+    assert!(!ui.event(Event::Scroll(vec2(0.0, 9.0))), "the pointer is not in the window");
+
     // The same goes for a finger.
     let mut touch = |what, at| step(&mut ui, &mut menu, Event::Touch(what, at)).0;
     assert!(!touch(Touch::Down, outside) && !touch(Touch::Moved, button));
