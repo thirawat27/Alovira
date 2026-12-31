@@ -354,6 +354,14 @@ impl<P: Program> ApplicationHandler<Message> for Host<P> {
 
     fn about_to_wait(&mut self, events: &ActiveEventLoop) {
         let now = Instant::now();
+        // Android changes that without a word, and only wakes the program.
+        #[cfg(all(target_os = "android", feature = "android"))]
+        {
+            let dark = is_dark(events);
+            if dark != self.windows[0].ctx.system_dark {
+                self.windows[0].system_theme(dark);
+            }
+        }
         self.windows.iter_mut().for_each(Shown::notice_loss);
         self.reopen(now);
         #[cfg(feature = "mcp")]

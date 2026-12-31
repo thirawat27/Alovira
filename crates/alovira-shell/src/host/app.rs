@@ -58,9 +58,10 @@ impl App {
         self
     }
 
-    /// Starts light or dark like the system, and changes when the system does, on Windows, on macOS
-    /// and in browsers. Elsewhere it is as [`App::theme`] says. Until the system changes the next time, the
-    /// program may choose something else. [`Context::system_dark`] tells what the system has.
+    /// Starts light or dark like the system, and changes when the system does, on Windows, on macOS,
+    /// on Android and in browsers. Elsewhere it is as [`App::theme`] says. Until the system changes the
+    /// next time, the program may choose something else. [`Context::system_dark`] tells what the system
+    /// has.
     pub fn follow_system_theme(mut self) -> Self {
         self.0.follow_system = true;
         self

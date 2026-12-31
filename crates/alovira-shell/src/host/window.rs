@@ -130,7 +130,11 @@ pub fn set_title_bar(window: &Window, dark: bool, colors: Option<TitleBarColors>
 
 /// Whether the system shows programs dark, if it tells.
 pub fn is_dark(events: &ActiveEventLoop) -> Option<bool> {
-    events.system_theme().map(|t| t == winit::window::Theme::Dark)
+    let told = events.system_theme().map(|t| t == winit::window::Theme::Dark);
+    // There winit does not tell.
+    #[cfg(all(target_os = "android", feature = "android"))]
+    let told = told.or_else(crate::android::is_dark);
+    told
 }
 
 /// A color without its opacity.

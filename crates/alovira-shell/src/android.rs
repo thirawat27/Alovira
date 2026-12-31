@@ -37,6 +37,17 @@ pub(crate) fn connect<T>(events: &mut EventLoopBuilder<T>) -> Result<(), Error> 
     Ok(())
 }
 
+/// Whether the phone shows programs dark, if it tells.
+pub(crate) fn is_dark() -> Option<bool> {
+    use winit::platform::android::activity::ndk::configuration::UiModeNight;
+    let app = APP.lock().unwrap_or_else(PoisonError::into_inner);
+    match app.as_ref()?.config().ui_mode_night() {
+        UiModeNight::Yes => Some(true),
+        UiModeNight::No => Some(false),
+        _ => None,
+    }
+}
+
 /// Notices that the system waits for the program to end while its window is gone. It does so when it
 /// starts the program anew, for example after the user chose other colors, and winit does not tell.
 /// The phone would say that the program does not respond.

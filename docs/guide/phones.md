@@ -102,5 +102,6 @@ In a test, `Viewport::with_insets` covers a part of a window without a phone.
 - The keyboard of Android types what single keys can. Input methods, which Chinese, Japanese and Korean need, and
   suggested words do not work.
 - Screen readers cannot see into a program on Android yet.
-- The program does not know whether the phone is light or dark. The clock in the bar of Android stays white.
+- On Android `App::follow_system_theme` follows the phone, which was not tried on one yet. On iOS the program does
+  not know whether the phone is light or dark. The clock in the bar of Android stays white.
 - On iOS the keyboard is not counted in what is covered, so it may hide the field.
