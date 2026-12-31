@@ -115,6 +115,7 @@ impl Planner {
         if self.size != size {
             self.size = size;
             self.items.clear();
+            self.passes = Arc::default();
             self.invalidate();
         }
         // The passes only depend on the places, and most frames change nothing but a few colors.
@@ -236,6 +237,15 @@ mod tests {
 
     fn passes(items: &[Item]) -> Vec<Vec<u32>> {
         Planner::default().plan(SIZE, items).passes.to_vec()
+    }
+
+    #[test]
+    fn an_empty_frame_of_another_size_has_no_passes() {
+        let mut p = Planner::default();
+        p.plan(SIZE, &[shape(0, 0, 640, 640, 1)]);
+        let plan = p.plan((320, 320), &[]);
+        assert!(plan.passes.is_empty());
+        assert_eq!(plan.redraw, [Area::new(0, 0, 320, 320)]);
     }
 
     #[test]
