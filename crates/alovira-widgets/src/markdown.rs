@@ -69,7 +69,7 @@ fn show_block(ui: &mut Ui, block: &Block) -> Option<String> {
             let style = ui.ctx.theme.heading((size * scale).round());
             let since = ui.ctx.described();
             let clicked = text.show_in(ui, Role::Heading, Some(style)).1;
-            crate::widgets::set_level(ui, since, usize::from(*level));
+            crate::widgets::set_level(ui, since, *level);
             clicked
         }
         Block::Paragraph(text) => text.show_in(ui, Role::Label, None).1,

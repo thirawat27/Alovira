@@ -38,7 +38,7 @@ web-time.workspace = true
 web-sys = { workspace = true, features = [
     "Clipboard", "ClipboardEvent", "CssStyleDeclaration", "DataTransfer", "Document", "DomRect", "Element",
     "EventTarget", "FocusEvent", "FocusOptions", "HtmlCanvasElement", "HtmlElement", "HtmlTextAreaElement",
-    "InputEvent", "KeyboardEvent", "KeyboardEventInit", "Navigator", "Node", "Storage", "Window", "console",
+    "HtmlInputElement", "InputEvent", "KeyboardEvent", "KeyboardEventInit", "Navigator", "Node", "Storage", "Window", "console",
 ] }
 
 # Tells which graphics card a screen is connected to.

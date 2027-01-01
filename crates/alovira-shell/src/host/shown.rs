@@ -56,6 +56,9 @@ struct Open {
     /// Takes the text for it in a page, and on Android.
     #[cfg(any(target_family = "wasm", all(target_os = "android", feature = "android")))]
     typing: Option<super::typing::Typing>,
+    /// What screen readers find in a page.
+    #[cfg(target_family = "wasm")]
+    reader: Option<super::reader::Reader>,
 }
 
 /// What all windows have in common.
@@ -209,6 +212,22 @@ impl Shown {
         typing.map(|t| t.take()).into_iter().flatten().for_each(|e| self.push(e));
     }
 
+    /// Does what screen readers want of a page.
+    #[cfg(target_family = "wasm")]
+    fn take_wishes(&mut self) {
+        use super::reader::Wish;
+        let reader = self.open.as_ref().and_then(|o| o.reader.as_ref());
+        for wish in reader.map(|r| r.take()).into_iter().flatten() {
+            match wish {
+                Wish::Begin => self.ctx.set_accessibility(true),
+                Wish::Act(id, what) => {
+                    self.ctx.access_request(alovira_core::Id::from_value(id), what);
+                    self.touched = true;
+                }
+            }
+        }
+    }
+
     /// Some time has passed.
     pub fn tick(&mut self) {
         self.pace.tick(Instant::now());
@@ -286,6 +305,8 @@ impl Open {
             last_frame: None,
             #[cfg(any(target_family = "wasm", all(target_os = "android", feature = "android")))]
             typing: None,
+            #[cfg(target_family = "wasm")]
+            reader: None,
         }
     }
 
@@ -302,6 +323,24 @@ impl Open {
             return t.allow(on);
         }
         self.window.set_ime_allowed(on);
+    }
+
+    /// Shows screen readers what there is in the page.
+    #[cfg(target_family = "wasm")]
+    fn tell_page(
+        &mut self,
+        tree: &accesskit::TreeUpdate,
+        nodes: &[AccessNode],
+        focus: Option<alovira_core::Id>,
+        zoom: f32,
+    ) {
+        if let Some(reader) = &mut self.reader
+            && reader.follow(tree, zoom)
+            && let Some(n) = nodes.iter().find(|n| Some(n.id) == focus)
+            && let Some(typing) = &self.typing
+        {
+            typing.tell(&n.name, n.value.as_deref());
+        }
     }
 
     /// Follows the caret, which is in points of the window without the zoom.

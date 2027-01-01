@@ -41,6 +41,8 @@ impl Shown {
         let viewport = viewport?;
         #[cfg(any(target_family = "wasm", all(target_os = "android", feature = "android")))]
         self.take_typed();
+        #[cfg(target_family = "wasm")]
+        self.take_wishes();
         self.pace.describe();
         let time = (begin - self.start).as_secs_f64();
         let input = std::mem::take(&mut self.events);
@@ -147,6 +149,8 @@ impl Shown {
         let encoding = Instant::now();
         if let Some(nodes) = &out.access {
             let tree = || access::tree(&self.options.title, *viewport, nodes, out.focus);
+            #[cfg(target_family = "wasm")]
+            open.tell_page(&tree(), nodes, out.focus, self.ctx.zoom());
             open.access.update_if_active(tree);
             open.told.clone_from(nodes);
         }

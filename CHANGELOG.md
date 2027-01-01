@@ -12,6 +12,16 @@ Added:
   of a tree is, and where the caret of a field is, which they can move. `AccessNode` has `parent`, `level`, `place`,
   `size`, `cell` and `selection` for that, and `Role` has `Table`, `Row`, `Cell`, `ColumnHeader`, `Tree` and
   `TreeItem`.
+- Screen readers can use a program in a browser. They find a button that turns it on, or the program does so with
+  `Context::set_accessibility`.
+- `Key` has `F`, `Insert`, `Menu` and the keys that play music. `Input::is_held` tells whether a key is down, and
+  `Input::middle_clicked` whether the button in the middle of the mouse was clicked. The events are `Event::KeyUp` and
+  `Event::MiddleClick`.
+- `Command` has `FullScreen`, `RequestAttention`, `SetSize`, `SetPosition` and `HideFromCapture`, and
+  `Context::window_state` tells whether a window is maximized, fills the screen or is minimized.
+- `Context::set_zoom` shows everything in a window larger or smaller, and `Context::zoom_with_keys` lets the user do it
+  with Ctrl and plus, minus or zero.
+- `History` takes changes of the state of a program back, and brings them again.
 
 Changed:
 

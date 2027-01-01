@@ -283,8 +283,15 @@ impl Family {
 
     /// Makes up what holds the tabs of a bar and the items of a menu.
     fn hold_sets(&mut self, nodes: &[AccessNode]) {
-        // The sets that go on: their kind, their layer, how many there are, the last one, and the first widget.
-        let mut open: Vec<(Kind, (Order, Id), usize, usize, Id)> = Vec::new();
+        /// A set that goes on.
+        struct Set {
+            kind: Kind,
+            layer: (Order, Id),
+            of: usize,
+            last: usize,
+            first: Id,
+        }
+        let mut open: Vec<Set> = Vec::new();
         for n in nodes {
             let kind = match n.role {
                 Role::Tab => Kind::TabList,
@@ -292,15 +299,15 @@ impl Family {
                 _ => continue,
             };
             let Some((this, of)) = n.place else { continue };
-            let before =
-                |s: &(_, _, _, _, _)| (s.0, s.1, s.2, s.3 + 1) == (kind, n.layer, of, this);
-            let first = match open.iter_mut().find(|s| before(s)) {
+            let goes_on =
+                |s: &&mut Set| (s.kind, s.layer, s.of, s.last + 1) == (kind, n.layer, of, this);
+            let first = match open.iter_mut().find(goes_on) {
                 Some(s) => {
-                    s.3 = this;
-                    s.4
+                    s.last = this;
+                    s.first
                 }
                 None => {
-                    open.push((kind, n.layer, of, this, n.id));
+                    open.push(Set { kind, layer: n.layer, of, last: this, first: n.id });
                     n.id
                 }
             };

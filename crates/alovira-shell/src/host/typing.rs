@@ -10,7 +10,7 @@ mod mirror;
 mod phone;
 
 #[cfg(target_family = "wasm")]
-pub use self::page::Typing;
+pub use self::page::{Listener, Typing};
 #[cfg(all(target_os = "android", feature = "android"))]
 pub use self::phone::Typing;
 
@@ -71,7 +71,7 @@ mod page {
     ];
 
     /// Something that listens until it is dropped.
-    struct Listener {
+    pub struct Listener {
         to: EventTarget,
         name: &'static str,
         what: Closure<dyn FnMut(web_sys::Event)>,
@@ -79,7 +79,7 @@ mod page {
 
     impl Listener {
         /// Hears of it before others that listen at the same place.
-        fn new<E: JsCast>(
+        pub fn new<E: JsCast>(
             to: &EventTarget,
             name: &'static str,
             tell: impl Fn(E) + 'static,
@@ -155,9 +155,12 @@ mod page {
         /// Whether the canvas can have the focus. It gives it away at every press otherwise, and the
         /// keyboard of a phone would go and come.
         fn let_canvas_focus(&self, on: bool) {
+            // A screen reader only needs to know the field that has the focus.
             _ = if on {
+                _ = self.field.set_attribute("aria-hidden", "true");
                 self.canvas.set_attribute("tabindex", "0")
             } else {
+                _ = self.field.remove_attribute("aria-hidden");
                 self.canvas.remove_attribute("tabindex")
             };
         }
@@ -279,6 +282,7 @@ mod page {
             HABITS.iter().for_each(|(name, value)| _ = field.set_attribute(name, value));
             // Nobody gets there with the Tab key before the program has a caret.
             field.set_tab_index(-1);
+            _ = field.set_attribute("aria-hidden", "true");
             canvas.parent_node()?.insert_before(&field, canvas.next_sibling().as_ref()).ok()?;
             let field = Rc::new(Field {
                 canvas,
@@ -306,6 +310,13 @@ mod page {
             ];
             places.iter().for_each(|(name, v)| _ = style.set_property(name, &format!("{v}px")));
             f.take_focus();
+        }
+
+        /// Tells screen readers what is written into.
+        pub fn tell(&self, label: &str, value: Option<&str>) {
+            let field = &self.field.field;
+            _ = field.set_attribute("aria-label", label);
+            _ = field.set_attribute("aria-description", value.unwrap_or_default());
         }
 
         /// The canvas got the focus, and the program may have a caret since before.

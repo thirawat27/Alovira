@@ -192,6 +192,12 @@ impl Shown {
             let proxy = c.proxy.clone();
             // It can only fail when the program is ending anyway.
             open.typing = Typing::new(window.clone(), move || _ = proxy.send_event(Message::Wake));
+            #[cfg(target_family = "wasm")]
+            {
+                let (proxy, label) = (c.proxy.clone(), self.ctx.theme.words.screen_reader);
+                let wake = move || _ = proxy.send_event(Message::Wake);
+                open.reader = super::super::reader::Reader::new(&window, label, wake);
+            }
         }
         // Where the window does not appear early, its first frame is ready before it does.
         self.draw(c);

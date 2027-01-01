@@ -98,4 +98,7 @@ style says how large it is:
   phones open their keyboard, and input methods work, which Chinese, Japanese and Korean need. On an iPhone,
   where nobody tried it yet, the keyboard may only come with the second tap. Keyboards of phones do not know that
   a field is for a password, and may suggest what was written there.
-- Screen readers cannot see into it yet. For a page that everyone has to use, that is too little.
+- Screen readers find a button before the program, "Turn on the screen reader for this page", which nobody else sees.
+  After a press on it, or after `ui.ctx.set_accessibility(true)`, there is an element without a look for each widget,
+  with its role, its name and its state. Browsers do not tell whether a screen reader runs, and the elements would
+  cost everybody else time. The tree was checked in Chrome. Nobody tried it with a screen reader yet.

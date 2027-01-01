@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 use std::fmt::Display;
 use std::io;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::str::FromStr;
 
 /// What a program remembers from one start to the next, such as the choices of the user.
@@ -73,7 +73,7 @@ impl Store {
 
     fn from_place(place: Option<PathBuf>) -> Self {
         let mut store = Self { place, values: BTreeMap::new(), changed: false, unread: None };
-        match store.place.as_ref().map(read) {
+        match store.place.as_deref().map(read) {
             Some(Ok(Some(text))) => store.values = from_text(&text),
             Some(Err(e)) => store.unread = Some(e.kind()),
             Some(Ok(None)) | None => {}
@@ -172,7 +172,7 @@ fn system_folder() -> Option<PathBuf> {
 
 /// What is there, or nothing if there is no such file.
 #[cfg(not(target_family = "wasm"))]
-fn read(place: &PathBuf) -> io::Result<Option<String>> {
+fn read(place: &Path) -> io::Result<Option<String>> {
     match std::fs::read_to_string(place) {
         Ok(text) => Ok(Some(text)),
         Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
@@ -181,13 +181,13 @@ fn read(place: &PathBuf) -> io::Result<Option<String>> {
 }
 
 #[cfg(not(target_family = "wasm"))]
-fn write(place: &PathBuf, text: &str) -> io::Result<()> {
+fn write(place: &Path, text: &str) -> io::Result<()> {
     use std::io::Write;
 
     if let Some(folder) = place.parent() {
         std::fs::create_dir_all(folder)?;
     }
-    let mut new = place.clone().into_os_string();
+    let mut new = place.as_os_str().to_owned();
     new.push(format!(".{}.new", std::process::id()));
     let written = std::fs::File::create(&new).and_then(|mut file| {
         file.write_all(text.as_bytes())?;
@@ -209,13 +209,13 @@ fn kept_by_page() -> io::Result<web_sys::Storage> {
 }
 
 #[cfg(target_family = "wasm")]
-fn read(place: &PathBuf) -> io::Result<Option<String>> {
+fn read(place: &Path) -> io::Result<Option<String>> {
     let text = kept_by_page()?.get_item(&place.to_string_lossy());
     text.map_err(|_| io::Error::other("the browser did not read it"))
 }
 
 #[cfg(target_family = "wasm")]
-fn write(place: &PathBuf, text: &str) -> io::Result<()> {
+fn write(place: &Path, text: &str) -> io::Result<()> {
     let done = kept_by_page()?.set_item(&place.to_string_lossy(), text);
     done.map_err(|_| io::Error::new(io::ErrorKind::StorageFull, "the browser did not keep it"))
 }

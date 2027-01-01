@@ -228,6 +228,8 @@ pub struct Words {
     pub week: &'static str,
     /// Three months of a year. `{}` is their number, and the year follows.
     pub quarter: &'static str,
+    /// Lets a screen reader into a page of a browser.
+    pub screen_reader: &'static str,
 }
 
 impl Words {
@@ -337,6 +339,7 @@ impl Words {
         failed: "failed",
         week: "Week {}",
         quarter: "Q{}",
+        screen_reader: "Turn on the screen reader for this page",
     };
 
     /// Thai, with years of the Buddhist Era.
@@ -445,6 +448,7 @@ impl Words {
         failed: "ล้มเหลว",
         week: "สัปดาห์ที่ {}",
         quarter: "ไตรมาส {}",
+        screen_reader: "เปิดใช้โปรแกรมอ่านหน้าจอกับหน้านี้",
     };
 }
 
