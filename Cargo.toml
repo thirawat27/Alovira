@@ -52,7 +52,7 @@ wasm-bindgen = "0.2"
 wasm-bindgen-futures = "0.4"
 winsafe = { version = "0.0.29", features = ["gdi", "psapi"] }
 accesskit = "0.25"
-nexaccess-winit = "0.1"
+nexaccess-winit = "0.1.1"
 # Only with the feature of each. They need no libraries of the system to build.
 rfd = "0.18"
 tray-icon = { version = "0.29", default-features = false }

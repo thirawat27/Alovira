@@ -87,7 +87,7 @@ aarch64-apple-ios` builds it on a Mac with Xcode, which also has to pack and sig
 that begins with `alovira:`.
 
 A program that is built with the SDK of iOS 27 only starts if its `Info.plist` has this part, with the name of a
-configuration. It needs `nexaccess-winit` 0.1.1 or later, or the screen stays black:
+configuration:
 
 ```xml
 <key>UIApplicationSceneManifest</key>
@@ -142,7 +142,7 @@ In a test, `Viewport::with_insets` covers a part of a window without a phone.
   it closes the program, and `Program::close_requested` can say no.
 - While the user is elsewhere, the program stands still and nothing wakes it. Threads go on until Android stops them.
 - A finger that rests on a field opens a menu to cut, copy, paste and select everything. On iOS a keyboard with keys
-  has no shortcuts yet, such as Cmd+V.
+  only has the shortcut Cmd+V, which joins lines by spaces.
 - On Android copying and pasting work only inside of the program, and links do not open. On iOS both reach the system,
   which may ask the user before a program pastes what another one copied.
 - File dialogs are answered as if the user closed them, and there is no tray and there are no messages of the system.
