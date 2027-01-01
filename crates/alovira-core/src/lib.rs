@@ -15,6 +15,7 @@ pub mod input;
 pub mod material;
 pub mod paint;
 pub mod spring;
+mod task;
 pub mod text;
 pub mod theme;
 pub mod track;
@@ -34,6 +35,7 @@ pub use id::Id;
 pub use material::Material;
 pub use paint::{Glass, ImageId, Mask, Outline, Paint, Painter};
 pub use spring::{Motion, Spring, SpringRect, SpringVec2};
+pub use task::Task;
 pub use text::{
     Font, FontFeature, Mark, Span, TextAlign, TextEngine, TextLayout, TextStyle, Weight,
 };
