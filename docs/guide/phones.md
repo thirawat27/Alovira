@@ -7,7 +7,7 @@
 [What is different](#what-is-different)
 
 A program also runs on Android, drawn with Vulkan by the same code. It was tried in the emulator with
-Android 14, and on a phone. For iOS it is only known to compile, and nobody ran it there yet.
+Android 14, and on a phone. It runs on iOS as well, which was only tried in the simulators of iPhone and iPad so far.
 
 ## Android
 
