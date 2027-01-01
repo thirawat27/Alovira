@@ -5,7 +5,7 @@
 use alovira::access::{AccessNode, AccessRequest, NumericValue, Role};
 use alovira::context::{
     Command, Context, Cursor, FrameOutput, Look, NewWindow, Order, Performance, Repaint, Response,
-    Sense, Viewport, Waker,
+    Sense, Viewport, Waker, WindowState,
 };
 use alovira::geometry::rounded_distance;
 use alovira::input::{Event, Input, Key, Modifiers, Pinch, Touch};
@@ -13,9 +13,9 @@ use alovira::paint::{Glass, ImageId, Limits, Mask, Outline, Paint, Painter};
 use alovira::prelude::*;
 use alovira::text::{Mark, Span, TextEngine, TextLayout, TextLine, TextStyle, Weight};
 use alovira::{
-    Blend, ErrorKind, Headless, Layer, MapTile, MenuBar, Nodes, OnMap, Own, OwnIcon, Picture,
-    Placed, Power, Press, Quality, Shadow, Sheet, Spring, SpringRect, SpringVec2, Stats, Store,
-    Surface, Task, Text, ThemeProblem, TitleBarColors, TreeRows, popup, press, rubber, run,
+    Blend, ErrorKind, Headless, History, Layer, MapTile, MenuBar, Nodes, OnMap, Own, OwnIcon,
+    Picture, Placed, Power, Press, Quality, Shadow, Sheet, Spring, SpringRect, SpringVec2, Stats,
+    Store, Surface, Task, Text, ThemeProblem, TitleBarColors, TreeRows, popup, press, rubber, run,
     tinted_glass, toast,
 };
 
