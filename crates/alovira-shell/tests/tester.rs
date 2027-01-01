@@ -42,7 +42,7 @@ impl Program for Page {
             });
             Scroll::vertical().height(120.0).show(ui, |ui| {
                 for i in 0..40 {
-                    self.clicks += i * usize::from(ui.button(&format!("Row {i}")).clicked);
+                    self.clicks += i * usize::from(ui.button(format!("Row {i}")).clicked);
                 }
             });
         });
@@ -79,6 +79,13 @@ fn a_person_finds_what_is_out_of_sight_and_in_menus() {
     t.scroll("Row 30", vec2(0.0, -5000.0));
     t.click("Row 1");
     assert_eq!(t.program.clicks, 31);
+    // Less fits into the window when everything in it is larger.
+    let width = t.ctx.screen().width();
+    t.ctx.set_zoom(1.25);
+    t.settle();
+    assert_eq!(t.ctx.screen().width() * 1.25, width);
+    t.click("Row 30");
+    assert_eq!(t.program.clicks, 61);
     t.click("More");
     t.click("Export");
     t.click("Picture");

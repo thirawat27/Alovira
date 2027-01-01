@@ -159,7 +159,7 @@ impl<P: Program> Tester<P> {
             self.settle();
         }
         let at = self.get(name).rect.center();
-        let window = Rect::from_min_size(Vec2::ZERO, self.viewport.size);
+        let window = Rect::from_min_size(Vec2::ZERO, self.viewport.size / self.ctx.zoom());
         assert!(window.contains(at), "{name:?} lies outside of the window, at {at:?}");
         self.frame([Event::PointerMoved(at)]);
         let covered = self.ctx.hit().is_some_and(|h| h.1 != layer);
@@ -270,8 +270,8 @@ impl<P: Program> Tester<P> {
     /// Runs one frame with these events.
     pub fn frame(&mut self, events: impl IntoIterator<Item = Event>) {
         self.time += Self::FRAME;
-        let program = &mut self.program;
-        self.out = self.ctx.run(self.viewport, self.time, events, |ctx| {
+        let (program, viewport) = (&mut self.program, self.viewport.zoomed(self.ctx.zoom()));
+        self.out = self.ctx.run(viewport, self.time, events, |ctx| {
             alovira_widgets::run(ctx, |ui| program.ui(ui));
         });
         let mut pasted = false;

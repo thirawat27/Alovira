@@ -62,7 +62,7 @@ pub mod access {
 pub mod context {
     pub use alovira_core::context::{
         Command, Context, Cursor, FrameOutput, Look, NewWindow, Order, Performance, Repaint,
-        Response, Sense, Viewport, Waker,
+        Response, Sense, Viewport, Waker, WindowState,
     };
     #[cfg(feature = "dialogs")]
     pub use alovira_core::context::{FileChoice, FileDialog};

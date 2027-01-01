@@ -128,8 +128,8 @@ impl Context {
         }
     }
 
-    /// Gives a press in an area that no widget in it took to this one, until the button is let go. Call it after all
-    /// of them.
+    /// Gives a press in an area to this widget until the button is let go, unless a widget in there took it. Call it
+    /// after all of them.
     #[doc(hidden)]
     pub fn take_free_press(&mut self, id: Id, area: Rect) -> bool {
         let inside = self.input.pointer.is_some_and(|p| area.contains(p)) && !self.is_covered();
