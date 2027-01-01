@@ -12,14 +12,15 @@ Changed:
 
 - On iOS copying and pasting reach other programs, and links open in the browser. `App::follow_system_theme` and
   `ui.ctx.system_dark` tell whether the iPhone or iPad is dark. Since iOS 15 the keyboard counts as something that
-  covers the program, so it no longer hides the field. No program has to change. Not tried on a device yet.
+  covers the program, so it no longer hides the field. No program has to change. Tried in the
+  simulators of iPhone and iPad, not on a device yet.
 
 Fixed:
 
 - On iPhones before the 8 and in the simulator of iOS the graphics card was asked for more than it has and than is
   needed, so there was no window, and nothing said why. An error at the start is now in the log of an iPhone.
 - Programs that are built with the SDK of iOS 27 show their window, and Cmd+V works on iOS, with `nexaccess-winit`
-  0.1.1. Cmd+V was not tried yet.
+  0.1.1.
 - The Return key of the keyboard on the screen of an iPhone or iPad works. Nothing happened before.
 - On a phone a scrolling page follows the field that is written into when the keyboard comes up. It stayed behind the
   keyboard until the user scrolled.
