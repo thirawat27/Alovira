@@ -94,6 +94,12 @@ pub struct Words {
     pub copy: &'static str,
     /// It is on the clipboard now.
     pub copied: &'static str,
+    /// Puts the selected text on the clipboard and takes it out.
+    pub cut: &'static str,
+    /// Puts in what is on the clipboard.
+    pub paste: &'static str,
+    /// Selects the whole text.
+    pub select_all: &'static str,
     /// Puts something into a list. Its name follows.
     pub add: &'static str,
     /// Puts everything into a list.
@@ -264,6 +270,9 @@ impl Words {
         opacity: "Opacity",
         copy: "Copy",
         copied: "Copied",
+        cut: "Cut",
+        paste: "Paste",
+        select_all: "Select all",
         add: "Add",
         add_all: "Add all",
         remove_all: "Remove all",
@@ -369,6 +378,9 @@ impl Words {
         opacity: "ความทึบ",
         copy: "คัดลอก",
         copied: "คัดลอกแล้ว",
+        cut: "ตัด",
+        paste: "วาง",
+        select_all: "เลือกทั้งหมด",
         add: "เพิ่ม",
         add_all: "เพิ่มทั้งหมด",
         remove_all: "นำออกทั้งหมด",
