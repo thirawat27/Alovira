@@ -57,6 +57,9 @@ pub struct TextEngine {
     shaped: usize,
     /// Bytes of all text that was ever shaped.
     shaped_ever: u64,
+    /// Texts are laid out for something that is shown in a mirror. Their letters stay as they are, and the
+    /// places of carets and areas are told as they are in front of it.
+    pub(crate) mirrored: bool,
     /// The last one is the newest.
     long: Vec<Long>,
     /// Physical pixels per point.
@@ -103,6 +106,7 @@ impl TextEngine {
             room: Self::ROOM,
             shaped: 0,
             shaped_ever: 0,
+            mirrored: false,
             long: Vec::new(),
             family: None,
             mono_family: None,
@@ -142,7 +146,7 @@ impl TextEngine {
         let long = (self.longer > 0.0).then(|| longer(text, style, self.longer)).flatten();
         let text = long.as_deref().unwrap_or(text);
         let parts = mark::parts(text, spans);
-        let look = LayoutLook::new(style, width);
+        let look = LayoutLook::new(style, width, self.mirrored);
         let key = look.key(text, &parts);
         if let Some(c) = self.cache.get_mut(&key).filter(|c| c.is_of(text, &parts, look)) {
             (c.used, c.time) = (self.frame, self.now);
@@ -160,7 +164,8 @@ impl TextEngine {
             if self.long.len() == Self::MOST_LONG {
                 self.long.remove(0);
             }
-            self.long.push(Long { layout: Arc::downgrade(&layout), style: *style, width });
+            let (layout, mirrored) = (Arc::downgrade(&layout), self.mirrored);
+            self.long.push(Long { layout, style: *style, width, mirrored });
         }
         self.kept += layout.bytes();
         let marks = parts.iter().map(|p| (p.range.end, p.mark.bits(), p.mark.font)).collect();
@@ -171,6 +176,17 @@ impl TextEngine {
         }
         layout
     }
+}
+
+/// Whether a paragraph is read from the right, which its first letter tells that has a side.
+#[doc(hidden)]
+pub fn reads_from_right(paragraph: &str) -> bool {
+    let from_right = |c: char| {
+        // Hebrew, Arabic and their neighbors, their other forms, and the old scripts of the region.
+        matches!(c, '\u{590}'..='\u{8ff}' | '\u{fb1d}'..='\u{fdff}' | '\u{fe70}'..='\u{fefc}')
+            || matches!(c, '\u{10800}'..='\u{10fff}' | '\u{1e800}'..='\u{1efff}')
+    };
+    paragraph.chars().find(|c| c.is_alphabetic()).is_some_and(from_right)
 }
 
 /// Stands before what was added to a text. It has no width and is not seen.
@@ -564,6 +580,70 @@ mod tests {
         assert!(Arc::ptr_eq(&both[0], &t.layout(&text, &BODY, Some(200.0))));
     }
 
+    /// In a mirror every line starts at the right, and what the layout tells is as it is in front of it.
+    #[test]
+    fn mirrored_lines_start_at_the_right() {
+        let text = "One line that is long enough to wrap\nand a short one";
+        for align in [TextAlign::Start, TextAlign::Center, TextAlign::End, TextAlign::Justify] {
+            let mut t = TextEngine::new();
+            t.mirrored = true;
+            let l = t.layout(text, &BODY.align(align), Some(120.0));
+            assert!(l.lines.len() > 2);
+            for line in &l.lines {
+                let left = match align {
+                    TextAlign::End => l.size.x - line.rect.width(),
+                    TextAlign::Center => 0.5 * (l.size.x - line.rect.width()),
+                    _ => 0.0,
+                };
+                assert!((line.rect.min.x - left).abs() < 0.1, "{align:?} {:?}", line.rect);
+                // What is read first is farther from the start, because it stands at the left.
+                let (first, last) = (line.x_of(line.start), line.x_of(line.end));
+                assert!(first > last, "{align:?}");
+                for i in [line.start, line.start + 1, line.start + 3] {
+                    let caret = l.caret(i);
+                    assert_eq!(l.index_at(vec2(caret.min.x, caret.center().y)), i, "{align:?}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn dots_stay_inside_of_an_aligned_line() {
+        for mirrored in [false, true] {
+            for align in [TextAlign::Start, TextAlign::End] {
+                let mut t = TextEngine::new();
+                t.mirrored = mirrored;
+                let style = BODY.align(align).max_lines(1);
+                let l = t.layout("One more thing that does not fit here", &style, Some(120.0));
+                assert!(l.is_shortened() && l.size.x <= 120.5);
+                // The dots are about as wide as their letter is high.
+                let last = l.glyphs.iter().map(|g| g.position.x).fold(0.0, f32::max);
+                assert!(last + 0.4 * BODY.size < l.size.x, "{mirrored} {align:?}: {last}");
+            }
+        }
+    }
+
+    #[test]
+    fn mirrored_texts_can_be_edited() {
+        let mut t = TextEngine::new();
+        t.mirrored = true;
+        let mut text = "Some words that fill a line\nand more\n\n".repeat(40);
+        t.layout(&text, &BODY, Some(150.0));
+        for (at, new) in [(700, "x"), (3, "a much longer piece "), (1100, "\n"), (0, " ")] {
+            text.insert_str(at, new);
+            let edited = t.layout(&text, &BODY, Some(150.0));
+            let mut fresh = TextEngine::new();
+            fresh.mirrored = true;
+            let fresh = fresh.layout(&text, &BODY, Some(150.0));
+            assert_eq!(edited.size, fresh.size);
+            for (a, b) in edited.lines.iter().zip(&fresh.lines) {
+                assert_eq!((a.start, a.end, a.glyphs.clone()), (b.start, b.end, b.glyphs.clone()));
+                assert!((a.rect.min.x - b.rect.min.x).abs() < 0.01);
+                assert!((a.x_of(a.start) - b.x_of(b.start)).abs() < 0.01);
+            }
+        }
+    }
+
     /// The shaper remembers words. A text looks the same whether its words were there before or not.
     #[test]
     fn remembered_words_look_like_new_ones() {
@@ -655,7 +735,7 @@ mod tests {
         let mut t = TextEngine::new();
         t.layout("one", &BODY, None);
         let one = t.cache.drain().next().unwrap().1;
-        let key = LayoutLook::new(&BODY, None).key("another", &[]);
+        let key = LayoutLook::new(&BODY, None, false).key("another", &[]);
         t.cache.insert(key, one);
         assert_eq!(t.layout("another", &BODY, None).text(), "another");
         let bytes = t.layout("another", &BODY, None).bytes();

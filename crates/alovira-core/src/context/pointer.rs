@@ -141,6 +141,7 @@ impl Context {
         }
         // What is larger moves as far in the window as anything else.
         let d = self.input.scroll / turned.map_or(1.0, |t| t.to.scale);
+        let d = if self.is_mirrored() { vec2(-d.x, d.y) } else { d };
         vec2(
             if x && self.wheel_x == Some(id) { d.x } else { 0.0 },
             if y && self.wheel_y == Some(id) { d.y } else { 0.0 },

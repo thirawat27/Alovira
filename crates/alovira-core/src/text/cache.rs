@@ -24,10 +24,11 @@ pub(super) struct LayoutLook {
     features: &'static [FontFeature],
     max_lines: usize,
     width: Option<u32>,
+    mirrored: bool,
 }
 
 impl LayoutLook {
-    pub(super) fn new(style: &TextStyle, width: Option<f32>) -> Self {
+    pub(super) fn new(style: &TextStyle, width: Option<f32>, mirrored: bool) -> Self {
         Self {
             size: style.size.to_bits(),
             weight: style.weight,
@@ -40,6 +41,7 @@ impl LayoutLook {
             features: style.features,
             max_lines: style.max_lines,
             width: width.map(f32::to_bits),
+            mirrored,
         }
     }
 
@@ -49,6 +51,7 @@ impl LayoutLook {
         let mut h = IdHasher::default();
         h.write_u64(pair(self.size, self.line_height));
         let flags = u32::from(self.monospace) | u32::from(self.italic) << 1;
+        let flags = flags | u32::from(self.mirrored) << 8;
         h.write_u64(pair(self.weight.number().into(), flags | (self.align as u32) << 2));
         h.write_u64(pair(self.spacing, self.features.len() as u32));
         for f in self.features {

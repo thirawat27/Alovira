@@ -167,11 +167,16 @@ impl TextEngine {
         width: Option<f32>,
     ) -> TextLayout {
         if text.len() > Self::PIECE && Self::can_be_edited(text, style) {
-            return self.shape_pieces(text, parts, style, width);
+            let mut out = self.shape_pieces(text, parts, style, width);
+            if self.mirrored {
+                out.align(style.align, width, true);
+                out.decorate(parts, mark::letters(style.size));
+            }
+            return out;
         }
         let mut out = self.shape_limited(text, parts, style, width);
-        if style.align != TextAlign::Start {
-            out.align(style.align, width);
+        if style.align != TextAlign::Start || self.mirrored {
+            out.align(style.align, width, self.mirrored);
             out.decorate(parts, mark::letters(style.size));
         }
         out

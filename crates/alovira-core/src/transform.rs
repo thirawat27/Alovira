@@ -87,12 +87,14 @@ impl Transform {
     }
 }
 
-/// Turns and scales around the origin, and then moves.
+/// Mirrors left and right if it is to, then turns and scales around the origin, and then moves.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Placement {
     pub angle: f32,
     pub scale: f32,
     pub shift: Vec2,
+    /// Left and right change places.
+    pub flip: bool,
     sin: f32,
     cos: f32,
 }
@@ -100,15 +102,25 @@ pub(crate) struct Placement {
 impl Placement {
     pub fn new(angle: f32, scale: f32, shift: Vec2) -> Self {
         let (sin, cos) = angle.sin_cos();
-        Self { angle, scale, shift, sin, cos }
+        Self { angle, scale, shift, flip: false, sin, cos }
+    }
+
+    /// Lets the left and the right of a rectangle change places.
+    pub fn mirror(r: Rect) -> Self {
+        Self { flip: true, ..Self::new(0.0, 1.0, vec2(r.min.x + r.max.x, 0.0)) }
     }
 
     pub fn is_nothing(&self) -> bool {
-        self.angle == 0.0 && self.scale == 1.0 && self.shift.length() < 1e-4
+        !self.flip && self.angle == 0.0 && self.scale == 1.0 && self.shift.length() < 1e-4
+    }
+
+    fn flipped(&self, v: Vec2) -> Vec2 {
+        if self.flip { vec2(-v.x, v.y) } else { v }
     }
 
     /// Turns and scales a way.
     pub fn along(&self, v: Vec2) -> Vec2 {
+        let v = self.flipped(v);
         vec2(v.x * self.cos - v.y * self.sin, v.x * self.sin + v.y * self.cos) * self.scale
     }
 
@@ -118,7 +130,8 @@ impl Placement {
 
     /// The opposite of [`Placement::along`].
     pub fn back_along(&self, v: Vec2) -> Vec2 {
-        vec2(v.x * self.cos + v.y * self.sin, v.y * self.cos - v.x * self.sin) / self.scale
+        let v = vec2(v.x * self.cos + v.y * self.sin, v.y * self.cos - v.x * self.sin);
+        self.flipped(v) / self.scale
     }
 
     /// The point that is put here.
@@ -128,7 +141,14 @@ impl Placement {
 
     /// This one first, then the other.
     pub fn then(&self, o: &Self) -> Self {
-        Self::new(self.angle + o.angle, self.scale * o.scale, o.apply(self.shift))
+        let angle = o.angle + o.turned(self.angle);
+        let both = Self::new(angle, self.scale * o.scale, o.apply(self.shift));
+        Self { flip: self.flip != o.flip, ..both }
+    }
+
+    /// An angle as it is seen in a mirror.
+    pub fn turned(&self, angle: f32) -> f32 {
+        if self.flip { -angle } else { angle }
     }
 
     /// The upright rectangle around a rectangle that was put somewhere.
@@ -185,10 +205,15 @@ mod tests {
         let r = rect(-30.0, 10.0, 200.0, 90.0);
         let a = Transform::turn(0.7).scaled(0.3).shifted(vec2(9.0, -4.0)).place(r);
         let b = Transform::turn(-2.1).scaled(4.0).place(r);
-        for p in [r.min, r.max, vec2(12.0, 400.0)] {
-            assert!(near(a.undo(a.apply(p)), p));
-            assert!(near(a.then(&b).apply(p), b.apply(a.apply(p))));
+        let mirror = Placement::mirror(r);
+        assert!(near(mirror.apply(r.min), vec2(r.max.x, r.min.y)) && mirror.area(r) == r);
+        for (a, b) in [(a, b), (a, mirror), (mirror, a), (a.then(&mirror), b), (mirror, mirror)] {
+            for p in [r.min, r.max, vec2(12.0, 400.0)] {
+                assert!(near(a.undo(a.apply(p)), p));
+                assert!(near(a.then(&b).apply(p), b.apply(a.apply(p))));
+            }
         }
+        assert!(mirror.then(&mirror).is_nothing() && !mirror.is_nothing());
     }
 
     #[test]

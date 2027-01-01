@@ -121,15 +121,43 @@ impl Context {
             None => Turned { to: *to, clip },
             Some(t) => Turned { to: to.then(&t.to), clip: t.clip.intersect(t.to.area(clip)) },
         });
+        if to.flip {
+            self.input.swap_sides();
+        }
+        self.text.mirrored = self.is_mirrored();
         before
     }
 
     pub(crate) fn turn_back(&mut self, to: &Placement, before: Before) {
         self.turned = before.turned;
+        if to.flip {
+            self.input.swap_sides();
+        }
+        self.text.mirrored = self.is_mirrored();
         let i = &mut self.input;
         (i.pointer, i.pointer_delta) = (before.pointer, before.delta);
         i.press_origin = before.press_origin;
         self.reveal_rect = self.reveal_rect.map(|r| to.area(r)).or(before.reveal);
+    }
+
+    /// Runs `ui` for a window that is read from the right, which is described from the left like any other and
+    /// then mirrored.
+    pub(super) fn run_mirrored(&mut self, ui: &mut impl FnMut(&mut Self)) {
+        let to = Placement::mirror(self.screen());
+        let before = self.turn(&to, Rect::EVERYTHING);
+        ui(self);
+        self.turn_back(&to, before);
+        // The other layers were placed when they ended.
+        self.current = Self::root();
+        self.layer().list.place(0, &to, Rect::EVERYTHING, &Limits::default());
+    }
+
+    /// Whether what is described now is shown in a mirror, because the theme is
+    /// [`right_to_left`](crate::Theme::right_to_left). Text and pictures are not. A widget that draws
+    /// something that has to stay as it is, such as a check mark, can change its sides itself, or use
+    /// [`Ui::left_to_right`](crate::Ui::left_to_right).
+    pub fn is_mirrored(&self) -> bool {
+        self.turned.is_some_and(|t| t.to.flip)
     }
 
     /// Where something that is described now is in the window.

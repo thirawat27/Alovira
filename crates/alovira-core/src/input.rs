@@ -269,6 +269,17 @@ impl Input {
         self.modifiers.command && self.take_key(Key::Char(key))
     }
 
+    /// The keys to the left and to the right change places, for a part that is shown in a mirror.
+    pub(crate) fn swap_sides(&mut self) {
+        for key in &mut self.keys {
+            *key = match *key {
+                Key::Left => Key::Right,
+                Key::Right => Key::Left,
+                other => other,
+            };
+        }
+    }
+
     /// Takes every key press, in order.
     pub fn take_keys(&mut self) -> Vec<Key> {
         std::mem::take(&mut self.keys)

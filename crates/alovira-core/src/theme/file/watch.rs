@@ -92,6 +92,7 @@ impl ThemeFile {
         let base = Theme {
             dark: now.dark,
             words: now.words,
+            right_to_left: now.right_to_left,
             adaptive: now.adaptive,
             reduce_transparency: now.reduce_transparency,
             reduce_motion: now.reduce_motion,

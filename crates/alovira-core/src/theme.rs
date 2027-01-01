@@ -75,6 +75,10 @@ pub struct Theme {
     pub fallback_fonts: Vec<String>,
     /// What widgets say by themselves.
     pub words: &'static Words,
+    /// The window is read from the right, as in Arabic and Hebrew. Everything changes sides then, and only
+    /// what reads the same everywhere does not, such as text, pictures, maps, charts and code. See
+    /// [`Ui::left_to_right`](crate::Ui::left_to_right) for parts of your own.
+    pub right_to_left: bool,
     /// 0 is the clearest glass, 1 is fully tinted.
     pub glass_tint: f32,
     /// Small glass switches between light and dark with its backdrop.
@@ -142,6 +146,7 @@ impl Default for Theme {
             title_font: None,
             fallback_fonts: Vec::new(),
             words: &Words::ENGLISH,
+            right_to_left: false,
             glass_tint: Self::DEFAULT_GLASS_TINT,
             adaptive: true,
             reduce_transparency: false,

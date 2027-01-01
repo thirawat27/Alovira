@@ -48,9 +48,12 @@ impl Outline {
         let k = to.scale;
         Self {
             rect: Rect::from_center_size(to.apply(self.rect.center()), self.rect.size() * k),
-            corners: self.corners.scaled(k),
+            corners: match self.corners.scaled(k) {
+                Corners::Each([a, b, c, d]) if to.flip => Corners::Each([b, a, d, c]),
+                corners => corners,
+            },
             stretched: self.stretched.map(|(base, exponent)| (base * k, exponent)),
-            angle: self.angle + to.angle,
+            angle: to.turned(self.angle) + to.angle,
         }
     }
 
@@ -98,8 +101,9 @@ impl Mask {
     pub(super) fn place(self, to: &Placement) -> Self {
         let f = self.feather;
         let k = to.scale;
+        let (left, right) = if to.flip { (f.right, f.left) } else { (f.left, f.right) };
         let feather =
-            Insets { left: f.left * k, top: f.top * k, right: f.right * k, bottom: f.bottom * k };
+            Insets { left: left * k, top: f.top * k, right: right * k, bottom: f.bottom * k };
         Self { outline: self.outline.place(to), feather, ..self }
     }
 }

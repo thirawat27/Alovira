@@ -49,6 +49,13 @@ pub struct TextLine {
     base: f32,
     /// Its paragraph is read from the right.
     rtl: bool,
+    /// Width of the layout, if places in the line are told as they are in front of a mirror.
+    mirror: Option<f32>,
+}
+
+/// The left end of something as wide as this, in front of a mirror or without one.
+fn in_front(mirror: Option<f32>, x: f32, width: f32) -> f32 {
+    mirror.map_or(x, |all| all - x - width)
 }
 
 impl TextLine {
@@ -65,6 +72,7 @@ impl TextLine {
             let (a, b) = ((s - start) as f32 / len, (e - start) as f32 / len);
             let (a, b) = if c.rtl { (1.0 - b, 1.0 - a) } else { (a, b) };
             let (x, width) = (c.x + c.width * a, c.width * (b - a));
+            let x = in_front(self.mirror, x, width);
             let r = rect(x, self.rect.min.y, width, self.rect.height());
             match areas[first..].last_mut() {
                 Some(l) if (l.max.x - r.min.x).abs() < 0.01 => l.max.x = r.max.x,
@@ -76,14 +84,11 @@ impl TextLine {
 
     pub(super) fn x_of(&self, index: usize) -> f32 {
         let index = index.saturating_sub(self.start) as u32;
-        if let Some(x) = self.clusters.iter().find_map(|c| c.x_of(index)) {
-            return x;
-        }
-        match self.clusters.iter().max_by_key(|c| c.end) {
-            Some(c) if index >= c.end && !c.rtl => c.x + c.width,
-            Some(c) if index >= c.end => c.x,
-            _ => self.rect.min.x,
-        }
+        let x = self.clusters.iter().find_map(|c| c.x_of(index)).or_else(|| {
+            let last = self.clusters.iter().max_by_key(|c| c.end).filter(|c| index >= c.end)?;
+            Some(if last.rtl { last.x } else { last.x + last.width })
+        });
+        x.map_or(self.rect.min.x, |x| in_front(self.mirror, x, 0.0))
     }
 }
 
@@ -213,6 +218,7 @@ impl TextLayout {
             clusters: Arc::default(),
             base: 0.0,
             rtl: false,
+            mirror: None,
         });
         self.size.y += height;
     }
@@ -326,6 +332,7 @@ impl TextLayout {
             clusters: clusters.into(),
             base: run.line_y - run.line_top,
             rtl: run.rtl,
+            mirror: None,
         });
     }
 
@@ -370,18 +377,30 @@ impl TextLayout {
     }
 
     /// Moves the lines to where they stand in a `width`, or in that of the longest one. What was drawn
-    /// along with the letters is gone afterwards.
-    pub(super) fn align(&mut self, align: TextAlign, width: Option<f32>) {
-        let seen = |line: &TextLine| {
+    /// along with the letters is gone afterwards. If it is `mirrored`, lines start at the right.
+    pub(super) fn align(&mut self, align: TextAlign, width: Option<f32>, mirrored: bool) {
+        let seen = |(i, line): (usize, &TextLine)| {
             let text = &self.text[line.start..line.end];
-            // The space at which a line wraps stands beyond its end.
-            let end = text.trim_end().len() as u32;
+            // The space at which a line wraps stands beyond its end. One that was just written moves the
+            // line, so that the caret behind it stays inside.
+            let last = self.ends_paragraph(i);
+            let end = if mirrored && last { text.len() } else { text.trim_end().len() } as u32;
             let there = line.clusters.iter().filter(|c| c.start < end);
             let sides = there.map(|c| (c.x, c.x + c.width));
-            sides.reduce(|a, b| (a.0.min(b.0), a.1.max(b.1))).unwrap_or((0.0, 0.0))
+            let (from, to) =
+                sides.reduce(|a, b| (a.0.min(b.0), a.1.max(b.1))).unwrap_or((0.0, 0.0));
+            // The dots of a line that was shortened belong to no letter.
+            let all = line.rect.width();
+            match self.shortened && last {
+                true if line.rtl => (to - all, to),
+                true => (from, from + all),
+                false => (from, to),
+            }
         };
-        let seen: Vec<_> = self.lines.iter().map(seen).collect();
+        let seen: Vec<_> = self.lines.iter().enumerate().map(seen).collect();
         let longest = seen.iter().map(|(from, to)| to - from).fold(0.0, f32::max);
+        // A text that starts at its side takes no more than it needs.
+        let width = width.filter(|_| !mirrored || align != TextAlign::Start);
         let room = width.unwrap_or(longest).max(longest);
         for i in 0..self.lines.len() {
             let ((from, to), line) = (seen[i], &self.lines[i]);
@@ -391,6 +410,9 @@ impl TextLayout {
             let gaps = if widened { self.gaps(i) } else { Vec::new() };
             let at = match align {
                 TextAlign::Center => 0.5 * left,
+                TextAlign::Start if mirrored => left,
+                TextAlign::End if mirrored => 0.0,
+                TextAlign::Justify if mirrored && gaps.is_empty() => left,
                 TextAlign::End if !rtl => left,
                 // Without a space to widen, it stays at the side where it is read from.
                 TextAlign::Justify if rtl && gaps.is_empty() => left,
@@ -415,7 +437,9 @@ impl TextLayout {
             }
             let line = &mut self.lines[i];
             let height = line.rect.height();
-            line.rect = rect(area.min.x, area.min.y, area.width(), height);
+            line.mirror = mirrored.then_some(room);
+            let x = in_front(line.mirror, area.min.x, area.width());
+            line.rect = rect(x, area.min.y, area.width(), height);
             line.clusters = clusters.into();
         }
         self.size.x = room;
@@ -486,6 +510,7 @@ impl TextLayout {
         for i in stops {
             while clusters.next_if(|c| c.end as usize <= i).is_some() {}
             let there = clusters.peek().and_then(|c| c.x_of(i as u32));
+            let there = there.map(|x| in_front(line.mirror, x, 0.0));
             let d = (there.unwrap_or_else(|| line.x_of(line.start + i)) - x).abs();
             if d < best.1 {
                 best = (line.start + i, d);

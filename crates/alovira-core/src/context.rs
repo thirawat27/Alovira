@@ -248,12 +248,16 @@ impl Context {
         mut ui: impl FnMut(&mut Self),
     ) -> FrameOutput {
         self.begin(viewport, time, events);
-        ui(self);
+        self.run_pass(&mut ui);
         while self.relayout && self.pass + 1 < Self::MAX_PASSES {
             self.begin_pass();
-            ui(self);
+            self.run_pass(&mut ui);
         }
         self.end()
+    }
+
+    fn run_pass(&mut self, ui: &mut impl FnMut(&mut Self)) {
+        if self.theme.right_to_left { self.run_mirrored(ui) } else { ui(self) }
     }
 
     fn begin(&mut self, viewport: Viewport, time: f64, events: impl IntoIterator<Item = Event>) {

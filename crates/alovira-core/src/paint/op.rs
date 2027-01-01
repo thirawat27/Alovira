@@ -6,7 +6,7 @@ use super::glass::Glass;
 use super::outline::Outline;
 use super::{ImageId, Paint};
 use crate::color::Color;
-use crate::geometry::{Rect, Vec2};
+use crate::geometry::{Rect, Vec2, vec2};
 use crate::icon::Icon;
 use crate::text::TextLayout;
 use crate::transform::{Placement, turned};
@@ -169,11 +169,15 @@ impl Op {
     pub(super) fn place(mut self, to: &Placement) -> Self {
         let k = to.scale;
         match &mut self {
-            Self::Fill { outline, .. } | Self::Image { outline, .. } => {
-                *outline = outline.place(to)
-            }
-            Self::Stroke { outline, width, .. } => {
+            // The picture itself is not mirrored.
+            Self::Image { outline, .. } => *outline = outline.place(to),
+            Self::Fill { outline, paint } => {
                 *outline = outline.place(to);
+                *paint = paint.place(to);
+            }
+            Self::Stroke { outline, width, paint } => {
+                *outline = outline.place(to);
+                *paint = paint.place(to);
                 *width *= k;
             }
             Self::Shadow { outline, radius, .. } | Self::Blur { outline, radius, .. } => {
@@ -184,20 +188,32 @@ impl Op {
                 (*from, *end) = (to.apply(*from), to.apply(*end));
                 *width *= k;
             }
-            Self::Arc { center, radius, width, start, .. } => {
+            Self::Arc { center, radius, width, start, sweep, colors } => {
                 *center = to.apply(*center);
                 *radius *= k;
                 *width *= k;
+                if to.flip {
+                    // It goes clockwise again, so it starts where it ended.
+                    *start = -(*start + *sweep);
+                    colors.swap(0, 1);
+                }
                 *start += to.angle;
             }
-            Self::Icon { rect, angle, .. } => {
+            Self::Icon { rect, icon, angle, .. } => {
                 *rect = Rect::from_center_size(to.apply(rect.center()), rect.size() * k);
-                *angle += to.angle;
+                *angle = to.turned(*angle) + to.angle;
+                if to.flip {
+                    *icon = icon.opposite();
+                }
             }
-            Self::Text { origin, scale, angle, .. } => {
-                *origin = to.apply(*origin);
+            Self::Text { origin, layout, scale, angle, .. } => {
+                // Letters keep their order in a mirror. Only the place of the text changes, whose left end is
+                // where its right end was.
+                let way = Placement::new(*angle, 1.0, Vec2::ZERO);
+                let end = if to.flip { layout.size.x * *scale } else { 0.0 };
+                *origin = to.apply(*origin + way.along(vec2(end, 0.0)));
                 *scale *= k;
-                *angle += to.angle;
+                *angle = to.turned(*angle) + to.angle;
             }
             Self::Glass(g) => {
                 g.shapes.iter_mut().for_each(|(s, _)| *s = s.place(to));
@@ -206,6 +222,7 @@ impl Op {
                 g.material.finish.weave_size *= k;
                 g.material.finish.bevel_width *= k;
                 g.fuse *= k;
+                g.highlight_angle = to.turned(g.highlight_angle);
                 if let Some((at, _)) = &mut g.glow {
                     *at = to.apply(*at);
                 }

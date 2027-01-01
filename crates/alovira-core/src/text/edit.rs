@@ -24,6 +24,7 @@ pub(super) struct Long {
     pub(super) layout: Weak<TextLayout>,
     pub(super) style: TextStyle,
     pub(super) width: Option<f32>,
+    pub(super) mirrored: bool,
 }
 
 impl TextEngine {
@@ -54,7 +55,8 @@ impl TextEngine {
         }
         self.long.retain(|l| l.layout.strong_count() > 0);
         let (at, old, (head, tail)) = self.long.iter().enumerate().rev().find_map(|(i, l)| {
-            let old = l.layout.upgrade().filter(|_| l.style == *style && l.width == width)?;
+            let alike = l.style == *style && l.width == width && l.mirrored == self.mirrored;
+            let old = l.layout.upgrade().filter(|_| alike)?;
             let same = same_paragraphs(&old.text, text);
             (2 * (same.0 + same.1) >= text.len().max(old.text.len())).then_some((i, old, same))
         })?;
@@ -75,7 +77,11 @@ impl TextEngine {
             out.add_lines(&old, last..old.lines.len(), |i| i - old_end + end);
         }
 
-        let key = LayoutLook::new(style, width).key(&old.text, &[]);
+        if self.mirrored {
+            out.align(style.align, width, true);
+        }
+
+        let key = LayoutLook::new(style, width, self.mirrored).key(&old.text, &[]);
         let unused = |c: &Cached| Arc::ptr_eq(&c.layout, &old) && c.used != self.frame;
         if self.cache.get(&key).is_some_and(unused) {
             self.cache.remove(&key);

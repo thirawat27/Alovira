@@ -15,6 +15,7 @@ pub use self::outline::{Mask, Outline};
 pub use self::painter::{Limits, Painter};
 use crate::color::Color;
 use crate::geometry::{Vec2, vec2};
+use crate::transform::Placement;
 
 /// An image that was uploaded to the renderer.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -60,6 +61,17 @@ impl Paint {
     /// A blend from the top left to the bottom right corner.
     pub const fn diagonal(from: Color, to: Color) -> Self {
         Self::Linear { from, to, start: vec2(0.0, 0.0), end: vec2(1.0, 1.0) }
+    }
+
+    /// The same blend on a shape that is placed somewhere.
+    fn place(self, to: &Placement) -> Self {
+        let across = |p: Vec2| if to.flip { vec2(1.0 - p.x, p.y) } else { p };
+        match self {
+            Self::Solid(_) => self,
+            Self::Linear { from, to, start, end } => {
+                Self::Linear { from, to, start: across(start), end: across(end) }
+            }
+        }
     }
 
     /// Whether nothing of it can be seen.

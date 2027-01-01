@@ -13,7 +13,11 @@ impl Context {
 
     /// Sets the pointer shape for this frame.
     pub fn set_cursor(&mut self, c: Cursor) {
-        self.cursor = c;
+        self.cursor = match c {
+            Cursor::ResizeDiagonal if self.is_mirrored() => Cursor::ResizeAntiDiagonal,
+            Cursor::ResizeAntiDiagonal if self.is_mirrored() => Cursor::ResizeDiagonal,
+            c => c,
+        };
     }
 
     /// Reports where the caret of the focused text field is.

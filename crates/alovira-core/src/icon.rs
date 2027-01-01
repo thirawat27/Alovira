@@ -232,6 +232,17 @@ icons! {
 }
 
 impl Icon {
+    /// What points the other way, for what is read from the right. Everything else stays as it is.
+    pub(crate) const fn opposite(self) -> Self {
+        match self {
+            Self::ChevronLeft => Self::ChevronRight,
+            Self::ChevronRight => Self::ChevronLeft,
+            Self::ArrowLeft => Self::ArrowRight,
+            Self::ArrowRight => Self::ArrowLeft,
+            other => other,
+        }
+    }
+
     /// An icon made of lines, which are as thick as those of the built in ones.
     ///
     /// The path is what stands in the `d` of an SVG path, on a grid from 0 to 24 with y downwards.
