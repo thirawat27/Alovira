@@ -24,11 +24,14 @@ fn cost(page: fn(&mut Ui, &mut Vec<bool>)) -> (usize, usize) {
     (states, s.out.draws.draws.len())
 }
 
+/// What a page shows of its state.
+type Page<T> = fn(&mut Ui, &mut T);
+
 /// Hundreds of widgets fit into none of the windows here, so what is above that comes from those out of
 /// sight.
 #[test]
 fn widgets_out_of_sight_keep_and_draw_nothing() {
-    let pages: [(&str, fn(&mut Ui, &mut Vec<bool>)); 3] = [
+    let pages: [(&str, Page<Vec<bool>>); 3] = [
         ("buttons", |ui, on| {
             ui.scroll(|ui| (0..on.len()).for_each(|i| _ = ui.button(format!("Button {i}"))));
         }),
@@ -89,7 +92,7 @@ fn a_page_at_rest_shapes_no_text() {
 #[test]
 fn a_key_only_shapes_its_own_part_of_a_long_text() {
     let text: String = (0..3000).map(|i| format!("Line {i} of a long text\n")).collect();
-    let pages: [(&str, fn(&mut Ui, &mut String)); 2] = [
+    let pages: [(&str, Page<String>); 2] = [
         ("field", |ui, text| _ = ui.add(TextField::new("Text", text).rows(20))),
         ("editor", |ui, text| _ = ui.add(CodeEditor::new("Code", text).height(400.0))),
     ];
