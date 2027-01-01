@@ -4,7 +4,7 @@
 //! `cargo run --release -p showcase -- --float` shows a small piece that floats on the desktop.
 //! `cargo run --release -p showcase -- --capture DIR` saves pictures of every page instead.
 //! `cargo run --release -p showcase -- --capture DIR styles` saves only those of the styles, or of the
-//! `waterworks`, the `cinema` or the `pieces`.
+//! `waterworks`, the `cinema`, the `pieces` or the pages from right to left, which are `mirrored`.
 //! `cargo run --release -p showcase -- --check [PAGE]` tells what cannot be read or hit.
 //! `cargo run --release -p showcase -- --film DIR [SCENE]` films them in use, with `ffmpeg`.
 //! `cargo run --release -p showcase -- --reel DIR [CHAPTER]` films all of it as one long film.

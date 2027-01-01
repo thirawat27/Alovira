@@ -505,6 +505,17 @@ pub(super) fn more_contrast(s: &mut Studio<'_>) -> Result {
     Ok(())
 }
 
+/// Every page as it is for those who read from the right.
+pub(super) fn mirrored(s: &mut Studio<'_>) -> Result {
+    s.h.ctx.theme.right_to_left = true;
+    for (page, wallpaper) in pages() {
+        s.open(page, wallpaper)?;
+        s.save(&format!("mirrored-{}", file_name(page)))?;
+    }
+    s.h.ctx.theme.right_to_left = false;
+    Ok(())
+}
+
 /// The settings made of everything but glass, which is on the other pictures.
 pub(super) fn every_finish(s: &mut Studio<'_>) -> Result {
     for (name, finish) in Finish::ALL.iter().skip(1) {

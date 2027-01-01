@@ -10,7 +10,7 @@ use alovira::prelude::*;
 use alovira::{AccessNode, Headless, Role};
 
 use self::scenes::{
-    bakery, cinema, club, every_corner, every_finish, every_page, every_style, icons,
+    bakery, cinema, club, every_corner, every_finish, every_page, every_style, icons, mirrored,
     more_contrast, moving_tasks, music_and_messages, nursery, own_theme, pieces, popups,
     small_window, waterworks, weather_and_photos,
 };
@@ -131,7 +131,7 @@ impl<'a> Studio<'a> {
 }
 
 /// Saves all pictures and a report in a folder, or only those of the styles, the corners, the waterworks, the
-/// cinema or the pieces.
+/// cinema, the pieces or the pages that are read from the right.
 pub fn run(folder: &Path, only: Option<&str>) -> Result {
     std::fs::create_dir_all(folder)?;
     let mut s = Studio::new((1770, 1200, 1.5), folder)?;
@@ -139,6 +139,7 @@ pub fn run(folder: &Path, only: Option<&str>) -> Result {
         Some("styles") => return every_style(&mut s),
         Some("corners") => return every_corner(&mut s),
         Some("cinema") => return cinema(&mut s),
+        Some("mirrored") => return mirrored(&mut s),
         Some("pieces") => return pieces(&mut s),
         Some("waterworks") => return waterworks(&mut s),
         Some(other) => return Err(format!("no part is called {other}").into()),
@@ -161,6 +162,7 @@ pub fn run(folder: &Path, only: Option<&str>) -> Result {
     every_style(&mut s)?;
     every_corner(&mut s)?;
     own_theme(&mut s)?;
+    mirrored(&mut s)?;
     small_window(&mut s)?;
     std::fs::write(folder.join("report.txt"), &report)?;
     print!("{report}");
