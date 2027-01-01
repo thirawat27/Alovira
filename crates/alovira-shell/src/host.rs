@@ -121,6 +121,9 @@ impl<P: Program> Host<P> {
         // There, `run` returns to nobody.
         #[cfg(target_family = "wasm")]
         page::show_error(self.windows[0].window().map(|w| &**w), &e);
+        // Nor on iOS, where the program cannot even end. The screen would stay black without a word.
+        #[cfg(target_os = "ios")]
+        eprintln!("alovira: {e}");
         self.failed = Some(e);
         events.exit();
     }

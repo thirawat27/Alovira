@@ -208,7 +208,7 @@ impl Gpu {
             .request_device(&wgpu::DeviceDescriptor {
                 label: Some("alovira"),
                 required_features: adapter.features() & wgpu::Features::TIMESTAMP_QUERY,
-                required_limits: wgpu::Limits::default().using_resolution(adapter.limits()),
+                required_limits: needed(&adapter.limits()),
                 // Memory comes in blocks, and what is left of them is lost. Ever larger ones would
                 // leave more empty than a program of this kind uses.
                 memory_hints: wgpu::MemoryHints::Manual {
@@ -219,6 +219,20 @@ impl Gpu {
             .await
             .map_err(|e| GpuError::NoDevice(e.to_string()))?;
         Ok(Self { adapter, device, queue, instance: instance.clone() })
+    }
+}
+
+/// What to ask a card with these limits for.
+fn needed(card: &wgpu::Limits) -> wgpu::Limits {
+    /// Older iPhones and the simulator of iOS have one less than usual, and refused to work. The
+    /// shaders pass on a single one.
+    const PASSED_ON: u32 = 15;
+    let usual = wgpu::Limits::default();
+    let passed_on = card.max_inter_stage_shader_variables;
+    wgpu::Limits {
+        max_inter_stage_shader_variables: passed_on
+            .clamp(PASSED_ON, usual.max_inter_stage_shader_variables),
+        ..usual.using_resolution(card.clone())
     }
 }
 
@@ -268,4 +282,24 @@ pub fn read_pixels(
         buffer.unmap();
     }
     Some(pixels)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// An iPhone before the 8 and the simulator have 15 instead of 16, and got no window.
+    #[test]
+    fn a_card_that_passes_on_fewer_variables_is_enough() {
+        let usual = wgpu::Limits::default();
+        let card = |n| wgpu::Limits { max_inter_stage_shader_variables: n, ..usual.clone() };
+        assert!(!usual.check_limits(&card(15)));
+        assert!(needed(&card(15)).check_limits(&card(15)));
+        // Others get what they got before.
+        for n in [16, 31] {
+            assert_eq!(needed(&card(n)), usual.clone().using_resolution(card(n)));
+        }
+        // One that cannot do it is told so.
+        assert!(!needed(&card(14)).check_limits(&card(14)));
+    }
 }

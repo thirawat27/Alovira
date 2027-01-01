@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+Fixed:
+
+- On iPhones before the 8 and in the simulator of iOS the graphics card was asked for more than it has and than is
+  needed, so there was no window, and nothing said why. An error at the start is now in the log of an iPhone.
+
 ## 0.13.2
 
 Changed:
