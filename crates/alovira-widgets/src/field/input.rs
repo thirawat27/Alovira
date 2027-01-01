@@ -60,7 +60,7 @@ impl TextField<'_> {
     }
 
     /// Does what a letter stands for together with the command key.
-    fn shortcut(&mut self, ui: &mut Ui, s: &mut State, letter: char) {
+    pub(super) fn shortcut(&mut self, ui: &mut Ui, s: &mut State, letter: char) {
         let (time, again) = (ui.ctx.time(), ui.ctx.input.modifiers.shift);
         let (edits, e) = (!self.read_only, &mut s.editor);
         let marks = edits && self.marks.is_some();

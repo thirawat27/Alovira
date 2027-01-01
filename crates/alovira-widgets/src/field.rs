@@ -2,6 +2,7 @@
 
 mod draw;
 mod input;
+mod menu;
 mod tools;
 
 use std::borrow::Cow;
@@ -425,6 +426,7 @@ impl Widget for TextField<'_> {
         let below = error.as_ref().map_or(0.0, |e| ERROR_GAP + e.size.y);
         let whole = ui.allocate(vec2(width, height + below));
         let area = Rect::from_min_size(whole.min, vec2(whole.width(), height));
+        menu::keep_focus(ui, id);
         let mut r = ui.interact(id, area, sense);
         ui.focusable(&r);
         let before = self.text.clone();
@@ -461,6 +463,7 @@ impl Widget for TextField<'_> {
             draw_caret(ui, content.caret.translate(origin), inner, since, composing);
         }
 
+        self.finger_menu(ui, &mut s, &r, &form);
         self.note_change(ui, &s, &mut r, &before);
         ui.ctx.set(id, s);
         if let Some(error) = error {

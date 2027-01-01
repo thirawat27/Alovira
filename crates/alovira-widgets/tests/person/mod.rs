@@ -7,6 +7,8 @@ use alovira_core::{Context, Rect, Ui};
 
 use crate::common::Sim;
 
+// Not every test uses all of it.
+#[allow(dead_code)]
 impl<S> Sim<S> {
     pub fn new(state: S, page: fn(&mut Ui, &mut S)) -> Self {
         let mut ctx = Context::default();

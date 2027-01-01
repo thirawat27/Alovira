@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+Added:
+
+- A finger that rests on a `TextField` opens a menu to cut, copy, paste and select everything. Before, nothing could
+  be pasted on a phone. A `context_menu` that the program gives the field takes its place. `Words` has `cut`, `paste`
+  and `select_all`.
+
 Changed:
 
 - On iOS copying and pasting reach other programs, and links open in the browser. `App::follow_system_theme` and
