@@ -45,6 +45,12 @@ impl Context {
         self.state.insert((id, TypeId::of::<T>()), stored);
     }
 
+    /// Number of states that are kept, for tests of how much work something makes.
+    #[doc(hidden)]
+    pub fn kept_states(&self) -> usize {
+        self.state.len()
+    }
+
     /// Keeps unused state for this many frames and seconds, whichever is longer.
     pub fn set_retention(&mut self, frames: u64, seconds: f64) {
         self.retention = (frames, seconds);

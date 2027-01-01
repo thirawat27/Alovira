@@ -353,6 +353,11 @@ impl TextEngine {
         metrics: Metrics,
     ) -> Buffer {
         self.find_weights();
+        self.shaped += text.len();
+        self.shaped_ever += text.len() as u64;
+        if self.shaped > Self::MOST_AT_ONCE {
+            self.forget_words();
+        }
         // The first is that of the whole text.
         let whole = (style.weight, self.family_of(style, (None, false)), style.italic);
         let looks: Vec<_> = parts

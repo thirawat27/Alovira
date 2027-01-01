@@ -175,6 +175,10 @@ impl TextEngine {
             self.others.remove_face(face.id);
             self.fonts.db_mut().push_face_info(face.clone());
         }
+        if !found.is_empty() {
+            // Some of them may have had letters that only these fonts have.
+            self.forget_words();
+        }
         !found.is_empty()
     }
 

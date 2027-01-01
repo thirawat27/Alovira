@@ -53,6 +53,10 @@ pub struct TextEngine {
     kept: usize,
     /// Bytes at which layouts that nobody shows are dropped.
     room: usize,
+    /// Bytes of text whose words the shaper remembers.
+    shaped: usize,
+    /// Bytes of all text that was ever shaped.
+    shaped_ever: u64,
     /// The last one is the newest.
     long: Vec<Long>,
     /// Physical pixels per point.
@@ -97,6 +101,8 @@ impl TextEngine {
             cache: IdMap::default(),
             kept: 0,
             room: Self::ROOM,
+            shaped: 0,
+            shaped_ever: 0,
             long: Vec::new(),
             family: None,
             mono_family: None,
@@ -556,6 +562,51 @@ mod tests {
         let other = text.replacen('x', "y", 1);
         let both = [t.layout(&text, &BODY, Some(200.0)), t.layout(&other, &BODY, Some(200.0))];
         assert!(Arc::ptr_eq(&both[0], &t.layout(&text, &BODY, Some(200.0))));
+    }
+
+    /// The shaper remembers words. A text looks the same whether its words were there before or not.
+    #[test]
+    fn remembered_words_look_like_new_ones() {
+        let texts = [
+            "Row 1 with some words",
+            "Row 2 with some other words, AV and fi",
+            "words with Row 1 some",
+            "ขนมปังของเราต้องหมักไว้ 1 คืน",
+            "ของเราต้องหมักขนมปัง",
+            "مرحبا بالعالم 12 Row",
+            "بالعالم مرحبا",
+            "漢字 Row 漢字",
+            "\u{1F468}\u{200D}\u{1F469} Row",
+        ];
+        let mut used = TextEngine::new();
+        for round in 0..2 {
+            for text in texts {
+                for style in [BODY, BODY.weight(Weight::Bold), BODY.letter_spacing(0.1)] {
+                    // Another width, so that the layout itself is not there already.
+                    let width = Some(70.0 + round as f32);
+                    let marks = [Span::new(0..text.chars().next().unwrap().len_utf8(), Mark::BOLD)];
+                    for marks in [&[][..], &marks] {
+                        let old = used.layout_marked(text, marks, &style, width);
+                        used.fonts.shape_run_cache = Default::default();
+                        used.cache.clear();
+                        let new = used.layout_marked(text, marks, &style, width);
+                        assert_eq!(*old, *new, "{text}");
+                    }
+                }
+            }
+        }
+    }
+
+    /// Their memory has a limit, also within one frame.
+    #[test]
+    fn remembered_words_do_not_fill_the_memory() {
+        let mut t = TextEngine::new();
+        for i in 0..20_000 {
+            t.layout(&format!("Nobody wrote {i} before"), &BODY, None);
+            assert!(t.shaped <= TextEngine::MOST_AT_ONCE);
+        }
+        t.begin_frame(0.0, 1.0);
+        assert!(t.shaped <= TextEngine::MOST_SHAPED);
     }
 
     /// What a long table leaves behind when it scrolls has a limit, and what is shown has none.

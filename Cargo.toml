@@ -17,7 +17,8 @@ image = { version = "0.25", default-features = false, features = ["jpeg", "png"]
 alovira-icons = { path = "crates/alovira-icons", version = "=0.14.0" }
 alovira-core = { path = "crates/alovira-core", version = "=0.14.0" }
 bytemuck = { version = "1.25", features = ["derive"] }
-cosmic-text = "0.19"
+# The words of labels repeat, and most of the first frame of a long page is spent on finding their glyphs.
+cosmic-text = { version = "0.19", features = ["shape-run-cache"] }
 # The language of the system, on Windows. The same version as the one of `cosmic-text`.
 sys-locale = "0.3"
 unicode-segmentation = "1"

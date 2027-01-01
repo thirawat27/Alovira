@@ -3,6 +3,8 @@
 use std::hash::Hasher;
 use std::sync::Arc;
 
+use cosmic_text::ShapeRunCache;
+
 use super::layout::TextLayout;
 use super::mark::Span;
 use super::{Font, FontFeature, TextAlign, TextEngine, TextStyle, Weight};
@@ -120,6 +122,21 @@ impl TextEngine {
         if self.kept > self.room {
             self.drop_oldest();
         }
+        if self.shaped > Self::MOST_SHAPED {
+            self.forget_words();
+        }
+    }
+
+    /// Bytes of text after which the words of older texts are forgotten.
+    pub(super) const MOST_SHAPED: usize = 16 << 10;
+
+    /// The same within one frame, in which a whole book would fill the memory.
+    pub(super) const MOST_AT_ONCE: usize = 128 << 10;
+
+    /// Forgets the glyphs of all words. Those that are needed again are found again.
+    pub(super) fn forget_words(&mut self) {
+        self.fonts.shape_run_cache = ShapeRunCache::default();
+        self.shaped = 0;
     }
 
     fn keep(&mut self, wanted: impl Fn(&Cached) -> bool) {
@@ -151,9 +168,16 @@ impl TextEngine {
         self.weights = [None, None];
         self.named.clear();
         self.chosen.clear();
+        self.forget_words();
         self.cache.clear();
         self.long.clear();
         (self.kept, self.room) = (0, Self::ROOM);
+    }
+
+    /// Bytes of all text that was ever shaped, for tests of how much work something makes.
+    #[doc(hidden)]
+    pub fn shaped_bytes(&self) -> u64 {
+        self.shaped_ever
     }
 
     /// Number of remembered layouts.
