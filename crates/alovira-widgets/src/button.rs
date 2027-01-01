@@ -14,7 +14,8 @@ pub(crate) use self::split::split_button;
 use crate::press::{Press, brighter, press};
 use crate::tooltip::tooltip;
 use crate::util::{
-    LEAST_TARGET, Text, fade, glass, medium, offer_hand, one_line, room, semibold, with, wrap_width,
+    LEAST_TARGET, Text, fade, glass, is_unseen, medium, offer_hand, one_line, room, semibold, with,
+    wrap_width,
 };
 
 /// Glass colored like a traffic light behind it.
@@ -205,6 +206,21 @@ impl Button<'_> {
     }
 }
 
+impl Button<'_> {
+    /// Tells screen readers about it, which also find what is out of sight.
+    fn describe(self, ui: &mut Ui, r: &Response) {
+        ui.describe(|| {
+            let name = match (self.name, self.icon) {
+                (Some(name), _) => name,
+                (None, Some(i)) if self.label.is_empty() => i.label().into(),
+                _ => self.label,
+            };
+            let node = AccessNode::new(r.id, Role::Button, r.rect, name);
+            if self.selected { node.selected(true) } else { node }
+        });
+    }
+}
+
 impl Size {
     /// Height, size of the letters and of the icon, and the space at the sides. `base` is the
     /// height of a usual one.
@@ -240,6 +256,10 @@ impl Widget for Button<'_> {
 
         let r = ui.allocate_response(id, vec2(width, height), Sense::Click);
         ui.focusable(&r);
+        if is_unseen(ui, &r) {
+            self.describe(ui, &r);
+            return r;
+        }
         offer_hand(ui, &r);
         let p = press(ui, &r, if ui.is_enabled() { 1.0 } else { 0.0 });
 
@@ -263,15 +283,7 @@ impl Widget for Button<'_> {
             painter.text_scaled(vec2(x, y), l, ink, p.scale);
         }
         ui.focus_ring(id, p.rect, corners);
-        ui.describe(|| {
-            let name = match (self.name, self.icon) {
-                (Some(name), _) => name,
-                (None, Some(i)) if self.label.is_empty() => i.label().into(),
-                _ => self.label,
-            };
-            let node = AccessNode::new(id, Role::Button, r.rect, name);
-            if self.selected { node.selected(true) } else { node }
-        });
+        self.describe(ui, &r);
         r
     }
 }

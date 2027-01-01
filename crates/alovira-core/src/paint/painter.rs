@@ -226,7 +226,8 @@ impl<'a> Painter<'a> {
         if glass.material.finish.flat {
             return self.flat(&glass);
         }
-        if glass.presence > 0.0 && !glass.body().is_empty() {
+        // What is out of sight needs no copy.
+        if glass.presence > 0.0 && !glass.body().is_empty() && glass.reach().intersects(self.clip) {
             // Of shapes that flow into each other only the renderer knows the edge.
             let line = match glass.shapes[..] {
                 [(shape, _)] if glass.material.finish.border > 0.0 => {

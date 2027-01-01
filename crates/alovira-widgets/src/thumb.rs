@@ -110,6 +110,11 @@ impl Thumb {
         ctx.try_get(id.with("thumb")).unwrap_or(Self::new(position))
     }
 
+    /// Lets it begin where it belongs the next time, without moving there.
+    pub fn forget(ctx: &mut Context, id: Id) {
+        _ = ctx.take::<Self>(id.with("thumb"));
+    }
+
     pub fn save(self, ctx: &mut Context, id: Id) {
         if !self.resting {
             ctx.request_repaint();

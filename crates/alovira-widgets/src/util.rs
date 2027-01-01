@@ -157,6 +157,15 @@ pub(crate) fn on_glass(theme: &Theme) -> Surface {
     Surface::glass(theme.content().darkness)
 }
 
+/// Whether nobody can see or use a widget now, because it is scrolled far out of sight. It only takes its
+/// space then, which is most of the work in a page with thousands of them.
+pub(crate) fn is_unseen(ui: &Ui, r: &Response) -> bool {
+    /// How far a widget may reach beyond its place, with its shadow and its ring.
+    const BEYOND: f32 = 64.0;
+    let used = r.focused || r.held || r.pressed || r.released || r.clicked || r.hovered;
+    !used && !ui.clip().intersects(r.rect.expand(BEYOND))
+}
+
 /// Shows that something can be clicked while the pointer is over it.
 pub(crate) fn offer_hand(ui: &mut Ui, r: &Response) {
     if r.hovered {

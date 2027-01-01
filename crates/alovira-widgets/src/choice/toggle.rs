@@ -10,7 +10,7 @@ use alovira_core::{
 
 use super::{TAP, pulled};
 use crate::thumb::{Flex, Goal, Thumb, thumb_glass};
-use crate::util::{Text, offer_hand, wrap_width};
+use crate::util::{Text, is_unseen, offer_hand, wrap_width};
 
 /// A switch with a label.
 #[must_use = "a switch only appears with `ui.add`"]
@@ -124,6 +124,12 @@ impl Widget for Toggle<'_> {
         let (label, size) = self.measure(ui, vec2(width, height));
         let mut r = ui.allocate_response(id, size, Sense::Drag);
         ui.focusable(&r);
+        if is_unseen(ui, &r) {
+            Thumb::forget(ui.ctx, id);
+            let on = *self.on;
+            ui.describe(|| AccessNode::new(id, Role::Switch, r.rect, self.label).toggled(on));
+            return r;
+        }
         offer_hand(ui, &r);
         let y = r.rect.center().y;
         let track = rect(r.rect.max.x - width, y - height * 0.5, width, height);

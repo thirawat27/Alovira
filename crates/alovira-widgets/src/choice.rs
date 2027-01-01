@@ -5,13 +5,14 @@ mod toggle;
 
 use alovira_core::access::{AccessNode, AccessRequest, Role};
 use alovira_core::input::Key;
+use alovira_core::spring::Spring;
 use alovira_core::{Corners, Id, Motion, Rect, Response, Sense, Ui, Vec2, vec2};
 
 pub use self::segmented::Segmented;
 pub use self::toggle::Toggle;
 use crate::press::{Press, press, pressed_light};
 use crate::thumb::Thumb;
-use crate::util::{asked, glass, offer_hand, with, wrap_width};
+use crate::util::{asked, glass, is_unseen, offer_hand, with, wrap_width};
 
 /// Farthest movement of a press that still counts as a tap.
 const TAP: f32 = 4.0;
@@ -96,6 +97,12 @@ fn marked(ui: &mut Ui, role: Role, label: &str, on: bool) -> (Response, Rect, f3
     let size = vec2(SIDE + GAP + layout.size.x, LINE + layout.size.y - line);
     let r = ui.allocate_response(id, size, Sense::Click);
     ui.focusable(&r);
+    if is_unseen(ui, &r) {
+        // When it comes into sight, its mark is there already and does not move in.
+        _ = ui.ctx.take::<Spring>(id.with("mark"));
+        ui.describe(|| AccessNode::new(id, role, r.rect, label).toggled(on));
+        return (r, r.rect, if on { 1.0 } else { 0.0 });
+    }
     offer_hand(ui, &r);
     let on = if radio { on || r.clicked } else { on ^ r.clicked };
     let p = press(ui, &r, 0.8);
