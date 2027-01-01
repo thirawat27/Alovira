@@ -101,6 +101,13 @@ impl Photos {
                 let Some(photo) = self.photos.get_mut(self.open) else { return };
                 MenuButton::icon_only(Icon::More).show(ui, |ui| {
                     ui.item("Duplicate");
+                    MenuItem::new("Export").icon(Icon::Download).submenu(ui, |ui| {
+                        for kind in ["As JPEG", "As PNG", "As PDF"] {
+                            if ui.item(kind).clicked() {
+                                ui.toast_with(Icon::Download, "Exported");
+                            }
+                        }
+                    });
                     let reset = MenuItem::new("Undo All Changes").icon(Icon::Refresh);
                     if ui.add(reset).clicked() {
                         (photo.light, photo.strength, photo.frame) = (0.0, 0.0, false);

@@ -39,11 +39,48 @@ fn dots(ui: &mut Ui) {
 - `ui.ctx.animate` follows a target with a spring, see [Motion](motion.md#motion). The window sleeps again by
   itself once it arrives.
 - `ui.ctx.set(id, value)` and `ui.ctx.get(id)` keep state between frames.
-- `ui.focusable(&r)` and `ui.describe(…)` open the widget to the keyboard and to screen readers.
+- `ui.focusable(&r)` and `ui.describe(…)` open the widget to the keyboard and to screen readers. A text that it
+  draws can be selected in `ui.selectable` after `ui.readable(place, &layout)`.
 - `ui.ctx.hold_focus()` keeps the keyboard in a dialog of your own. Call it in every frame in which the
   dialog is open.
 
 ## Testing
+
+`Tester` uses a program as a person would. It finds widgets by the names that screen readers say, and needs neither a
+window nor a graphics card, so it also runs where there is none:
+
+```rust
+use alovira::Tester;
+use alovira::prelude::*;
+
+#[derive(Default)]
+struct Guests {
+    name: String,
+    all: Vec<String>,
+}
+
+impl Program for Guests {
+    fn ui(&mut self, ui: &mut Ui) {
+        ui.text_field("Name", &mut self.name);
+        if ui.button("Add").clicked() {
+            self.all.push(std::mem::take(&mut self.name));
+        }
+        self.all.iter().for_each(|g| _ = ui.label(g.as_str()));
+    }
+}
+
+#[test]
+fn a_guest_is_on_the_list() {
+    let mut test = Tester::new(Guests::default());
+    test.write("Name", "Ada");
+    test.click("Add");
+    assert!(test.sees("Ada"));
+    assert_eq!(test.program.all, ["Ada"]);
+}
+```
+
+It scrolls to what is out of sight, and a test ends with a list of what there is when a name is missing. Time is
+simulated, and only `wait_for`, for the work of a `Task`, takes real time.
 
 `Headless` runs a program with a simulated clock and real pictures, but without a window:
 

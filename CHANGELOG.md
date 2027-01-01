@@ -9,9 +9,9 @@ Added:
 - `Theme::right_to_left` turns the whole window around for languages that are read from the right.
   `Ui::left_to_right` leaves a part as it is, and `Context::is_mirrored` tells what is turned around.
 - Screen readers learn how tables, trees and headings are built, which one of how many a tab, a menu item or a line
-  of a tree is, and where the caret of a field is, which they can move. `AccessNode` has `parent`, `level`, `place`,
-  `size`, `cell` and `selection` for that, `hint` for the text of a tooltip, and `Role` has `Table`, `Row`, `Cell`, `ColumnHeader`, `Tree` and
-  `TreeItem`.
+  of a tree is, and where the caret of a field is, which they can move. They also say the text of a tooltip.
+  `AccessNode` has `parent`, `level`, `place`, `size`, `cell`, `selection` and `hint` for that, and `Role` has
+  `Table`, `Row`, `Cell`, `ColumnHeader`, `Tree` and `TreeItem`.
 - Screen readers can use a program in a browser. They find a button that turns it on, or the program does so with
   `Context::set_accessibility`.
 - `Key` has `F`, `Insert`, `Menu` and the keys that play music. `Input::is_held` tells whether a key is down, and

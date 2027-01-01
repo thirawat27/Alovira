@@ -222,12 +222,13 @@ impl Nursery {
     }
 
     fn guide(&mut self, ui: &mut Ui) {
-        ui.centered(620.0, |ui| match Markdown::new(GUIDE).show(ui) {
+        let link = ui.centered(620.0, |ui| ui.selectable(|ui| Markdown::new(GUIDE).show(ui)));
+        match link.inner {
             // Links of the program itself, and those to the web.
             Some(link) if link == "view:0" => self.view = 0,
             Some(link) => ui.ctx.open_url(link),
             None => {}
-        });
+        }
     }
 }
 

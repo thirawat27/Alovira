@@ -40,6 +40,7 @@ fn toolbar(ui: &mut Ui, ask: &mut bool, tools: &mut bool, grid: &mut bool) {
 | `ui.modal(name, &mut open, width, …)` | A panel in the middle with anything in it |
 | `ui.sheet(name, &mut open, size, …)` | A panel that rises from the bottom |
 | `ui.menu(label, …)` with `ui.item(label)` | A simple menu |
+| `MenuItem::new(label).submenu(ui, …)` | An item that opens another menu, in any of them |
 | `response.context_menu(ui, …)` | A menu for the secondary mouse button |
 | `response.popover(ui, width, …)` | A bubble next to a widget, with anything in it. `ui.close_popover()` closes it |
 | `response.hover_card(ui, width, …)` | A card that opens while the pointer rests on a widget, and that the pointer can go into |

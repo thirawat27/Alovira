@@ -65,6 +65,34 @@ fn main() -> Result<(), Error> {
 They share the theme, the fonts and the images, and close with the first one. `Embedded` and
 `Headless` have one window, and hand `Command::OpenWindow` to the program around them.
 
+### What a window does
+
+`ui.ctx.command(…)` asks something of the window, and `ui.ctx.window_state()` tells whether it is maximized, fills the
+screen or is in the task bar:
+
+```rust
+use alovira::context::Command;
+use alovira::input::Key;
+use alovira::prelude::*;
+
+fn keys(ui: &mut Ui) {
+    if ui.ctx.input.take_key(Key::F(11)) {
+        let full = ui.ctx.window_state().full_screen;
+        ui.ctx.command(Command::FullScreen(!full));
+    }
+    // Ctrl and plus, minus or zero show everything larger, smaller and as usual.
+    ui.ctx.zoom_with_keys();
+}
+```
+
+| Command | |
+|---|---|
+| `FullScreen(bool)` | Fills the screen, or not any more |
+| `RequestAttention` | Asks the user to look at the window, for example with its button in the task bar |
+| `SetSize(size)`, `SetPosition(x, y)` | Changes the size of the content in points, and the place in pixels. Wayland decides about the place itself |
+| `HideFromCapture(bool)` | Leaves the window out of pictures of the screen, on Windows and macOS |
+| `Minimize`, `ToggleMaximized`, `KeepOnTop(bool)` | What their names say |
+
 ### Menus
 
 `App::menu_bar` gives a program menus. On Windows and Linux they are a bar at the top of the window, and

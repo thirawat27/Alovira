@@ -23,6 +23,55 @@ fn shortcuts(ui: &mut Ui, saved: &mut bool) {
 }
 ```
 
+`ui.ctx.input.is_held(Key::Left)` tells whether a key is down, for something that moves as long as it is. Ask for the
+next frame then with `ui.ctx.request_repaint()`. `Key` also has the function keys as `Key::F(5)`, and the keys that
+play music.
+
+### Undo
+
+`History` takes changes of the state of your program back with Ctrl+Z, and brings them again with Ctrl+Y or
+Ctrl+Shift+Z. It compares the state after each frame, so nothing has to tell it about a change. A drag is one step. A
+field of text that has the focus takes the keys for itself:
+
+```rust
+use alovira::prelude::*;
+use alovira::History;
+
+#[derive(Clone, Default, PartialEq)]
+struct Board {
+    cards: Vec<String>,
+}
+
+fn page(ui: &mut Ui, board: &mut Board, history: &mut History<Board>) {
+    if ui.button("Add").clicked() {
+        board.cards.push("New card".into());
+    }
+    ui.enabled(history.can_undo(), |ui| {
+        if ui.button("Undo").clicked() {
+            history.undo(board);
+        }
+    });
+    // At the end, after everything that changes the state.
+    history.follow(ui.ctx, board);
+}
+```
+
+### Selecting text
+
+The texts of a program are not selected by the mouse. Where somebody wants to copy them, `ui.selectable` allows it. One
+selection goes over labels, headings, Markdown, code and plain tables, and buttons in between still work:
+
+```rust
+use alovira::prelude::*;
+
+fn order(ui: &mut Ui) {
+    ui.selectable(|ui| {
+        ui.heading("Order 1042");
+        ui.label("It leaves on Monday.");
+    });
+}
+```
+
 ## Touch
 
 ![A finger throws a shelf of records, taps one and pulls a slider](https://raw.githubusercontent.com/thirawat27/Alovira/main/assets/motion/touch.webp)
