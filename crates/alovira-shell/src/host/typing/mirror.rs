@@ -6,6 +6,7 @@
 use std::ops::Range;
 
 use alovira_core::input::{Event, Key};
+use alovira_core::text::reads_from_right;
 use unicode_segmentation::UnicodeSegmentation;
 
 /// How the text of the keyboard looks.
@@ -40,6 +41,13 @@ fn between(text: &str, most: usize) -> usize {
 fn go(text: &str, from: usize, to: usize, out: &mut Vec<Event>) {
     let (key, way) = if to < from { (Key::Left, to..from) } else { (Key::Right, from..to) };
     let steps = text.get(way).map_or(0, letters);
+    // An arrow goes to its own side, also in a text that is read from the right.
+    let start = text[..from].rfind('\n').map_or(0, |i| i + 1);
+    let key = match key {
+        Key::Left if reads_from_right(&text[start..]) => Key::Right,
+        Key::Right if reads_from_right(&text[start..]) => Key::Left,
+        key => key,
+    };
     out.extend(std::iter::repeat_n(Event::Key(key), steps));
 }
 
@@ -155,6 +163,23 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn arrows_go_to_their_own_side_in_hebrew() {
+        let keys = |text, from, to| {
+            let mut out = Vec::new();
+            go(text, from, to, &mut out);
+            out
+        };
+        let (left, right) = (Event::Key(Key::Left), Event::Key(Key::Right));
+        assert_eq!(keys("abc", 3, 1), [left.clone(), left.clone()]);
+        // Two letters back is to the right there. Each of them has two bytes.
+        assert_eq!(keys("שלום", 8, 4), [right.clone(), right.clone()]);
+        assert_eq!(keys("שלום", 0, 2), [left.clone()]);
+        // Only the line with the caret counts.
+        assert_eq!(keys("שלום\nabc", 12, 11), [left]);
+        assert_eq!(keys("abc\nשלום", 12, 10), [right]);
     }
 
     fn look(text: &str, composing: &str, caret: Option<usize>) -> Look {
