@@ -12,6 +12,8 @@ Fixed:
 
 - On iPhones before the 8 and in the simulator of iOS the graphics card was asked for more than it has and than is
   needed, so there was no window, and nothing said why. An error at the start is now in the log of an iPhone.
+- On a phone a scrolling page follows the field that is written into when the keyboard comes up. It stayed behind the
+  keyboard until the user scrolled.
 
 ## 0.13.2
 

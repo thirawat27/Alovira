@@ -262,7 +262,12 @@ impl Context {
         let dt = if self.frame == 1 { 0.0 } else { (time - self.time).max(0.0) };
         self.dt = if dt > 0.1 { 1.0 / 60.0 } else { dt as f32 };
         self.time = time;
+        let free = self.viewport.insets.bottom;
         self.viewport = viewport.usable();
+        if self.viewport.insets.bottom > free && self.text_caret.is_some() {
+            // The keyboard of a phone comes up, maybe over what the user writes into.
+            self.reveal = self.focus;
+        }
         let fonts = [self.theme.font.as_deref(), self.theme.mono_font.as_deref()];
         self.text.follow(fonts, &self.theme.fallback_fonts);
         self.text.begin_frame(time, self.viewport.pixels_per_point);

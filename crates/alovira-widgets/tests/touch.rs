@@ -2,9 +2,9 @@
 
 mod common;
 
-use alovira_core::context::Repaint;
+use alovira_core::context::{Repaint, Viewport};
 use alovira_core::input::{Event, Touch};
-use alovira_core::{Color, Context, Icon, Id, Rect, Sense, Ui, Vec2, rect, vec2};
+use alovira_core::{Color, Context, Icon, Id, Insets, Rect, Sense, Ui, Vec2, rect, vec2};
 use alovira_widgets::{
     MenuButton, MenuItem, ResponseExt, Scroll, Slider, Swipe, TextField, Toggle, Widgets,
 };
@@ -413,6 +413,42 @@ fn a_field_gets_the_focus_from_a_tap_and_not_from_scrolling() {
     s.idle(10);
     s.touch(Touch::Up, HIGH);
     s.idle(5);
+}
+
+#[test]
+fn a_field_stays_in_sight_when_the_keyboard_opens() {
+    let mut s = sim(|ui, s| {
+        let area = Scroll::vertical();
+        area.clone().show(ui, |ui| {
+            (0..30).for_each(|i| _ = ui.button(format!("Button {i}")));
+            s.first = ui.add(TextField::new("Name", &mut s.text)).rect;
+        });
+        s.offset = area.offset(ui);
+    });
+    let open = |s: &mut Sim<Page>, bottom| {
+        let insets = Insets { bottom, ..Insets::default() };
+        s.view = Viewport::new(s.view.size, 1.0).with_insets(insets);
+        s.idle(60);
+    };
+    // The field is the last one on the page.
+    let height = s.view.size.y;
+    s.frame([Event::PointerMoved(LOW), Event::Scroll(vec2(0.0, -5000.0))]);
+    s.idle(120);
+    assert!(s.state.first.max.y <= height, "{:?}", s.state.first);
+    s.tap(s.state.first.center());
+    assert!(s.ctx.wants_keyboard());
+    // It slides in.
+    (1..=3).for_each(|i| open(&mut s, 100.0 * i as f32));
+    assert!(s.state.first.max.y <= height - 300.0, "{:?} is covered", s.state.first);
+    assert!(s.ctx.wants_keyboard());
+
+    // Without a field that is written into, the page stays where it is.
+    open(&mut s, 0.0);
+    s.ctx.set_focus(None);
+    s.idle(2);
+    let before = s.y();
+    open(&mut s, 300.0);
+    assert_eq!(s.y(), before);
 }
 
 #[test]
