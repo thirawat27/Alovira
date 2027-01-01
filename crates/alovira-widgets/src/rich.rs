@@ -153,6 +153,7 @@ impl RichText {
         let place = ui.allocate(layout.size);
         let ink = if self.quiet { s.secondary() } else { s.text() };
         ui.painter().text(place.min, &layout, ink);
+        ui.readable(place.min, &layout);
         // A text that is nothing but a link is read out once.
         let whole = 0..self.text.len();
         if !self.parts.iter().any(|(r, p)| *r == whole && matches!(p, Part::Link(..))) {

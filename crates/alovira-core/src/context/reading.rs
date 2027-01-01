@@ -1,9 +1,21 @@
 //! What screen readers and the inspector learn of the widgets.
 
+use std::sync::Arc;
+
+use super::layers::Turned;
 use super::{Context, Order};
 use crate::access::{AccessNode, AccessRequest, Role};
-use crate::geometry::Rect;
+use crate::geometry::{Rect, Vec2};
 use crate::id::Id;
+use crate::text::TextLayout;
+
+/// The texts of a region in which the user can select them.
+#[doc(hidden)]
+pub struct Texts {
+    layer: (Order, Id),
+    turned: Option<Turned>,
+    all: Vec<(Vec2, Arc<TextLayout>)>,
+}
 
 /// A part of the window of which the user can bring more into sight.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -130,6 +142,35 @@ impl Context {
     /// The areas of this frame of which the user can bring more into sight.
     pub fn movable_areas(&self) -> &[Movable] {
         &self.movable
+    }
+
+    /// Notes the texts of what follows, until [`Context::end_texts`] gets what this returns.
+    #[doc(hidden)]
+    pub fn begin_texts(&mut self) -> Option<Texts> {
+        let new = Texts { layer: self.current, turned: self.turned, all: Vec::new() };
+        self.texts.replace(new)
+    }
+
+    /// Whether somebody wants to know the texts, also those out of sight.
+    #[doc(hidden)]
+    pub fn notes_texts(&self) -> bool {
+        self.texts.is_some()
+    }
+
+    /// The texts since [`Context::begin_texts`], with their places.
+    #[doc(hidden)]
+    pub fn end_texts(&mut self, before: Option<Texts>) -> Vec<(Vec2, Arc<TextLayout>)> {
+        std::mem::replace(&mut self.texts, before).map_or(Vec::new(), |t| t.all)
+    }
+
+    pub(crate) fn add_text(&mut self, origin: Vec2, text: &Arc<TextLayout>) {
+        let (layer, turned, hidden) = (self.current, self.turned, self.hidden > 0);
+        // What is turned within has places of its own, and what floats is read on its own.
+        if let Some(t) = self.texts.as_mut().filter(|t| (t.layer, t.turned) == (layer, turned))
+            && !hidden
+        {
+            t.all.push((origin, text.clone()));
+        }
     }
 
     /// Hands a request of a screen reader to the next frame.

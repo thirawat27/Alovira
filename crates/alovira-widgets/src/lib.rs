@@ -85,6 +85,7 @@ mod rows;
 mod scroll;
 mod search;
 mod seats;
+mod select;
 mod show;
 mod signature;
 mod split;

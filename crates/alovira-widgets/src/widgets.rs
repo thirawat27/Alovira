@@ -235,6 +235,23 @@ pub trait Widgets: sealed::Sealed {
         title: impl Into<Text<'t>>,
         content: impl FnOnce(&mut Ui) -> R,
     ) -> Option<R>;
+    /// Lets the user select the texts of the content with the mouse, and copy them, as in a browser: labels,
+    /// headings, [`RichText`](crate::RichText), Markdown, code and plain tables. One selection goes over all of
+    /// them. Two clicks select a word and three a paragraph. With a finger that rests, there is a menu to copy.
+    /// What scrolls goes around it, because a selection in there would move with it.
+    ///
+    /// ```
+    /// use alovira_core::Ui;
+    /// use alovira_widgets::Widgets;
+    ///
+    /// fn page(ui: &mut Ui) {
+    ///     ui.selectable(|ui| {
+    ///         ui.heading("Order 1042");
+    ///         ui.label("It leaves on Monday.");
+    ///     });
+    /// }
+    /// ```
+    fn selectable<R>(&mut self, content: impl FnOnce(&mut Ui) -> R) -> R;
     /// Content that scrolls in the space that is left. See [`Scroll`] for more.
     fn scroll<R>(&mut self, content: impl FnOnce(&mut Ui) -> R) -> R;
     /// A table with equally wide columns.
@@ -600,6 +617,10 @@ impl Widgets for Ui<'_> {
         content: impl FnOnce(&mut Ui) -> R,
     ) -> Option<R> {
         fold::collapsing(self, &title.into(), true, content)
+    }
+
+    fn selectable<R>(&mut self, content: impl FnOnce(&mut Ui) -> R) -> R {
+        crate::select::selectable(self, content)
     }
 
     fn scroll<R>(&mut self, content: impl FnOnce(&mut Ui) -> R) -> R {

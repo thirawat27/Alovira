@@ -166,6 +166,7 @@ impl<'a> CodeBlock<'a> {
                 let (at, ink) = (place.min + vec2(0.0, PADDING), ui.surface.text());
                 self.draw_marks(ui, layout, (view, at.y));
                 ui.painter().text(at, layout, ink);
+                ui.readable(at, layout);
                 at.y
             })
         });

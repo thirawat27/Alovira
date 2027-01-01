@@ -480,9 +480,16 @@ impl<'a> Ui<'a> {
         let layout = self.layout_text(text, style, width);
         let r = self.allocate(layout.size);
         self.painter().text(r.min, &layout, color);
+        self.readable(r.min, &layout);
         let id = self.name(text);
         self.describe(|| AccessNode::new(id, role, r, text));
         r
+    }
+
+    /// Tells that there is a text at this place, for a widget that draws one that the user may select in a region
+    /// where that is possible. Every label does this.
+    pub fn readable(&mut self, origin: Vec2, text: &Arc<TextLayout>) {
+        self.ctx.add_text(origin, text);
     }
 
     /// Draws glass and returns the surface for what goes on top. Adaptive glass turns light

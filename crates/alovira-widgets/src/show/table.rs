@@ -39,7 +39,7 @@ pub(crate) fn table<H: AsRef<str>, C: AsRef<str>, W: AsRef<[C]>>(
             if bold { (semibold(12.0), s.secondary()) } else { (ui.ctx.theme.body(), s.text()) };
         for (i, cell) in cells.iter().enumerate() {
             let x = r.min.x + width * i as f32;
-            if !seen {
+            if !seen && !ui.ctx.notes_texts() {
                 let place = rect(x, r.min.y, width, height);
                 ui.describe(|| node(i, place, cell));
                 continue;
@@ -48,6 +48,7 @@ pub(crate) fn table<H: AsRef<str>, C: AsRef<str>, W: AsRef<[C]>>(
             let layout = ui.layout_text(cell, &style.max_lines(1), Some((width - 8.0).max(10.0)));
             let at = vec2(x, r.center().y - layout.size.y * 0.5);
             ui.painter().text(at, &layout, ink);
+            ui.readable(at, &layout);
             let place = Rect::from_min_size(at, layout.size);
             ui.describe(|| node(i, place, cell));
         }

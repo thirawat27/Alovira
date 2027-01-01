@@ -41,7 +41,7 @@ pub use self::layers::Order;
 use self::layers::{Layer, Turned};
 use self::motion::Morph;
 use self::pointer::{Hit, Wheel};
-pub use self::reading::Movable;
+pub use self::reading::{Movable, Texts};
 pub use self::response::{Cursor, Response, Sense};
 use self::state::Stored;
 pub use self::windows::NewWindow;
@@ -144,6 +144,7 @@ pub struct Context {
     inspecting: bool,
     access_nodes: Vec<AccessNode>,
     movable: Vec<Movable>,
+    texts: Option<Texts>,
     access_requests: Vec<(Id, AccessRequest)>,
 }
 
@@ -236,6 +237,7 @@ impl Context {
             inspecting: false,
             access_nodes: Vec::new(),
             movable: Vec::new(),
+            texts: None,
             access_requests: Vec::new(),
         }
     }

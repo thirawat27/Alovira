@@ -173,6 +173,7 @@ fn show_code(ui: &mut Ui, text: &str) {
             let r = ui.allocate(vec2(layout.size.x, place.height()));
             let ink = ui.surface.text();
             ui.painter().text(r.min + vec2(0.0, PAD), &layout, ink);
+            ui.readable(r.min + vec2(0.0, PAD), &layout);
         });
     });
     ui.describe(|| AccessNode::new(id.with("text"), Role::Label, place, text));

@@ -23,7 +23,7 @@ pub enum Order {
 }
 
 /// The part of the window that is described is turned or scaled.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 pub(super) struct Turned {
     /// From what is described to the window.
     pub(super) to: Placement,
