@@ -120,6 +120,9 @@ impl<'a> JsonView<'a> {
 
     /// Shows it. Returns the way to a value that was clicked, such as `$.people[2].name`.
     pub fn show(self, ui: &mut Ui) -> Option<String> {
+        if ui.ctx.is_mirrored() {
+            return ui.left_to_right(|ui| self.show(ui));
+        }
         let id = ui.name(("json", self.name));
         let mut s: State = ui.ctx.take(id).unwrap_or_default();
         s.read(self.text, self.open);

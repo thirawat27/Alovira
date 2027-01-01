@@ -142,6 +142,9 @@ fn crc16(bytes: &[u8]) -> u16 {
 
 impl Widget for QrCode<'_> {
     fn show(self, ui: &mut Ui) -> Response {
+        if ui.ctx.is_mirrored() {
+            return ui.widget_from_left(|ui| self.show(ui));
+        }
         /// Squares around the code that stay light.
         const EDGE: usize = 4;
         let id = ui.name(("qr code", &*self.name));

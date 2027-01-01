@@ -206,6 +206,9 @@ impl<'a> Heatmap<'a> {
 
 impl Widget for Heatmap<'_> {
     fn show(self, ui: &mut Ui) -> Response {
+        if ui.ctx.is_mirrored() {
+            return ui.widget_from_left(|ui| self.show(ui));
+        }
         const NAMES: f32 = 18.0;
         let id = ui.name(("heatmap", &*self.name));
         let width = ui.available_width();

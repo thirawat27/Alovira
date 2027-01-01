@@ -80,6 +80,9 @@ impl<'a> RollingNumber<'a> {
 
 impl Widget for RollingNumber<'_> {
     fn show(self, ui: &mut Ui) -> Response {
+        if ui.ctx.is_mirrored() {
+            return ui.widget_from_left(|ui| self.show(ui));
+        }
         let id = ui.name(("rolling number", &*self.name));
         let number = written(self.value, self.decimals);
         let widest = |ui: &mut Ui| {

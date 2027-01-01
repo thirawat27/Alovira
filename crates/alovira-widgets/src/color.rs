@@ -93,6 +93,9 @@ impl<'a> ColorPicker<'a> {
 
 impl Widget for ColorPicker<'_> {
     fn show(mut self, ui: &mut Ui) -> Response {
+        if ui.ctx.is_mirrored() {
+            return ui.widget_from_left(|ui| self.show(ui));
+        }
         let id = ui.name(("color", &*self.name));
         let before = *self.color;
         if self.inline {

@@ -90,6 +90,9 @@ impl<'a> Bullet<'a> {
 
 impl Widget for Bullet<'_> {
     fn show(self, ui: &mut Ui) -> Response {
+        if ui.ctx.is_mirrored() {
+            return ui.widget_from_left(|ui| self.show(ui));
+        }
         const BAR: f32 = 22.0;
         const WORDS: f32 = 20.0;
         let id = ui.name(("bullet", &*self.name));

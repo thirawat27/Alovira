@@ -12,7 +12,7 @@ pub use self::segmented::Segmented;
 pub use self::toggle::Toggle;
 use crate::press::{Press, press, pressed_light};
 use crate::thumb::Thumb;
-use crate::util::{asked, glass, is_unseen, offer_hand, with, wrap_width};
+use crate::util::{asked, glass, is_unseen, offer_hand, unmirrored, with, wrap_width};
 
 /// Farthest movement of a press that still counts as a tap.
 const TAP: f32 = 4.0;
@@ -135,7 +135,8 @@ pub(crate) fn checkbox(ui: &mut Ui, label: &str, on: &mut bool) -> Response {
     let q = (1.1 * t).clamp(0.0, 1.0);
     if q > 0.02 {
         let c = well.center();
-        let [a, b, d] = [vec2(-5.0, 0.4), vec2(-1.5, 4.0), vec2(5.2, -4.0)].map(|p| c + p);
+        let [a, b, d] = [vec2(-5.0, 0.4), vec2(-1.5, 4.0), vec2(5.2, -4.0)];
+        let [a, b, d] = [a, b, d].map(|p| c + unmirrored(ui.ctx, p));
         let ink = ui.ctx.theme.accent.contrasting();
         let mut painter = ui.painter();
         painter.line(a, a.lerp(b, (q / 0.4).min(1.0)), 2.3, ink);

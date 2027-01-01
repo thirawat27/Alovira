@@ -93,6 +93,9 @@ impl<'a> Waveform<'a> {
 impl Widget for Waveform<'_> {
     /// The response is `changed` when the user went to another place.
     fn show(self, ui: &mut Ui) -> Response {
+        if ui.ctx.is_mirrored() {
+            return ui.widget_from_left(|ui| self.show(ui));
+        }
         const STEP: f32 = 0.05;
         const STEP_SECONDS: f32 = 5.0;
         let id = ui.name(("waveform", &*self.name));

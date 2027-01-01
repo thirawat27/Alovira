@@ -225,6 +225,9 @@ impl<'a> TerminalView<'a> {
     /// Shows it. Returns what the program has to read: what was typed and pasted, and answers to what it asked the
     /// terminal.
     pub fn show(mut self, ui: &mut Ui) -> Vec<u8> {
+        if ui.ctx.is_mirrored() {
+            return ui.left_to_right(|ui| self.show(ui));
+        }
         let id = ui.name(("terminal", &*self.name));
         let all = ui.allocate(vec2(ui.available_width(), self.height));
         let corners = ui.ctx.theme.corners(12.0, all.size());

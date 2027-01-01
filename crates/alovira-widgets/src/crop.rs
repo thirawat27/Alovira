@@ -267,6 +267,9 @@ impl Crop<'_> {
 impl Widget for Crop<'_> {
     /// The response tells whether the part changed.
     fn show(self, ui: &mut Ui) -> Response {
+        if ui.ctx.is_mirrored() {
+            return ui.widget_from_left(|ui| self.show(ui));
+        }
         let id = ui.name(("crop", &*self.name));
         let before = *self.part;
         let shape = self.shape();

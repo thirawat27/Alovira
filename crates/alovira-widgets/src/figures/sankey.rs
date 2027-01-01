@@ -317,6 +317,9 @@ impl Sankey<'_> {
 
 impl Widget for Sankey<'_> {
     fn show(self, ui: &mut Ui) -> Response {
+        if ui.ctx.is_mirrored() {
+            return ui.widget_from_left(|ui| self.show(ui));
+        }
         // One that is a pixel wide has a smooth edge. Very many of them get wider, to stay fast.
         const MOST_STRIPS: f32 = 12_000.0;
         let id = ui.name(("sankey", &*self.name));

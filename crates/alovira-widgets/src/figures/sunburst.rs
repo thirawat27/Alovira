@@ -145,6 +145,9 @@ impl<'a> Sunburst<'a> {
 
     /// Shows it. Returns the index of the part that was clicked.
     pub fn show(self, ui: &mut Ui) -> Option<usize> {
+        if ui.ctx.is_mirrored() {
+            return ui.left_to_right(|ui| self.show(ui));
+        }
         let id = ui.name(("sunburst", &*self.name));
         let d = self.size.min(ui.available_width().max(80.0));
         let r = ui.allocate_response(id, Vec2::splat(d), Sense::Click);

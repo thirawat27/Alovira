@@ -100,7 +100,10 @@ impl<'a> TimePicker<'a> {
         let width = if self.halves.is_some() { 248.0 } else { 184.0 };
         let button = MenuButton::new(self.say(before)).name(&*self.name).icon(Icon::Clock);
         let button = button.menu_width(width);
-        let (r, picked) = button.show_with_button(ui, |ui| self.wheels(ui, before));
+        let (r, picked) = button.show_with_button(ui, |ui| {
+            // A clock is read from the left everywhere.
+            ui.left_to_right(|ui| self.wheels(ui, before))
+        });
         if let Some(t) = picked.filter(|t| *t != before) {
             *self.time = t;
             ui.ctx.request_repaint();

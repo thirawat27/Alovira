@@ -57,6 +57,9 @@ impl<'a> Rings<'a> {
 
 impl Widget for Rings<'_> {
     fn show(self, ui: &mut Ui) -> Response {
+        if ui.ctx.is_mirrored() {
+            return ui.widget_from_left(|ui| self.show(ui));
+        }
         let id = ui.name(("rings", &*self.name));
         let r = ui.allocate_response(id, Vec2::splat(self.diameter), Sense::Hover);
         let dark = ui.surface.darkness > 0.5;

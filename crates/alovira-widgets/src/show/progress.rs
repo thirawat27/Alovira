@@ -135,6 +135,9 @@ impl<'a> Gauge<'a> {
 
 impl Widget for Gauge<'_> {
     fn show(self, ui: &mut Ui) -> Response {
+        if ui.ctx.is_mirrored() {
+            return ui.widget_from_left(|ui| self.show(ui));
+        }
         let id = ui.name("gauge");
         let (d, radius) = (self.diameter, self.diameter * 0.5);
         let r = ui.allocate_response(id, Vec2::splat(d), Sense::Hover);
@@ -206,6 +209,9 @@ impl Spinner {
 
 impl Widget for Spinner {
     fn show(self, ui: &mut Ui) -> Response {
+        if ui.ctx.is_mirrored() {
+            return ui.widget_from_left(|ui| self.show(ui));
+        }
         let ink = self.tint.unwrap_or(ui.surface.text());
         spinner(ui, self.diameter, ink)
     }

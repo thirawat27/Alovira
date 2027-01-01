@@ -142,6 +142,9 @@ impl<'a> ShortcutField<'a> {
 
 impl Widget for ShortcutField<'_> {
     fn show(mut self, ui: &mut Ui) -> Response {
+        if ui.ctx.is_mirrored() {
+            return ui.widget_from_left(|ui| self.show(ui));
+        }
         let id = ui.name(("shortcut", &*self.name));
         let width = self.width.unwrap_or(usual_width(ui, 120.0).min(220.0));
         let mut r = ui.allocate_response(id, vec2(width, 36.0), Sense::Click);

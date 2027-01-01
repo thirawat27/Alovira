@@ -162,7 +162,8 @@ impl<S: Clone + PartialEq> Rewind<S> {
             let corners = ui.ctx.theme.corners(20.0, place.size());
             let g = glass(place, corners, ui.ctx.theme.thick);
             ui.surface = ui.glass(id.with("glass"), g, false);
-            let content = |ui: &mut Ui| self.fill_bar(ui, state);
+            // Time goes to the right here, like in a player.
+            let content = |ui: &mut Ui| ui.left_to_right(|ui| self.fill_bar(ui, state));
             let area = (place.shrink(PADDING), PADDING);
             let ((), new) = fitted(ui, id.with("content"), place, area, content);
             if f32::abs(new - height) > 0.5 {

@@ -204,6 +204,9 @@ impl<S: AsRef<str>> SeatMap<'_, S> {
 impl<S: AsRef<str>> Widget for SeatMap<'_, S> {
     /// The response tells whether another seat was chosen.
     fn show(mut self, ui: &mut Ui) -> Response {
+        if ui.ctx.is_mirrored() {
+            return ui.widget_from_left(|ui| self.show(ui));
+        }
         const LEAST: f32 = 22.0;
         const FRONT: f32 = 40.0;
         const NAMES: f32 = 26.0;

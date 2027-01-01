@@ -126,6 +126,9 @@ pub(super) fn roll(
 
 impl Widget for Countdown<'_> {
     fn show(self, ui: &mut Ui) -> Response {
+        if ui.ctx.is_mirrored() {
+            return ui.widget_from_left(|ui| self.show(ui));
+        }
         const GAP: f32 = 8.0;
         let id = ui.name(("countdown", &*self.name));
         let words = ui.ctx.theme.words;

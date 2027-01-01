@@ -242,6 +242,9 @@ impl<'a> Film<'a> {
 
 impl Widget for Film<'_> {
     fn show(self, ui: &mut Ui) -> Response {
+        if ui.ctx.is_mirrored() {
+            return ui.widget_from_left(|ui| self.show(ui));
+        }
         let id = ui.name(("film", &*self.name));
         let (w, h) = (self.film.width as f32, self.film.height as f32);
         let width = self.width.unwrap_or(w).min(ui.available_width().max(1.0));

@@ -149,6 +149,9 @@ impl<'a> MaskField<'a> {
 
 impl Widget for MaskField<'_> {
     fn show(self, ui: &mut Ui) -> Response {
+        if ui.ctx.is_mirrored() {
+            return ui.widget_from_left(|ui| self.show(ui));
+        }
         let place = |c: char| matches!(c, '#' | 'A' | '*');
         let hint: String = self.form.chars().map(|c| if place(c) { '_' } else { c }).collect();
         let mut field = TextField::new(hint, self.text).name(self.name).error(self.error);

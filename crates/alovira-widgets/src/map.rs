@@ -85,6 +85,9 @@ impl<'a> Map<'a> {
 
     /// Shows the map, and what `content` puts on it.
     pub fn show<R>(self, ui: &mut Ui, content: impl FnOnce(&mut OnMap<'_, '_>) -> R) -> R {
+        if ui.ctx.is_mirrored() {
+            return ui.left_to_right(|ui| self.show(ui, content));
+        }
         let id = ui.name(("map", &*self.name));
         let height = self.height.unwrap_or(ui.available_height());
         let height = if height.is_finite() { height.max(60.0) } else { 320.0 };

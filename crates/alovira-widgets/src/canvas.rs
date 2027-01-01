@@ -136,6 +136,9 @@ impl<'a> Canvas<'a> {
 
     /// Shows the canvas. What `content` puts on it is placed in points of the canvas.
     pub fn show<R>(self, ui: &mut Ui, content: impl FnOnce(&mut Sheet<'_, '_>) -> R) -> R {
+        if ui.ctx.is_mirrored() {
+            return ui.left_to_right(|ui| self.show(ui, content));
+        }
         let id = ui.name(("canvas", &*self.name));
         let size = vec2(
             self.size.0.unwrap_or(ui.available_width()),

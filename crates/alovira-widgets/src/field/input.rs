@@ -4,6 +4,7 @@ use std::ops::Range;
 
 use alovira_core::access::{AccessNode, AccessRequest, Role};
 use alovira_core::input::{Event, Key};
+use alovira_core::text::reads_from_right;
 use alovira_core::{Cursor, Id, Mark, Rect, Response, Sense, Ui, Vec2, vec2};
 
 use super::{Form, State, TextField, lay_out_marked, submitted_key};
@@ -95,6 +96,14 @@ impl TextField<'_> {
         let keys = ui.ctx.input.take_keys();
         let any = !keys.is_empty();
         for key in keys {
+            // The caret goes where the arrow points, whatever side the text is read from. What is mirrored
+            // already has them the other way around.
+            let other = reads_from_right(&self.text[Editor::line(self.text, s.editor.caret)]);
+            let key = match key {
+                Key::Left if other != ui.ctx.is_mirrored() => Key::Right,
+                Key::Right if other != ui.ctx.is_mirrored() => Key::Left,
+                key => key,
+            };
             let e = &mut s.editor;
             let chosen = e.selection();
             match key {

@@ -188,6 +188,9 @@ fn ean13(text: &str) -> Option<(String, Vec<bool>)> {
 
 impl Widget for Barcode<'_> {
     fn show(self, ui: &mut Ui) -> Response {
+        if ui.ctx.is_mirrored() {
+            return ui.widget_from_left(|ui| self.show(ui));
+        }
         /// Thin columns at both sides that stay light.
         const EDGE: usize = 10;
         const INSET: f32 = 10.0;

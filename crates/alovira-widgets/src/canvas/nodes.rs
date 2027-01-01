@@ -192,6 +192,9 @@ impl<'a, K: Copy + Eq + Hash + 'static> NodeEditor<'a, K> {
         ui: &mut Ui,
         content: impl FnOnce(&mut Nodes<'_, '_, '_, K>),
     ) -> Vec<NodeEvent<K>> {
+        if ui.ctx.is_mirrored() {
+            return ui.left_to_right(|ui| self.show(ui, content));
+        }
         let Self { canvas, links, selected } = self;
         canvas.show(ui, |sheet| {
             let id = sheet.ui.id().with("nodes");

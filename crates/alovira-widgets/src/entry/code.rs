@@ -115,6 +115,9 @@ impl<'a> CodeField<'a> {
 
 impl Widget for CodeField<'_> {
     fn show(mut self, ui: &mut Ui) -> Response {
+        if ui.ctx.is_mirrored() {
+            return ui.widget_from_left(|ui| self.show(ui));
+        }
         let id = ui.name(("code", &*self.name));
         let n = self.length as f32;
         let gaps = (n - 1.0) * Self::GAP;

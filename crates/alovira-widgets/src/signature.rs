@@ -131,6 +131,9 @@ fn draw_line(painter: &mut Painter<'_>, corner: Vec2, points: &[Vec2], width: f3
 impl Widget for SignaturePad<'_> {
     /// The response is `changed` while the user draws, and when lines were taken away.
     fn show(mut self, ui: &mut Ui) -> Response {
+        if ui.ctx.is_mirrored() {
+            return ui.widget_from_left(|ui| self.show(ui));
+        }
         const CORNER: f32 = 22.0;
         let id = ui.name(("signature", &*self.name));
         let size = vec2(ui.available_width(), self.height);

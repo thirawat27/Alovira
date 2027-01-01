@@ -470,6 +470,9 @@ impl<'a> CodeEditor<'a> {
 
 impl Widget for CodeEditor<'_> {
     fn show(mut self, ui: &mut Ui) -> Response {
+        if ui.ctx.is_mirrored() {
+            return ui.widget_from_left(|ui| self.show(ui));
+        }
         let id = ui.name(("code editor", &*self.name));
         let height = self.height.unwrap_or(ui.available_height());
         let height = if height.is_finite() { height.max(80.0) } else { 400.0 };

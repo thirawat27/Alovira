@@ -53,6 +53,9 @@ impl<'a> Marquee<'a> {
 
 impl Widget for Marquee<'_> {
     fn show(self, ui: &mut Ui) -> Response {
+        if ui.ctx.is_mirrored() {
+            return ui.widget_from_left(|ui| self.show(ui));
+        }
         /// Between the end of the text and its next beginning.
         const GAP: f32 = 48.0;
         let id = ui.name(("marquee", &*self.text));

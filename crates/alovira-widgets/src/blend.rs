@@ -81,6 +81,9 @@ impl<'a> CurveEditor<'a> {
 
 impl Widget for CurveEditor<'_> {
     fn show(self, ui: &mut Ui) -> Response {
+        if ui.ctx.is_mirrored() {
+            return ui.widget_from_left(|ui| self.show(ui));
+        }
         const LINES: usize = 40;
         const HANDLE: f32 = 14.0;
         let id = ui.name(("curve", &*self.name));
@@ -283,6 +286,9 @@ impl GradientEditor<'_> {
 
 impl Widget for GradientEditor<'_> {
     fn show(mut self, ui: &mut Ui) -> Response {
+        if ui.ctx.is_mirrored() {
+            return ui.widget_from_left(|ui| self.show(ui));
+        }
         const BAR: f32 = 30.0;
         const ROW: f32 = 36.0;
         let id = ui.name(("gradient", &*self.name));

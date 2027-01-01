@@ -222,6 +222,9 @@ fn key(
 impl Widget for ScreenKeyboard<'_> {
     /// The response tells whether the text changed.
     fn show(mut self, ui: &mut Ui) -> Response {
+        if ui.ctx.is_mirrored() {
+            return ui.widget_from_left(|ui| self.show(ui));
+        }
         let id = ui.name(("keyboard", &*self.name));
         let mut s: State = ui.ctx.get(id);
         let width = self.width.min(ui.available_width()).max(1.0);

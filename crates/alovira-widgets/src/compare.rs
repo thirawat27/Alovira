@@ -47,6 +47,9 @@ impl<'a> Compare<'a> {
     /// Shows it. `content` runs once for what is at the left of the line and once for what is at the
     /// right, and both have the whole region. The response tells whether the line was moved.
     pub fn show(self, ui: &mut Ui, mut content: impl FnMut(&mut Ui, Pane)) -> Response {
+        if ui.ctx.is_mirrored() {
+            return ui.widget_from_left(|ui| self.show(ui, content));
+        }
         /// How far beside the line the hand may be.
         const REACH: f32 = 14.0;
         let id = ui.name(("compare", &*self.name));

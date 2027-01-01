@@ -189,6 +189,9 @@ impl DiffView<'_> {
 
 impl Widget for DiffView<'_> {
     fn show(self, ui: &mut Ui) -> Response {
+        if ui.ctx.is_mirrored() {
+            return ui.widget_from_left(|ui| self.show(ui));
+        }
         let id = ui.name(("diff", &*self.title));
         let (before, after): (Vec<&str>, Vec<&str>) =
             (self.before.lines().collect(), self.after.lines().collect());

@@ -212,6 +212,9 @@ fn code_style(ui: &Ui) -> TextStyle {
 
 impl Widget for CodeBlock<'_> {
     fn show(self, ui: &mut Ui) -> Response {
+        if ui.ctx.is_mirrored() {
+            return ui.widget_from_left(|ui| self.show(ui));
+        }
         let id = ui.name(("code", &*self.title));
         // A break at the very end begins no line of its own.
         let text = self.text.trim_end_matches(['\n', '\r']);

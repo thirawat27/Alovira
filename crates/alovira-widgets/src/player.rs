@@ -95,6 +95,9 @@ impl<'a> PlayerBar<'a> {
 
     /// Shows it. In a narrow region the buttons are below the time.
     pub fn show(mut self, ui: &mut Ui) -> Option<PlayerEvent> {
+        if ui.ctx.is_mirrored() {
+            return ui.left_to_right(|ui| self.show(ui));
+        }
         const GAP: f32 = 14.0;
         let id = ui.name(("player", &*self.title));
         let mut event = None;

@@ -373,6 +373,9 @@ impl Chart<'_> {
 
 impl Widget for Chart<'_> {
     fn show(self, ui: &mut Ui) -> Response {
+        if ui.ctx.is_mirrored() {
+            return ui.widget_from_left(|ui| self.show(ui));
+        }
         let id = ui.name(("chart", &*self.name));
         let width = if ui.is_horizontal() && self.plain { 120.0 } else { ui.available_width() };
         let width = width.min(ui.available_width()).max(1.0);

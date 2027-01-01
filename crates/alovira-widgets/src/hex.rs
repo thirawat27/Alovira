@@ -186,6 +186,9 @@ impl HexView<'_> {
 impl Widget for HexView<'_> {
     /// The response tells whether another byte was chosen.
     fn show(mut self, ui: &mut Ui) -> Response {
+        if ui.ctx.is_mirrored() {
+            return ui.widget_from_left(|ui| self.show(ui));
+        }
         let id = ui.name(("hex view", &*self.name));
         let style = medium((0.92 * ui.ctx.theme.body_size).round()).monospace();
         let letter = ui.layout_text("0000000000", &style, None).size.x / 10.0;

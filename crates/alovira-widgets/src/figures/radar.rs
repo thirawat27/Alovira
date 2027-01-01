@@ -97,6 +97,9 @@ impl<'a, S: AsRef<str>> Radar<'a, S> {
 
 impl<S: AsRef<str>> Widget for Radar<'_, S> {
     fn show(self, ui: &mut Ui) -> Response {
+        if ui.ctx.is_mirrored() {
+            return ui.widget_from_left(|ui| self.show(ui));
+        }
         let id = ui.name(("radar", &*self.name));
         let size = vec2(ui.available_width(), self.height);
         let r = ui.allocate_response(id, size, Sense::Hover);

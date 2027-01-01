@@ -166,6 +166,11 @@ pub(crate) fn is_unseen(ui: &Ui, r: &Response) -> bool {
     !used && !ui.clip().intersects(r.rect.expand(BEYOND))
 }
 
+/// A way that has to go to the same side in a window that is mirrored, such as an edge of a check mark.
+pub(crate) fn unmirrored(ctx: &Context, way: Vec2) -> Vec2 {
+    if ctx.is_mirrored() { vec2(-way.x, way.y) } else { way }
+}
+
 /// Shows that something can be clicked while the pointer is over it.
 pub(crate) fn offer_hand(ui: &mut Ui, r: &Response) {
     if r.hovered {
