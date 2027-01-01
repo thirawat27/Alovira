@@ -6,6 +6,7 @@
 [Corners and lines](#corners-and-lines) ·
 [Theme files](#theme-files) ·
 [Words](#words) ·
+[From right to left](#from-right-to-left) ·
 [Materials](#materials) ·
 [Other materials](#other-materials)
 
@@ -182,6 +183,27 @@ fn speak_german(ui: &mut Ui) {
     ui.ctx.theme.words = &GERMAN;
 }
 ```
+
+### From right to left
+
+Arabic, Hebrew and some other languages are read from the right. One field of the theme turns the whole window around,
+and no page has to change for it:
+
+```rust
+use alovira::prelude::*;
+
+fn speak_arabic(ui: &mut Ui) {
+    ui.ctx.theme.right_to_left = true;
+}
+```
+
+The first thing in a row is at the right then, sliders and progress grow to the left, the arrows of a page point the
+other way, and so do the arrow keys. Places that a widget tells are still counted from the side where reading
+starts, so `rect.min` is the corner at the right, and your own widgets are turned around as well.
+
+Text, pictures and icons look as usual. So do widgets that are the same everywhere: charts, maps, code, canvases,
+players, codes, clocks and number pads. For such a part of your own there is `ui.left_to_right(|ui| …)`, and
+`ui.ctx.is_mirrored()` tells a widget that paints whether it is turned around.
 
 ## Materials
 

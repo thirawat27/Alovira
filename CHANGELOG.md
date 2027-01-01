@@ -6,6 +6,8 @@ Added:
 
 - `Task` does slow work in a thread and wakes the window when it is done.
 - `Store` keeps settings from one start of the program to the next.
+- `Theme::right_to_left` turns the whole window around for languages that are read from the right.
+  `Ui::left_to_right` leaves a part as it is, and `Context::is_mirrored` tells what is turned around.
 
 Changed:
 
@@ -13,6 +15,11 @@ Changed:
   those out of sight only take their space.
 - Long pages and long texts appear faster, those in Thai in less than half of the time. The glyphs of words that
   repeat are remembered, up to a limit.
+- The left and right arrow keys go where they point in a text field with Arabic or Hebrew. They went the other way.
+
+Fixed:
+
+- The dots of a shortened text with `TextAlign::End` stay inside of its room.
 
 ## 0.14.0
 
