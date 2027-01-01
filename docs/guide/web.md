@@ -88,7 +88,8 @@ style says how large it is:
   `open_window` opens none.
 - There are no other threads. `std::thread::spawn` and `std::time::Instant::now` end the program with an error.
   `ui.ctx.time()` tells the time, and the crate `web-time` has clocks for both worlds. The pages of a `PdfFile` and
-  the pictures of a `Map` are made between the frames.
+  the pictures of a `Map` are made between the frames, and so is the work of a `Task`, during which the page stands
+  still. A `Store` keeps its values in the browser.
 - Copying and pasting use the clipboard of the browser, which may ask the user first, and needs `https` or
   `localhost`.
 - File dialogs are answered as if the user closed them. There is no tray, there are no messages of the system, and

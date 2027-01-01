@@ -4,6 +4,7 @@
 [How it works](#how-it-works) ·
 [Layout](#layout) ·
 [Background work](#background-work) ·
+[Settings](#settings) ·
 [Building](#building) ·
 [Troubleshooting](#troubleshooting)
 
@@ -165,37 +166,27 @@ region is narrow below 600 points and wide from 960. `theme.breakpoints` changes
 
 ## Background work
 
-The function that draws should return quickly. Do slow work in a thread, and wake the window
-when there is something new. Otherwise it keeps sleeping:
+The function that draws should return quickly. A `Task` does slow work in a thread and wakes the window when it is
+done:
 
 ```rust
-use std::sync::mpsc::{Receiver, channel};
-
-use alovira::prelude::*;
+use alovira::{Task, prelude::*};
 
 #[derive(Default)]
 struct Loader {
-    result: Option<Receiver<String>>,
+    task: Task<String>,
     text: String,
 }
 
 impl Program for Loader {
     fn ui(&mut self, ui: &mut Ui) {
         if ui.button("Load").clicked() {
-            let (sender, receiver) = channel();
-            let waker = ui.ctx.waker.clone();
-            self.result = Some(receiver);
-            std::thread::spawn(move || {
-                _ = sender.send("Something that took long".into());
-                if let Some(waker) = waker {
-                    waker.wake();
-                }
-            });
+            self.task.start(ui.ctx, || "Something that took long".into());
         }
-        if let Some(text) = self.result.as_ref().and_then(|r| r.try_recv().ok()) {
-            (self.text, self.result) = (text, None);
+        if let Some(text) = self.task.take(ui.ctx) {
+            self.text = text;
         }
-        if self.result.is_some() {
+        if self.task.is_running() {
             ui.spinner();
         }
         ui.label(&self.text);
@@ -203,7 +194,37 @@ impl Program for Loader {
 }
 ```
 
+The thread owns what its closure uses, so give it copies with `move ||`. The result can be anything, such as a
+`Result` for what may go wrong. For threads of your own, such as one that sends something again and again, clone
+`ui.ctx.waker` and call `wake` when there is something new. Otherwise the window keeps sleeping.
+
 For a clock or a timer, ask for the next frame with `ui.ctx.request_repaint_after(duration)`.
+
+## Settings
+
+A `Store` keeps what the user chose from one start to the next, in the folder that the system has for this, or in the
+browser:
+
+```rust,no_run
+use alovira::{Store, prelude::*};
+
+fn main() -> Result<(), Error> {
+    let mut store = Store::open("My program");
+    let mut volume = store.get("volume").unwrap_or(0.5);
+
+    alovira::run("My program", move |ui| {
+        if ui.slider("Volume", &mut volume, 0.0..=1.0).released {
+            store.set("volume", volume);
+            if let Err(e) = store.save() {
+                ui.toast(format!("The settings were not saved: {e}"));
+            }
+        }
+    })
+}
+```
+
+It takes everything that can be written as text and read from it. `Store::folder` tells where that is, for files of
+your own and for `App::remember`. Everybody at the computer can read it, so it is no place for passwords.
 
 ## Building
 

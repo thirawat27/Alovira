@@ -4,7 +4,7 @@ Every example is compiled by the tests, except the one for the browser, which ne
 
 | | |
 |---|---|
-| [Basics](basics.md) | How programs are made, layout for every width, work on other threads, and help when something is wrong |
+| [Basics](basics.md) | How programs are made, layout for every width, work on other threads, settings, and help when something is wrong |
 | [Widgets](widgets.md) | All widgets with their options, forms, large tables, code, nodes, maps and documents |
 | [Dialogs, menus and what floats](dialogs.md) | Dialogs, menus, drawers, messages, and windows inside of the window |
 | [Lists and motion](motion.md) | Lists that move, dragging, springs, and what is turned and scaled |

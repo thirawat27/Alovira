@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+Added:
+
+- `Task` does slow work in a thread and wakes the window when it is done.
+- `Store` keeps settings from one start of the program to the next.
+
 Changed:
 
 - A page with thousands of buttons, switches or check boxes takes a fraction of the time for each frame, because
