@@ -20,7 +20,7 @@ use super::syntax::Syntax;
 use crate::editor::Editor;
 use crate::field::{draw_caret, left_its_place, take_pasted};
 use crate::scroll::Scroll;
-use crate::util::{Text, asked, fade, in_view, turning_arrow, with};
+use crate::util::{Text, asked, asked_selection, boundary, fade, in_view, turning_arrow, with};
 
 /// Space around the code.
 const PADDING: f32 = 10.0;
@@ -266,6 +266,10 @@ impl<'a> CodeEditor<'a> {
             && !self.read_only
         {
             s.editor.replace(self.text, 0..self.text.len(), &new, time);
+        }
+        if let Some((from, to)) = asked_selection(ui, r.id) {
+            s.editor.go(boundary(self.text, from), false);
+            s.editor.go(boundary(self.text, to), true);
         }
         if !r.focused {
             return String::new();
@@ -518,11 +522,13 @@ impl Widget for CodeEditor<'_> {
         if r.changed || s.follow {
             ui.ctx.request_repaint();
         }
+        let (from, caret) = (s.editor.anchor, s.editor.caret);
         ui.ctx.set(id, s);
         ui.focus_ring(id, whole, corners);
         ui.describe(|| {
             AccessNode::new(id, Role::MultilineTextInput, form.view, &*self.name)
                 .value(self.text.as_str())
+                .selection(from, caret)
         });
         r
     }

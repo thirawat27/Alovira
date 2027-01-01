@@ -67,7 +67,10 @@ fn show_block(ui: &mut Ui, block: &Block) -> Option<String> {
         Block::Heading(level, text) => {
             let scale = [1.7, 1.4, 1.2, 1.05][(*level - 1).min(3)];
             let style = ui.ctx.theme.heading((size * scale).round());
-            text.show_in(ui, Role::Heading, Some(style)).1
+            let since = ui.ctx.described();
+            let clicked = text.show_in(ui, Role::Heading, Some(style)).1;
+            crate::widgets::set_level(ui, since, usize::from(*level));
+            clicked
         }
         Block::Paragraph(text) => text.show_in(ui, Role::Label, None).1,
         Block::Item(depth, bullet, text) => {
@@ -181,6 +184,7 @@ fn show_table(ui: &mut Ui, rows: &[Vec<RichText>]) -> Option<String> {
     let each = width / columns as f32;
     let style = TextStyle::new(ui.ctx.theme.body_size);
     let (mut y, mut clicked) = (start.y, None);
+    let (whole, first) = (ui.name("whole"), ui.ctx.described());
     for (i, row) in rows.iter().enumerate() {
         let style = if i == 0 { style.weight(Weight::Semibold) } else { style };
         let mut height = 0.0f32;
@@ -189,14 +193,32 @@ fn show_table(ui: &mut Ui, rows: &[Vec<RichText>]) -> Option<String> {
             let area = rect(x, y + 6.0, (each - 12.0).max(20.0), ui.available_height());
             let show = |ui: &mut Ui| cell.show_in(ui, Role::Label, Some(style)).1;
             let id = ui.name(("cell", i, n));
+            let since = ui.ctx.described();
             let placed = ui.at(id, area, show);
+            ui.ctx.describe_parts(since, id.with("cell"));
+            ui.describe(|| {
+                let role = if i == 0 { Role::ColumnHeader } else { Role::Cell };
+                let node = AccessNode::new(id.with("cell"), role, placed.rect, "");
+                let node = node.parent(whole.with(i));
+                if i == 0 { node.cell(None, n) } else { node.cell(i - 1, n) }
+            });
             height = height.max(placed.rect.height());
             clicked = clicked.or(placed.inner);
         }
+        ui.describe(|| {
+            let place = rect(start.x, y, width, height + 12.0);
+            let node = AccessNode::new(whole.with(i), Role::Row, place, "").parent(whole);
+            if i == 0 { node } else { node.cell(i - 1, None) }
+        });
         y += height + 12.0;
         let ink = ui.surface.separator();
         ui.painter().fill(rect(start.x, y - 1.0, width, 1.0), Corners::Sharp, ink);
     }
-    ui.allocate(vec2(width, y - start.y));
+    ui.ctx.describe_parts(first, whole);
+    let place = ui.allocate(vec2(width, y - start.y));
+    ui.describe(|| {
+        let node = AccessNode::new(whole, Role::Table, place, "");
+        node.size(rows.len().saturating_sub(1), columns)
+    });
     clicked
 }

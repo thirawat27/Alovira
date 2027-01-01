@@ -135,7 +135,8 @@ impl<'a> JsonView<'a> {
             return None;
         }
         let area = ui.allocate(vec2(ui.available_width(), self.height));
-        ui.describe(|| AccessNode::new(id, Role::Group, area, self.name));
+        ui.describe(|| AccessNode::new(id, Role::Tree, area, self.name));
+        let since = ui.ctx.described();
         let mut clicked = None;
         ui.at(id, area, |ui| {
             ui.spacing = 0.0;
@@ -149,6 +150,7 @@ impl<'a> JsonView<'a> {
                 }
             });
         });
+        ui.ctx.describe_parts(since, id);
         if let Some(i) = clicked {
             s.chosen = Some(i);
             if s.parts[i].count > 0 {
@@ -222,7 +224,8 @@ impl<'a> JsonView<'a> {
         painter.text(vec2(x + ARROW, y - 0.5 * layout.size.y), &layout, s.text());
         ui.focus_ring(id, r.rect, corners);
         ui.describe(|| {
-            let node = AccessNode::new(id, Role::ListItem, r.rect, &*text).selected(chosen);
+            let node = AccessNode::new(id, Role::TreeItem, r.rect, &*text).selected(chosen);
+            let node = node.level(part.depth + 1);
             if part.count > 0 { node.expanded(open) } else { node }
         });
         r.clicked

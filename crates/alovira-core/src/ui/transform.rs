@@ -13,10 +13,10 @@ impl Ui<'_> {
     /// A [`Response`] from inside tells places as they are there.
     ///
     /// ```
-    /// use alovira_core::{Align, Ui};
+    /// use alovira_core::Ui;
     ///
     /// fn time(ui: &mut Ui, digits: impl FnOnce(&mut Ui)) {
-    ///     ui.left_to_right(|ui| ui.arrange(Align::Start, digits));
+    ///     ui.left_to_right(digits);
     /// }
     /// ```
     pub fn left_to_right<R>(&mut self, f: impl FnOnce(&mut Ui) -> R) -> R {

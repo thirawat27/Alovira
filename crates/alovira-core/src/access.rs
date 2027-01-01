@@ -31,6 +31,16 @@ pub enum Role {
     Image,
     ListItem,
     Group,
+    /// Its rows lie in it, see [`AccessNode::parent`].
+    Table,
+    /// A row of a table, with its cells in it.
+    Row,
+    Cell,
+    /// The title of a column.
+    ColumnHeader,
+    Tree,
+    /// A line of a tree, which tells how deep it lies with [`AccessNode::level`].
+    TreeItem,
 }
 
 /// Number of a control together with its limits.
@@ -82,6 +92,18 @@ pub struct AccessNode {
     pub focusable: bool,
     /// The layer it lies on.
     pub layer: (Order, Id),
+    /// What it is a part of, such as the table of a row. That has to be described in the same frame.
+    pub parent: Option<Id>,
+    /// How important a heading is, or how deep a line of a tree lies. Both begin with 1.
+    pub level: Option<usize>,
+    /// Which one of how many it is, such as `(3, 10)`. The first one is 1.
+    pub place: Option<(usize, usize)>,
+    /// How many rows and columns a table has, also those out of sight.
+    pub size: Option<(usize, usize)>,
+    /// The row and the column of a cell. Both begin with 0. Rows and titles have only one of them.
+    pub cell: (Option<usize>, Option<usize>),
+    /// Where the selection in the value begins, and where the caret is, in bytes.
+    pub selection: Option<(usize, usize)>,
 }
 
 impl AccessNode {
@@ -100,6 +122,12 @@ impl AccessNode {
             disabled: false,
             focusable: false,
             layer: (Order::Content, id),
+            parent: None,
+            level: None,
+            place: None,
+            size: None,
+            cell: (None, None),
+            selection: None,
         }
     }
 
@@ -138,6 +166,42 @@ impl AccessNode {
         self.expanded = Some(on);
         self
     }
+
+    /// Sets what it is a part of.
+    pub fn parent(mut self, id: Id) -> Self {
+        self.parent = Some(id);
+        self
+    }
+
+    /// Sets how important a heading is, or how deep a line of a tree lies, from 1.
+    pub fn level(mut self, level: usize) -> Self {
+        self.level = Some(level);
+        self
+    }
+
+    /// Sets which one of how many it is, from 1.
+    pub fn place(mut self, this: usize, of: usize) -> Self {
+        self.place = Some((this, of));
+        self
+    }
+
+    /// Sets how many rows and columns a table has.
+    pub fn size(mut self, rows: usize, columns: usize) -> Self {
+        self.size = Some((rows, columns));
+        self
+    }
+
+    /// Sets the row and the column, from 0.
+    pub fn cell(mut self, row: impl Into<Option<usize>>, column: impl Into<Option<usize>>) -> Self {
+        self.cell = (row.into(), column.into());
+        self
+    }
+
+    /// Sets where the selection in the value begins, and where the caret is, in bytes.
+    pub fn selection(mut self, from: usize, caret: usize) -> Self {
+        self.selection = Some((from, caret));
+        self
+    }
 }
 
 /// Something a screen reader asks a widget to do.
@@ -150,6 +214,8 @@ pub enum AccessRequest {
     Focus,
     /// Replace its text.
     SetText(String),
+    /// Select its text from the first byte to the second, where the caret goes.
+    Select(usize, usize),
     /// Replace its number.
     SetNumber(f64),
     /// One step up.

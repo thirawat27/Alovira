@@ -97,6 +97,19 @@ pub(crate) fn speed_by_hand(speed: f32, way: f32, dt: f32) -> f32 {
     if dt > 0.0 { speed + (way / dt - speed) * catch_up(dt, SLACK) } else { speed }
 }
 
+/// The part of its text that a screen reader selects in a widget, in bytes, with the caret at the second.
+pub(crate) fn asked_selection(ui: &mut Ui, id: Id) -> Option<(usize, usize)> {
+    match asked(ui, id, |q| matches!(q, AccessRequest::Select(..)))? {
+        AccessRequest::Select(from, to) => Some((from, to)),
+        _ => None,
+    }
+}
+
+/// The last place up to `at` where a letter begins, or the end of the text.
+pub(crate) fn boundary(text: &str, at: usize) -> usize {
+    (0..=at.min(text.len())).rev().find(|i| text.is_char_boundary(*i)).unwrap_or(0)
+}
+
 /// Takes what a screen reader asks of a widget, which does nothing while that is turned off.
 pub(crate) fn asked(
     ui: &mut Ui,

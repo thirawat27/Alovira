@@ -150,7 +150,7 @@ impl<'a, S: AsRef<str>> TabBar<'a, S> {
             let center = vec2(bar.min.x + tabs.home(i), bar.center().y);
             let cell = Rect::from_center_size(center, tabs.pill);
             let node = || AccessNode::new(id.with(i), Role::Tab, cell, label.as_ref());
-            ui.describe(|| node().selected(i == now));
+            ui.describe(|| node().selected(i == now).place(i + 1, self.tabs.len()));
             if !named
                 && r.pointer.is_some_and(|p| cell.contains(p) && tabs.is_at(p.x - bar.min.x, i))
             {

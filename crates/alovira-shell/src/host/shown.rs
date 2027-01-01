@@ -9,6 +9,7 @@ mod visits;
 
 use std::sync::Arc;
 
+use alovira_core::access::AccessNode;
 use alovira_core::context::Command;
 #[cfg(any(feature = "tray", feature = "mcp", target_os = "android", target_os = "ios"))]
 use alovira_core::context::Viewport;
@@ -37,6 +38,8 @@ use crate::{Options, Program, TitleBarColors};
 /// Everything that exists while the window does.
 struct Open {
     access: Adapter,
+    /// What the screen reader was told last, while there is one.
+    told: Vec<AccessNode>,
     window: Arc<Window>,
     translator: Translator,
     cursor: Cursor,
@@ -269,6 +272,7 @@ impl Open {
     fn new(window: Arc<Window>, access: Adapter) -> Self {
         Self {
             access,
+            told: Vec::new(),
             window,
             translator: Translator::default(),
             cursor: Cursor::Arrow,

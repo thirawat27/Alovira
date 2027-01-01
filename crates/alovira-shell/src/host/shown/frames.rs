@@ -146,6 +146,7 @@ impl Shown {
         if let Some(nodes) = &out.access {
             let tree = || access::tree(&self.options.title, *viewport, nodes, out.focus);
             open.access.update_if_active(tree);
+            open.told.clone_from(nodes);
         }
         open.sync_caret(out.text_caret);
         out.commands.iter().for_each(|c| picture.renderer.apply(c));

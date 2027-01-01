@@ -392,10 +392,11 @@ impl TextField<'_> {
     }
 
     /// Tells screen readers about it.
-    fn tell(&self, ui: &mut Ui, id: Id, area: Rect) {
+    fn tell(&self, ui: &mut Ui, id: Id, area: Rect, (from, caret): (usize, usize)) {
         ui.describe(|| {
             let name = self.name.as_ref().unwrap_or(&self.hint).clone();
             let node = AccessNode::new(id, self.role(), area, name).value(self.shown());
+            let node = node.selection(self.to_shown(from), self.to_shown(caret));
             with(node, |n| n.number = self.number)
         });
     }
@@ -465,11 +466,12 @@ impl Widget for TextField<'_> {
 
         self.finger_menu(ui, &mut s, &r, &form);
         self.note_change(ui, &s, &mut r, &before);
+        let selection = (s.editor.anchor, s.editor.caret);
         ui.ctx.set(id, s);
         if let Some(error) = error {
             self.draw_error(ui, id, area, &error);
         }
-        self.tell(ui, id, area);
+        self.tell(ui, id, area, selection);
         r
     }
 }

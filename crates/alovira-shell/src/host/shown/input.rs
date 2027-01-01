@@ -186,7 +186,9 @@ impl Shown {
             AccessEvent::InitialTreeRequested => self.ctx.set_accessibility(true),
             AccessEvent::AccessibilityDeactivated => self.ctx.set_accessibility(false),
             AccessEvent::ActionRequested(r) => {
-                if let Some((id, what)) = access::request(r) {
+                if let Some((id, what)) =
+                    access::request(r, self.open.as_ref().map_or(&[], |o| &o.told))
+                {
                     self.ctx.access_request(Id::from_value(id), what);
                     self.touched = true;
                 }

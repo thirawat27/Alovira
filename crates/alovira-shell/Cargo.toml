@@ -16,6 +16,7 @@ alovira-widgets.workspace = true
 miniz_oxide = { workspace = true, optional = true }
 nexaccess-winit.workspace = true
 pollster.workspace = true
+unicode-segmentation.workspace = true
 winit.workspace = true
 
 # Knows the clipboards of desktops only.
@@ -51,16 +52,12 @@ muda.workspace = true
 # Takes text from the keyboard. The same version as that of `winit`, which has started it.
 [target.'cfg(target_os = "android")'.dependencies]
 jni = { workspace = true, optional = true }
-unicode-segmentation = { workspace = true, optional = true }
 
 # The clipboard, the keyboard, the colors and the browser.
 [target.'cfg(target_os = "ios")'.dependencies]
 objc2.workspace = true
 objc2-foundation.workspace = true
 objc2-ui-kit.workspace = true
-
-[dev-dependencies]
-unicode-segmentation.workspace = true
 
 [features]
 # See the features of `alovira`.
@@ -70,7 +67,7 @@ notifications = ["dep:notify-rust", "alovira-core/notifications"]
 print = ["dep:miniz_oxide"]
 mcp = ["dep:miniz_oxide"]
 # Runs on Android.
-android = ["winit/android-native-activity", "dep:jni", "dep:unicode-segmentation"]
+android = ["winit/android-native-activity", "dep:jni"]
 # Runs in browsers.
 web = ["alovira-wgpu/web"]
 unstable = []

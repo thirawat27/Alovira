@@ -357,6 +357,7 @@ impl Context {
             for n in &mut self.access_nodes {
                 n.focusable = focusable.contains(&n.id);
             }
+            self.count_items();
         }
         let draws = self.take_draws();
         if !self.input.down {

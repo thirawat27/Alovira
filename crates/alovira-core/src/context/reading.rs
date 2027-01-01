@@ -1,7 +1,7 @@
 //! What screen readers and the inspector learn of the widgets.
 
-use super::Context;
-use crate::access::{AccessNode, AccessRequest};
+use super::{Context, Order};
+use crate::access::{AccessNode, AccessRequest, Role};
 use crate::geometry::Rect;
 use crate::id::Id;
 
@@ -74,6 +74,44 @@ impl Context {
     pub fn name_described(&mut self, since: usize, name: &str) {
         let later = self.access_nodes.iter_mut().skip(since);
         later.filter(|n| n.name.is_empty()).for_each(|n| n.name = name.into());
+    }
+
+    /// The descriptions since then, to add what only the outside knows, such as
+    /// [`AccessNode::parent`].
+    pub fn described_since(&mut self, since: usize) -> &mut [AccessNode] {
+        let since = since.min(self.access_nodes.len());
+        &mut self.access_nodes[since..]
+    }
+
+    /// Makes what was described since then a part of something, unless it belongs elsewhere already or lies
+    /// on another layer.
+    pub fn describe_parts(&mut self, since: usize, of: Id) {
+        let layer = self.current;
+        for n in self.described_since(since) {
+            if n.parent.is_none() && n.id != of && n.layer == layer {
+                n.parent = Some(of);
+            }
+        }
+    }
+
+    /// Tells which one of how many each item of an open menu is.
+    pub(super) fn count_items(&mut self) {
+        let mut menus: Vec<((Order, Id), usize, usize)> = Vec::new();
+        for at_end in [false, true] {
+            for n in self.access_nodes.iter_mut().filter(|n| n.role == Role::MenuItem) {
+                let at = menus.iter().position(|m| m.0 == n.layer).unwrap_or_else(|| {
+                    menus.push((n.layer, 0, 0));
+                    menus.len() - 1
+                });
+                let menu = &mut menus[at];
+                if at_end {
+                    menu.2 += 1;
+                    n.place = n.place.or(Some((menu.2, menu.1)));
+                } else {
+                    menu.1 += 1;
+                }
+            }
+        }
     }
 
     /// Descriptions of this frame so far.

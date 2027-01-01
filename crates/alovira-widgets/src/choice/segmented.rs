@@ -273,7 +273,7 @@ impl<S: AsRef<str>> Widget for Segmented<'_, S> {
         for (i, name) in names.iter().enumerate() {
             let place = cells.rect(r.rect, i);
             let node = || AccessNode::new(id.with(i), Role::Tab, place, *name);
-            ui.describe(|| node().selected(i == now));
+            ui.describe(|| node().selected(i == now).place(i + 1, names.len()));
         }
         r
     }

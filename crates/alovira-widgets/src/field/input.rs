@@ -9,7 +9,7 @@ use alovira_core::{Cursor, Id, Mark, Rect, Response, Sense, Ui, Vec2, vec2};
 
 use super::{Form, State, TextField, lay_out_marked, submitted_key};
 use crate::editor::{Editor, Step};
-use crate::util::{asked, with};
+use crate::util::{asked, asked_selection, boundary, with};
 
 /// Takes what was pasted, as text of one or `many` lines.
 pub(crate) fn take_pasted(ui: &mut Ui, many: bool) -> Option<String> {
@@ -236,6 +236,12 @@ impl TextField<'_> {
         {
             let new = self.taken(&clean(&new, self.rows > 1), 0..self.text.len());
             self.replace_all(s, &new, ui.ctx.time());
+        }
+        if let Some((from, to)) = asked_selection(ui, r.id) {
+            let [from, to] = [from, to].map(|i| boundary(self.text, self.to_text(i)));
+            s.editor.go(from, false);
+            s.editor.go(to, true);
+            s.active = ui.ctx.time();
         }
         if composing {
             return composition;

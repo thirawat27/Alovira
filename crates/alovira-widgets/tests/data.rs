@@ -3,7 +3,7 @@
 mod common;
 mod person;
 
-use alovira_core::access::AccessRequest;
+use alovira_core::access::{AccessRequest, Role};
 use alovira_core::context::Command;
 use alovira_core::input::{Event, Key, Modifiers};
 use alovira_core::{Icon, Id, Ui, Vec2, rect, vec2};
@@ -719,7 +719,7 @@ fn rows_far_down_lie_one_below_the_other() {
         // The rows are an uneven number of points from the start.
         s.idle(60);
         let nodes = s.out.access.as_deref().unwrap_or_default();
-        let rows = nodes.iter().filter(|n| n.name.starts_with("Row "));
+        let rows = nodes.iter().filter(|n| n.role == Role::Row && n.name.starts_with("Row "));
         let rows: Vec<_> = rows.map(|n| (n.name.clone(), n.rect)).collect();
         assert!(rows.len() > 8);
         for pair in rows.windows(2) {

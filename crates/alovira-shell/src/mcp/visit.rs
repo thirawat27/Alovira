@@ -4,7 +4,7 @@ use std::collections::VecDeque;
 use std::fmt::Write as _;
 use std::sync::mpsc::SyncSender;
 
-use alovira_core::access::AccessNode;
+use alovira_core::access::{AccessNode, Role};
 use alovira_core::context::{FrameOutput, Order, Repaint, Viewport};
 use alovira_core::input::{Event, Key, Modifiers};
 use alovira_core::{Id, Vec2, vec2};
@@ -330,7 +330,8 @@ pub(crate) fn describe(
         if layers.len() > 1 {
             _ = writeln!(all, "\n{layer:?}:");
         }
-        let there = |n: &&AccessNode| n.layer.0 == *layer;
+        // The row of a cell tells its text already.
+        let there = |n: &&AccessNode| n.layer.0 == *layer && n.role != Role::Cell;
         nodes.iter().filter(there).for_each(|n| _ = writeln!(all, "{}", line(n, out.focus)));
     }
     if nodes.is_empty() {
@@ -397,7 +398,6 @@ pub(crate) fn place(x: f32, y: f32) -> Target {
 
 #[cfg(test)]
 mod tests {
-    use alovira_core::access::Role;
     use alovira_core::context::Context;
     use alovira_core::{TextEngine, rect};
 

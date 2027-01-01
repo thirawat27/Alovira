@@ -37,6 +37,12 @@ fn say(ui: &mut Ui, text: &str, style: TextStyle, color: Color, role: Role) -> R
     response
 }
 
+/// Tells how important the headings are that were described since then.
+pub(crate) fn set_level(ui: &mut Ui, since: usize, level: usize) {
+    let headings = ui.ctx.described_since(since).iter_mut().filter(|n| n.role == Role::Heading);
+    headings.for_each(|n| n.level = n.level.or(Some(level)));
+}
+
 /// Every widget as a method of [`Ui`].
 ///
 /// Widgets find their state by their label. Two widgets of one region may share a label, and
@@ -322,12 +328,19 @@ impl Widgets for Ui<'_> {
     }
 
     fn heading<'t>(&mut self, text: impl Into<Text<'t>>) -> Response {
-        say(self, &text.into(), self.ctx.theme.title(), self.surface.text(), Role::Heading)
+        let since = self.ctx.described();
+        let (style, ink) = (self.ctx.theme.title(), self.surface.text());
+        let r = say(self, &text.into(), style, ink, Role::Heading);
+        set_level(self, since, 1);
+        r
     }
 
     fn subheading<'t>(&mut self, text: impl Into<Text<'t>>) -> Response {
         let style = self.ctx.theme.heading(17.0).weight(Weight::Semibold);
-        say(self, &text.into(), style, self.surface.text(), Role::Heading)
+        let since = self.ctx.described();
+        let r = say(self, &text.into(), style, self.surface.text(), Role::Heading);
+        set_level(self, since, 2);
+        r
     }
 
     fn link<'t>(&mut self, text: impl Into<Text<'t>>) -> Response {

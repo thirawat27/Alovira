@@ -82,8 +82,8 @@ impl DataGrid<'_> {
                     }
                 }
                 ui.describe(|| {
-                    let role = if c.sortable { Role::Button } else { Role::Label };
-                    let node = AccessNode::new(title, role, place, &*c.title);
+                    let node = AccessNode::new(title, Role::ColumnHeader, place, &*c.title);
+                    let node = node.cell(None, i);
                     match sorted {
                         Some(s) if s.descending => node.value(words.descending),
                         Some(_) => node.value(words.ascending),

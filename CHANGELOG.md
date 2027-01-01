@@ -8,6 +8,10 @@ Added:
 - `Store` keeps settings from one start of the program to the next.
 - `Theme::right_to_left` turns the whole window around for languages that are read from the right.
   `Ui::left_to_right` leaves a part as it is, and `Context::is_mirrored` tells what is turned around.
+- Screen readers learn how tables, trees and headings are built, which one of how many a tab, a menu item or a line
+  of a tree is, and where the caret of a field is, which they can move. `AccessNode` has `parent`, `level`, `place`,
+  `size`, `cell` and `selection` for that, and `Role` has `Table`, `Row`, `Cell`, `ColumnHeader`, `Tree` and
+  `TreeItem`.
 
 Changed:
 

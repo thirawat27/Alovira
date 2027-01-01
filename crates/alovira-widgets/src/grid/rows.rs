@@ -93,12 +93,20 @@ impl DataGrid<'_> {
             if self.by_cell && shown.range.is_some_and(|r| r.contains(cell)) {
                 ui.painter().fill(seen, Corners::Sharp, accent.alpha(0.16));
             }
+            let since = ui.ctx.described();
             ui.clipped(room, |ui| {
                 self.show_cell(ui, id.with(column), cell, (place, inner), table);
                 if self.by_cell && shown.at == Some(cell) {
                     let corners = ui.ctx.theme.corners(5.0, place.size());
                     ui.painter().stroke(place.shrink(1.0), corners, 2.0, accent);
                 }
+            });
+            let own = id.with(("cell", column));
+            ui.ctx.describe_parts(since, own);
+            ui.describe(|| {
+                let node = AccessNode::new(own, Role::Cell, seen, (table.text)(cell));
+                let node = node.parent(id).cell(row, column);
+                if self.by_cell { node.selected(shown.at == Some(cell)) } else { node }
             });
         }
         self.describe_row(ui, id, (row, place), (chosen, several), table);
@@ -163,11 +171,14 @@ impl DataGrid<'_> {
                 (0..self.columns.len()).map(|column| (table.text)(GridCell { row, column }));
             let name = texts.collect::<Vec<_>>().join(", ");
             let selected = chosen.is_some() || several;
-            let node = AccessNode::new(id, Role::ListItem, place, name).selected(selected);
-            let node = match self.nesting(row).open {
+            let node =
+                AccessNode::new(id, Role::Row, place, name).selected(selected).cell(row, None);
+            let nesting = self.nesting(row);
+            let node = match nesting.open {
                 Some(open) => node.expanded(open),
                 None => node,
             };
+            let node = if self.nested.is_some() { node.level(nesting.depth + 1) } else { node };
             match chosen.filter(|_| self.by_cell) {
                 Some(c) => node.value((table.text)(c)),
                 None => node,

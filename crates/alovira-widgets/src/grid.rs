@@ -583,7 +583,11 @@ impl<'a> DataGrid<'a> {
         let foot = rect(area.min.x, area.max.y - foot, area.width(), foot);
         let body = Rect::from_min_max(vec2(area.min.x, fields.max.y), vec2(area.max.x, foot.min.y));
         let scroll = Scroll::both().id("rows").width(body.width()).height(body.height());
-        ui.describe(|| AccessNode::new(id, Role::Group, area, &*self.name));
+        ui.describe(|| {
+            let node = AccessNode::new(id, Role::Table, area, &*self.name);
+            node.size(rows, self.columns.len())
+        });
+        let since = ui.ctx.described();
 
         let places = Places::new(self.columns, &s.widths, area.width());
         let shown = scroll.shown(ui);
@@ -621,6 +625,7 @@ impl<'a> DataGrid<'a> {
         self.draw_summary(ui, id, foot, &table, shown.x);
         draw_edge(ui, area, &table, shown.x);
         ui.focus_ring(id, area.shrink(3.5), 8.5);
+        ui.ctx.describe_parts(since, id);
         self.keep(&s, at);
         let event = sorted.map(GridEvent::Sorted).or(late).or(event);
         // Leaving a cell for a title or an arrow keeps its text, and what that does comes one frame later.

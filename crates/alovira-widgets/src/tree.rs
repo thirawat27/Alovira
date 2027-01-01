@@ -149,7 +149,9 @@ impl<'a> Tree<'a> {
         content(&mut collected);
         let rows = collected.rows;
         ui.ctx.set(known, rows.len());
-        ui.describe(|| AccessNode::new(id, Role::Group, area, &*self.name));
+        ui.describe(|| AccessNode::new(id, Role::Tree, area, &*self.name));
+        let since = ui.ctx.described();
+        let places = if ui.ctx.accessibility() { places(&rows) } else { Vec::new() };
 
         let r = ui.interact(id, area, Sense::Click);
         ui.focusable(&r);
@@ -167,9 +169,15 @@ impl<'a> Tree<'a> {
                 scroll_to_row(ui, &scroll, (row, tall, 0.0), height);
             }
             scroll.show_rows(ui, tall, rows.len(), |ui, visible| {
-                for row in &rows[visible] {
+                for i in visible {
+                    let row = &rows[i];
                     let chosen = selected.as_ref() == Some(&row.key);
                     let clicked = show_row(ui, row, chosen);
+                    if let (Some(n), Some(place)) =
+                        (ui.ctx.described_since(since).last_mut(), places.get(i))
+                    {
+                        n.place = Some(*place);
+                    }
                     if clicked.is_some() {
                         *selected = Some(row.key.clone());
                         ui.ctx.set_focus(Some(id));
@@ -183,8 +191,28 @@ impl<'a> Tree<'a> {
             });
         });
         ui.focus_ring(id, area.shrink(3.5), 8.5);
+        ui.ctx.describe_parts(since, id);
         (opened, on_leaf)
     }
+}
+
+/// Which one of how many each row is among those that lie in the same branch, for screen readers.
+fn places<K>(rows: &[Row<K>]) -> Vec<(usize, usize)> {
+    let mut places = vec![(0, 0); rows.len()];
+    // The rows so far of each branch that is not over.
+    let mut open: Vec<Vec<usize>> = Vec::new();
+    let mut end = |branch: Vec<usize>| {
+        for (i, row) in branch.iter().enumerate() {
+            places[*row] = (i + 1, branch.len());
+        }
+    };
+    for (i, row) in rows.iter().enumerate() {
+        open.drain((row.depth + 1).min(open.len())..).for_each(&mut end);
+        open.resize_with(row.depth + 1, Vec::new);
+        open[row.depth].push(i);
+    }
+    open.into_iter().for_each(end);
+    places
 }
 
 /// Opens or closes a branch. Returns the key of a leaf.
@@ -281,7 +309,8 @@ fn show_row<K>(ui: &mut Ui, row: &Row<K>, chosen: bool) -> Option<bool> {
     let label = ui.layout_text(&row.label, &style, Some((r.rect.max.x - x - 8.0).max(8.0)));
     ui.painter().text(vec2(x, y - label.size.y * 0.5), &label, s.text());
     ui.describe(|| {
-        let node = AccessNode::new(id, Role::ListItem, r.rect, &*row.label).selected(chosen);
+        let node = AccessNode::new(id, Role::TreeItem, r.rect, &*row.label).selected(chosen);
+        let node = node.level(row.depth + 1);
         match row.open {
             Some(open) => node.expanded(open),
             None => node,

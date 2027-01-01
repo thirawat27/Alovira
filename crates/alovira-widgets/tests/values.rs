@@ -441,3 +441,53 @@ fn a_window_whose_place_is_no_place_starts_anew() {
         assert!(s.find("Unfold").is_some());
     }
 }
+
+// ---- What a screen reader learns ----
+
+#[test]
+fn tables_headings_and_menus_tell_how_they_are_built() {
+    use alovira_core::access::Role;
+    let mut s = Sim::new((), |ui, ()| {
+        ui.heading("Title");
+        ui.subheading("Part");
+        ui.markdown("### Deep\n\n| A | B |\n|---|---|\n| one | two |");
+        ui.table(&["Name", "Age"], &[["Ada", "36"], ["Alan", "41"]]);
+        ui.segmented(&mut 1, &["Small", "Large"]);
+    });
+    s.ctx.set_accessibility(true);
+    s.idle(3);
+    let levels = ["Title", "Part", "Deep"].map(|n| s.find(n).unwrap().level);
+    assert_eq!(levels, [Some(1), Some(2), Some(3)]);
+    assert_eq!(s.find("Large").unwrap().place, Some((2, 2)));
+
+    let nodes = s.out.access.as_deref().unwrap();
+    let above = |n: &alovira_core::access::AccessNode| {
+        let id = n.parent.expect("it is a part");
+        nodes.iter().find(|n| n.id == id).expect("it is there")
+    };
+    let cell = s.find("41").unwrap();
+    assert_eq!((cell.role, cell.cell), (Role::Cell, (Some(1), Some(1))));
+    let table = above(above(cell));
+    assert_eq!((table.role, table.size), (Role::Table, Some((2, 2))));
+    assert_eq!(s.find("Age").unwrap().role, Role::ColumnHeader);
+    // The text lies in the cell of a table in Markdown.
+    let cell = above(s.find("two").unwrap());
+    assert_eq!((cell.role, cell.cell), (Role::Cell, (Some(0), Some(1))));
+    assert_eq!(above(above(cell)).size, Some((1, 2)));
+}
+
+#[test]
+fn a_screen_reader_moves_the_caret_and_learns_where_it_is() {
+    let mut s = Sim::new(String::from("héllo"), |ui, text| _ = ui.text_field("Name", text));
+    s.ctx.set_accessibility(true);
+    s.idle(3);
+    s.ask("Name", AccessRequest::Select(1, 3));
+    assert_eq!(s.find("Name").unwrap().selection, Some((1, 3)));
+    // The middle of a letter and what is behind the end are no places.
+    s.ask("Name", AccessRequest::Select(2, 99));
+    assert_eq!(s.find("Name").unwrap().selection, Some((1, 6)));
+    s.ask("Name", AccessRequest::Focus);
+    s.frame([Event::Text("i".into())]);
+    s.idle(3);
+    assert_eq!(s.state, "hi");
+}
