@@ -12,8 +12,8 @@ use alovira_core::{
     Color, Context, Corners, Icon, Id, Mask, Outline, Rect, Sense, Ui, Vec2, rect, vec2,
 };
 use alovira_widgets::{
-    Button, CalendarNames, CommandPalette, Date, DatePicker, MenuButton, PaletteItem, ResponseExt,
-    Scroll, Segmented, Slider, TextField, Toggle, Widgets, Window,
+    Button, CalendarNames, CommandPalette, Date, DatePicker, MenuButton, MenuItem, PaletteItem,
+    ResponseExt, Scroll, Segmented, Slider, TextField, Toggle, Widgets, Window,
 };
 use common::Sim;
 
@@ -359,6 +359,104 @@ fn a_menu_closes_on_clicks_elsewhere_and_escape() {
     s.key(Key::Escape);
     s.idle(60);
     assert!(!s.state);
+}
+
+/// A menu with another one in it, and what was chosen.
+fn menus() -> Sim<Vec<&'static str>> {
+    Sim::new(Vec::new(), |ui, chosen| {
+        ui.ctx.set_accessibility(true);
+        region(ui, |ui| {
+            let mut item = |ui: &mut Ui, name| {
+                if ui.item(name).clicked {
+                    chosen.push(name);
+                }
+            };
+            ui.menu("File", |ui| {
+                item(ui, "New");
+                MenuItem::new("Export").submenu(ui, |ui| {
+                    item(ui, "Picture");
+                    MenuItem::new("Table").submenu(ui, |ui| item(ui, "Plain"));
+                });
+                item(ui, "Close");
+            });
+        });
+    })
+}
+
+fn place_of(s: &Sim<Vec<&'static str>>, name: &str) -> Option<Rect> {
+    let all = s.out.access.as_ref().expect("it is on");
+    all.iter().find(|n| n.name == name).map(|n| n.rect)
+}
+
+#[test]
+fn a_menu_in_a_menu_follows_the_pointer() {
+    let mut s = menus();
+    s.click(vec2(65.0, 65.0));
+    s.idle(60);
+    let center = |s: &Sim<_>, name| place_of(s, name).expect(name).center();
+    let export = center(&s, "Export");
+    s.frame([Event::PointerMoved(export - vec2(4.0, 0.0))]);
+    s.frame([Event::PointerMoved(export)]);
+    assert!(place_of(&s, "Picture").is_none(), "only after a while");
+    s.idle(60);
+    let picture = center(&s, "Picture");
+    assert!(picture.x > export.x + 100.0);
+    // On the way there it may cross the item below.
+    let below = center(&s, "Close");
+    for i in 0..20 {
+        s.frame([Event::PointerMoved(below + vec2(i as f32 * 4.0, 0.0))]);
+    }
+    assert!(place_of(&s, "Picture").is_some());
+    // One that stays away closes it.
+    s.frame([Event::PointerMoved(below)]);
+    s.idle(60);
+    assert!(place_of(&s, "Picture").is_none() && place_of(&s, "New").is_some());
+    s.click(export);
+    s.idle(60);
+    let picture = center(&s, "Picture");
+    s.click(picture);
+    s.idle(60);
+    assert_eq!(s.state, ["Picture"]);
+    assert!(place_of(&s, "New").is_none(), "all of them are closed");
+    s.click(vec2(65.0, 65.0));
+    s.idle(60);
+    assert!(place_of(&s, "New").is_some() && place_of(&s, "Picture").is_none());
+}
+
+#[test]
+fn the_arrow_keys_go_into_a_menu_and_back() {
+    let mut s = menus();
+    let focus = |s: &Sim<Vec<&'static str>>| {
+        let all = s.out.access.as_ref().expect("it is on");
+        all.iter().find(|n| Some(n.id) == s.out.focus).map(|n| n.name.to_string())
+    };
+    for key in [Key::Tab, Key::Enter] {
+        s.key(key);
+        s.idle(60);
+    }
+    let steps = [
+        (Key::Down, "New"),
+        (Key::Down, "Export"),
+        (Key::Right, "Picture"),
+        (Key::Down, "Table"),
+        (Key::Right, "Plain"),
+        (Key::Left, "Table"),
+        (Key::Escape, "Export"),
+        (Key::Down, "Close"),
+        (Key::Up, "Export"),
+        (Key::Enter, "Picture"),
+        (Key::Down, "Table"),
+        (Key::Enter, "Plain"),
+    ];
+    for (i, (key, on)) in steps.into_iter().enumerate() {
+        s.key(key);
+        s.idle(60);
+        assert_eq!(focus(&s).as_deref(), Some(on), "step {i}");
+    }
+    s.key(Key::Enter);
+    s.idle(60);
+    assert_eq!(s.state, ["Plain"]);
+    assert!(place_of(&s, "New").is_none() && place_of(&s, "Table").is_none());
 }
 
 // ---- Scrolling ----

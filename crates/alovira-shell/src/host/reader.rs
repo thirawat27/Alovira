@@ -149,7 +149,8 @@ fn part(id: NodeId, n: &Node, chosen: bool) -> Part {
         }
     }
     say("aria-expanded", n.is_expanded().map(|on| on.to_string()));
-    say("aria-haspopup", (kind == Role::ComboBox).then(|| "menu".into()));
+    let leads_on = kind == Role::ComboBox || (kind == Role::MenuItem && n.is_expanded().is_some());
+    say("aria-haspopup", leads_on.then(|| "menu".into()));
     say("aria-multiline", (kind == Role::MultilineTextInput).then(|| "true".into()));
     // Here all of them count from one, and in the tree only some do not.
     let one_more = |v: usize| (v + 1).to_string();

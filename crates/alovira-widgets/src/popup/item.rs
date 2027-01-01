@@ -3,7 +3,7 @@
 use alovira_core::access::{AccessNode, Role};
 use alovira_core::{Icon, Rect, Response, Sense, Ui, Widget, vec2};
 
-use super::{Shown, shown_key};
+use super::{Shown, close_shown, shown_key};
 use crate::scroll::start_at;
 use crate::util::{Text, fade, medium, offer_hand, one_line};
 
@@ -16,6 +16,8 @@ pub struct MenuItem<'a> {
     checked: bool,
     destructive: bool,
     keeps_open: bool,
+    /// It opens another menu.
+    pub(super) leads_on: bool,
 }
 
 impl<'a> MenuItem<'a> {
@@ -28,6 +30,7 @@ impl<'a> MenuItem<'a> {
             checked: false,
             destructive: false,
             keeps_open: false,
+            leads_on: false,
         }
     }
 
@@ -73,8 +76,8 @@ fn slid_to(ui: &Ui, place: Rect) -> bool {
 }
 
 impl MenuItem<'_> {
-    fn draw(&self, ui: &mut Ui, r: &Response) {
-        let hover = fade(ui.ctx, r.id.with("hover"), r.hovered);
+    fn draw(&self, ui: &mut Ui, r: &Response, open: bool) {
+        let hover = fade(ui.ctx, r.id.with("hover"), r.hovered || open);
         let s = ui.surface;
         let ink = if self.destructive { ui.ctx.theme.danger } else { s.text() };
         let (style, small) = (medium(ui.ctx.theme.body_size), ui.ctx.theme.caption());
@@ -82,6 +85,7 @@ impl MenuItem<'_> {
         let taken = 24.0
             + if self.icon.is_some() { 30.0 } else { 0.0 }
             + if self.checked { 24.0 } else { 0.0 }
+            + if self.leads_on { 20.0 } else { 0.0 }
             + if self.shortcut.is_empty() { 0.0 } else { keys.size.x + 12.0 };
         let label = one_line(ui, &self.label, &style, r.rect.width() - taken);
         let (y, mut x) = (r.rect.center().y, r.rect.min.x + 12.0);
@@ -94,6 +98,10 @@ impl MenuItem<'_> {
         }
         painter.text(vec2(x, y - label.size.y * 0.5), &label, ink);
         let mut end = r.rect.max.x - 12.0;
+        if self.leads_on {
+            painter.icon(vec2(end - 6.0, y), 14.0, Icon::ChevronRight, s.secondary());
+            end -= 20.0;
+        }
         if self.checked {
             painter.icon(vec2(end - 8.0, y), 16.0, Icon::Check, ink);
             end -= 24.0;
@@ -112,11 +120,8 @@ impl MenuItem<'_> {
             ui.ctx.set(shown_key(), Shown { slides: true, ..m });
         }
         r.clicked |= menu.is_some_and(|m| m.ready && m.slides) && slid_to(ui, r.rect);
-        if r.clicked
-            && !self.keeps_open
-            && let Some(m) = menu
-        {
-            ui.ctx.set_open(m.id, false);
+        if r.clicked && !self.keeps_open && !self.leads_on {
+            close_shown(ui);
         }
         if self.checked && menu.is_some_and(|m| m.new) {
             start_at(ui, r.rect);
@@ -124,8 +129,9 @@ impl MenuItem<'_> {
     }
 }
 
-impl Widget for MenuItem<'_> {
-    fn show(self, ui: &mut Ui) -> Response {
+impl MenuItem<'_> {
+    /// Places the item and draws it. `open` tells whether the menu that it leads to is there.
+    pub(super) fn place(&self, ui: &mut Ui, open: impl FnOnce(&Ui, &Response) -> bool) -> Response {
         let id = ui.name(("item", &*self.label));
         let size = vec2(ui.available_width(), ui.ctx.theme.dense(36.0));
         let mut r = ui.allocate_response(id, size, Sense::Click);
@@ -133,11 +139,19 @@ impl Widget for MenuItem<'_> {
         offer_hand(ui, &r);
         self.choose(ui, &mut r);
 
-        self.draw(ui, &r);
+        let open = open(ui, &r);
+        self.draw(ui, &r, open);
         ui.describe(|| {
-            let node = AccessNode::new(id, Role::MenuItem, r.rect, self.label);
+            let node = AccessNode::new(id, Role::MenuItem, r.rect, &*self.label);
+            let node = if self.leads_on { node.expanded(open) } else { node };
             if self.checked { node.selected(true) } else { node }
         });
         r
+    }
+}
+
+impl Widget for MenuItem<'_> {
+    fn show(self, ui: &mut Ui) -> Response {
+        self.place(ui, |_, _| false)
     }
 }

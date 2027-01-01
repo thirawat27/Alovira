@@ -2,6 +2,7 @@
 
 mod button;
 mod item;
+mod submenu;
 
 use alovira_core::input::Key;
 use alovira_core::spring::{Spring, SpringRect};
@@ -46,11 +47,28 @@ fn shown_key() -> Id {
     Id::new("popup being shown")
 }
 
-/// Closes the popup whose content is being shown.
+/// Closes the popup whose content is being shown, with the menus that it opened from.
 pub(crate) fn close_shown(ui: &mut Ui) {
-    if let Some(s) = ui.ctx.try_get::<Shown>(shown_key()) {
-        ui.ctx.set_open(s.id, false);
+    let mut next = ui.ctx.try_get::<Shown>(shown_key()).map(|s| s.id);
+    while let Some(id) = next {
+        ui.ctx.set_open(id, false);
+        next = ui.ctx.try_get::<Outer>(id.with("outer")).map(|o| o.0);
     }
+}
+
+/// The menu that a menu opened from.
+#[derive(Clone, Copy)]
+struct Outer(Id);
+
+/// Where a bubble goes.
+#[derive(Clone, Copy, PartialEq)]
+enum Side {
+    /// Over its control, which it takes the place of.
+    Over,
+    /// Below or above its control.
+    Beside,
+    /// To the right or the left of the item of a menu.
+    Next,
 }
 
 /// How far the glass of a popup has formed, 0 to 1. The control below it fades by this.
@@ -67,7 +85,7 @@ pub fn popup<R>(
     width: f32,
     content: impl FnOnce(&mut Ui) -> R,
 ) -> Option<R> {
-    popup_at(ui, id, anchor, width, false, content)
+    popup_at(ui, id, anchor, width, Side::Over, content)
 }
 
 /// Like [`popup`], for a bubble that stays clear of the anchor, below or above it.
@@ -78,7 +96,7 @@ pub(crate) fn popup_beside<R>(
     width: f32,
     content: impl FnOnce(&mut Ui) -> R,
 ) -> Option<R> {
-    popup_at(ui, id, anchor, width, true, content)
+    popup_at(ui, id, anchor, width, Side::Beside, content)
 }
 
 /// Opens a bubble next to a widget when that is clicked, and closes it with the next click.
@@ -93,7 +111,7 @@ pub(crate) fn popover<R>(
         let open = ui.ctx.is_open(id);
         ui.ctx.set_open(id, !open);
     }
-    popup_at(ui, id, target.rect, width, true, |ui| {
+    popup_at(ui, id, target.rect, width, Side::Beside, |ui| {
         ui.padded(8.0, |ui| {
             ui.spacing = ui.ctx.theme.spacing;
             content(ui)
@@ -105,21 +123,29 @@ pub(crate) fn popover<R>(
 /// Distance of a bubble from its control, from the edge of the window, and of its content.
 const GAP: f32 = 8.0;
 
-/// Like [`popup`]. With `beside`, the bubble stays clear of the anchor, below or above it.
+/// Like [`popup`], on this side of the anchor.
 fn popup_at<R>(
     ui: &mut Ui,
     id: Id,
     anchor: Rect,
     width: f32,
-    beside: bool,
+    side: Side,
     content: impl FnOnce(&mut Ui) -> R,
 ) -> Option<R> {
     // What it grows out of. Beside a control it starts behind it.
-    let source = if beside { anchor.scale(0.8) } else { anchor };
+    let source = match side {
+        Side::Over => anchor,
+        Side::Beside => anchor.scale(0.8),
+        Side::Next => submenu::source(ui.ctx.safe_area(), anchor, width),
+    };
     let mut s = State::load(ui.ctx, id, source, anchor)?;
     let open = s.open;
 
-    let full = full_place(ui.ctx.safe_area(), anchor, vec2(width, s.height), beside);
+    let (screen, size) = (ui.ctx.safe_area(), vec2(width, s.height));
+    let full = match side {
+        Side::Next => submenu::place(screen, anchor, size),
+        _ => full_place(screen, anchor, size, side == Side::Beside),
+    };
     let moving = s.step(ui.ctx, open, if open { full } else { source });
     let t = s.t.value.clamp(0.0, 1.0);
     if !open && (!moving || t < 0.01) {
@@ -150,7 +176,7 @@ fn popup_at<R>(
         }
         let inner = s.show_content(ui, id, full, (corners, presence), content);
         if open {
-            s.walk(ui);
+            s.walk(ui, side == Side::Next);
             escaped = ui.ctx.take_escape();
         }
         Some(inner)
@@ -261,11 +287,12 @@ impl State {
     }
 
     /// Moves the focus through the content with the arrow keys that nothing in it took, unless
-    /// something elsewhere on the page has the focus.
-    fn walk(&mut self, ui: &mut Ui) {
+    /// something elsewhere on the page has the focus. In a menu that another one opened, the keys only belong to
+    /// it once the focus is there.
+    fn walk(&mut self, ui: &mut Ui, second: bool) {
         let inside = ui.ctx.has_focus_here();
         let focus = ui.ctx.focus();
-        if inside || focus.is_none() || focus == self.opener {
+        if inside || (!second && (focus.is_none() || focus == self.opener)) {
             for (key, by) in [(Key::Down, 1), (Key::Up, -1)] {
                 while ui.ctx.input.take_key(key) {
                     ui.ctx.move_focus(by);
