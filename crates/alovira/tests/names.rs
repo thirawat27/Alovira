@@ -15,8 +15,8 @@ use alovira::text::{Mark, Span, TextEngine, TextLayout, TextLine, TextStyle, Wei
 use alovira::{
     Blend, ErrorKind, Headless, History, Layer, MapTile, MenuBar, Nodes, OnMap, Own, OwnIcon,
     Picture, Placed, Power, Press, Quality, Shadow, Sheet, Spring, SpringRect, SpringVec2, Stats,
-    Store, Surface, Task, Text, ThemeProblem, TitleBarColors, TreeRows, popup, press, rubber, run,
-    tinted_glass, toast,
+    Store, Surface, Task, Tester, Text, ThemeProblem, TitleBarColors, TreeRows, popup, press,
+    rubber, run, tinted_glass, toast,
 };
 
 /// Languages and looks of a program stay constants.

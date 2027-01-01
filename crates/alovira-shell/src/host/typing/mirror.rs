@@ -176,7 +176,7 @@ mod tests {
         assert_eq!(keys("abc", 3, 1), [left.clone(), left.clone()]);
         // Two letters back is to the right there. Each of them has two bytes.
         assert_eq!(keys("שלום", 8, 4), [right.clone(), right.clone()]);
-        assert_eq!(keys("שלום", 0, 2), [left.clone()]);
+        assert_eq!(keys("שלום", 0, 2), std::slice::from_ref(&left));
         // Only the line with the caret counts.
         assert_eq!(keys("שלום\nabc", 12, 11), [left]);
         assert_eq!(keys("abc\nשלום", 12, 10), [right]);

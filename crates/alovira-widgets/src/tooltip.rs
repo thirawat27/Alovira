@@ -41,6 +41,13 @@ fn appears(ui: &mut Ui, id: Id, held: bool) -> Option<f32> {
 
 /// Shows a bubble above a widget once the pointer rested on it.
 pub(crate) fn tooltip(ui: &mut Ui, r: &Response, text: &str) {
+    // Who does not see it hears it with the widget.
+    // It was described just now, or not at all.
+    let since = ui.ctx.described().saturating_sub(8);
+    let node = ui.ctx.described_since(since).iter_mut().rfind(|n| n.id == r.id);
+    if let Some(n) = node.filter(|n| n.name != text && !text.is_empty()) {
+        n.hint = Some(text.into());
+    }
     if !r.hovered || text.is_empty() || ui.ctx.is_hidden() {
         return;
     }

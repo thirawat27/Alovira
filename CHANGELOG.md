@@ -10,7 +10,7 @@ Added:
   `Ui::left_to_right` leaves a part as it is, and `Context::is_mirrored` tells what is turned around.
 - Screen readers learn how tables, trees and headings are built, which one of how many a tab, a menu item or a line
   of a tree is, and where the caret of a field is, which they can move. `AccessNode` has `parent`, `level`, `place`,
-  `size`, `cell` and `selection` for that, and `Role` has `Table`, `Row`, `Cell`, `ColumnHeader`, `Tree` and
+  `size`, `cell` and `selection` for that, `hint` for the text of a tooltip, and `Role` has `Table`, `Row`, `Cell`, `ColumnHeader`, `Tree` and
   `TreeItem`.
 - Screen readers can use a program in a browser. They find a button that turns it on, or the program does so with
   `Context::set_accessibility`.
@@ -21,6 +21,11 @@ Added:
   `Context::window_state` tells whether a window is maximized, fills the screen or is minimized.
 - `Context::set_zoom` shows everything in a window larger or smaller, and `Context::zoom_with_keys` lets the user do it
   with Ctrl and plus, minus or zero.
+- `MenuItem::submenu` opens another menu from an item. Arrow keys, the pointer and screen readers go into it.
+- `Tester` uses a program in its tests as a person would: `test.write("Name", "Ada")`, `test.click("Add")`,
+  `test.sees("Ada")`. It needs neither a window nor a graphics card.
+- `ui.selectable` lets the user select the labels, headings, Markdown, code and plain tables in it with the mouse, and
+  copy them. A widget that draws a text itself takes part with `Ui::readable`.
 - `History` takes changes of the state of a program back, and brings them again.
 
 Changed:

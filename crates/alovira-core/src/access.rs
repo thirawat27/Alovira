@@ -104,6 +104,8 @@ pub struct AccessNode {
     pub cell: (Option<usize>, Option<usize>),
     /// Where the selection in the value begins, and where the caret is, in bytes.
     pub selection: Option<(usize, usize)>,
+    /// What else there is to say about it, such as the text of its tooltip.
+    pub hint: Option<String>,
 }
 
 impl AccessNode {
@@ -128,6 +130,7 @@ impl AccessNode {
             size: None,
             cell: (None, None),
             selection: None,
+            hint: None,
         }
     }
 
@@ -200,6 +203,12 @@ impl AccessNode {
     /// Sets where the selection in the value begins, and where the caret is, in bytes.
     pub fn selection(mut self, from: usize, caret: usize) -> Self {
         self.selection = Some((from, caret));
+        self
+    }
+
+    /// Sets what else there is to say about it.
+    pub fn hint(mut self, hint: impl Into<String>) -> Self {
+        self.hint = Some(hint.into());
         self
     }
 }

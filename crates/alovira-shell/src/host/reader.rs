@@ -148,6 +148,7 @@ fn part(id: NodeId, n: &Node, chosen: bool) -> Part {
             say("aria-selected", selected);
         }
     }
+    say("aria-description", n.description().map(Into::into));
     say("aria-expanded", n.is_expanded().map(|on| on.to_string()));
     let leads_on = kind == Role::ComboBox || (kind == Role::MenuItem && n.is_expanded().is_some());
     say("aria-haspopup", leads_on.then(|| "menu".into()));

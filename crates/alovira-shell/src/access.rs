@@ -80,6 +80,9 @@ fn node(n: &AccessNode) -> Node {
     if let Some(on) = n.selected {
         k.set_selected(on);
     }
+    if let Some(hint) = &n.hint {
+        k.set_description(hint.clone());
+    }
     if let Some(on) = n.expanded {
         k.set_expanded(on);
     }
@@ -507,7 +510,7 @@ mod tests {
             [("", 0), ("ab\n", 3), ("ab\ncé x\n\nกี่👨‍👩‍👧z", 4), ("one", 3), ("a\nb", 1), ("a\nb", 2)];
         for (text, caret) in places {
             let n = one("field", Role::MultilineTextInput).value(text).selection(0, caret);
-            let t = tree("", view(), &[n.clone()], None);
+            let t = tree("", view(), std::slice::from_ref(&n), None);
             check(&t);
             let (field, runs) = find(&t, n.id);
             let whole: String = runs
@@ -524,7 +527,7 @@ mod tests {
                 target_node: NodeId(n.id.value()),
                 data,
             };
-            let asks = request(asks, &[n.clone()]).map(|r| r.1);
+            let asks = request(asks, std::slice::from_ref(&n)).map(|r| r.1);
             assert_eq!(asks, Some(AccessRequest::Select(0, caret)), "{text:?}");
         }
     }

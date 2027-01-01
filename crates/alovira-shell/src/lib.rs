@@ -23,6 +23,7 @@ mod performance;
 #[cfg(feature = "print")]
 mod print;
 mod store;
+mod tester;
 #[cfg(feature = "tray")]
 mod tray;
 
@@ -55,6 +56,7 @@ pub use menu::MenuBar;
 #[cfg(feature = "print")]
 pub use print::{Paper, Print, Printout};
 pub use store::Store;
+pub use tester::Tester;
 #[cfg(feature = "tray")]
 pub use tray::Tray;
 #[cfg(feature = "unstable")]

@@ -128,6 +128,24 @@ impl Context {
         }
     }
 
+    /// Gives a press in an area that no widget in it took to this one, until the button is let go. Call it after all
+    /// of them.
+    #[doc(hidden)]
+    pub fn take_free_press(&mut self, id: Id, area: Rect) -> bool {
+        let inside = self.input.pointer.is_some_and(|p| area.contains(p)) && !self.is_covered();
+        let free = self.hidden == 0 && self.input.pressed && self.active.is_none() && inside;
+        if free {
+            (self.active, self.active_in) = (Some(id), (self.current, Sense::Drag));
+        }
+        free
+    }
+
+    /// Whether a press belongs to this widget and goes on.
+    #[doc(hidden)]
+    pub fn holds_press(&self, id: Id) -> bool {
+        self.active == Some(id) && self.input.down
+    }
+
     /// Registers an area that scrolls and returns the wheel movement it receives.
     pub fn wheel(&mut self, id: Id, rect: Rect, x: bool, y: bool) -> Vec2 {
         if self.hidden > 0 {
@@ -199,6 +217,12 @@ impl Context {
     /// was opened from here.
     pub fn is_covered(&self) -> bool {
         self.hot_in.is_some_and(|l| self.is_above(l))
+    }
+
+    /// What the pointer is over, and the layer that it lies in.
+    #[doc(hidden)]
+    pub fn hit(&self) -> Option<(Id, (super::Order, Id))> {
+        self.hot.zip(self.hot_in)
     }
 
     /// Whether the pointer is over nothing that reacts.
