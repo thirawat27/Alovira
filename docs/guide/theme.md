@@ -31,7 +31,7 @@ fn main() -> Result<(), Error> {
 ```
 
 With `App::follow_system_theme` the window is light or dark like the system, and changes with it, on
-Windows, macOS and Android, and in browsers. `ui.ctx.system_dark` tells what the system has, for a
+Windows, macOS, Android and iOS, and in browsers. `ui.ctx.system_dark` tells what the system has, for a
 setting with three choices.
 
 The window behind everything turns light or dark with the theme. Set `ui.ctx.clear` for a color of

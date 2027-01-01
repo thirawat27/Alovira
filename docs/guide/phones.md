@@ -86,6 +86,8 @@ aarch64-apple-ios` builds it on a Mac with Xcode, which also has to pack and sig
 `aarch64-apple-ios-sim`. The function `run` never returns there, and an error at the start goes to the log, in a line
 that begins with `alovira:`.
 
+All of this was tried in the simulators of iPhone and iPad, and never on a device.
+
 A program that is built with the SDK of iOS 27 only starts if its `Info.plist` has this part, with the name of a
 configuration:
 

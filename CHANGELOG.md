@@ -10,10 +10,12 @@ Added:
 
 Changed:
 
+- Programs run on iOS, which was tried in the simulators of iPhone and iPad, and never on a device. Nobody typed Thai
+  or turned the screen on an iPad yet. The simulator needs a changed `wgpu-hal`, see
+  [On phones](docs/guide/phones.md).
 - On iOS copying and pasting reach other programs, and links open in the browser. `App::follow_system_theme` and
   `ui.ctx.system_dark` tell whether the iPhone or iPad is dark. Since iOS 15 the keyboard counts as something that
-  covers the program, so it no longer hides the field. No program has to change. Tried in the
-  simulators of iPhone and iPad, not on a device yet.
+  covers the program, so it no longer hides the field. No program has to change.
 
 Fixed:
 
