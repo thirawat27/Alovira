@@ -14,6 +14,8 @@ mod embedded;
 mod events;
 mod headless;
 mod host;
+#[cfg(target_os = "ios")]
+mod ios;
 #[cfg(feature = "mcp")]
 mod mcp;
 mod menu;

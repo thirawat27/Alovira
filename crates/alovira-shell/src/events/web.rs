@@ -1,8 +1,8 @@
 //! Opens web addresses in the browser.
 
-#[cfg(not(target_family = "wasm"))]
+#[cfg(not(any(target_family = "wasm", target_os = "ios")))]
 use std::ffi::OsStr;
-#[cfg(not(target_family = "wasm"))]
+#[cfg(not(any(target_family = "wasm", target_os = "ios")))]
 use std::path::{Path, PathBuf};
 
 /// Opens web addresses only: the text may come from outside of the program.
@@ -12,8 +12,10 @@ pub fn open_url(url: &str) {
     }
     #[cfg(target_family = "wasm")]
     show_in_tab(url);
+    #[cfg(target_os = "ios")]
+    crate::ios::open(&as_argument(url));
     // The address is one argument and never seen by a shell.
-    #[cfg(not(target_family = "wasm"))]
+    #[cfg(not(any(target_family = "wasm", target_os = "ios")))]
     if let Ok(mut child) = opener(&as_argument(url)).spawn() {
         std::thread::spawn(move || child.wait());
     }
@@ -29,7 +31,7 @@ fn show_in_tab(url: &str) {
 }
 
 /// Opens a file that this program wrote itself, with the program that the system has for it.
-#[cfg(all(feature = "print", not(target_family = "wasm")))]
+#[cfg(all(feature = "print", not(any(target_family = "wasm", target_os = "ios"))))]
 pub fn open_file(path: &Path) -> std::io::Result<()> {
     let path = path.to_str().ok_or(std::io::ErrorKind::InvalidInput)?;
     let mut child = opener(path).spawn()?;
@@ -37,14 +39,14 @@ pub fn open_file(path: &Path) -> std::io::Result<()> {
     Ok(())
 }
 
-/// A browser has no files, and nothing in it writes one.
-#[cfg(all(feature = "print", target_family = "wasm"))]
+/// A browser has no files, and nothing in it writes one. An iPhone has no program for them.
+#[cfg(all(feature = "print", any(target_family = "wasm", target_os = "ios")))]
 pub fn open_file(_: &std::path::Path) -> std::io::Result<()> {
     Err(std::io::ErrorKind::Unsupported.into())
 }
 
 /// The program of the system that opens an address in the browser.
-#[cfg(not(target_family = "wasm"))]
+#[cfg(not(any(target_family = "wasm", target_os = "ios")))]
 fn opener(url: &str) -> std::process::Command {
     use std::process::Command;
     if cfg!(windows) {
@@ -61,7 +63,7 @@ fn opener(url: &str) -> std::process::Command {
 
 /// The full path of a program of Windows. A bare name would first be looked for next to this program,
 /// where somebody may have put another one.
-#[cfg(not(target_family = "wasm"))]
+#[cfg(not(any(target_family = "wasm", target_os = "ios")))]
 fn program_of_windows(root: Option<&OsStr>, name: &str) -> PathBuf {
     root.map_or_else(|| name.into(), |root| Path::new(root).join("System32").join(name))
 }

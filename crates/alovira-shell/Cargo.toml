@@ -53,6 +53,12 @@ muda.workspace = true
 jni = { workspace = true, optional = true }
 unicode-segmentation = { workspace = true, optional = true }
 
+# The clipboard, the keyboard, the colors and the browser.
+[target.'cfg(target_os = "ios")'.dependencies]
+objc2.workspace = true
+objc2-foundation.workspace = true
+objc2-ui-kit.workspace = true
+
 [dev-dependencies]
 unicode-segmentation.workspace = true
 

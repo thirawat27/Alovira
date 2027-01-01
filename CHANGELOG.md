@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+Changed:
+
+- On iOS copying and pasting reach other programs, and links open in the browser. `App::follow_system_theme` and
+  `ui.ctx.system_dark` tell whether the iPhone or iPad is dark. Since iOS 15 the keyboard counts as something that
+  covers the program, so it no longer hides the field. No program has to change. Not tried on a device yet.
+
 Fixed:
 
 - On iPhones before the 8 and in the simulator of iOS the graphics card was asked for more than it has and than is

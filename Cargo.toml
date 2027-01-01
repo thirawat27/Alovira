@@ -37,6 +37,14 @@ wgpu = { version = "31", default-features = false, features = ["std", "wgsl", "v
 pollster = "1"
 winit = "0.30.13"
 jni = "0.22.4"
+# What winit does not ask an iPhone for. The same versions as those of `wgpu`.
+objc2 = "0.6"
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSArray", "NSItemProvider", "NSSet", "NSString", "NSURL"] }
+objc2-ui-kit = { version = "0.3", default-features = false, features = [
+    "std", "block2", "objc2-core-foundation", "UIApplication", "UIInterface", "UIKeyboardLayoutGuide", "UILayoutGuide",
+    "UIPasteboard", "UIResponder", "UIScene", "UISceneOptions", "UIScreen", "UITrackingLayoutGuide", "UITraitCollection",
+    "UIView", "UIViewController", "UIWindow", "UIWindowScene",
+] }
 # Browsers have a clock, a clipboard and threads of their own. The same versions as those of `winit`.
 web-time = "1"
 web-sys = "0.3"

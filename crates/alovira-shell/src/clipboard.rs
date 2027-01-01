@@ -27,7 +27,25 @@ mod system {
     }
 }
 
-#[cfg(any(target_os = "android", target_os = "ios"))]
+#[cfg(target_os = "ios")]
+mod system {
+    /// The clipboard of the system, which needs no connection.
+    #[derive(Default)]
+    pub struct Clipboard(());
+
+    #[expect(clippy::unused_self, reason = "the others have something to keep")]
+    impl Clipboard {
+        pub fn copy(&mut self, text: String) {
+            crate::ios::copy(&text);
+        }
+
+        pub fn text(&mut self) -> Option<String> {
+            crate::ios::copied()
+        }
+    }
+}
+
+#[cfg(target_os = "android")]
 mod system {
     /// Keeps what was copied inside of the program, where nothing reaches the clipboard of the
     /// system yet.

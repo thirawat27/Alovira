@@ -82,8 +82,49 @@ telling them. So save what matters when it changes, not at the end.
 ## iOS
 
 An iPhone starts `main`, so the program stays as it is and needs no feature. `cargo build --target
-aarch64-apple-ios` builds it on a Mac with Xcode, which also has to pack and sign it. The function `run` never
-returns there.
+aarch64-apple-ios` builds it on a Mac with Xcode, which also has to pack and sign it. For the simulator the target is
+`aarch64-apple-ios-sim`. The function `run` never returns there, and an error at the start goes to the log, in a line
+that begins with `alovira:`.
+
+A program that is built with the SDK of iOS 27 only starts if its `Info.plist` has this part, with the name of a
+configuration. It needs `nexaccess-winit` 0.1.1 or later, or the screen stays black:
+
+```xml
+<key>UIApplicationSceneManifest</key>
+<dict>
+    <key>UIApplicationSupportsMultipleScenes</key>
+    <false/>
+    <key>UISceneConfigurations</key>
+    <dict>
+        <key>UIWindowSceneSessionRoleApplication</key>
+        <array>
+            <dict>
+                <key>UISceneConfigurationName</key>
+                <string>Default</string>
+            </dict>
+        </array>
+    </dict>
+</dict>
+<key>UILaunchScreen</key>
+<dict/>
+```
+
+Without `UILaunchScreen` the system takes the program for an old one and shows it smaller than the screen. For an iPad,
+`UIDeviceFamily` has the numbers 1 and 2, and `UISupportedInterfaceOrientations` names all four directions.
+
+In the simulator a program ends at once with `not supported in the simulator`, because `wgpu-hal` 31.0.1 tries
+something there that only real devices can do. Until that is fixed, use a copy of it that does not, next to the
+`Cargo.toml` of your program:
+
+```sh
+cp -R ~/.cargo/registry/src/*/wgpu-hal-31.0.1 wgpu-hal
+sed -i '' 's/^    !is_virtual && !tier1_mac$/    !is_virtual \&\& !tier1_mac \&\& !cfg!(target_abi = "sim")/' wgpu-hal/src/metal/adapter.rs
+```
+
+```toml
+[patch.crates-io]
+wgpu-hal = { path = "wgpu-hal" }
+```
 
 ## What is covered
 
@@ -100,11 +141,11 @@ In a test, `Viewport::with_insets` covers a part of a window without a phone.
 - The key or the gesture that goes back works like Escape, so it closes a dialog or a menu. When there is none,
   it closes the program, and `Program::close_requested` can say no.
 - While the user is elsewhere, the program stands still and nothing wakes it. Threads go on until Android stops them.
-- Copying and pasting work only inside of the program. Links do not open, file dialogs are answered as if the user
-  closed them, and there is no tray and there are no messages of the system.
+- On Android copying and pasting work only inside of the program, and links do not open. On iOS both reach the system,
+  which may ask the user before a program pastes what another one copied.
+- File dialogs are answered as if the user closed them, and there is no tray and there are no messages of the system.
 - The keyboard of Android writes all languages, and its suggested words, since Android 10. Before that it types what
   single keys can, which leaves out Thai, Chinese, Japanese and Korean, among others.
 - Screen readers cannot see into a program on Android yet.
-- On Android `App::follow_system_theme` follows the phone. On iOS the program does not know whether the
-  phone is light or dark. The clock in the bar of Android stays white.
-- On iOS the keyboard is not counted in what is covered, so it may hide the field.
+- `App::follow_system_theme` follows the phone. The clock in the bar of Android stays white.
+- Before iOS 15 the keyboard is not counted in what is covered, so it may hide the field.

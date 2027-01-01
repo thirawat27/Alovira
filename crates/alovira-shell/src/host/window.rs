@@ -134,6 +134,8 @@ pub fn is_dark(events: &ActiveEventLoop) -> Option<bool> {
     // There winit does not tell.
     #[cfg(all(target_os = "android", feature = "android"))]
     let told = told.or_else(crate::android::is_dark);
+    #[cfg(target_os = "ios")]
+    let told = told.or_else(crate::ios::is_dark);
     told
 }
 
@@ -185,7 +187,12 @@ fn free_part(window: &Window) -> Option<((i32, i32), (i32, i32))> {
 fn free_part(window: &Window) -> Option<((i32, i32), (i32, i32))> {
     let (inner, outer) = (window.inner_position().ok()?, window.outer_position().ok()?);
     let (size, min) = (window.inner_size(), (inner.x - outer.x, inner.y - outer.y));
-    Some((min, (min.0 + size.width as i32, min.1 + size.height as i32)))
+    let mut max = (min.0 + size.width as i32, min.1 + size.height as i32);
+    // That part does not end at the keyboard.
+    if let Some(top) = crate::ios::keyboard_top(window) {
+        max.1 = max.1.min((top * window.scale_factor()).round() as i32);
+    }
+    Some((min, max))
 }
 
 /// Nothing covers a window elsewhere.

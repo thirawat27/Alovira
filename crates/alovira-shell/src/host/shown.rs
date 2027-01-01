@@ -219,7 +219,11 @@ impl Shown {
     /// Whether nobody can see it.
     pub fn is_hidden(&self) -> bool {
         self.open.as_ref().is_none_or(|o| {
-            o.occluded || o.window.is_visible() == Some(false) || viewport_of(&o.window).is_none()
+            // There winit only complains about the question.
+            let asks = !cfg!(target_os = "ios");
+            o.occluded
+                || (asks && o.window.is_visible() == Some(false))
+                || viewport_of(&o.window).is_none()
         })
     }
 

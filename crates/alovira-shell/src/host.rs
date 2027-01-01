@@ -357,9 +357,10 @@ impl<P: Program> ApplicationHandler<Message> for Host<P> {
 
     fn about_to_wait(&mut self, events: &ActiveEventLoop) {
         let now = Instant::now();
-        // Android changes that without a word, and only wakes the program.
-        #[cfg(all(target_os = "android", feature = "android"))]
-        {
+        // Phones change that without a word, and only wake the program. While the user is elsewhere iOS
+        // tries both for its pictures of the program.
+        #[cfg(any(all(target_os = "android", feature = "android"), target_os = "ios"))]
+        if cfg!(target_os = "android") || !self.windows[0].is_hidden() {
             let dark = is_dark(events);
             if dark != self.windows[0].ctx.system_dark {
                 self.windows[0].system_theme(dark);
