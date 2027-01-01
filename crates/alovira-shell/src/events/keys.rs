@@ -39,6 +39,8 @@ pub(super) fn meant(
 ) -> Option<Key> {
     let typed = match typed {
         WinitKey::Named(n) => return named(*n),
+        // The Return key on the screen of an iPhone.
+        WinitKey::Character(s) if s == "\n" => return Some(Key::Enter),
         WinitKey::Character(s) => s,
         _ => return None,
     };
@@ -106,6 +108,14 @@ fn latin(key: PhysicalKey) -> Option<Key> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The keyboard on the screen of an iPhone has no keys, only texts.
+    #[test]
+    fn a_typed_line_break_is_the_enter_key() {
+        let typed = WinitKey::Character("\n".into());
+        let place = PhysicalKey::Unidentified(winit::keyboard::NativeKeyCode::Unidentified);
+        assert_eq!(meant(&typed, &typed, place, false), Some(Key::Enter));
+    }
 
     #[test]
     fn every_letter_works_in_shortcuts_of_other_layouts() {
