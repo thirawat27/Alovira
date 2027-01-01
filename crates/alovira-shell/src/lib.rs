@@ -22,6 +22,7 @@ mod menu;
 mod performance;
 #[cfg(feature = "print")]
 mod print;
+mod store;
 #[cfg(feature = "tray")]
 mod tray;
 
@@ -53,6 +54,7 @@ pub use mcp::Mcp;
 pub use menu::MenuBar;
 #[cfg(feature = "print")]
 pub use print::{Paper, Print, Printout};
+pub use store::Store;
 #[cfg(feature = "tray")]
 pub use tray::Tray;
 #[cfg(feature = "unstable")]

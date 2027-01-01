@@ -38,7 +38,7 @@ pub use alovira_core::{
     Cursor, Easing, FieldForm, Finish, Font, FontFeature, Glass, Icon, Id, ImageId, Insets, Layer,
     Length, Mark, Mask, Material, Motion, NewWindow, Order, Outline, Own, OwnColor, OwnIcon,
     OwnNumber, Paint, Painter, Part, PartLook, Parts, Placed, Rect, Response, Role, Room, Sense,
-    Shadow, Span, Spring, SpringRect, SpringVec2, Style, Surface, TextAlign, TextEngine,
+    Shadow, Span, Spring, SpringRect, SpringVec2, Style, Surface, Task, TextAlign, TextEngine,
     TextLayout, TextStyle, Theme, ThemeProblem, Track, Transform, Ui, Vec2, Weight, Widget, Words,
     rect, vec2,
 };

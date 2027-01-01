@@ -51,6 +51,11 @@ pub(crate) fn is_dark() -> Option<bool> {
     }
 }
 
+/// The folder in which only this program reads and writes.
+pub(crate) fn folder() -> Option<std::path::PathBuf> {
+    APP.lock().unwrap_or_else(PoisonError::into_inner).as_ref()?.internal_data_path()
+}
+
 /// Keeps what covers the window at the left, the top, the right and the bottom, in pixels.
 pub(crate) fn set_covered(sides: [i32; 4]) {
     *COVERED.lock().unwrap_or_else(PoisonError::into_inner) = sides;

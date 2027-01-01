@@ -14,8 +14,9 @@ use alovira::prelude::*;
 use alovira::text::{Mark, Span, TextEngine, TextLayout, TextLine, TextStyle, Weight};
 use alovira::{
     Blend, ErrorKind, Headless, Layer, MapTile, MenuBar, Nodes, OnMap, Own, OwnIcon, Picture,
-    Placed, Power, Press, Quality, Shadow, Sheet, Spring, SpringRect, SpringVec2, Stats, Surface,
-    Text, ThemeProblem, TitleBarColors, TreeRows, popup, press, rubber, run, tinted_glass, toast,
+    Placed, Power, Press, Quality, Shadow, Sheet, Spring, SpringRect, SpringVec2, Stats, Store,
+    Surface, Task, Text, ThemeProblem, TitleBarColors, TreeRows, popup, press, rubber, run,
+    tinted_glass, toast,
 };
 
 /// Languages and looks of a program stay constants.
