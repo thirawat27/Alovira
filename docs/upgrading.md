@@ -5,6 +5,7 @@ What to change in a program when it moves to a new version. The
 
 | From | What to do |
 |---|---|
+| [0.13](#from-013-to-014) | Nothing. A finger that rests on a field opens a menu |
 | [0.12](#from-012-to-013) | Nothing. Some texts have more contrast, and a narrow `TabBar` shows icons |
 | [0.11](#from-011-to-012) | Nothing. Thai wraps between words, and two fingers zoom |
 | [0.10](#from-010-to-011) | Nothing. A few keys and presses do something else |
@@ -13,6 +14,21 @@ What to change in a program when it moves to a new version. The
 
 Go one version at a time, from the bottom of the table to the top. The compiler points at every place, and
 where a name is only deprecated, its warning tells the new one.
+
+## From 0.13 to 0.14
+
+```sh
+cargo add alovira@0.14
+```
+
+No code has to change. Look at these once:
+
+- A finger that rests on a `TextField` opens a menu to cut, copy, paste and select everything. If the program gives
+  the field a `context_menu`, only that one opens, as before.
+- `Words` has `cut`, `paste` and `select_all`. In a language of your own they stay English until you write them.
+- When the keyboard of a phone comes up, a `Scroll` moves to the field that is written into.
+
+To go back, ask for the old version with `cargo add alovira@0.13`. Nothing that a program saves has changed.
 
 ## From 0.12 to 0.13
 

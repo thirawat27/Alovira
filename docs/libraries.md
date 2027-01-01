@@ -22,6 +22,12 @@ Android.
 | `accesskit_unix`, through `accesskit_winit` | `nexaccess-unix`, through `nexaccess-winit` | It reaches screen readers through zbus 6. `nexaccess-winit` is a fork of `accesskit_winit` with the same methods. On macOS it brings `nexaccess-macos`, which is on `objc2` 0.6. |
 | `ksni` 0.3, through `tray-icon` | `ksni` 0.4 directly | `tray-icon` 0.29 has not moved yet. It is still used on Windows and macOS. |
 
+## What came with 0.14
+
+| Library | For what | When it is built |
+| --- | --- | --- |
+| `objc2`, `objc2-foundation`, `objc2-ui-kit` | The clipboard, the keyboard, the colors and the browser of iOS. `wgpu` brings the first two anyway. | Only for iOS |
+
 ## What came with 0.13
 
 | Library | For what | When it is built |
