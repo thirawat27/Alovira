@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+Changed:
+
+- A page with thousands of buttons, switches or check boxes takes a fraction of the time for each frame, because
+  those out of sight only take their space.
+- Long pages and long texts appear faster, those in Thai in less than half of the time. The glyphs of words that
+  repeat are remembered, up to a limit.
+
 ## 0.14.0
 
 Added:
