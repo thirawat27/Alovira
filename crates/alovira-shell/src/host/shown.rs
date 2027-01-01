@@ -226,7 +226,7 @@ impl Shown {
             let asks = !cfg!(target_os = "ios");
             o.occluded
                 || (asks && o.window.is_visible() == Some(false))
-                || viewport_of(&o.window).is_none()
+                || viewport_of(&o.window, 1.0).is_none()
         })
     }
 
@@ -240,7 +240,8 @@ impl Shown {
         // The system does not tell when its keyboard or its bars come and go.
         #[cfg(any(target_os = "android", target_os = "ios"))]
         self.pace.need_if(
-            viewport_of(&open.window).is_some_and(|v| self.viewport.is_some_and(|old| old != v)),
+            viewport_of(&open.window, self.ctx.zoom())
+                .is_some_and(|v| self.viewport.is_some_and(|old| old != v)),
         );
         let now = Instant::now();
         let measuring = |p: &&mut Picture| p.renderer.is_measuring();
@@ -257,7 +258,7 @@ impl Shown {
             }
         }
         // A minimized window has no size.
-        let seen = !open.occluded && viewport_of(&open.window).is_some();
+        let seen = !open.occluded && viewport_of(&open.window, 1.0).is_some();
         if self.pace.ask(now, seen && self.picture.is_some()) {
             open.window.request_redraw();
         }
@@ -303,6 +304,7 @@ impl Open {
         self.window.set_ime_allowed(on);
     }
 
+    /// Follows the caret, which is in points of the window without the zoom.
     fn sync_caret(&mut self, caret: Option<Rect>) {
         if caret == self.caret {
             return;

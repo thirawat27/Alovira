@@ -18,7 +18,7 @@ impl Open {
     fn edge_below(&self, pointer: PhysicalPosition<f64>) -> Option<ResizeDirection> {
         let reach = Shown::EDGE * self.window.scale_factor();
         let edge = edge_at(pointer, self.window.inner_size(), reach);
-        edge.filter(|_| !self.window.is_maximized())
+        edge.filter(|_| !self.window.is_maximized() && self.window.fullscreen().is_none())
     }
 }
 
@@ -44,7 +44,8 @@ impl Shown {
         let Some(open) = self.open.as_mut().filter(|o| !o.through) else { return };
         let place = display::pointer().zip(open.window.inner_position().ok());
         let Some((pointer, corner)) = place else { return };
-        let (size, scale) = (open.window.inner_size(), open.window.scale_factor());
+        let size = open.window.inner_size();
+        let scale = open.window.scale_factor() * f64::from(self.ctx.zoom());
         let p =
             PhysicalPosition::new(f64::from(pointer.0 - corner.x), f64::from(pointer.1 - corner.y));
         let inside =
@@ -140,7 +141,7 @@ impl Shown {
         {
             open.allow_typing(true);
         }
-        let scale = open.window.scale_factor();
+        let scale = open.window.scale_factor() * f64::from(self.ctx.zoom());
         match e {
             WindowEvent::RedrawRequested => self.draw(c),
             WindowEvent::CloseRequested => {

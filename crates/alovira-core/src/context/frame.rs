@@ -37,6 +37,20 @@ pub enum Command {
     Minimize,
     /// Let the window fill the screen, or go back to the size it had before.
     ToggleMaximized,
+    /// Let the window fill the whole screen, without its title bar and the bars of the system, or not any more.
+    /// Browsers only allow it right after a click or a key.
+    FullScreen(bool),
+    /// Ask the user to look at the window, for example with its button in the task bar. It does nothing while the
+    /// window has the focus.
+    RequestAttention,
+    /// Change the size of the content, in points. The system may not allow all of it.
+    SetSize(Vec2),
+    /// Move the upper left corner of the window, in pixels of the whole desktop. Wayland, browsers and phones
+    /// decide themselves.
+    SetPosition(i32, i32),
+    /// Keep the content out of pictures and recordings of the screen, where the system can, which are Windows and
+    /// macOS.
+    HideFromCapture(bool),
     /// Keep the window above all others, or let it go below them again.
     KeepOnTop(bool),
     /// Let clicks go through to whatever lies below the window. Nothing in it can be clicked
@@ -112,6 +126,20 @@ impl Viewport {
         self
     }
 
+    /// The same window with everything in it this many times as large, so that less fits into it. See
+    /// [`Context::set_zoom`](crate::Context::set_zoom).
+    pub fn zoomed(mut self, zoom: f32) -> Self {
+        if zoom.is_finite() && zoom > 0.0 && zoom != 1.0 {
+            let i = &mut self.insets;
+            for side in [&mut i.left, &mut i.top, &mut i.right, &mut i.bottom] {
+                *side /= zoom;
+            }
+            self.size = self.size / zoom;
+            self.pixels_per_point *= zoom;
+        }
+        self
+    }
+
     /// One that can be laid out, also when the window has no size or scale yet.
     pub(super) fn usable(self) -> Self {
         let side = |v: f32| if v.is_finite() { v.max(0.0) } else { 0.0 };
@@ -126,6 +154,25 @@ impl Viewport {
             insets: Insets { left, top, right, bottom },
             pixels_per_point: if scale.is_finite() && scale > 0.0 { scale } else { 1.0 },
         }
+    }
+}
+
+/// How the system shows the window now.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct WindowState {
+    /// It is as large as the system lets a usual window be.
+    pub maximized: bool,
+    /// It fills the whole screen, see [`Command::FullScreen`].
+    pub full_screen: bool,
+    /// It is in the task bar.
+    pub minimized: bool,
+}
+
+impl WindowState {
+    /// A window of this kind, for hosts and tests.
+    pub const fn new(maximized: bool, full_screen: bool, minimized: bool) -> Self {
+        Self { maximized, full_screen, minimized }
     }
 }
 

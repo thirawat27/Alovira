@@ -102,6 +102,7 @@ impl Shown {
         ctx.theme.clone_from(&c.theme.0);
         ctx.waker.clone_from(&self.ctx.waker);
         ctx.system_dark = self.ctx.system_dark;
+        ctx.set_zoom(self.ctx.zoom());
         ctx.set_window(new.name);
         let mut new = Self::new(options, ctx);
         new.theme = c.theme.1;

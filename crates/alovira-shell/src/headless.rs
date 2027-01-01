@@ -84,6 +84,8 @@ pub struct Headless {
     gpu: Gpu,
     target: wgpu::Texture,
     viewport: Viewport,
+    /// The one of the last frame, which may have had another zoom.
+    shown: Viewport,
     time: f64,
     repaint: Repaint,
     /// A program was already set up.
@@ -130,6 +132,7 @@ impl Headless {
             gpu,
             target,
             viewport: viewport(size, scale),
+            shown: viewport(size, scale),
             time: 0.0,
             repaint: Repaint::Now,
             ready: false,
@@ -145,17 +148,17 @@ impl Headless {
 
     /// Width and height in pixels, and pixels per point.
     pub(crate) fn size(&self) -> ((u32, u32), f32) {
-        ((self.target.width(), self.target.height()), self.scale())
+        ((self.target.width(), self.target.height()), self.viewport.pixels_per_point)
     }
 
+    /// Pixels per point of the last frame, with its zoom.
     pub(crate) fn scale(&self) -> f32 {
-        self.viewport.pixels_per_point
+        self.shown.pixels_per_point
     }
 
-    /// What the picture shows.
-    #[cfg(feature = "mcp")]
+    /// What the next picture shows.
     pub(crate) fn viewport(&self) -> Viewport {
-        self.viewport
+        self.viewport.zoomed(self.ctx.zoom())
     }
 
     /// Seconds since the beginning.
@@ -168,7 +171,7 @@ impl Headless {
     #[cfg(feature = "mcp")]
     pub(crate) fn picture_at(&mut self, scale: f32) -> Picture {
         let Some(out) = &self.output else { return self.picture() };
-        let (gpu, size) = (&self.gpu, self.viewport.size);
+        let (gpu, size) = (&self.gpu, self.shown.size);
         shoot(gpu, &mut self.renderer, Self::FORMAT, (size, scale), out, &mut self.ctx.text)
     }
 
@@ -177,7 +180,8 @@ impl Headless {
         let whole = out.draws.clone();
         out.draws.draws.retain(|d| !matches!(d.op, Op::Text { .. }));
         let view = self.target.create_view(&wgpu::TextureViewDescriptor::default());
-        self.renderer.render(&view, self.viewport, out, &mut self.ctx.text);
+        let viewport = self.shown;
+        self.renderer.render(&view, viewport, out, &mut self.ctx.text);
         out.draws = whole;
         self.picture()
     }
@@ -207,17 +211,19 @@ impl Headless {
         }
         self.time += dt;
         let start = Instant::now();
-        let out = self.ctx.run(self.viewport, self.time, events, |ctx| {
-            alovira_widgets::run(ctx, |ui| program.ui(ui))
-        });
+        let viewport = self.viewport();
+        let out = self
+            .ctx
+            .run(viewport, self.time, events, |ctx| alovira_widgets::run(ctx, |ui| program.ui(ui)));
         let ui_time = start.elapsed();
         out.commands.iter().for_each(|c| self.renderer.apply(c));
         let view = self.target.create_view(&wgpu::TextureViewDescriptor::default());
-        self.stats = self.renderer.render(&view, self.viewport, &out, &mut self.ctx.text);
+        self.stats = self.renderer.render(&view, viewport, &out, &mut self.ctx.text);
         let encode_time = start.elapsed() - ui_time;
         // Waiting makes every run the same.
         _ = self.gpu.device.poll(wgpu::PollType::wait_indefinitely());
         self.repaint = out.repaint;
+        self.shown = viewport;
         let mut changed = false;
         self.renderer.take_measurements(|id, m| changed |= self.ctx.set_measurement(id, m));
         if changed {

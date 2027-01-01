@@ -100,6 +100,7 @@ impl Embedded {
     /// that the program should not react to it.
     pub fn window_event(&mut self, e: &WindowEvent, scale: f64) -> bool {
         let mut new = Vec::new();
+        let scale = scale * f64::from(self.ctx.zoom());
         let pasted = self.translator.translate(e, scale, |e| new.push(e));
         let mut taken = pasted && self.ctx.wants_keyboard();
         if taken {
@@ -111,7 +112,8 @@ impl Embedded {
         taken
     }
 
-    /// Hands on an event, for windows that are not made by winit. Returns whether it belongs to
+    /// Hands on an event, for windows that are not made by winit. With a [`Context::zoom`], places are divided by
+    /// it. Returns whether it belongs to
     /// the interface.
     pub fn event(&mut self, e: Event) -> bool {
         let taken = match &e {
@@ -129,7 +131,7 @@ impl Embedded {
             Event::PointerUp | Event::Touch(Touch::Up | Touch::Canceled, _) => {
                 self.owns_press.take().unwrap_or(false)
             }
-            Event::SecondaryClick | Event::Scroll(_) => self.is_over(),
+            Event::SecondaryClick | Event::MiddleClick | Event::Scroll(_) => self.is_over(),
             Event::Pinch(p) => self.ctx.is_widget_at(p.center),
             Event::Key(_) | Event::Text(_) | Event::Compose(..) | Event::Paste(_) => {
                 self.ctx.wants_keyboard()
@@ -162,7 +164,8 @@ impl Embedded {
         program: &mut impl Program,
     ) -> Painted {
         self.renderer.take_measurements(|id, m| _ = self.ctx.set_measurement(id, m));
-        let viewport = viewport(size, scale);
+        let zoom = self.ctx.zoom();
+        let viewport = viewport(size, scale).zoomed(zoom);
         let backdrop = self.has_backdrop.then_some(self.backdrop);
         let events = std::mem::take(&mut self.events);
         let out = self.ctx.run(viewport, self.start.elapsed().as_secs_f64(), events, |ctx| {
@@ -181,6 +184,7 @@ impl Embedded {
         out.commands.iter().for_each(|c| self.renderer.apply(c));
         let stats = self.renderer.render(target, viewport, &out, &mut self.ctx.text);
         let FrameOutput { commands, repaint, cursor, text_caret, .. } = out;
+        let text_caret = text_caret.map(|r| Rect::from_min_max(r.min * zoom, r.max * zoom));
         let commands = commands.into_iter().filter_map(|c| self.command(c)).collect();
         let waiting = self.renderer.is_measuring() || !self.events.is_empty();
         // What lies behind glass is known a little later, and may change the color of its text.

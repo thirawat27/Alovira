@@ -2,8 +2,10 @@
 
 use alovira_core::context::Command;
 use alovira_core::input::Event;
+use winit::dpi::{LogicalSize, PhysicalPosition};
 #[cfg(feature = "tray")]
 use winit::event::WindowEvent;
+use winit::window::{Fullscreen, UserAttentionType};
 
 #[cfg(any(feature = "dialogs", target_family = "wasm"))]
 use super::super::Message;
@@ -79,6 +81,22 @@ impl Shown {
             Command::ToggleMaximized => {
                 open.window.set_maximized(!open.window.is_maximized());
             }
+            Command::FullScreen(on) => {
+                open.window.set_fullscreen(on.then_some(Fullscreen::Borderless(None)));
+            }
+            Command::RequestAttention => {
+                let kind = Some(UserAttentionType::Informational);
+                open.window.request_user_attention(kind);
+            }
+            Command::SetSize(size) if size.is_finite() && size.x >= 1.0 && size.y >= 1.0 => {
+                let size = size * self.ctx.zoom();
+                // Where the system decides, it stays as it is.
+                _ = open.window.request_inner_size(LogicalSize::new(size.x, size.y));
+            }
+            Command::SetPosition(x, y) => {
+                open.window.set_outer_position(PhysicalPosition::new(x, y));
+            }
+            Command::HideFromCapture(on) => open.window.set_content_protected(on),
             Command::KeepOnTop(on) => open.window.set_window_level(level(on)),
             Command::ClickThrough(on) => {
                 // Systems without this leave the window as it is.

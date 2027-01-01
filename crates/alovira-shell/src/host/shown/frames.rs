@@ -1,12 +1,13 @@
 //! Runs the program for a frame and draws it.
 
+use alovira_core::Rect;
 use alovira_core::context::{FrameOutput, Repaint, Viewport};
 #[cfg(target_os = "android")]
 use alovira_core::input::Key;
 use winit::window::Window;
 
 use super::super::picture::Missed;
-use super::super::window::{edge_cursor, size_of, viewport_of};
+use super::super::window::{edge_cursor, size_of, state_of, viewport_of};
 use super::{Common, Shown};
 use crate::events::cursor_icon;
 use crate::performance::{Cause, name_of, record, trace};
@@ -30,7 +31,7 @@ impl Shown {
         window: &Window,
         begin: Instant,
     ) -> Option<Frame> {
-        let viewport = viewport_of(window);
+        let viewport = viewport_of(window, self.ctx.zoom());
         #[cfg(any(feature = "tray", feature = "mcp", target_os = "android", target_os = "ios"))]
         let viewport = {
             // One that is in the task bar has no size, and still gets clicks in the tray.
@@ -48,6 +49,7 @@ impl Shown {
         if self.theme != c.theme.1 {
             self.ctx.theme.clone_from(&c.theme.0);
         }
+        self.ctx.set_window_state(state_of(window));
         let program = &mut c.program;
         // macOS has a place of its own for them.
         let menus = self.options.menu_bar.as_ref().filter(|_| !cfg!(target_os = "macos"));
@@ -78,7 +80,7 @@ impl Shown {
         let Some(mut first) = self.first.take() else { return self.describe(c, window, now) };
         // The time until the window appears does not count for what moves in it.
         self.start += now - first.begin;
-        if Some(first.viewport) == viewport_of(window) {
+        if Some(first.viewport) == viewport_of(window, self.ctx.zoom()) {
             return Some(Frame { begin: now, ..first });
         }
         // The window changed in the meantime. What the program asked for still counts.
@@ -148,7 +150,8 @@ impl Shown {
             open.access.update_if_active(tree);
             open.told.clone_from(nodes);
         }
-        open.sync_caret(out.text_caret);
+        let zoom = self.ctx.zoom();
+        open.sync_caret(out.text_caret.map(|r| Rect::from_min_max(r.min * zoom, r.max * zoom)));
         out.commands.iter().for_each(|c| picture.renderer.apply(c));
 
         // The window keeps its picture, so one that looks the same is not sent again.

@@ -34,7 +34,9 @@ use crate::theme::Theme;
 use self::drag::Dragged;
 #[cfg(feature = "dialogs")]
 pub use self::files::{FileChoice, FileDialog};
-pub use self::frame::{Command, FrameOutput, Look, Performance, Repaint, Viewport, Waker};
+pub use self::frame::{
+    Command, FrameOutput, Look, Performance, Repaint, Viewport, Waker, WindowState,
+};
 pub use self::layers::Order;
 use self::layers::{Layer, Turned};
 use self::motion::Morph;
@@ -130,6 +132,8 @@ pub struct Context {
     text_caret: Option<Rect>,
 
     window: String,
+    window_state: WindowState,
+    zoom: f32,
     #[cfg(feature = "dialogs")]
     chosen: Vec<(String, Vec<std::path::PathBuf>)>,
     #[cfg(feature = "tray")]
@@ -221,6 +225,8 @@ impl Context {
             cursor: Cursor::Arrow,
             text_caret: None,
             window: String::new(),
+            window_state: WindowState::default(),
+            zoom: 1.0,
             #[cfg(feature = "dialogs")]
             chosen: Vec::new(),
             #[cfg(feature = "tray")]

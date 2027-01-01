@@ -2,7 +2,7 @@
 
 use std::ops::Range;
 
-use alovira_core::context::Viewport;
+use alovira_core::context::{Viewport, WindowState};
 use alovira_core::{Color, Cursor, Insets};
 use alovira_wgpu::Card;
 use winit::dpi::{LogicalSize, PhysicalPosition, PhysicalSize};
@@ -152,16 +152,26 @@ pub fn size_of(window: &Window) -> PhysicalSize<u32> {
 }
 
 /// What a window shows. `None` when it has no size.
-pub fn viewport_of(window: &Window) -> Option<Viewport> {
+pub fn viewport_of(window: &Window, zoom: f32) -> Option<Viewport> {
     let (size, scale) = (size_of(window), window.scale_factor() as f32);
     let seen = size.width > 0 && size.height > 0;
     seen.then(|| {
         let view = viewport((size.width, size.height), scale);
-        match free_part(window) {
+        let view = match free_part(window) {
             Some((min, max)) => view.with_insets(insets(size, (min, max), scale)),
             None => view,
-        }
+        };
+        view.zoomed(zoom)
     })
+}
+
+/// How the system shows a window.
+pub fn state_of(window: &Window) -> WindowState {
+    if cfg!(any(target_os = "android", target_os = "ios")) {
+        return WindowState::new(false, true, false);
+    }
+    let full = window.fullscreen().is_some();
+    WindowState::new(window.is_maximized() && !full, full, window.is_minimized() == Some(true))
 }
 
 /// The corners of the part of the window that the system does not cover, in pixels.
