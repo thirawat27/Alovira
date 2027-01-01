@@ -1,0 +1,122 @@
+//! How much work a page makes. This counts instead of taking the time, which differs from one computer to
+//! the next, so it also tells on a busy one when something got slower.
+
+mod common;
+
+use std::cell::Cell;
+
+use alovira_core::input::Event;
+use alovira_core::{Context, Ui, vec2};
+use alovira_widgets::{CodeEditor, Column, DataGrid, TextField, Widgets};
+use common::Sim;
+
+const MANY: usize = 2000;
+
+fn start<S>(state: S, page: fn(&mut Ui, &mut S)) -> Sim<S> {
+    Sim::start(Context::default(), 30, state, page)
+}
+
+/// States that are kept and things that are drawn once `page` rests.
+fn cost(page: fn(&mut Ui, &mut Vec<bool>)) -> (usize, usize) {
+    let mut s = start(vec![false; MANY], page);
+    s.idle(3);
+    let states = s.ctx.kept_states();
+    (states, s.out.draws.draws.len())
+}
+
+/// Hundreds of widgets fit into none of the windows here, so what is above that comes from those out of
+/// sight.
+#[test]
+fn widgets_out_of_sight_keep_and_draw_nothing() {
+    let pages: [(&str, fn(&mut Ui, &mut Vec<bool>)); 3] = [
+        ("buttons", |ui, on| {
+            ui.scroll(|ui| (0..on.len()).for_each(|i| _ = ui.button(format!("Button {i}"))));
+        }),
+        ("check boxes", |ui, on| {
+            ui.scroll(|ui| {
+                on.iter_mut().enumerate().for_each(|(i, v)| _ = ui.checkbox(format!("Box {i}"), v));
+            });
+        }),
+        ("switches", |ui, on| {
+            ui.scroll(|ui| {
+                on.iter_mut()
+                    .enumerate()
+                    .for_each(|(i, v)| _ = ui.toggle(format!("Switch {i}"), v));
+            });
+        }),
+    ];
+    for (name, page) in pages {
+        let (states, draws) = cost(page);
+        assert!(states < 300, "{name} keep {states} states");
+        assert!(draws < 300, "{name} draw {draws} things");
+    }
+}
+
+/// They still work once they are scrolled into sight, and do not move on their own there.
+#[test]
+fn widgets_that_come_into_sight_are_as_they_should_be() {
+    let mut s = start(vec![false; MANY], |ui, on| {
+        ui.scroll(|ui| {
+            on.iter_mut().enumerate().for_each(|(i, v)| _ = ui.toggle(format!("Switch {i}"), v));
+        });
+    });
+    s.state.iter_mut().skip(1000).for_each(|v| *v = true);
+    s.idle(1);
+    s.frame([Event::PointerMoved(vec2(780.0, 300.0)), Event::Scroll(vec2(0.0, -1e6))]);
+    s.idle(120);
+    let before = s.out.draws.clone();
+    s.idle(1);
+    assert_eq!(before, s.out.draws, "nothing moves");
+    let on = s.state.iter().filter(|v| **v).count();
+    s.click(vec2(770.0, 570.0));
+    assert_eq!(s.state.iter().filter(|v| **v).count(), on - 1, "one was switched off");
+}
+
+#[test]
+fn a_page_at_rest_shapes_no_text() {
+    let mut s = start(String::new(), |ui, text| {
+        ui.heading("Title");
+        ui.add(TextField::new("Hint", text));
+        (0..50).for_each(|i| _ = ui.label(format!("Line {i}")));
+    });
+    s.idle(3);
+    let before = s.ctx.text.shaped_bytes();
+    s.idle(50);
+    assert_eq!(s.ctx.text.shaped_bytes(), before);
+}
+
+/// What a key in a long text costs depends on its line, and not on all of it.
+#[test]
+fn a_key_only_shapes_its_own_part_of_a_long_text() {
+    let text: String = (0..3000).map(|i| format!("Line {i} of a long text\n")).collect();
+    let pages: [(&str, fn(&mut Ui, &mut String)); 2] = [
+        ("field", |ui, text| _ = ui.add(TextField::new("Text", text).rows(20))),
+        ("editor", |ui, text| _ = ui.add(CodeEditor::new("Code", text).height(400.0))),
+    ];
+    for (name, page) in pages {
+        let mut s = start(text.clone(), page);
+        s.click(vec2(200.0, 100.0));
+        let before = s.ctx.text.shaped_bytes();
+        for _ in 0..10 {
+            s.frame([Event::Text("x".into())]);
+        }
+        assert_eq!(s.state.len(), text.len() + 10, "{name}: the keys arrived");
+        let shaped = s.ctx.text.shaped_bytes() - before;
+        assert!(shaped < 2000, "{name}: 10 keys shaped {shaped} bytes");
+    }
+}
+
+#[test]
+fn a_table_only_asks_for_cells_in_sight() {
+    let mut s = start(0, |ui, asked| {
+        let cells = Cell::new(0);
+        let columns = [Column::new("A").width(100.0), Column::new("B").width(100.0)];
+        DataGrid::new("Table", &columns).height(500.0).show(ui, 1_000_000, |c| {
+            cells.set(cells.get() + 1);
+            c.row.to_string().into()
+        });
+        *asked = cells.get();
+    });
+    s.idle(3);
+    assert!((1..200).contains(&s.state), "{} cells", s.state);
+}
