@@ -3,7 +3,7 @@
 use std::ops::Range;
 
 use alovira_core::access::{AccessNode, AccessRequest, Role};
-use alovira_core::input::{Event, Key};
+use alovira_core::input::Key;
 use alovira_core::text::reads_from_right;
 use alovira_core::{Cursor, Id, Mark, Rect, Response, Sense, Ui, Vec2, vec2};
 
@@ -82,7 +82,7 @@ impl TextField<'_> {
             'i' if marks => e.toggle_mark(self.text, Mark::ITALIC),
             'u' if marks => e.toggle_mark(self.text, Mark::UNDERLINE),
             // Not for a text field, maybe a shortcut of the program.
-            _ => ui.ctx.input.apply(&Event::Key(Key::Char(letter)), time),
+            _ => ui.ctx.input.put_back(Key::Char(letter)),
         }
     }
 
@@ -134,7 +134,7 @@ impl TextField<'_> {
                 Key::Escape => ui.ctx.set_focus(None),
                 Key::Char(c) if m.command => self.shortcut(ui, s, c),
                 Key::Char(_) | Key::Space => {}
-                _ => ui.ctx.input.apply(&Event::Key(key), time),
+                _ => ui.ctx.input.put_back(key),
             }
         }
         any

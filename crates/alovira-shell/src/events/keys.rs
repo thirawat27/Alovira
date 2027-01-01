@@ -51,6 +51,44 @@ pub(super) fn meant(
     by_place.or_else(|| typed.chars().next().map(|c| Key::Char(c.to_ascii_lowercase())))
 }
 
+const FUNCTIONS: [NamedKey; 35] = [
+    NamedKey::F1,
+    NamedKey::F2,
+    NamedKey::F3,
+    NamedKey::F4,
+    NamedKey::F5,
+    NamedKey::F6,
+    NamedKey::F7,
+    NamedKey::F8,
+    NamedKey::F9,
+    NamedKey::F10,
+    NamedKey::F11,
+    NamedKey::F12,
+    NamedKey::F13,
+    NamedKey::F14,
+    NamedKey::F15,
+    NamedKey::F16,
+    NamedKey::F17,
+    NamedKey::F18,
+    NamedKey::F19,
+    NamedKey::F20,
+    NamedKey::F21,
+    NamedKey::F22,
+    NamedKey::F23,
+    NamedKey::F24,
+    NamedKey::F25,
+    NamedKey::F26,
+    NamedKey::F27,
+    NamedKey::F28,
+    NamedKey::F29,
+    NamedKey::F30,
+    NamedKey::F31,
+    NamedKey::F32,
+    NamedKey::F33,
+    NamedKey::F34,
+    NamedKey::F35,
+];
+
 pub(super) fn named(k: NamedKey) -> Option<Key> {
     Some(match k {
         NamedKey::Enter => Key::Enter,
@@ -67,7 +105,13 @@ pub(super) fn named(k: NamedKey) -> Option<Key> {
         NamedKey::End => Key::End,
         NamedKey::PageUp => Key::PageUp,
         NamedKey::PageDown => Key::PageDown,
-        _ => return None,
+        NamedKey::Insert => Key::Insert,
+        NamedKey::ContextMenu => Key::Menu,
+        NamedKey::MediaPlayPause => Key::PlayPause,
+        NamedKey::MediaStop => Key::Stop,
+        NamedKey::MediaTrackNext => Key::NextTrack,
+        NamedKey::MediaTrackPrevious => Key::PreviousTrack,
+        k => return FUNCTIONS.iter().zip(1..).find(|(f, _)| **f == k).map(|(_, n)| Key::F(n)),
     })
 }
 
@@ -115,6 +159,13 @@ mod tests {
         let typed = WinitKey::Character("\n".into());
         let place = PhysicalKey::Unidentified(winit::keyboard::NativeKeyCode::Unidentified);
         assert_eq!(meant(&typed, &typed, place, false), Some(Key::Enter));
+    }
+
+    #[test]
+    fn function_keys_have_their_numbers() {
+        let keys = [NamedKey::F1, NamedKey::F12, NamedKey::F35, NamedKey::Insert, NamedKey::Copy];
+        let meant = [Some(Key::F(1)), Some(Key::F(12)), Some(Key::F(35)), Some(Key::Insert), None];
+        assert_eq!(keys.map(named), meant);
     }
 
     #[test]

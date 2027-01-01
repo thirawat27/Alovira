@@ -1,6 +1,6 @@
 //! The field over the cell of a grid that is written into.
 
-use alovira_core::input::{Event, Key};
+use alovira_core::input::Key;
 use alovira_core::{Id, Ui};
 
 use super::{DataGrid, GridCell, GridEvent, Origin, State, Table};
@@ -72,9 +72,9 @@ impl DataGrid<'_> {
         if edit.field.is_some() && edit.field == ui.ctx.focus() && !edit.ready {
             // The caret goes behind what is there, before anything else moves it.
             edit.ready = true;
-            let (time, input) = (ui.ctx.time(), &mut ui.ctx.input);
+            let input = &mut ui.ctx.input;
             for key in std::iter::once(Key::End).chain(input.take_keys()) {
-                input.apply(&Event::Key(key), time);
+                input.put_back(key);
             }
         }
         let place = self.cell_place(origin, table, cell).shrink(1.0);

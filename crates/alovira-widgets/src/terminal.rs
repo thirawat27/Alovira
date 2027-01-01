@@ -120,6 +120,12 @@ impl Terminal {
             Key::End => arrow('F'),
             Key::PageUp => b"\x1B[5~".to_vec(),
             Key::PageDown => b"\x1B[6~".to_vec(),
+            Key::Insert => b"\x1B[2~".to_vec(),
+            Key::F(n @ 1..=4) => vec![0x1B, b'O', b"PQRS"[usize::from(n) - 1]],
+            Key::F(n @ 5..=12) => {
+                let number = [15, 17, 18, 19, 20, 21, 23, 24][usize::from(n) - 5];
+                format!("\x1B[{number}~").into_bytes()
+            }
             Key::Space if ctrl => vec![0],
             Key::Char(c) if ctrl && c.is_ascii_lowercase() => vec![c as u8 & 0x1F],
             Key::Char(c) if ctrl && matches!(c, '[' | '\\' | ']') => vec![c as u8 & 0x1F],
@@ -317,8 +323,7 @@ impl<'a> TerminalView<'a> {
                 Key::Char('v') if m.command => {}
                 // Command on macOS is for the program with the window.
                 Key::Char(_) if m.command && !m.ctrl => {
-                    let time = ui.ctx.time();
-                    ui.ctx.input.apply(&alovira_core::input::Event::Key(key), time);
+                    ui.ctx.input.put_back(key);
                 }
                 _ if self.read_only => {}
                 // Both together write letters on some keyboards.

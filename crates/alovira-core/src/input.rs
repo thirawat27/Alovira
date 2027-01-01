@@ -28,6 +28,16 @@ pub enum Key {
     End,
     PageUp,
     PageDown,
+    Insert,
+    /// One of F1 to F35, with its number.
+    F(u8),
+    /// The key that opens a menu, next to the one of Windows.
+    Menu,
+    PlayPause,
+    /// Ends what plays.
+    Stop,
+    NextTrack,
+    PreviousTrack,
 }
 
 /// Keys held while something else happens.
@@ -91,6 +101,8 @@ pub enum Event {
     PointerUp,
     /// The secondary button was clicked.
     SecondaryClick,
+    /// The button in the middle, which is the wheel of most mice, was clicked.
+    MiddleClick,
     /// A finger did something at a position in points. It clicks and drags like the pointer,
     /// scrolls what it is moved over, and opens menus by resting. Only hand in one finger at a
     /// time.
@@ -101,6 +113,8 @@ pub enum Event {
     Pinch(Pinch),
     /// A key went down, or repeats while held.
     Key(Key),
+    /// A key was let go.
+    KeyUp(Key),
     /// Text was typed.
     Text(String),
     /// Text an input method is still composing, and the byte its caret is at. The text is
@@ -139,6 +153,8 @@ pub struct Input {
     pub double_clicked: bool,
     /// The secondary button was clicked.
     pub secondary_clicked: bool,
+    /// The button in the middle was clicked.
+    pub middle_clicked: bool,
     /// Where the current or last press started.
     pub press_origin: Vec2,
     /// Scroll distance in points.
@@ -161,6 +177,7 @@ pub struct Input {
     /// Whether the window has the focus.
     pub focused: bool,
     keys: Vec<Key>,
+    held: Vec<Key>,
     last_press: Option<(f64, Vec2)>,
 }
 
@@ -185,6 +202,7 @@ impl Input {
         self.canceled = false;
         self.double_clicked = false;
         self.secondary_clicked = false;
+        self.middle_clicked = false;
         self.scroll = Vec2::ZERO;
         self.pinch = None;
         self.text.clear();
@@ -220,6 +238,7 @@ impl Input {
                 self.down = false;
             }
             Event::SecondaryClick => self.secondary_clicked = true,
+            Event::MiddleClick => self.middle_clicked = true,
             Event::Scroll(d) if d.is_finite() => self.scroll += *d,
             Event::Scroll(_) => {}
             Event::Pinch(p) if p.is_sound() => {
@@ -228,7 +247,13 @@ impl Input {
                 self.pinch = Some(Pinch { scale, moved: before.1 + p.moved, ..*p });
             }
             Event::Pinch(_) => {}
-            Event::Key(k) => self.keys.push(*k),
+            Event::Key(k) => {
+                self.keys.push(*k);
+                if !self.held.contains(k) {
+                    self.held.push(*k);
+                }
+            }
+            Event::KeyUp(k) => self.held.retain(|h| h != k),
             Event::Text(t) => self.text.extend(t.chars().filter(|c| !c.is_control())),
             Event::Compose(t, caret) => {
                 self.composition.clone_from(t);
@@ -241,6 +266,7 @@ impl Input {
                 self.focused = *on;
                 if !on {
                     self.modifiers = Modifiers::default();
+                    self.held.clear();
                     self.composition.clear();
                     self.canceled |= self.down;
                     self.released |= self.down;
@@ -255,6 +281,13 @@ impl Input {
         self.keys.contains(&key)
     }
 
+    /// Whether a key is down now, for what goes on as long as it is, such as moving in a game. It does not matter
+    /// who took the press. The program only hears of a change, so something that moves has to ask for the next
+    /// frame.
+    pub fn is_held(&self, key: Key) -> bool {
+        self.held.contains(&key)
+    }
+
     /// Takes one press of a key, so nothing else reacts to it.
     pub fn take_key(&mut self, key: Key) -> bool {
         let found = self.keys.iter().position(|k| *k == key);
@@ -264,6 +297,12 @@ impl Input {
         found.is_some()
     }
 
+    /// Leaves a press that was taken to others.
+    #[doc(hidden)]
+    pub fn put_back(&mut self, key: Key) {
+        self.keys.push(key);
+    }
+
     /// Takes a shortcut such as Ctrl+S, or Command+S on macOS.
     pub fn take_shortcut(&mut self, key: char) -> bool {
         self.modifiers.command && self.take_key(Key::Char(key))
@@ -271,7 +310,7 @@ impl Input {
 
     /// The keys to the left and to the right change places, for a part that is shown in a mirror.
     pub(crate) fn swap_sides(&mut self) {
-        for key in &mut self.keys {
+        for key in self.keys.iter_mut().chain(&mut self.held) {
             *key = match *key {
                 Key::Left => Key::Right,
                 Key::Right => Key::Left,
@@ -310,6 +349,25 @@ mod tests {
         assert!(!press(&mut i, 2.0));
         i.apply(&Event::PointerMoved(vec2(40.0, 10.0)), 2.1);
         assert!(!press(&mut i, 2.2));
+    }
+
+    #[test]
+    fn a_key_is_held_until_it_is_let_go_or_the_window_loses_the_focus() {
+        let mut i = Input::new();
+        for _ in 0..2 {
+            i.apply(&Event::Key(Key::F(5)), 0.0);
+        }
+        assert!(i.must_defer(&Event::KeyUp(Key::F(5))), "a short press is seen");
+        assert!(i.take_key(Key::F(5)) && i.is_held(Key::F(5)));
+        i.begin_frame();
+        assert!(i.is_held(Key::F(5)));
+        i.apply(&Event::KeyUp(Key::F(5)), 0.0);
+        assert!(!i.is_held(Key::F(5)));
+        i.apply(&Event::Key(Key::Left), 0.0);
+        i.swap_sides();
+        assert!(i.is_held(Key::Right) && !i.is_held(Key::Left));
+        i.apply(&Event::Focus(false), 0.0);
+        assert!(!i.is_held(Key::Right));
     }
 
     #[test]

@@ -10,7 +10,10 @@ impl Input {
         let clicked = self.pressed || self.released || self.secondary_clicked;
         match event {
             // A press can take the focus from what was written into.
-            Event::PointerDown | Event::Touch(Touch::Down, _) | Event::SecondaryClick
+            Event::PointerDown
+            | Event::Touch(Touch::Down, _)
+            | Event::SecondaryClick
+            | Event::MiddleClick
                 if self.is_typed() =>
             {
                 true
@@ -28,6 +31,8 @@ impl Input {
             Event::PointerUp => self.released || (self.down && self.pointer_delta != Vec2::ZERO),
             Event::Touch(Touch::Up | Touch::Canceled, _) => self.released,
             Event::Key(k) => self.comes_after_others(*k),
+            // Even a short press is held for a frame.
+            Event::KeyUp(k) => self.keys.contains(k),
             Event::Text(_) | Event::Compose(..) | Event::Paste(_) => {
                 self.paste.is_some() || self.has_acting_key()
             }

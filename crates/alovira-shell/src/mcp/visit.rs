@@ -340,6 +340,11 @@ pub(crate) fn describe(
     all
 }
 
+/// The number of a key such as `f5`.
+fn function(name: &str) -> Option<u8> {
+    name.strip_prefix('f')?.parse().ok().filter(|n| (1..=35).contains(n))
+}
+
 /// Reads a key such as `Ctrl+Shift+Z`.
 pub(crate) fn key(text: &str) -> Option<(Modifiers, Key)> {
     let mut held = Modifiers::default();
@@ -382,6 +387,9 @@ pub(crate) fn key(text: &str) -> Option<(Modifiers, Key)> {
         "end" => Key::End,
         "pageup" => Key::PageUp,
         "pagedown" => Key::PageDown,
+        "insert" => Key::Insert,
+        "menu" => Key::Menu,
+        name if function(name).is_some() => Key::F(function(name)?),
         _ => {
             let mut signs = last.chars();
             let sign = signs.next().filter(|c| !c.is_control() && signs.next().is_none())?;

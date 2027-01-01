@@ -82,6 +82,10 @@ impl fmt::Display for Shortcut {
             Key::Char(c) => write!(f, "{}", c.to_uppercase()),
             Key::PageUp => write!(f, "Page Up"),
             Key::PageDown => write!(f, "Page Down"),
+            Key::F(n) => write!(f, "F{n}"),
+            Key::PlayPause => write!(f, "Play/Pause"),
+            Key::NextTrack => write!(f, "Next Track"),
+            Key::PreviousTrack => write!(f, "Previous Track"),
             key => write!(f, "{key:?}"),
         }
     }
@@ -192,6 +196,7 @@ mod tests {
     fn shortcuts_have_names() {
         let shift = Modifiers { shift: true, ..Modifiers::default() };
         assert_eq!(Shortcut::new(shift, Key::PageDown).to_string(), "Shift+Page Down");
+        assert_eq!(Shortcut::new(shift, Key::F(5)).to_string(), "Shift+F5");
         assert_eq!(Shortcut::new(Modifiers::default(), Key::Delete).to_string(), "Delete");
         let save = Shortcut::command(Key::Char('s'));
         let name = if cfg!(target_os = "macos") { "Cmd+S" } else { "Ctrl+S" };

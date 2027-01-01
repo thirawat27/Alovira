@@ -1,6 +1,6 @@
 //! What the keys and the pointer do with the cells of a grid.
 
-use alovira_core::input::{Event, Key};
+use alovira_core::input::Key;
 use alovira_core::{Response, Ui, Vec2, vec2};
 
 use super::range::{copied_range, quoted};
@@ -174,8 +174,7 @@ impl DataGrid<'_> {
                 }
                 (other, _) => {
                     // Not for a grid, maybe a shortcut of the program.
-                    let time = ui.ctx.time();
-                    ui.ctx.input.apply(&Event::Key(other), time);
+                    ui.ctx.input.put_back(other);
                 }
             }
         }

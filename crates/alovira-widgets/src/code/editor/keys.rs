@@ -3,7 +3,7 @@
 use std::ops::Range;
 
 use alovira_core::Ui;
-use alovira_core::input::{Event, Key};
+use alovira_core::input::Key;
 
 use super::{CodeEditor, State};
 use crate::editor::{Editor, Step};
@@ -55,7 +55,7 @@ impl CodeEditor<'_> {
                 Key::Char(_) | Key::Space => s.follow = false,
                 _ => {
                     s.follow = false;
-                    ui.ctx.input.apply(&Event::Key(key), time);
+                    ui.ctx.input.put_back(key);
                 }
             }
             s.active = time;
@@ -115,7 +115,7 @@ impl CodeEditor<'_> {
             }
             _ => {
                 s.follow = false;
-                ui.ctx.input.apply(&Event::Key(Key::Char(letter)), time);
+                ui.ctx.input.put_back(Key::Char(letter));
             }
         }
     }

@@ -8,7 +8,7 @@ use alovira_core::input::{Event, Key, Modifiers, Pinch};
 use alovira_core::{Cursor, Vec2, vec2};
 use winit::dpi::PhysicalPosition;
 use winit::event::{ElementState, Ime, KeyEvent, MouseButton, MouseScrollDelta, WindowEvent};
-use winit::keyboard::ModifiersState;
+use winit::keyboard::{ModifiersState, PhysicalKey};
 use winit::window::CursorIcon;
 
 use self::fingers::Fingers;
@@ -45,6 +45,8 @@ pub struct Translator {
     fingers: Fingers,
     /// Where the pointer is, for what touch pads tell without a place.
     pointer: Vec2,
+    /// The keys that are down, by their place, because what one types can change until it is let go.
+    down: Vec<(PhysicalKey, Key)>,
 }
 
 impl Translator {
@@ -61,6 +63,7 @@ impl Translator {
                 (MouseButton::Left, ElementState::Pressed) => push(Event::PointerDown),
                 (MouseButton::Left, ElementState::Released) => push(Event::PointerUp),
                 (MouseButton::Right, ElementState::Pressed) => push(Event::SecondaryClick),
+                (MouseButton::Middle, ElementState::Pressed) => push(Event::MiddleClick),
                 _ => {}
             },
             WindowEvent::Touch(t) => {
@@ -76,7 +79,12 @@ impl Translator {
                 MouseScrollDelta::PixelDelta(p) => at(*p, scale),
             })),
             WindowEvent::ModifiersChanged(m) => {
+                let before = self.modifiers;
                 self.modifiers = modifiers(m.state());
+                // A Mac does not tell when another key is let go while Command is held.
+                if before.command && !self.modifiers.command {
+                    self.let_go_all(&mut push);
+                }
                 push(Event::Modifiers(self.modifiers));
             }
             // The system makes them up for keys that were held when the window got the focus, such
@@ -92,15 +100,26 @@ impl Translator {
             }
             // It may end in the middle of a word, which is lost then.
             WindowEvent::Ime(Ime::Disabled) => push(Event::Compose(String::new(), None)),
-            WindowEvent::Focused(on) => push(Event::Focus(*on)),
+            WindowEvent::Focused(on) => {
+                // Nobody tells what is let go elsewhere.
+                self.down.clear();
+                push(Event::Focus(*on));
+            }
             WindowEvent::DroppedFile(path) => push(Event::FileDropped(path.clone())),
             _ => {}
         }
         false
     }
 
-    fn key(&self, e: &KeyEvent, mut push: impl FnMut(Event)) -> bool {
+    fn let_go_all(&mut self, push: &mut impl FnMut(Event)) {
+        self.down.drain(..).for_each(|(_, key)| push(Event::KeyUp(key)));
+    }
+
+    fn key(&mut self, e: &KeyEvent, mut push: impl FnMut(Event)) -> bool {
         if e.state != ElementState::Pressed {
+            if let Some(i) = self.down.iter().position(|d| d.0 == e.physical_key) {
+                push(Event::KeyUp(self.down.remove(i).1));
+            }
             return false;
         }
         // A browser on Windows reports AltGr like Windows itself.
@@ -115,6 +134,9 @@ impl Translator {
         }
         if let Some(k) = key {
             push(Event::Key(k));
+            if !self.down.iter().any(|d| d.0 == e.physical_key) {
+                self.down.push((e.physical_key, k));
+            }
         }
         let text = e.text.as_ref().filter(|t| types && t.chars().any(|c| !c.is_control()));
         if let Some(t) = text {
