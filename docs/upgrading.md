@@ -5,6 +5,7 @@ What to change in a program when it moves to a new version. The
 
 | From | What to do |
 |---|---|
+| [0.14](#from-014-to-015) | Nothing. Arrow keys go where they point in Arabic and Hebrew |
 | [0.13](#from-013-to-014) | Nothing. A finger that rests on a field opens a menu |
 | [0.12](#from-012-to-013) | Nothing. Some texts have more contrast, and a narrow `TabBar` shows icons |
 | [0.11](#from-011-to-012) | Nothing. Thai wraps between words, and two fingers zoom |
@@ -14,6 +15,23 @@ What to change in a program when it moves to a new version. The
 
 Go one version at a time, from the bottom of the table to the top. The compiler points at every place, and
 where a name is only deprecated, its warning tells the new one.
+
+## From 0.14 to 0.15
+
+```sh
+cargo add alovira@0.15
+```
+
+No code has to change. Look at these once:
+
+- The left and right arrow keys go where they point in a field with Arabic or Hebrew. They went the other way.
+- Screen readers say more: how tables and trees are built, which one of how many something is, and the text of a
+  tooltip. Tests that compare all of `AccessNode` may see new fields.
+- `Words` has `screen_reader`, the button that turns on screen readers in a browser. In a language of your own it stays
+  English until you write it.
+
+To go back, ask for the old version with `cargo add alovira@0.14`. Nothing that a program saves has changed. What
+`Store` keeps is a file of its own, which the old version does not read.
 
 ## From 0.13 to 0.14
 

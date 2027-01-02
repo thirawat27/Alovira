@@ -22,7 +22,7 @@ Android.
 | `accesskit_unix`, through `accesskit_winit` | `nexaccess-unix`, through `nexaccess-winit` | It reaches screen readers through zbus 6. `nexaccess-winit` is a fork of `accesskit_winit` with the same methods. On macOS it brings `nexaccess-macos`, which is on `objc2` 0.6. |
 | `ksni` 0.3, through `tray-icon` | `ksni` 0.4 directly | `tray-icon` 0.29 has not moved yet. It is still used on Windows and macOS. |
 
-## What came after 0.14
+## What came with 0.15
 
 | Library | For what | When it is built |
 | --- | --- | --- |
