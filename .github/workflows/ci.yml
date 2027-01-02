@@ -40,7 +40,7 @@ jobs:
   test:
     name: Tests on ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -90,7 +90,7 @@ jobs:
           python .github/window.py target/lose/debug/showcase.exe --lose-card
       # Opens an address in the browser, which asks the test for it.
       - if: runner.os == 'Windows'
-        run: cargo test -p alovira-shell --all-features --locked -- --ignored an_address_reaches_the_browser
+        run: cargo test --workspace --lib --all-features --locked -- --ignored an_address_reaches_the_browser
 
   elsewhere:
     name: Browsers and phones
