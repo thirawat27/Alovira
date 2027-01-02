@@ -32,6 +32,8 @@ struct Queue {
 const STAY: f64 = 2.6;
 /// Most messages that are shown at once.
 const MOST: usize = 3;
+/// How much is still seen of one that counts as gone, from 0 to 1.
+const GONE: f32 = 0.01;
 /// Height of a message of one line, and what is above and below the text of a longer one.
 const HEIGHT: f32 = 46.0;
 const PADDING: f32 = 26.0;
@@ -77,9 +79,11 @@ pub(crate) fn show(ui: &mut Ui) {
         return;
     }
     let pieces = step(&mut q, ui);
-    draw(ui, &pieces);
+    if !pieces.is_empty() {
+        draw(ui, &pieces);
+    }
     let now = ui.ctx.time();
-    q.toasts.retain(|t| t.born.is_some_and(|b| now - b < STAY) || t.p.value > 0.01);
+    q.toasts.retain(|t| t.born.is_some_and(|b| now - b < STAY) || t.p.value > GONE);
     ui.ctx.set(key(), q);
 }
 
@@ -110,6 +114,9 @@ fn step(q: &mut Queue, ui: &mut Ui) -> Vec<Piece> {
         moving |= t.p.step(goal, motion, dt) || (shown && t.p.value < 0.5);
 
         let p = t.p.value;
+        if !shown && p <= GONE {
+            continue;
+        }
         let full = layout.size.x + 40.0 + icon;
         let size = vec2(mix(HEIGHT, full, p), mix(34.0, height, p.min(1.1))).max(vec2(8.0, 8.0));
         let center = vec2(screen.center().x, mix(screen.min.y - 30.0, t.y.value + 0.5 * height, p));

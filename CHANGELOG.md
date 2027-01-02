@@ -24,6 +24,7 @@ Fixed:
 - `hover_card` opens on labels that have the same text, and screen readers say the tooltip of a label.
 - The focus returns to an `IconPicker`, or to a `MenuButton` with a name, when its icon changed.
 - A tile of a `Dashboard` goes back when the window loses the focus while it is dragged.
+- Messages for which there is no room among the others are neither drawn nor told to screen readers.
 
 ## 0.15.0
 

@@ -594,3 +594,14 @@ fn the_tooltip_of_a_label_is_told() {
     assert_eq!(s.find("CPU").unwrap().hint.as_deref(), Some("Processor load"));
     assert_eq!(s.find("Memory").unwrap().hint.as_deref(), Some("How much is used"));
 }
+
+#[test]
+fn a_message_that_has_no_room_is_not_there() {
+    let mut s = Sim::new(true, |ui, say| {
+        if std::mem::take(say) {
+            ["One", "Two", "Three", "Four"].into_iter().for_each(|t| ui.toast(t));
+        }
+    });
+    s.idle(60);
+    assert!(s.find("One").is_none() && s.find("Two").is_some() && s.find("Four").is_some());
+}
