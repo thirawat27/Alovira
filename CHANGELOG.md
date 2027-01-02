@@ -5,6 +5,7 @@
 Fixed:
 
 - A finger scrolls sideways the way it moves in a window that is read from the right. It went the other way.
+- Glass no longer turns black when other glass in the window gets a sharp backdrop and both together span all of it.
 
 ## 0.15.0
 

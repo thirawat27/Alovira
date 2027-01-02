@@ -29,6 +29,7 @@ impl Planner {
         self.tiles.clear();
         self.tiles.resize(count, 0);
         let full = self.old_tiles.len() != count;
+        plan.full = full;
         let mut dirty = vec![false; count];
         self.find_rereads(items, plan, &mut dirty, full);
         if full {

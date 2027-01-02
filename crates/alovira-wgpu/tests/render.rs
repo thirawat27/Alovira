@@ -1012,3 +1012,29 @@ fn every_kind_of_corner_is_where_it_was_computed() {
         }
     }
 }
+
+/// The backdrop is a new one when other glass needs it in full size, and has to be filled for all of them.
+#[test]
+fn glass_keeps_its_backdrop_when_other_glass_gets_sharp() {
+    let Some(mut parts) = Bench::new(640, 640, 1.0) else { return };
+    let mut whole = parts.beside();
+    whole.renderer.full_redraw = true;
+    let scene = |ctx: &mut Context, blur: f32, side: Color| {
+        let mut p = painter(ctx.draw_list());
+        p.fill(rect(0.0, 0.0, 640.0, 640.0), 0.0, Color::ORANGE);
+        // Together with the upper glass it reaches all corners, so that all of the window is drawn again.
+        p.fill(rect(608.0, 0.0, 32.0, 640.0), 0.0, side);
+        for (r, blur) in
+            [(rect(40.0, 400.0, 100.0, 60.0), 20.0), (rect(20.0, 20.0, 600.0, 60.0), blur)]
+        {
+            p.glass(Glass::new(Outline::new(r, 8.0), Material::blurred(blur)));
+        }
+    };
+    for (blur, side) in [(20.0, Color::RED), (20.0, Color::RED), (0.0, Color::BLUE)] {
+        parts.show(|ctx| scene(ctx, blur, side));
+        whole.show(|ctx| scene(ctx, blur, side));
+    }
+    let (a, b) = (parts.pixels(), whole.pixels());
+    assert_eq!(parts.at(&a, 90, 430), whole.at(&b, 90, 430));
+    assert_eq!(a.iter().zip(&b).map(|(a, b)| a.abs_diff(*b)).max(), Some(0));
+}

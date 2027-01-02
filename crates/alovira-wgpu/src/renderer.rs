@@ -342,7 +342,7 @@ impl Renderer {
         // A pass that has glass for the first time needs its backdrop, and that is empty.
         let created =
             scene.keep_backdrops(&self.device, &self.layouts.picture, &plan, &self.encoded);
-        if created && plan.redraw.first() != Some(&scene.whole()) {
+        if created && !plan.full {
             self.planner.invalidate();
             plan = self.planner.plan(size, &self.encoded.items);
         }

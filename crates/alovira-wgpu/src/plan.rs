@@ -74,6 +74,8 @@ pub struct Plan {
     pub captures: Vec<Capture>,
     /// Whether glass looks at its backdrop again, by item.
     pub rereads: Vec<bool>,
+    /// Nothing of the last frame is used. The parts to draw again may be the whole window without that.
+    pub full: bool,
 }
 
 /// Plans frames and remembers the last one.
@@ -107,6 +109,7 @@ impl Planner {
             captures: vec![Capture::default(); self.passes.len()],
             rereads: vec![false; self.items.len()],
             redraw: Vec::new(),
+            full: false,
         }
     }
 
