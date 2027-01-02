@@ -2,7 +2,7 @@
 
 mod common;
 
-use alovira_core::input::{Event, Key};
+use alovira_core::input::{Event, Key, Touch};
 use alovira_core::paint::Op;
 use alovira_core::{Context, Rect, Ui, Vec2, rect, vec2};
 use alovira_widgets::{QrCode, Scroll, TextField, Widgets};
@@ -213,4 +213,26 @@ fn it_changes_while_the_program_runs() {
     s.ctx.theme.right_to_left = false;
     s.idle(30);
     assert!(near(place(&s, "First"), usual));
+}
+
+/// What a finger scrolls stays below it.
+#[test]
+fn a_finger_takes_the_page_along() {
+    for right_to_left in [false, true] {
+        let mut s = start(right_to_left, (), |ui, ()| {
+            Scroll::horizontal().show(ui, |ui| {
+                ui.row(|ui| (0..40).for_each(|i| _ = ui.button(format!("Button {i}"))));
+            });
+        });
+        // Away from the side where the page begins.
+        let way = if right_to_left { 4.0 } else { -4.0 };
+        let before = place(&s, "Button 0");
+        let from = vec2(400.0, before.center().y);
+        s.frame([Event::Touch(Touch::Down, from)]);
+        for i in 1..=30 {
+            s.frame([Event::Touch(Touch::Moved, from + vec2(way * i as f32, 0.0))]);
+        }
+        let moved = place(&s, "Button 0").min.x - before.min.x;
+        assert!(moved * way.signum() > 60.0, "{right_to_left}: {moved}");
+    }
 }

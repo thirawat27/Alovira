@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+Fixed:
+
+- A finger scrolls sideways the way it moves in a window that is read from the right. It went the other way.
+
 ## 0.15.0
 
 Added:

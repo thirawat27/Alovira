@@ -146,11 +146,15 @@ impl Context {
         (!itself && !dragged).then_some(id)
     }
 
-    /// A way of the finger, as an area sees it that may be turned.
+    /// A way of the finger, as an area sees it that may be turned. It is not seen in a mirror yet, because
+    /// [`Context::wheel`] does that for everything that scrolls.
     fn upright(&self, id: Id, way: Vec2) -> Vec2 {
         let mut wheels = self.layers.values().flat_map(|l| &l.wheels);
         let turned = wheels.find(|w| w.id == id).and_then(|w| w.turned);
-        turned.map_or(way, |t| t.to.back_along(way) * t.to.scale)
+        turned.map_or(way, |t| {
+            let way = t.to.back_along(way) * t.to.scale;
+            if t.to.flip { vec2(-way.x, way.y) } else { way }
+        })
     }
 
     fn has_wheel(&self, id: Id) -> bool {
