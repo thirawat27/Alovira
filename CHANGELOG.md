@@ -15,6 +15,7 @@ Fixed:
 - Formulas about large ranges that are mostly empty, such as `=SUM(A1:Z1000000)`, take no time, and formulas no longer
   copy the texts they read.
 - The numbers at the axis of a chart differ from each other when its steps are very small.
+- A picture of an `Animation` may stay for any time. A very long one ended the program.
 
 ## 0.15.0
 

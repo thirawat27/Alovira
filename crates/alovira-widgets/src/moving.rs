@@ -255,7 +255,8 @@ impl Widget for Film<'_> {
             if self.paused || ui.ctx.theme.reduce_motion {
                 self.film.since = None;
             } else if let Some(rest) = self.film.advance(time) {
-                ui.ctx.request_repaint_after(Duration::from_secs_f64(rest.max(0.001)));
+                let rest = Duration::try_from_secs_f64(rest.max(0.001));
+                ui.ctx.request_repaint_after(rest.unwrap_or(Duration::MAX));
             }
             let image = self.film.give(ui.ctx);
             let corners = ui.ctx.theme.corners(self.corners, r.rect.size());
@@ -299,6 +300,20 @@ mod tests {
         assert_eq!(a.at(), 1);
         // A slow program leaves pictures out.
         a.advance(1000.2);
+        assert_eq!(a.at(), 0);
+    }
+
+    #[test]
+    fn a_picture_may_stay_for_ever() {
+        let pictures = [Duration::MAX, Duration::ZERO].map(|wait| (vec![9; 4], wait)).to_vec();
+        let mut a = Animation::from_pictures(1, 1, pictures).unwrap();
+        let mut ctx = Context::new(alovira_core::text::TextEngine::from_fonts([]));
+        let view = alovira_core::context::Viewport::new(alovira_core::vec2(100.0, 100.0), 1.0);
+        for i in 0..3 {
+            ctx.run(view, f64::from(i), [], |ctx| {
+                crate::run(ctx, |ui| _ = ui.add(Film::new("A", &mut a)));
+            });
+        }
         assert_eq!(a.at(), 0);
     }
 
