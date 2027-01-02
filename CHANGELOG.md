@@ -20,6 +20,7 @@ Fixed:
 - Very long names in a `JsonView` are shortened like its values.
 - A `Canvas` whose grid has next to no distance no longer hangs.
 - A `PageView` turns short pages one by one. It left some out, and did not go back.
+- A `PlayerBar` with almost no width no longer ends the program.
 
 ## 0.15.0
 

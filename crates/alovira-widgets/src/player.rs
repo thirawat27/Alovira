@@ -193,7 +193,9 @@ impl<'a> PlayerBar<'a> {
         let line = Rect::from_center_size(track.center(), vec2(track.width(), 4.0 + 2.0 * hover));
         let past = rect(line.min.x, line.min.y, line.width() * part, line.height());
         let edge = (0.5 * line.width()).min(5.0);
-        let knob = vec2(past.max.x.clamp(line.min.x + edge, line.max.x - edge), line.center().y);
+        // In a line without room for it, both ends are the same but for what the sums are off.
+        let room = (line.min.x + edge, (line.max.x - edge).max(line.min.x + edge));
+        let knob = vec2(past.max.x.clamp(room.0, room.1), line.center().y);
         let knob = Rect::from_center_size(knob, Vec2::splat(12.0 * hover));
         let mut painter = ui.painter();
         painter.fill(line, Corners::Capsule, s.strong_fill());

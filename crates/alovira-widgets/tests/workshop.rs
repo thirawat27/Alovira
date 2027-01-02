@@ -704,3 +704,14 @@ fn everything_fits_into_a_tiny_window() {
         s.rests();
     }
 }
+
+#[test]
+fn a_player_has_no_room_for_its_knob() {
+    let mut s = Sim::new((), |ui, ()| {
+        ui.at(Id::new("at"), rect(11.0 / 3.0, 20.0, 28.0 / 3.0, 80.0), |ui| {
+            PlayerBar::new("Song", &mut false, &mut 0.0, 60.0).show(ui);
+        });
+    });
+    s.view.pixels_per_point = 3.0;
+    s.idle(2);
+}
