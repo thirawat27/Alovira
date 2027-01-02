@@ -138,7 +138,8 @@ impl<'a> MenuButton<'a> {
         menu: impl FnOnce(&mut Ui) -> R,
     ) -> (Response, Option<R>) {
         let key = self.name.as_deref().unwrap_or(&self.label);
-        let id = ui.name(("menu", key, self.icon));
+        // With a name of its own it stays the same when its icon changes, such as by what the menu does.
+        let id = ui.name(("menu", key, self.icon.filter(|_| self.name.is_none())));
         let height = ui.ctx.theme.control_height;
         let style = semibold(ui.ctx.theme.body_size);
         let icon = if self.icon.is_some() { 17.0 } else { 0.0 };

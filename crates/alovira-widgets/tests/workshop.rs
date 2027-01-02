@@ -715,3 +715,20 @@ fn a_player_has_no_room_for_its_knob() {
     s.view.pixels_per_point = 3.0;
     s.idle(2);
 }
+
+#[test]
+fn the_focus_goes_back_to_the_button_whose_icon_was_chosen() {
+    const ICONS: &[(&str, Icon)] = &[("HOME", Icon::Home), ("MAIL", Icon::Mail)];
+    let mut s = Sim::new(Icon::Home, |ui, icon| {
+        on_page(ui, |ui| _ = ui.add(IconPicker::new("Sign", icon, ICONS)));
+    });
+    s.key(Key::Tab);
+    s.key(Key::Enter);
+    let mail = s.find(Icon::Mail.label()).unwrap().id;
+    s.ctx.set_focus(Some(mail));
+    s.idle(2);
+    s.key(Key::Enter);
+    assert_eq!(s.state, Icon::Mail);
+    assert!(s.ctx.focus().is_some());
+    assert_eq!(s.ctx.focus(), s.find("Sign").map(|n| n.id));
+}

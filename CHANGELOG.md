@@ -22,6 +22,7 @@ Fixed:
 - A `PageView` turns short pages one by one. It left some out, and did not go back.
 - A `PlayerBar` with almost no width no longer ends the program.
 - `hover_card` opens on labels that have the same text, and screen readers say the tooltip of a label.
+- The focus returns to an `IconPicker`, or to a `MenuButton` with a name, when its icon changed.
 
 ## 0.15.0
 
