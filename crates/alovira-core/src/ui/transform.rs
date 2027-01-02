@@ -2,7 +2,8 @@
 
 use super::{Direction, Placed, Ui};
 use crate::context::Response;
-use crate::geometry::{Rect, vec2};
+use crate::geometry::{Rect, Vec2, vec2};
+use crate::id::Id;
 use crate::paint::Limits;
 use crate::transform::{Placement, Transform};
 
@@ -35,31 +36,46 @@ impl Ui<'_> {
         r
     }
 
+    /// Where a part begins that is as large as in the last frame, from the cursor on. Returns also the
+    /// region for its contents, and its size then.
+    fn place_of_last(&mut self, id: Id) -> (Vec2, Rect, Vec2) {
+        let before: Vec2 = self.remembered(id).unwrap_or_default();
+        let offset = match self.direction {
+            Direction::Down => vec2(self.align.offset(self.available_width() - before.x), 0.0),
+            Direction::Right => vec2(0.0, self.down_in_row(before.y)),
+        };
+        // As in a row, the contents may take all of the width.
+        let end = self.available().max + vec2(offset.x, 0.0);
+        (offset, Rect::from_min_max(self.cursor + offset, end), before)
+    }
+
+    /// Shows something that is put elsewhere afterwards. Nothing of it is seen, hovered or clicked if it
+    /// is not `there`.
+    fn placed<R>(&mut self, to: &Placement, there: bool, f: impl FnOnce(&mut Ui) -> R) -> R {
+        let clip = self.limits.clip;
+        let inside = if clip == Rect::EVERYTHING { clip } else { to.undo_area(clip) };
+        let opacity = if there { self.limits.opacity } else { 0.0 };
+        let new = Limits { clip: inside, masks: Vec::new(), opacity, ..self.limits };
+        let limits = std::mem::replace(&mut self.limits, new);
+        let from = self.ctx.draw_list().draws.len();
+        let turned = self.ctx.turn(to, if there { clip } else { Rect::ZERO });
+        let result = f(self);
+        self.ctx.turn_back(to, turned);
+        self.ctx.draw_list().place(from, to, inside, &limits);
+        self.limits = limits;
+        result
+    }
+
     /// Mirrors a part once more, which has the size it had in the last frame, and tells how.
     fn unmirrored<R>(&mut self, f: impl FnOnce(&mut Ui) -> R) -> (R, Option<Placement>) {
         if !self.ctx.is_mirrored() {
             return (f(self), None);
         }
         let id = self.name("from left");
-        let before = self.remembered(id).unwrap_or_default();
-        let offset = match self.direction {
-            Direction::Down => vec2(self.align.offset(self.available_width() - before.x), 0.0),
-            Direction::Right => vec2(0.0, self.down_in_row(before.y)),
-        };
-        let end = self.available().max + vec2(offset.x, 0.0);
-        let area = Rect::from_min_max(self.cursor + offset, end);
+        let (offset, area, before) = self.place_of_last(id);
         let to = Placement::mirror(Rect::from_min_size(area.min, before));
-        let clip = self.limits.clip;
-        let inside = if clip == Rect::EVERYTHING { clip } else { to.undo_area(clip) };
-        let new = Limits { clip: inside, masks: Vec::new(), ..self.limits };
-        let limits = std::mem::replace(&mut self.limits, new);
-        let from = self.ctx.draw_list().draws.len();
-        let turned = self.ctx.turn(&to, clip);
         let (direction, row) = (self.direction, self.row_height);
-        let (inner, size) = self.nested(id, area, direction, row, f);
-        self.ctx.turn_back(&to, turned);
-        self.ctx.draw_list().place(from, &to, inside, &limits);
-        self.limits = limits;
+        let (inner, size) = self.placed(&to, true, |ui| ui.nested(id, area, direction, row, f));
         self.remember(id, size);
         self.allocate_at_start(vec2(offset.x + size.x, size.y));
         (inner, Some(to))
@@ -84,32 +100,13 @@ impl Ui<'_> {
         f: impl FnOnce(&mut Ui) -> R,
     ) -> Placed<R> {
         let id = self.name("transformed");
-        let before = self.remembered(id).unwrap_or_default();
-        let offset = match self.direction {
-            Direction::Down => vec2(self.align.offset(self.available_width() - before.x), 0.0),
-            Direction::Right => vec2(0.0, self.down_in_row(before.y)),
-        };
-        // As in a row, the contents may take all of the width.
-        let end = self.available().max + vec2(offset.x, 0.0);
-        let area = Rect::from_min_max(self.cursor + offset, end);
+        let (offset, area, before) = self.place_of_last(id);
         let to = transform.place(Rect::from_min_size(area.min, before));
         let (inner, size) = if to.is_nothing() {
             self.nested(id, area, Direction::Down, 0.0, f)
         } else {
-            let clip = self.limits.clip;
-            let inside = if clip == Rect::EVERYTHING { clip } else { to.undo_area(clip) };
             let there = to.scale > Transform::LEAST;
-            let opacity = if there { self.limits.opacity } else { 0.0 };
-            let new = Limits { clip: inside, masks: Vec::new(), opacity, ..self.limits };
-            let limits = std::mem::replace(&mut self.limits, new);
-            let from = self.ctx.draw_list().draws.len();
-            // Nothing is hovered or clicked at no size.
-            let turned = self.ctx.turn(&to, if there { clip } else { Rect::ZERO });
-            let result = self.nested(id, area, Direction::Down, 0.0, f);
-            self.ctx.turn_back(&to, turned);
-            self.ctx.draw_list().place(from, &to, inside, &limits);
-            self.limits = limits;
-            result
+            self.placed(&to, there, |ui| ui.nested(id, area, Direction::Down, 0.0, f))
         };
         self.remember(id, size);
         let taken = self.allocate_at_start(vec2(offset.x + size.x, size.y));
