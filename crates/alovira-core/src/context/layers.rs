@@ -47,6 +47,7 @@ pub(crate) struct Before {
     delta: Vec2,
     press_origin: Vec2,
     reveal: Option<Rect>,
+    zoom: f32,
 }
 
 #[derive(Default)]
@@ -113,6 +114,7 @@ impl Context {
             delta: i.pointer_delta,
             press_origin: i.press_origin,
             reveal: self.reveal_rect.take(),
+            zoom: self.zoom,
         };
         i.pointer = i.pointer.map(|p| to.undo(p));
         i.pointer_delta = to.back_along(i.pointer_delta);
@@ -134,9 +136,11 @@ impl Context {
             self.input.swap_sides();
         }
         self.text.mirrored = self.is_mirrored();
+        // The zoom may have changed meanwhile, and the pointer stays where it is on the screen.
+        let change = before.zoom / self.zoom;
         let i = &mut self.input;
-        (i.pointer, i.pointer_delta) = (before.pointer, before.delta);
-        i.press_origin = before.press_origin;
+        (i.pointer, i.pointer_delta) = (before.pointer.map(|p| p * change), before.delta);
+        i.press_origin = before.press_origin * change;
         self.reveal_rect = self.reveal_rect.map(|r| to.area(r)).or(before.reveal);
     }
 

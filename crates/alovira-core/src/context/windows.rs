@@ -194,6 +194,16 @@ mod tests {
     const VIEW: Viewport = Viewport::new(vec2(200.0, 100.0), 1.0);
 
     #[test]
+    fn the_pointer_follows_the_zoom_also_in_a_mirror() {
+        for right_to_left in [false, true] {
+            let mut ctx = Context::default();
+            ctx.theme.right_to_left = right_to_left;
+            ctx.run(VIEW, 0.0, [Event::PointerMoved(vec2(100.0, 60.0))], |ctx| ctx.set_zoom(2.0));
+            assert_eq!(ctx.input.pointer, Some(vec2(50.0, 30.0)), "{right_to_left}");
+        }
+    }
+
+    #[test]
     fn windows_open_and_close_after_the_frame() {
         let mut ctx = Context::default();
         assert_eq!(ctx.window(), "");
