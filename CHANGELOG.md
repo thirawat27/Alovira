@@ -28,6 +28,9 @@ Fixed:
 - The inspector finds and outlines the right place in a window that is read from the right.
 - A very long line with many colors no longer stops the program for seconds, such as in a `CodeEditor` or in Markdown.
   In one paragraph, the weight, the font and the size of letters can change up to 8000 times.
+- A `Pivot` with many thousand rows no longer stops the program. It only lays out what is in sight, and so do a
+  `Chart` with many labels, a `Heatmap` and a `Gantt`.
+- A `MultiSelect` with very many chosen options, and any other very long name in one line, only lays out its beginning.
 
 ## 0.15.0
 

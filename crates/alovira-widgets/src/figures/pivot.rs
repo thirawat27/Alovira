@@ -7,7 +7,7 @@ use alovira_core::{Color, Id, Rect, Response, Sense, TextStyle, Ui, Widget, rect
 
 use crate::numbers::{digits, with_commas};
 use crate::scroll::Scroll;
-use crate::util::{Text, medium, one_line, semibold};
+use crate::util::{Text, medium, one_line, semibold, widest};
 
 /// A table that adds up a long list by two names, such as sales by product and month. Rows and columns come
 /// from the list, in the order in which they are there first.
@@ -216,22 +216,32 @@ impl<'a, S: AsRef<str>> Pivot<'a, S> {
 
 impl<S> Pivot<'_, S> {
     fn say(&self, s: Sum) -> Option<String> {
-        s.value(self.average).map(|v| with_commas(&digits(v, self.decimals)))
+        s.value(self.average).map(|v| self.write(v))
+    }
+
+    fn write(&self, v: f64) -> String {
+        with_commas(&digits(v, self.decimals))
     }
 
     /// The least width of a column, in which all totals have room.
     fn column_width(&self, ui: &mut Ui, list: &Places, style: &TextStyle) -> f32 {
+        const MOST: usize = 64;
         let mut wide = 56f32;
         let sums = &list.sums;
-        for s in sums.by_column.iter().chain(&sums.by_row).chain([&sums.all]) {
-            if let Some(text) = self.say(*s) {
-                wide = wide.max(ui.layout_text(&text, style, None).size.x + 20.0);
-            }
+        let totals = sums.by_column.iter().chain(&sums.by_row).chain([&sums.all]);
+        let mut totals: Vec<f64> = totals.filter_map(|s| s.value(self.average)).collect();
+        // Of very many, only the smallest and the largest can be the widest.
+        if totals.len() > 2 * MOST {
+            totals.select_nth_unstable_by(MOST, f64::total_cmp);
+            totals[MOST..].select_nth_unstable_by(MOST, |a, b| b.total_cmp(a));
+            totals.truncate(2 * MOST);
         }
-        for name in &list.columns {
-            wide = wide.max((ui.layout_text(name, style, None).size.x + 20.0).min(140.0));
+        for v in totals {
+            let text = ui.layout_text(&self.write(v), style, None);
+            wide = wide.max(text.size.x + 20.0);
         }
-        wide
+        let names = widest(ui, list.columns.iter().map(String::as_str), style);
+        wide.max((names + 20.0).min(140.0))
     }
 
     /// All numbers of a row in words. The last row has the totals.
@@ -288,10 +298,7 @@ impl<S: AsRef<str>> Widget for Pivot<'_, S> {
         });
         // The names stay while the numbers beside them move.
         let (bold, plain) = (semibold(13.0), medium(13.0));
-        let mut names = 0f32;
-        for name in &list.rows {
-            names = names.max(ui.layout_text(name, &bold, None).size.x);
-        }
+        let names = widest(ui, list.rows.iter().map(String::as_str), &bold);
         let names = (names + 20.0).clamp(60.0, (0.4 * size.x).max(60.0));
         let cells = columns + more;
         let least = self.column_width(ui, &list, &bold);

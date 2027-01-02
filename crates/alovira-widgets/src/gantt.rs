@@ -7,7 +7,7 @@ use crate::chart::usual_color;
 use crate::date::{Date, say};
 use crate::scroll::Scroll;
 use crate::tooltip::tooltip;
-use crate::util::{LEAST_TARGET, Text, fade, medium, offer_hand, one_line};
+use crate::util::{LEAST_TARGET, Text, fade, medium, offer_hand, one_line, widest};
 
 /// When the tasks of a plan begin and end, and how far they are.
 ///
@@ -109,13 +109,16 @@ impl<'a> Gantt<'a> {
         ui.describe(|| AccessNode::new(id, Role::Group, all, &*self.name));
         // Long names get more room, as far as the plan can spare it.
         let style = medium(13.0);
-        let widest = self.tasks.iter().map(|t| ui.layout_text(&t.name, &style, None).size.x);
-        let widest = widest.fold(0.0, f32::max) + BESIDE;
+        let widest = widest(ui, self.tasks.iter().map(|t| &*t.name), &style) + BESIDE;
         let names = (0.3 * all.width()).min(150.0).max(widest.min(0.4 * all.width()));
-        let ink = ui.surface.text();
+        let (ink, seen) = (ui.surface.text(), ui.clip());
         for (i, task) in self.tasks.iter().enumerate() {
+            let top = all.min.y + HEAD + ROW * i as f32;
+            if top > seen.max.y || top + ROW < seen.min.y {
+                continue;
+            }
             let name = one_line(ui, &task.name, &style, names - BESIDE);
-            let y = all.min.y + HEAD + ROW * (i as f32 + 0.5) - 0.5 * name.size.y;
+            let y = top + 0.5 * (ROW - name.size.y);
             ui.painter().text(vec2(all.min.x, y), &name, ink);
         }
         let (first, days) = self.span();

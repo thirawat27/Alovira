@@ -7,7 +7,10 @@ use std::cell::Cell;
 
 use alovira_core::input::Event;
 use alovira_core::{Context, Ui, vec2};
-use alovira_widgets::{CodeEditor, Column, DataGrid, TextField, Widgets};
+use alovira_widgets::{
+    Chart, CodeEditor, Column, DataGrid, Date, Gantt, Heatmap, MultiSelect, Pivot, TextField,
+    Widgets,
+};
 use common::Sim;
 
 const MANY: usize = 2000;
@@ -122,4 +125,69 @@ fn a_table_only_asks_for_cells_in_sight() {
     });
     s.idle(3);
     assert!((1..200).contains(&s.state), "{} cells", s.state);
+}
+
+/// Bytes of text that are shaped until `page` rests, and in five frames after that.
+fn shaped<S>(state: S, page: fn(&mut Ui, &mut S)) -> [u64; 2] {
+    let mut s = start(state, page);
+    s.idle(3);
+    let first = s.ctx.text.shaped_bytes();
+    s.idle(5);
+    [first, s.ctx.text.shaped_bytes() - first]
+}
+
+/// Only what is in sight is laid out, and a few of the others to find out how much room they need. All of
+/// them together do not fit into what is kept of texts, so they would be shaped again in every frame.
+#[test]
+fn names_out_of_sight_are_not_shaped() {
+    const COUNT: usize = 30_000;
+    let names: Vec<String> = (0..COUNT).map(|i| format!("Name {i}")).collect();
+    let entries: Vec<_> = names.iter().map(|n| (n.clone(), "One".to_owned(), 1234.5)).collect();
+    let work = [
+        (
+            "chart",
+            shaped(names.clone(), |ui, names| {
+                let names: Vec<&str> = names.iter().map(String::as_str).collect();
+                let values = vec![1.0; names.len()];
+                ui.add(Chart::new("Chart").line("Line", &values).labels(&names));
+            }),
+        ),
+        (
+            "heatmap",
+            shaped(names, |ui, names| {
+                let names: Vec<&str> = names.iter().map(String::as_str).collect();
+                let values = vec![1.0; names.len()];
+                ui.scroll(|ui| _ = ui.add(Heatmap::new("Map", &values, 1).rows(&names)));
+            }),
+        ),
+        (
+            "pivot",
+            shaped(entries, |ui, entries| {
+                ui.scroll(|ui| _ = ui.add(Pivot::new("Sums", entries).decimals(1)));
+            }),
+        ),
+        (
+            "plan",
+            shaped(COUNT, |ui, count| {
+                let day = Date::new(2026, 5, 4).expect("a day");
+                let plan = (0..*count)
+                    .fold(Gantt::new("Plan"), |plan, i| plan.task(format!("Name {i}"), day, day));
+                ui.scroll(|ui| _ = plan.show(ui));
+            }),
+        ),
+    ];
+    for (name, [first, later]) in work {
+        assert!(first < 30_000, "{name} shaped {first} bytes");
+        assert_eq!(later, 0, "{name} shapes text again at rest");
+    }
+}
+
+/// A button only shows the first of the names.
+#[test]
+fn a_choice_of_many_options_shapes_only_a_few() {
+    let options: Vec<String> = (0..MANY).map(|i| format!("Option {i}")).collect();
+    let [first, _] = shaped((options, (0..MANY).collect()), |ui, (options, chosen)| {
+        ui.add(MultiSelect::new("Options", chosen, options));
+    });
+    assert!(first < 5000, "{first} bytes");
 }

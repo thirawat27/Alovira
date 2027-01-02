@@ -23,7 +23,7 @@ use self::axis::{Axis, draw_axis};
 use self::plot::{Plot, draw_bars, draw_candles, draw_line};
 pub(crate) use self::thin::thinned;
 use self::view::{View, Views};
-use crate::util::Text;
+use crate::util::{Text, widest};
 
 /// Colors of series on light and on dark surfaces. Neighbours can be told apart with every kind of
 /// color blindness, as long as the order stays.
@@ -316,19 +316,18 @@ impl Chart<'_> {
     fn draw_labels(&self, ui: &mut Ui, whole: Rect, plot: &Plot) {
         let (caption, soft) = (ui.ctx.theme.caption(), ui.surface.secondary());
         let shown = self.labels.iter().take(plot.count);
-        let texts: Vec<_> = shown.map(|l| ui.layout_text(l, &caption, None)).collect();
-        let widest = texts.iter().map(|t| t.size.x).fold(0.0, f32::max) + 10.0;
+        let widest = widest(ui, shown.clone().copied(), &caption) + 10.0;
         let pace = if plot.count > 1 { plot.x(1) - plot.x(0) } else { f32::MAX };
         let every = (widest / pace.max(0.01)).ceil().max(1.0) as usize;
-        let mut painter = ui.painter();
-        for (i, text) in texts.iter().enumerate().step_by(every) {
+        for (i, text) in shown.enumerate().step_by(every) {
             let middle = plot.x(i);
             if !(plot.rect.min.x - 0.5..=plot.rect.max.x + 0.5).contains(&middle) {
                 continue;
             }
+            let text = ui.layout_text(text, &caption, None);
             let x = middle - text.size.x * 0.5;
             let x = x.min(whole.max.x - text.size.x).max(whole.min.x);
-            painter.text(vec2(x, plot.rect.max.y + 8.0), text, soft);
+            ui.painter().text(vec2(x, plot.rect.max.y + 8.0), &text, soft);
         }
     }
 

@@ -1,6 +1,7 @@
 //! Small helpers shared by the widgets.
 
 use std::borrow::Cow;
+use std::cmp::Reverse;
 use std::sync::Arc;
 
 use alovira_core::access::{AccessNode, AccessRequest, Role};
@@ -251,12 +252,34 @@ pub(crate) fn joined<const N: usize>(texts: [&str; N]) -> String {
 
 /// Text in one line, which ends in dots where it finds less room than it needs.
 pub(crate) fn one_line(ui: &mut Ui, text: &str, style: &TextStyle, room: f32) -> Arc<TextLayout> {
+    // Nothing is seen of what lies far behind the end of the room, and laying it out takes long.
+    let most = (room.max(1000.0) as usize).saturating_mul(2);
+    if let Some((end, _)) = text.char_indices().nth(most) {
+        let begin = format!("{}…", &text[..end]);
+        return ui.layout_text(&begin, &style.max_lines(1), Some(room.max(8.0)));
+    }
     let whole = ui.layout_text(text, style, None);
     // Room that went through some sums is not exact, and half a point is nothing to see.
     if whole.size.x <= room + 0.5 && whole.lines.len() == 1 {
         return whole;
     }
     ui.layout_text(text, &style.max_lines(1), Some(room.max(8.0)))
+}
+
+/// Width of the widest of some texts that stand below each other. Of very many, it only measures the ones
+/// with the most letters: laying out all of them in every frame would take long.
+pub(crate) fn widest<'t>(
+    ui: &mut Ui,
+    texts: impl IntoIterator<Item = &'t str>,
+    style: &TextStyle,
+) -> f32 {
+    const MOST: usize = 256;
+    let mut texts: Vec<&str> = texts.into_iter().collect();
+    if texts.len() > MOST {
+        texts.select_nth_unstable_by_key(MOST, |t| Reverse(t.chars().count()));
+        texts.truncate(MOST);
+    }
+    texts.iter().map(|t| ui.layout_text(t, style, None).size.x).fold(0.0, f32::max)
 }
 
 /// Where text wraps that has `beside` points of something else in its line. In a row it goes on.
@@ -280,4 +303,43 @@ pub(crate) fn scale_about(r: Rect, center: Vec2, k: f32) -> Rect {
 pub(crate) fn keep_inside(r: Rect, area: Rect) -> Rect {
     let min = r.min.min(area.max - r.size()).max(area.min);
     Rect::from_min_size(min, r.size())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use alovira_core::context::Viewport;
+
+    fn in_window<R>(f: impl FnOnce(&mut Ui) -> R) -> R {
+        let (mut ctx, mut out) = (Context::default(), None);
+        let mut f = Some(f);
+        ctx.run(Viewport::new(vec2(400.0, 300.0), 1.0), 0.0, [], |ctx| {
+            crate::run(ctx, |ui| out = f.take().map(|f| f(ui)).or(out.take()));
+        });
+        out.expect("a frame")
+    }
+
+    #[test]
+    fn the_widest_line_of_all_names_counts() {
+        in_window(|ui| {
+            let style = medium(13.0);
+            let mut names = vec!["short"; 1000];
+            names[700] = "one\na much longer line\ntwo";
+            let wide = ui.layout_text("a much longer line", &style, None).size.x;
+            assert_eq!(widest(ui, names, &style), wide);
+            assert_eq!(widest(ui, [], &style), 0.0);
+        });
+    }
+
+    #[test]
+    fn a_very_long_name_ends_in_dots_like_a_long_one() {
+        in_window(|ui| {
+            let style = medium(13.0);
+            let [long, longer] =
+                [300, 90_000].map(|n| one_line(ui, &"é ".repeat(n), &style, 200.0));
+            assert!(long.is_shortened() && longer.is_shortened());
+            assert_eq!((long.size, long.glyphs.len()), (longer.size, longer.glyphs.len()));
+            assert!(longer.size.x <= 200.0);
+        });
+    }
 }

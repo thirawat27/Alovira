@@ -5,7 +5,7 @@ use alovira_core::{Color, Corners, Rect, Response, Sense, Ui, Vec2, Widget, vec2
 
 use crate::numbers::digits;
 use crate::tooltip::tooltip;
-use crate::util::{Text, medium, one_line, with};
+use crate::util::{Text, medium, one_line, widest, with};
 
 /// A table of values as squares, which are the more colorful the higher the value is. The value
 /// itself appears below the pointer.
@@ -169,13 +169,21 @@ impl<'a> Heatmap<'a> {
         }
         let rows = squares.count.div_ceil(self.columns);
         let room = squares.corner.x - area.min.x - 8.0;
-        let mut free = f32::MIN;
-        for (i, name) in self.row_names.iter().enumerate().take(rows) {
-            let label = one_line(ui, name, &style, room);
-            let y = squares.place(i * self.columns).center().y - 0.5 * label.size.y;
-            if y >= free {
+        if self.row_names.is_empty() {
+            return;
+        }
+        // All names are as high as each other.
+        let height = ui.layout_text("x", &style, None).size.y;
+        let every = ((height - 2.0) / squares.pitch()).ceil().max(1.0) as usize;
+        let seen = ui.clip();
+        for (i, name) in self.row_names.iter().enumerate().take(rows).step_by(every) {
+            let y = squares.place(i * self.columns).center().y - 0.5 * height;
+            if y > seen.max.y {
+                break;
+            }
+            if y + height >= seen.min.y {
+                let label = one_line(ui, name, &style, room);
                 ui.painter().text(vec2(area.min.x, y), &label, ink);
-                free = y + label.size.y - 2.0;
             }
         }
     }
@@ -212,10 +220,7 @@ impl Widget for Heatmap<'_> {
         const NAMES: f32 = 18.0;
         let id = ui.name(("heatmap", &*self.name));
         let width = ui.available_width();
-        let mut widest = 0.0f32;
-        for name in self.row_names {
-            widest = widest.max(ui.layout_text(name, &medium(11.0), None).size.x);
-        }
+        let widest = widest(ui, self.row_names.iter().copied(), &medium(11.0));
         let left = if widest > 0.0 { widest.min(0.35 * width) + 8.0 } else { 0.0 };
         let top = if self.column_names.is_empty() { 0.0 } else { NAMES };
         let columns = self.columns as f32;
