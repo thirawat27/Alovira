@@ -31,6 +31,8 @@ Fixed:
 - A `Pivot` with many thousand rows no longer stops the program. It only lays out what is in sight, and so do a
   `Chart` with many labels, a `Heatmap` and a `Gantt`.
 - A `MultiSelect` with very many chosen options, and any other very long name in one line, only lays out its beginning.
+- A `JsonView` shows a mistake in a long text with what is around it instead of all of the text, which took long with
+  every letter that was written. Its button still copies all of it.
 
 ## 0.15.0
 

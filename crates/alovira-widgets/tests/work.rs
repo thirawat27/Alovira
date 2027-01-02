@@ -5,11 +5,12 @@ mod common;
 
 use std::cell::Cell;
 
+use alovira_core::context::Command;
 use alovira_core::input::Event;
 use alovira_core::{Context, Ui, vec2};
 use alovira_widgets::{
-    Chart, CodeEditor, Column, DataGrid, Date, Gantt, Heatmap, MultiSelect, Pivot, TextField,
-    Widgets,
+    Chart, CodeEditor, Column, DataGrid, Date, Gantt, Heatmap, JsonView, MultiSelect, Pivot,
+    TextField, Widgets,
 };
 use common::Sim;
 
@@ -190,4 +191,26 @@ fn a_choice_of_many_options_shapes_only_a_few() {
         ui.add(MultiSelect::new("Options", chosen, options));
     });
     assert!(first < 5000, "{first} bytes");
+}
+
+/// What is wrong with a long text is shown with what is around it, and all of it can be copied.
+#[test]
+fn a_mistake_in_a_long_text_is_shown_with_its_surroundings() {
+    let lines = "  \"name\": 12,\n".repeat(20_000);
+    let list = "12,".repeat(100_000);
+    let texts = [format!("{{\n{lines}oops\n{lines}}}"), format!("[{list}oops,{list}1]")];
+    for text in texts {
+        let mut ctx = Context::default();
+        ctx.set_accessibility(true);
+        let mut s = Sim::start(ctx, 0, text, |ui, text| {
+            JsonView::new("Answer", text).show(ui);
+        });
+        let shaped = s.ctx.text.shaped_bytes();
+        assert!(shaped < 200_000, "{shaped} bytes");
+        let nodes = s.out.access.clone().expect("it is on");
+        assert!(nodes.iter().any(|n| n.name.contains("oops")), "the mistake is there");
+        s.click(nodes.iter().find(|n| n.name == "Copy").expect("a button").rect.center());
+        let all = |c: &Command| matches!(c, Command::Copy(text) if *text == s.state);
+        assert!(s.out.commands.iter().any(all), "all of it was copied");
+    }
 }

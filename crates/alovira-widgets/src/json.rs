@@ -87,6 +87,21 @@ fn place_of(text: &str, at: usize) -> (usize, usize) {
     (before.matches('\n').count() + 1, before[line..].chars().count() + 1)
 }
 
+/// What is shown of a text with a mistake at this byte. Only a part of a long one, because all of its letters are
+/// laid out again when one of them changes.
+fn around(text: &str, at: usize) -> Range<usize> {
+    const MOST: usize = 16 << 10;
+    if text.len() <= 2 * MOST {
+        return 0..text.len();
+    }
+    let from = text.floor_char_boundary(at.saturating_sub(MOST));
+    let to = text.floor_char_boundary(at.saturating_add(MOST).min(text.len()));
+    // Whole lines, unless one is that long.
+    let start = text[from..at].find('\n').filter(|_| from > 0).map_or(from, |n| from + n + 1);
+    let end = text[at..to].rfind('\n').filter(|_| to < text.len()).map_or(to, |n| at + n);
+    start..end
+}
+
 /// As much of a name or a value as a line can show.
 fn shortened(text: &str, at: Range<usize>) -> (&str, bool) {
     const MOST: usize = 400;
@@ -127,10 +142,14 @@ impl<'a> JsonView<'a> {
         let mut s: State = ui.ctx.take(id).unwrap_or_default();
         s.read(self.text, self.open);
         if let Some(at) = s.wrong {
+            let at = self.text.floor_char_boundary(at);
             let (line, letter) = place_of(self.text, at);
             let danger = readable(ui, ui.ctx.theme.danger);
             ui.text(&format!("{line}:{letter}"), &medium(12.5).monospace(), danger);
-            ui.add(CodeBlock::new(self.text).numbers().mark(line..=line).height(self.height));
+            let part = around(self.text, at);
+            let first = line - self.text[part.start..at].matches('\n').count();
+            let code = CodeBlock::new(&self.text[part]).copies(self.text).numbers_from(first);
+            ui.add(code.mark(line..=line).height(self.height));
             ui.ctx.set(id, s);
             return None;
         }
@@ -242,6 +261,22 @@ mod tests {
         assert_eq!(place_of("{\n  é x", 7), (2, 5));
         assert_eq!(place_of("", 0), (1, 1));
         assert_eq!(place_of("ab", 9), (1, 3));
+    }
+
+    #[test]
+    fn a_long_text_shows_whole_lines_around_a_mistake() {
+        assert_eq!(around("[1, oops]", 4), 0..9);
+        let lines = "één\n".repeat(20_000);
+        let at = lines.len() / 2;
+        let at = at - at % 6;
+        let part = around(&lines, at);
+        assert!(part.contains(&at) && part.len() > 30_000 && part.len() < 33_000);
+        assert!(lines[part.clone()].starts_with("één\n") && lines[part].ends_with("\néén"));
+        // One line that is too long is cut where letters end.
+        let line = "é".repeat(50_000);
+        let part = around(&line, 50_000);
+        assert!(line.get(part.clone()).is_some() && part.len() < 33_000);
+        assert_eq!((around(&line, 0).start, around(&line, line.len()).end), (0, line.len()));
     }
 
     #[test]

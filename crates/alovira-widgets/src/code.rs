@@ -44,6 +44,8 @@ pub struct CodeBlock<'a> {
     first: Option<usize>,
     marked: Vec<RangeInclusive<usize>>,
     height: Option<f32>,
+    /// What the button copies, if that is not the code that is shown.
+    whole: Option<&'a str>,
 }
 
 /// Space around the code.
@@ -63,7 +65,14 @@ impl<'a> CodeBlock<'a> {
             first: None,
             marked: Vec::new(),
             height: None,
+            whole: None,
         }
+    }
+
+    /// Copies a longer text, of which only a part is shown.
+    pub(crate) fn copies(mut self, whole: &'a str) -> Self {
+        self.whole = Some(whole);
+        self
     }
 
     /// A line above the code, such as the name of the file.
@@ -188,7 +197,7 @@ impl<'a> CodeBlock<'a> {
         let r = ui.interact(id, place, Sense::Click);
         ui.focusable(&r);
         offer_hand(ui, &r);
-        let copied = copies(ui, &r, &self.text);
+        let copied = copies(ui, &r, self.whole.unwrap_or(&self.text));
         let done = fade(ui.ctx, id.with("done"), copied);
         let p = press(ui, &r, 1.0);
         let (s, good, words) = (ui.surface, ui.ctx.theme.success, ui.ctx.theme.words);
