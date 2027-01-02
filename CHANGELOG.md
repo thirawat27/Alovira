@@ -18,6 +18,7 @@ Fixed:
 - A picture of an `Animation` may stay for any time. A very long one ended the program.
 - Pictures and private messages that a program writes into a `Terminal` no longer become its title.
 - Very long names in a `JsonView` are shortened like its values.
+- A `Canvas` whose grid has next to no distance no longer hangs.
 
 ## 0.15.0
 

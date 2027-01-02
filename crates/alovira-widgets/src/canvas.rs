@@ -224,7 +224,8 @@ fn draw_grid(ui: &mut Ui, area: Rect, view: &CanvasView, distance: f32) {
     const LEAST: f32 = 16.0;
     /// Lines in one direction, at most.
     const MOST: f32 = 400.0;
-    let mut step = distance * view.zoom;
+    // Nothing at all could be doubled for ever.
+    let mut step = (distance * view.zoom).max(f32::MIN_POSITIVE);
     while step < LEAST {
         step *= 2.0;
     }

@@ -277,3 +277,13 @@ fn links_to_nothing_are_not_drawn() {
     assert_eq!(s.state.places[0], Vec2::ZERO);
     s.rests();
 }
+
+#[test]
+fn a_grid_without_any_distance_is_drawn() {
+    let mut view = CanvasView::default();
+    view.zoom = 0.25;
+    let mut s = Sim::new(view, |ui, view| {
+        Canvas::new("Sheet", view).grid(1e-45).show(ui, |_| {});
+    });
+    s.idle(1);
+}
