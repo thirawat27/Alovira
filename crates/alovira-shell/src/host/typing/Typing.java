@@ -25,7 +25,8 @@ import java.util.concurrent.LinkedBlockingQueue;
 
 /**
  * A view that nobody sees, which the keyboard writes into. The window of the program is none that takes text, only
- * keys. It also tells what covers the window. `typing.dex` is made of this file by `dex.py`, and `phone.rs` calls what is public.
+ * keys. It also tells what covers the window, and where that is for screen readers. `typing.dex` is made of this file
+ * by `dex.py`, and `phone.rs` calls what is public.
  */
 public final class Typing extends View {
     /** What the program has not taken yet. */
@@ -125,20 +126,29 @@ public final class Typing extends View {
         }
         here = null;
         try {
-            for (View window : WindowInspector.getGlobalWindowViews()) {
-                View content = window.findViewById(android.R.id.content);
-                if (content instanceof ViewGroup && isOfActivity(content.getContext())) {
-                    Typing view = new Typing(content.getContext());
-                    ((ViewGroup) content).addView(view, new ViewGroup.LayoutParams(1, 1));
-                    view.requestApplyInsets();
-                    here = view;
-                    break;
-                }
+            View window = window();
+            if (window != null) {
+                ViewGroup content = window.findViewById(android.R.id.content);
+                Typing view = new Typing(content.getContext());
+                content.addView(view, new ViewGroup.LayoutParams(1, 1));
+                view.requestApplyInsets();
+                here = view;
             }
         } catch (RuntimeException e) {
             // The program must not end because of it.
         }
         return here;
+    }
+
+    /** What the window of the program shows, all of it, or null while there is none. */
+    public static View window() {
+        for (View window : WindowInspector.getGlobalWindowViews()) {
+            View content = window.findViewById(android.R.id.content);
+            if (content instanceof ViewGroup && isOfActivity(content.getContext())) {
+                return window;
+            }
+        }
+        return null;
     }
 
     private static boolean isOfActivity(Context context) {

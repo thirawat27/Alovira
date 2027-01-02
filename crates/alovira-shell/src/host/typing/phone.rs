@@ -9,9 +9,9 @@ use std::sync::mpsc::{Receiver, channel};
 
 use alovira_core::input::{Event, Key};
 use jni::errors::Result;
-use jni::objects::{JClass, JString};
+use jni::objects::{JClass, JObject, JString};
 use jni::refs::Global;
-use jni::{JValue, JavaVM, jni_sig, jni_str};
+use jni::{Env, JValue, JavaVM, jni_sig, jni_str};
 use winit::window::Window;
 
 use super::byte_at;
@@ -121,6 +121,15 @@ impl Typing {
 }
 
 impl Typing {
+    /// Runs `work` with the view that fills the window of the program, while there is one.
+    pub fn with_view(&self, work: impl FnOnce(&mut Env, JObject) -> Result<()>) -> Result<()> {
+        JavaVM::singleton()?.attach_current_thread(|env| {
+            let sig = jni_sig!("()Landroid/view/View;");
+            let view = env.call_static_method(&**self.class, jni_str!("window"), sig, &[])?.l()?;
+            if view.is_null() { Ok(()) } else { work(env, view) }
+        })
+    }
+
     fn call(&self, name: &jni::strings::JNIStr, round: Option<i32>) {
         let done = JavaVM::singleton().and_then(|vm| {
             vm.attach_current_thread(|env| {

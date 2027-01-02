@@ -192,6 +192,8 @@ impl Shown {
             let proxy = c.proxy.clone();
             // It can only fail when the program is ending anyway.
             open.typing = Typing::new(window.clone(), move || _ = proxy.send_event(Message::Wake));
+            #[cfg(target_os = "android")]
+            open.be_spoken(&c.proxy);
             #[cfg(target_family = "wasm")]
             {
                 let (proxy, label) = (c.proxy.clone(), self.ctx.theme.words.screen_reader);
@@ -269,6 +271,14 @@ impl Shown {
     pub fn leave(&mut self) {
         if let Some(p) = &mut self.picture {
             p.leave();
+        }
+    }
+
+    /// Screen readers look at the window that is new.
+    #[cfg(all(target_os = "android", feature = "android"))]
+    pub fn be_spoken(&mut self, proxy: &winit::event_loop::EventLoopProxy<Message>) {
+        if let Some(open) = &mut self.open {
+            open.be_spoken(proxy);
         }
     }
 

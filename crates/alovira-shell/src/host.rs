@@ -11,6 +11,8 @@ mod picture;
 mod reader;
 mod shown;
 mod spare;
+#[cfg(all(target_os = "android", feature = "android"))]
+mod spoken;
 #[cfg(any(test, target_family = "wasm", all(target_os = "android", feature = "android")))]
 mod typing;
 mod window;
@@ -265,6 +267,7 @@ impl<P: Program> ApplicationHandler<Message> for Host<P> {
         let loading = self.loading.take();
         // Before the program could put its own there. Without this one, that of winit stays.
         #[cfg(target_os = "macos")]
+                self.windows[0].be_spoken(&self.common.proxy);
         {
             self._menu = crate::menu::install(self.windows[0].options.menu_bar.as_ref()).ok();
         }

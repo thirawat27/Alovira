@@ -150,6 +150,8 @@ In a test, `Viewport::with_insets` covers a part of a window without a phone.
 - File dialogs are answered as if the user closed them, and there is no tray and there are no messages of the system.
 - The keyboard of Android writes all languages, and its suggested words, since Android 10. Before that it types what
   single keys can, which leaves out Thai, Chinese, Japanese and Korean, among others.
-- Screen readers cannot see into a program on Android yet.
+- TalkBack and others read a program on Android, since Android 10. A swipe goes from one widget to the next, and a
+  double tap uses it. A finger that is laid on a widget does not say its name yet, because `winit` keeps those
+  movements to itself. Nobody tried it on a device yet.
 - `App::follow_system_theme` follows the phone. The clock in the bar of Android stays white.
 - Before iOS 15 the keyboard is not counted in what is covered, so it may hide the field.

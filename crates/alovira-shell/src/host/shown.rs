@@ -56,6 +56,9 @@ struct Open {
     /// Takes the text for it in a page, and on Android.
     #[cfg(any(target_family = "wasm", all(target_os = "android", feature = "android")))]
     typing: Option<super::typing::Typing>,
+    /// What screen readers find on Android.
+    #[cfg(all(target_os = "android", feature = "android"))]
+    spoken: Option<super::spoken::Spoken>,
     /// What screen readers find in a page.
     #[cfg(target_family = "wasm")]
     reader: Option<super::reader::Reader>,
@@ -305,6 +308,8 @@ impl Open {
             last_frame: None,
             #[cfg(any(target_family = "wasm", all(target_os = "android", feature = "android")))]
             typing: None,
+            #[cfg(all(target_os = "android", feature = "android"))]
+            spoken: None,
             #[cfg(target_family = "wasm")]
             reader: None,
         }
@@ -314,6 +319,16 @@ impl Open {
     fn frame_time(&self) -> Duration {
         let rate = self.window.current_monitor().and_then(|m| m.refresh_rate_millihertz());
         Duration::from_secs_f64(1000.0 / f64::from(rate.unwrap_or(60_000).clamp(24_000, 1_000_000)))
+    }
+
+    /// Lets screen readers into the window that Android shows now.
+    #[cfg(all(target_os = "android", feature = "android"))]
+    fn be_spoken(&mut self, proxy: &EventLoopProxy<Message>) {
+        let Some(typing) = &self.typing else { return };
+        let proxy = proxy.clone();
+        // It can only fail when the program is ending anyway.
+        let tell = move |e| _ = proxy.send_event(Message::Access(e));
+        super::spoken::Spoken::follow(&mut self.spoken, typing, self.window.id(), tell);
     }
 
     /// Shows the keyboard of a phone, and lets input methods work, or not any more.
