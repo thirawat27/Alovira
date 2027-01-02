@@ -19,6 +19,7 @@ web-time.workspace = true
 
 [features]
 # See the features of `alovira`.
+drag-files = ["alovira-core/drag-files"]
 pdf = ["dep:hayro"]
 webp = ["dep:image-webp"]
 

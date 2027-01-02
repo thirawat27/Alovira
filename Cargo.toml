@@ -54,8 +54,12 @@ wasm-bindgen-futures = "0.4"
 winsafe = { version = "0.0.29", features = ["gdi", "psapi"] }
 accesskit = "0.25"
 nexaccess-winit = "0.1.1"
+# Has the class of Java that it needs inside.
+accesskit_android = { version = "0.10", features = ["embedded-dex"] }
 # Only with the feature of each. They need no libraries of the system to build.
 rfd = "0.18"
+# Only for Windows and macOS. On Linux it needs GTK.
+drag = "2.2"
 tray-icon = { version = "0.29", default-features = false }
 # The tray of Linux. `tray-icon` still has the version before, which needs zbus 5.
 ksni = { version = "0.4", default-features = false, features = ["blocking", "zruntime"] }

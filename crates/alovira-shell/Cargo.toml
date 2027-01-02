@@ -26,6 +26,7 @@ notify-rust = { workspace = true, optional = true }
 rfd = { workspace = true, optional = true }
 
 [target.'cfg(any(windows, target_os = "macos"))'.dependencies]
+drag = { workspace = true, optional = true }
 tray-icon = { workspace = true, optional = true }
 
 [target.'cfg(all(unix, not(any(target_os = "macos", target_os = "ios", target_os = "android"))))'.dependencies]
@@ -49,9 +50,10 @@ winsafe.workspace = true
 [target.'cfg(target_os = "macos")'.dependencies]
 muda.workspace = true
 
-# Takes text from the keyboard. The same version as that of `winit`, which has started it.
+# Takes text from the keyboard, and lets screen readers in. The same version as that of `winit`, which has started it.
 [target.'cfg(target_os = "android")'.dependencies]
 jni = { workspace = true, optional = true }
+accesskit_android = { workspace = true, optional = true }
 
 # The clipboard, the keyboard, the colors and the browser.
 [target.'cfg(target_os = "ios")'.dependencies]
@@ -61,13 +63,15 @@ objc2-ui-kit.workspace = true
 
 [features]
 # See the features of `alovira`.
+clipboard-images = ["arboard/image-data", "alovira-core/clipboard-images"]
+drag-files = ["dep:drag", "alovira-core/drag-files", "alovira-widgets/drag-files"]
 dialogs = ["dep:rfd", "alovira-core/dialogs"]
 tray = ["dep:ksni", "dep:tray-icon", "alovira-core/tray"]
 notifications = ["dep:notify-rust", "alovira-core/notifications"]
 print = ["dep:miniz_oxide"]
 mcp = ["dep:miniz_oxide"]
 # Runs on Android.
-android = ["winit/android-native-activity", "dep:jni"]
+android = ["winit/android-native-activity", "dep:accesskit_android", "dep:jni"]
 # Runs in browsers.
 web = ["alovira-wgpu/web"]
 unstable = []

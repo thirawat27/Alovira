@@ -26,6 +26,10 @@ pollster.workspace = true
 icons = ["dep:alovira-icons"]
 # Windows of the system in which the user picks files.
 dialogs = ["alovira-core/dialogs", "alovira-shell/dialogs"]
+# Pictures on the clipboard.
+clipboard-images = ["alovira-core/clipboard-images", "alovira-shell/clipboard-images"]
+# Files that the user pulls out of the window, on Windows and macOS.
+drag-files = ["alovira-core/drag-files", "alovira-shell/drag-files", "alovira-widgets/drag-files"]
 # An icon next to the clock, with a menu.
 tray = ["alovira-core/tray", "alovira-shell/tray"]
 # Messages of the system.
@@ -59,7 +63,7 @@ required-features = ["unstable"]
 
 [[example]]
 name = "desktop"
-required-features = ["dialogs", "tray", "notifications"]
+required-features = ["clipboard-images", "dialogs", "drag-files", "tray", "notifications"]
 
 [package.metadata.docs.rs]
 all-features = true

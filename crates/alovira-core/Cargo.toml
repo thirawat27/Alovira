@@ -21,6 +21,8 @@ sys-locale.workspace = true
 [features]
 # See the features of `alovira`.
 dialogs = []
+clipboard-images = []
+drag-files = []
 tray = []
 notifications = []
 theme-files = ["dep:toml"]
