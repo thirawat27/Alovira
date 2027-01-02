@@ -183,7 +183,8 @@ fn paragraphs(n: &AccessNode, k: &mut Node, out: &mut Vec<(NodeId, Node)>) {
             }
         }
         let words = part.unicode_word_indices().map(|(at, _)| letter_at(at));
-        run.set_word_starts(words.filter_map(|w| u8::try_from(w).ok()).collect::<Vec<_>>());
+        // Only the first 256 letters have a number for it. To look for the others takes long.
+        run.set_word_starts(words.map_while(|w| u8::try_from(w).ok()).collect::<Vec<_>>());
         run.set_character_lengths(letters);
         k.push_child(id);
         out.push((id, run));
@@ -444,6 +445,21 @@ mod tests {
         reached.sort_unstable();
         all.sort_unstable();
         assert_eq!(reached, all);
+    }
+
+    #[test]
+    fn a_long_paragraph_is_told_in_time() {
+        let field = Id::new("field");
+        let text = "ab ".repeat(20_000);
+        let mut n = one("field", Role::MultilineTextInput);
+        (n.value, n.selection) = (Some(text), Some((0, 0)));
+        let begin = std::time::Instant::now();
+        let t = tree("", view(), &[n], None);
+        let took = begin.elapsed();
+        let run = find(&t, Id::from_value(part_id(field, 0).0)).0;
+        // Later ones do not fit into what the system takes.
+        assert_eq!(run.word_starts(), (0..=255).step_by(3).collect::<Vec<u8>>());
+        assert!(took.as_millis() < 100, "{took:?}");
     }
 
     #[test]
