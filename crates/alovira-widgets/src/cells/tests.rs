@@ -269,3 +269,42 @@ fn nonsense_does_no_harm() {
         Cells::moved(&text, at("B2"), at("A1"));
     }
 }
+
+#[test]
+fn empty_cells_of_a_large_range_cost_nothing() {
+    let texts = [
+        ("B7", "4"),
+        ("A2", "1"),
+        ("A900000", "5"),
+        ("C2", "x"),
+        ("C7", "=A2+1"),
+        ("AB1", "=SUM(A1:Z2000000)"),
+        ("AB2", "=COUNTA(A1:Z2000000)"),
+        ("AB3", "=COUNTIF(A1:Z2000000,\"<>x\")"),
+        ("AB4", "=CONCAT(A1:Z2000000)"),
+        ("AB5", "=SUMIF(A1:A2000000,\">0\",C1:C2000000)"),
+        ("AB6", "=SUMIF(B1:B2000000,\"<>4\",A1:A2000000)"),
+        ("AB7", "=VLOOKUP(5,A1:C2000000,1,FALSE)"),
+        ("AB8", "=VLOOKUP(3,A1:C2000000,3)"),
+        ("AB9", "=VLOOKUP(Z1,A1:C2000000,1)"),
+        ("AB10", "=OR(A1:Z2000000)"),
+    ];
+    let since = std::time::Instant::now();
+    let cells = Cells::with(2_000_000, 30, texts.map(|(name, text)| (at(name), text)));
+    let took = since.elapsed();
+    let shown: Vec<_> = (1..=10).map(|i| cells.shown(at(&format!("AB{i}")))).collect();
+    let all = ["12", "5", "51999999", "1x425", "0", "6", "5", "x", "0", "TRUE"];
+    assert_eq!(shown, all);
+    assert!(took.as_secs_f32() < 1.0, "{took:?}");
+}
+
+#[test]
+fn a_formula_does_not_copy_what_it_reads() {
+    let long = "a".repeat(1_000_000);
+    let many = format!("=COUNTA({})", vec!["A1"; 5000].join(","));
+    let since = std::time::Instant::now();
+    let cells = sheet(&[("A1", &long), ("B1", &many)]);
+    let took = since.elapsed();
+    assert_eq!(cells.shown(at("B1")), "5000");
+    assert!(took.as_secs_f32() < 1.0, "{took:?}");
+}

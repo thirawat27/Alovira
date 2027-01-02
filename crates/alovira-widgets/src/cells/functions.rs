@@ -3,20 +3,21 @@
 use std::cmp::Ordering;
 
 use super::value::{CellError, CellValue};
+use super::{Cells, area};
 use crate::grid::GridCell;
 
 use CellValue::{Empty, Number, Text, Truth};
 
 /// What a function works with: a single value, or cells.
 #[derive(Clone, Debug)]
-pub(super) enum Given {
+pub(super) enum Given<'a> {
     One(CellValue),
     /// One cell with what is in it, which can also stand for a single value.
-    Cell(GridCell, CellValue),
+    Cell(GridCell, &'a CellValue),
     Cells(GridCell, GridCell),
 }
 
-impl Given {
+impl Given<'_> {
     /// The first and the last cell of what is no value on its own.
     fn cells(&self) -> Option<(GridCell, GridCell)> {
         match self {
@@ -26,9 +27,6 @@ impl Given {
         }
     }
 }
-
-/// Asks for what is in a cell.
-pub(super) type Look<'a> = &'a dyn Fn(GridCell) -> CellValue;
 
 macro_rules! functions {
     ($($name:ident $text:literal $least:literal $most:tt,)*) => {
@@ -96,22 +94,17 @@ type Fits = fn(Ordering) -> bool;
 
 type Outcome<T = CellValue> = Result<T, CellError>;
 
-fn between(from: GridCell, to: GridCell) -> impl Iterator<Item = GridCell> {
-    (from.row..=to.row)
-        .flat_map(move |row| (from.column..=to.column).map(move |column| GridCell { row, column }))
-}
-
 /// Every number in what is given. In cells, other things do not count.
-fn numbers(given: &[Given], look: Look) -> Outcome<Vec<f64>> {
+fn numbers(given: &[Given<'_>], cells: &Cells) -> Outcome<Vec<f64>> {
     let mut all = Vec::new();
     for g in given {
         match g.cells() {
             None => all.push(one(g)?.as_number()?),
             Some((from, to)) => {
-                for cell in between(from, to) {
-                    match look(cell) {
-                        Number(n) => all.push(n),
-                        CellValue::Error(e) => return Err(e),
+                for (_, slot) in cells.filled(from, to) {
+                    match &slot.value {
+                        Number(n) => all.push(*n),
+                        CellValue::Error(e) => return Err(*e),
                         _ => {}
                     }
                 }
@@ -122,15 +115,15 @@ fn numbers(given: &[Given], look: Look) -> Outcome<Vec<f64>> {
 }
 
 /// Whether each of what is given is true. In cells, texts and empty ones do not count.
-fn truths(given: &[Given], look: Look) -> Outcome<Vec<bool>> {
+fn truths(given: &[Given<'_>], cells: &Cells) -> Outcome<Vec<bool>> {
     let mut all = Vec::new();
     for g in given {
         match g.cells() {
             None => all.push(one(g)?.as_truth()?),
             Some((from, to)) => {
-                for v in between(from, to).map(look) {
-                    if !matches!(v, Empty | Text(_)) {
-                        all.push(v.as_truth()?);
+                for (_, slot) in cells.filled(from, to) {
+                    if !matches!(slot.value, Empty | Text(_)) {
+                        all.push(slot.value.as_truth()?);
                     }
                 }
             }
@@ -176,19 +169,26 @@ impl Test {
 }
 
 /// The numbers beside the cells that pass a test, or in them.
-fn chosen(given: &[Given], look: Look) -> Outcome<Vec<f64>> {
+fn chosen(given: &[Given<'_>], cells: &Cells) -> Outcome<Vec<f64>> {
     let (from, to) = given[0].cells().ok_or(CellError::Value)?;
-    let (Given::One(test) | Given::Cell(_, test)) = &given[1] else {
-        return Err(CellError::Value);
+    let test = match &given[1] {
+        Given::One(test) => test.clone(),
+        Given::Cell(_, test) => (*test).clone(),
+        Given::Cells(..) => return Err(CellError::Value),
     };
-    let test = Test::new(test.clone());
+    let test = Test::new(test);
     let (first, _) = given.get(2).unwrap_or(&given[0]).cells().ok_or(CellError::Value)?;
+    let last = GridCell {
+        row: first.row + (to.row - from.row),
+        column: first.column + (to.column - from.column),
+    };
     let mut all = Vec::new();
-    for cell in between(from, to).filter(|c| test.passes(&look(*c))) {
-        let row = first.row + cell.row - from.row;
-        match look(GridCell { row, column: first.column + cell.column - from.column }) {
-            Number(n) => all.push(n),
-            CellValue::Error(e) => return Err(e),
+    for (cell, slot) in cells.filled(first, last) {
+        let row = from.row + (cell.row - first.row);
+        let tested = GridCell { row, column: from.column + (cell.column - first.column) };
+        match &slot.value {
+            Number(n) if test.passes(cells.value(tested)) => all.push(*n),
+            CellValue::Error(e) if test.passes(cells.value(tested)) => return Err(*e),
             _ => {}
         }
     }
@@ -238,7 +238,7 @@ fn median(mut all: Vec<f64>) -> Outcome<f64> {
 }
 
 /// Looks for a value in the first column, and returns what is in another one of that row.
-fn look_up(given: &[Given], look: Look) -> Outcome {
+fn look_up(given: &[Given<'_>], cells: &Cells) -> Outcome {
     let (from, to) = given[1].cells().ok_or(CellError::Value)?;
     let wanted = one(&given[0])?;
     let column = one(&given[2])?.as_number()?.trunc();
@@ -250,56 +250,65 @@ fn look_up(given: &[Given], look: Look) -> Outcome {
         return Err(CellError::Cell);
     }
     let test = Test { fits: Ordering::is_eq, not: false, value: wanted.clone() };
-    let first = |row| look(GridCell { row, column: from.column });
-    let row = if exact {
-        (from.row..=to.row).find(|row| test.passes(&first(*row)))
+    let first = |row: &usize| cells.value(GridCell { row: *row, column: from.column });
+    let rows = || {
+        let filled = cells.filled(from, GridCell { column: from.column, ..to });
+        filled.into_iter().map(|(c, _)| c.row)
+    };
+    let row = if *wanted == Empty {
+        // Only what is empty is the same, and that is not among the filled ones.
+        let mut rows = from.row..=to.row;
+        if exact { rows.find(|r| *first(r) == Empty) } else { rows.rfind(|r| *first(r) == Empty) }
+    } else if exact {
+        rows().find(|row| test.passes(first(row)))
     } else {
         // The rows are in order, and the last one counts that is not beyond the value. What is of another
         // kind, such as a title above them, passes neither test.
         let beyond = Test { fits: Ordering::is_gt, not: false, value: wanted.clone() };
         let below = Test { fits: Ordering::is_le, ..test };
-        let rows = (from.row..=to.row).take_while(|row| !beyond.passes(&first(*row)));
-        rows.filter(|row| below.passes(&first(*row))).last()
+        let rows = rows().take_while(|row| !beyond.passes(first(row)));
+        rows.filter(|row| below.passes(first(row))).last()
     };
     let row = row.ok_or(CellError::Missing)?;
-    Ok(look(GridCell { row, column: from.column + column as usize - 1 }))
+    Ok(cells.value(GridCell { row, column: from.column + column as usize - 1 }).clone())
 }
 
 /// A single value. Several cells are none.
-fn one(given: &Given) -> Outcome<&CellValue> {
+fn one<'a>(given: &'a Given<'_>) -> Outcome<&'a CellValue> {
     match given {
         Given::One(CellValue::Error(e)) | Given::Cell(_, CellValue::Error(e)) => Err(*e),
-        Given::One(v) | Given::Cell(_, v) => Ok(v),
+        Given::One(v) => Ok(v),
+        Given::Cell(_, v) => Ok(v),
         Given::Cells(..) => Err(CellError::Value),
     }
 }
 
 /// How many letters a function takes.
-fn letters(given: Option<&Given>) -> Outcome<usize> {
+fn letters(given: Option<&Given<'_>>) -> Outcome<usize> {
     let n = given.map_or(Ok(1.0), |g| one(g)?.as_number())?;
     if n < 0.0 { Err(CellError::Value) } else { Ok(n as usize) }
 }
 
 impl Function {
-    pub(super) fn call(self, given: &[Given], look: Look) -> CellValue {
-        self.outcome(given, look).unwrap_or_else(CellValue::Error)
+    pub(super) fn call(self, given: &[Given<'_>], cells: &Cells) -> CellValue {
+        self.outcome(given, cells).unwrap_or_else(CellValue::Error)
     }
 
-    fn outcome(self, given: &[Given], look: Look) -> Outcome {
+    fn outcome(self, given: &[Given<'_>], cells: &Cells) -> Outcome {
         let number = |i: usize| one(&given[i])?.as_number();
         let text = |i: usize| one(&given[i])?.as_text();
         let digits = || if given.len() > 1 { number(1) } else { Ok(0.0) };
-        let all = || numbers(given, look);
+        let all = || numbers(given, cells);
         Ok(CellValue::number(match self {
             Self::If => {
                 let chosen = if one(&given[0])?.as_truth()? { 1 } else { 2 };
                 return given.get(chosen).map_or(Ok(Truth(false)), |g| one(g).cloned());
             }
             Self::IfError => return one(&given[0]).or_else(|_| one(&given[1])).cloned(),
-            Self::And => return Ok(Truth(truths(given, look)?.iter().all(|t| *t))),
-            Self::Or => return Ok(Truth(truths(given, look)?.iter().any(|t| *t))),
+            Self::And => return Ok(Truth(truths(given, cells)?.iter().all(|t| *t))),
+            Self::Or => return Ok(Truth(truths(given, cells)?.iter().any(|t| *t))),
             Self::Not => return Ok(Truth(!one(&given[0])?.as_truth()?)),
-            Self::VLookup => return look_up(given, look),
+            Self::VLookup => return look_up(given, cells),
             Self::Lower => return Ok(Text(text(0)?.to_lowercase())),
             Self::Upper => return Ok(Text(text(0)?.to_uppercase())),
             Self::Trim => {
@@ -316,20 +325,20 @@ impl Function {
                 let count = letters(given.get(2))?;
                 return Ok(Text(text(0)?.chars().skip(before).take(count).collect()));
             }
-            Self::Concat => return concat(given, look),
+            Self::Concat => return concat(given, cells),
             Self::Count => {
                 let counts = |v: &CellValue| matches!(v, Number(_));
-                count(given, look, counts)
+                count(given, cells, counts)
             }
-            Self::CountA => count(given, look, |v| *v != Empty),
+            Self::CountA => count(given, cells, |v| *v != Empty),
             Self::CountIf => {
                 let test = Test::new(one(&given[1])?.clone());
-                count(&given[..1], look, |v| test.passes(v))
+                count(&given[..1], cells, |v| test.passes(v))
             }
             Self::Sum => sum(&all()?),
-            Self::SumIf => sum(&chosen(given, look)?),
+            Self::SumIf => sum(&chosen(given, cells)?),
             Self::Average => average(&all()?)?,
-            Self::AverageIf => average(&chosen(given, look)?)?,
+            Self::AverageIf => average(&chosen(given, cells)?)?,
             Self::Product => all()?.into_iter().reduce(|a, b| a * b).unwrap_or(0.0),
             Self::Median => median(all()?)?,
             Self::Min => all()?.into_iter().reduce(f64::min).unwrap_or(0.0),
@@ -356,7 +365,7 @@ impl Function {
 }
 
 /// The texts of all cells after each other.
-fn concat(given: &[Given], look: Look) -> Outcome {
+fn concat(given: &[Given<'_>], cells: &Cells) -> Outcome {
     let mut whole = String::new();
     let mut add = |v: &CellValue| {
         whole += &v.as_text()?;
@@ -364,19 +373,27 @@ fn concat(given: &[Given], look: Look) -> Outcome {
     };
     for g in given {
         match g {
-            Given::One(v) | Given::Cell(_, v) => add(v)?,
-            Given::Cells(from, to) => between(*from, *to).try_for_each(|c| add(&look(c)))?,
+            Given::One(v) => add(v)?,
+            Given::Cell(_, v) => add(v)?,
+            Given::Cells(from, to) => {
+                cells.filled(*from, *to).into_iter().try_for_each(|(_, s)| add(&s.value))?;
+            }
         }
     }
     CellValue::text(whole)
 }
 
-fn count(given: &[Given], look: Look, counts: impl Fn(&CellValue) -> bool) -> f64 {
-    let in_one = |g: &Given| match g {
-        Given::One(v) | Given::Cell(_, v) => usize::from(counts(v)),
-        Given::Cells(from, to) => between(*from, *to).filter(|c| counts(&look(*c))).count(),
+fn count(given: &[Given<'_>], cells: &Cells, counts: impl Fn(&CellValue) -> bool) -> f64 {
+    let in_one = |g: &Given<'_>| match g {
+        Given::One(v) => usize::from(counts(v)),
+        Given::Cell(_, v) => usize::from(counts(v)),
+        Given::Cells(from, to) => {
+            let filled = cells.filled(*from, *to);
+            let empty = if counts(&Empty) { area(*from, *to) - filled.len() } else { 0 };
+            filled.iter().filter(|(_, s)| counts(&s.value)).count() + empty
+        }
     };
-    given.iter().map(in_one).sum::<usize>() as f64
+    given.iter().map(|g| in_one(g) as f64).sum()
 }
 
 #[cfg(test)]

@@ -12,6 +12,8 @@ Fixed:
 - A copy of a `Printout` keeps its pages when the other one lets go of its pictures.
 - A long paragraph in a field no longer slows down every frame while a screen reader runs.
 - `Embedded` tells that a pasted picture belongs to the interface while a field has the focus.
+- Formulas about large ranges that are mostly empty, such as `=SUM(A1:Z1000000)`, take no time, and formulas no longer
+  copy the texts they read.
 
 ## 0.15.0
 

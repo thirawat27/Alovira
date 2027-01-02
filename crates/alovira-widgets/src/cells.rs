@@ -222,6 +222,24 @@ impl Cells {
         before
     }
 
+    /// The cells of a range in which something was written, row by row. An empty range takes no time,
+    /// however large it is.
+    fn filled(&self, from: GridCell, to: GridCell) -> Vec<(GridCell, &Slot)> {
+        if area(from, to) <= self.slots.len() {
+            let cells = (from.row..=to.row).flat_map(|row| {
+                (from.column..=to.column).map(move |column| GridCell { row, column })
+            });
+            return cells.filter_map(|c| Some((c, self.slots.get(&c)?))).collect();
+        }
+        let inside = |c: &GridCell| {
+            (from.row..=to.row).contains(&c.row) && (from.column..=to.column).contains(&c.column)
+        };
+        let slots = self.slots.iter().map(|(c, s)| (*c, s));
+        let mut all: Vec<_> = slots.filter(|(c, _)| inside(c)).collect();
+        all.sort_unstable_by_key(|(c, _)| (c.row, c.column));
+        all
+    }
+
     /// The formulas that another one needs first.
     fn needs(&self, cell: GridCell) -> Vec<GridCell> {
         let Some(Slot { formula: Some(Ok(steps)), .. }) = self.slots.get(&cell) else {
@@ -233,21 +251,9 @@ impl Cells {
             match step {
                 Step::Cell(c) => all.extend(Some(*c).filter(is_formula)),
                 Step::Cells(from, to) | Step::Beside(from, _, to) => {
-                    let rows = to.row - from.row + 1;
-                    // A formula may name more cells than a number of a small computer can count.
-                    let area = rows.saturating_mul(to.column - from.column + 1);
-                    let inside = |c: &GridCell| {
-                        (from.row..=to.row).contains(&c.row)
-                            && (from.column..=to.column).contains(&c.column)
-                    };
-                    if area > self.slots.len() {
-                        all.extend(self.slots.keys().filter(|c| inside(c) && is_formula(c)));
-                    } else {
-                        let cells = (from.row..=to.row).flat_map(|row| {
-                            (from.column..=to.column).map(move |column| GridCell { row, column })
-                        });
-                        all.extend(cells.filter(is_formula));
-                    }
+                    let filled =
+                        self.filled(*from, *to).into_iter().filter(|(_, s)| s.formula.is_some());
+                    all.extend(filled.map(|(c, _)| c));
                 }
                 _ => {}
             }
@@ -318,8 +324,7 @@ impl Cells {
             Some(Err(e)) => return CellValue::Error(*e),
             None => return CellValue::Empty,
         };
-        let look = |c: GridCell| self.value(c).clone();
-        let mut stack: Vec<Given> = Vec::new();
+        let mut stack: Vec<Given<'_>> = Vec::new();
         for step in steps {
             let done = match step {
                 Step::Number(n) => CellValue::Number(*n),
@@ -327,7 +332,7 @@ impl Cells {
                 Step::Truth(on) => CellValue::Truth(*on),
                 Step::Error(e) => CellValue::Error(*e),
                 Step::Cell(c) if self.has(*c) => {
-                    stack.push(Given::Cell(*c, look(*c)));
+                    stack.push(Given::Cell(*c, self.value(*c)));
                     continue;
                 }
                 Step::Cells(from, to) | Step::Beside(from, to, _) if self.has(*to) => {
@@ -349,7 +354,7 @@ impl Cells {
                 }
                 Step::Call(function, count) => {
                     let given = stack.split_off(stack.len().saturating_sub(*count));
-                    function.call(&given, &look)
+                    function.call(&given, self)
                 }
             };
             stack.push(Given::One(done));
@@ -371,10 +376,17 @@ impl Slot {
     }
 }
 
+/// How many cells there are in a range. A formula may name more than a number of a small computer can
+/// count.
+const fn area(from: GridCell, to: GridCell) -> usize {
+    (to.row - from.row + 1).saturating_mul(to.column - from.column + 1)
+}
+
 /// The value of a step. Several cells are none.
-fn single(given: Option<Given>) -> CellValue {
+fn single(given: Option<Given<'_>>) -> CellValue {
     match given {
-        Some(Given::One(value) | Given::Cell(_, value)) => value,
+        Some(Given::One(value)) => value,
+        Some(Given::Cell(_, value)) => value.clone(),
         _ => CellValue::Error(CellError::Value),
     }
 }
