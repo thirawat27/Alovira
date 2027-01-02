@@ -112,7 +112,7 @@ checksum = "57b212daf2e827b1ccdd778b7eb48ba433e58cb0e4f27b43cd6b7a608425a014"
 
 [[package]]
 name = "alovira"
-version = "0.15.0"
+version = "0.15.1"
 dependencies = [
  "alovira-core",
  "alovira-icons",
@@ -124,7 +124,7 @@ dependencies = [
 
 [[package]]
 name = "alovira-core"
-version = "0.15.0"
+version = "0.15.1"
 dependencies = [
  "cosmic-text",
  "icu_segmenter",
@@ -136,14 +136,14 @@ dependencies = [
 
 [[package]]
 name = "alovira-icons"
-version = "0.15.0"
+version = "0.15.1"
 dependencies = [
  "alovira-core",
 ]
 
 [[package]]
 name = "alovira-shell"
-version = "0.15.0"
+version = "0.15.1"
 dependencies = [
  "accesskit",
  "accesskit_android",
@@ -175,7 +175,7 @@ dependencies = [
 
 [[package]]
 name = "alovira-wgpu"
-version = "0.15.0"
+version = "0.15.1"
 dependencies = [
  "alovira-core",
  "bytemuck",
@@ -185,7 +185,7 @@ dependencies = [
 
 [[package]]
 name = "alovira-widgets"
-version = "0.15.0"
+version = "0.15.1"
 dependencies = [
  "alovira-core",
  "hayro",
@@ -3364,7 +3364,7 @@ checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
 
 [[package]]
 name = "showcase"
-version = "0.15.0"
+version = "0.15.1"
 dependencies = [
  "alovira",
  "image",
