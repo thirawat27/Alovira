@@ -31,7 +31,7 @@ impl Notes {
         ui.heading("Notes");
         let width = ui.available_width();
         ui.add(TextField::styled("What is on your mind?", &mut self.text).rows(8).width(width));
-        ui.flow(4, |ui, i| match i {
+        ui.flow(5, |ui, i| match i {
             0 => {
                 if ui.button("Save as").clicked() {
                     let dialog = FileDialog::save("note").file_name("note.txt");
@@ -45,6 +45,15 @@ impl Notes {
                 }
             }
             2 => {
+                if ui.button("Copy a picture").clicked() {
+                    // Red grows to the right, and blue to the bottom.
+                    let pixels =
+                        (0..100).flat_map(|y| (0..160).flat_map(move |x| [x, 90, 2 * y, 255]));
+                    ui.ctx.copy_image(160, 100, pixels.collect());
+                    self.said = "Copied a picture of 160 x 100 pixels".into();
+                }
+            }
+            3 => {
                 if ui.button("Remind me").clicked() {
                     ui.ctx.notify("Notes", "You wanted to be reminded.");
                 }
