@@ -246,6 +246,32 @@ fn the_backdrop_is_measured() {
     assert!(!b.renderer.is_measuring());
 }
 
+/// Also when there is more of it than in any usual window.
+#[test]
+fn the_backdrop_of_much_glass_is_measured() {
+    const SIDE: u32 = 30;
+    let Some(mut b) = Bench::new(300, 300, 1.0) else { return };
+    let mut got = std::collections::HashMap::new();
+    for _ in 0..4 {
+        b.show(|ctx| {
+            let mut p = painter(ctx.draw_list());
+            p.fill(rect(0.0, 0.0, 300.0, 150.0), 0.0, Color::BLACK);
+            p.fill(rect(0.0, 150.0, 300.0, 150.0), 0.0, Color::WHITE);
+            for i in 0..SIDE * SIDE {
+                let at = vec2((i % SIDE) as f32, (i / SIDE) as f32) * 10.0;
+                let place = rect(at.x + 1.0, at.y + 1.0, 8.0, 8.0);
+                let mut g = Glass::new(Outline::new(place, 2.0), Material::CLEAR);
+                g.measure = Some(Id::new(i));
+                p.glass(g);
+            }
+        });
+        b.gpu.device.poll(wgpu::PollType::wait_indefinitely()).expect("poll");
+        b.renderer.take_measurements(|i, m: Measurement| _ = got.insert(i, m.mean));
+    }
+    assert_eq!(got.len() as u32, SIDE * SIDE);
+    assert!(got[&Id::new(0_u32)] < 0.1 && got[&Id::new(SIDE * SIDE - 1)] > 0.9);
+}
+
 #[test]
 fn masks_and_clips_limit_drawing() {
     let Some(mut b) = Bench::new(128, 128, 1.0) else { return };

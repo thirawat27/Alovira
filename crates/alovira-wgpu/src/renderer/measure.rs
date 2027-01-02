@@ -11,8 +11,10 @@ use crate::encode::{Encoded, Measure};
 use crate::plan::{Area, Plan};
 use crate::readback::Readback;
 
-/// Most pieces of glass that are measured in one frame.
-const MOST: usize = 512;
+/// Pieces of glass that there is always room for. More of them get more room.
+const USUAL: usize = 512;
+/// Most pieces that are measured in one frame, which is how many jobs any graphics card takes at once.
+const MOST: usize = 65_535;
 /// Bytes of a result: mean and deviation.
 const RESULT: u64 = 8;
 
@@ -41,6 +43,9 @@ pub(super) struct Jobs {
 /// Keeps what was measured until it has come back from the GPU.
 pub(super) struct Meter {
     results: wgpu::Buffer,
+    /// How many results there is room for, and how many this frame needs.
+    room: usize,
+    needed: usize,
     arriving: Readback<Vec<Id>>,
     /// The last frame should have measured something and could not.
     missed: bool,
@@ -63,14 +68,35 @@ impl GpuJob {
 
 impl Meter {
     pub fn new(device: &wgpu::Device) -> Self {
-        let (label, size) = ("alovira measured", MOST as u64 * RESULT);
+        Self::with_room(device, USUAL)
+    }
+
+    fn with_room(device: &wgpu::Device, room: usize) -> Self {
+        let (label, size) = ("alovira measured", room as u64 * RESULT);
         let results = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some(label),
             size,
             usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC,
             mapped_at_creation: false,
         });
-        Self { results, arriving: Readback::new(device, label, size, 3), missed: false }
+        let arriving = Readback::new(device, label, size, 3);
+        Self { results, room, needed: 0, arriving, missed: false }
+    }
+
+    /// Makes room for all glass of a frame. What is still on its way would be lost, so that has to arrive first,
+    /// and nothing else is measured until then.
+    pub fn make_room(&mut self, device: &wgpu::Device, encoded: &Encoded) {
+        self.needed = encoded.measures.len().min(MOST);
+        if self.needed > self.room && !self.arriving.is_waiting() {
+            let room = self.needed.next_power_of_two().min(MOST);
+            *self =
+                Self { needed: self.needed, missed: self.missed, ..Self::with_room(device, room) };
+        }
+    }
+
+    /// Whether the results of this frame have a place.
+    fn has_room(&self) -> bool {
+        self.needed <= self.room && self.arriving.free().is_some()
     }
 
     /// Finds the glass that looks at its backdrop again, unless all results are still on their way.
@@ -90,7 +116,7 @@ impl Meter {
             jobs.missed = self.missed && encoded.measures.iter().any(seen);
             return jobs;
         }
-        if self.arriving.free().is_none() {
+        if !self.has_room() {
             jobs.missed = true;
             return jobs;
         }
@@ -103,7 +129,7 @@ impl Meter {
             let here = |m: &&Measure| {
                 plan.rereads[m.item as usize] && items.binary_search(&m.item).is_ok()
             };
-            for m in encoded.measures.iter().filter(here).take(MOST - jobs.ids.len()) {
+            for m in encoded.measures.iter().filter(here).take(self.room - jobs.ids.len()) {
                 let job = GpuJob::new(m.area, scene, jobs.ids.len() as u32);
                 data.extend_from_slice(bytemuck::bytes_of(&job));
                 jobs.ids.push(m.id);
@@ -167,7 +193,8 @@ impl Meter {
 
     /// Whether something was missed that can be measured now.
     pub fn can_catch_up(&self) -> bool {
-        self.missed && self.arriving.free().is_some()
+        let has_room = self.needed <= self.room || !self.arriving.is_waiting();
+        self.missed && has_room && self.arriving.free().is_some()
     }
 
     /// Hands out what has arrived.

@@ -33,6 +33,7 @@ Fixed:
 - A `MultiSelect` with very many chosen options, and any other very long name in one line, only lays out its beginning.
 - A `JsonView` shows a mistake in a long text with what is around it instead of all of the text, which took long with
   every letter that was written. Its button still copies all of it.
+- The text on glass fits to what is behind it also when more than 512 pieces of glass are in a window.
 
 ## 0.15.0
 

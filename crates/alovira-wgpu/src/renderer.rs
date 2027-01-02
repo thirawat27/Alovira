@@ -275,6 +275,7 @@ impl Renderer {
         }
         self.follow_look((clear, thrift), scale);
         self.encode(output, text, scale, thrift);
+        self.meter.make_room(&self.device, &self.encoded);
 
         let Some((size, plan)) = self.plan() else { return false };
         let changed = !plan.redraw.is_empty();
