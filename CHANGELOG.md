@@ -9,6 +9,7 @@ Fixed:
 - Letters and icons for which the graphics card has no room are left out alone. All that was drawn after them was
   missing as well.
 - The pointer stays where it is when the zoom changes in a window that is read from the right.
+- A copy of a `Printout` keeps its pages when the other one lets go of its pictures.
 
 ## 0.15.0
 

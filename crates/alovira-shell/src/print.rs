@@ -219,7 +219,7 @@ impl Sheet {
 ///
 /// A [`PageView`](alovira_widgets::PageView) shows them in your program, for a look before they go to the
 /// printer. In the file each page is a picture, so its text can be neither selected nor found.
-#[derive(Clone, Debug)]
+#[derive(Debug)]
 pub struct Printout {
     title: String,
     /// Size of the paper in points of a printer, of which 72 are an inch.
@@ -228,6 +228,19 @@ pub struct Printout {
     /// Pictures on the graphics card by page and width, with the last frame that used them.
     shown: HashMap<(usize, u32), (ImageId, u64)>,
     frame: u64,
+}
+
+impl Clone for Printout {
+    /// A copy makes its own pictures on the graphics card, because each of the two may let go of them.
+    fn clone(&self) -> Self {
+        Self {
+            title: self.title.clone(),
+            points: self.points,
+            sheets: self.sheets.clone(),
+            shown: HashMap::new(),
+            frame: self.frame,
+        }
+    }
 }
 
 impl Printout {
@@ -345,6 +358,18 @@ mod tests {
         assert!((a4.x - 793.7).abs() < 0.1 && (a4.y - 1122.5).abs() < 0.1);
         assert_eq!(Paper::A4.landscape(), Paper::new(297.0, 210.0));
         assert!(Paper::new(f32::NAN, -5.0).points().x > 0.0);
+    }
+
+    #[test]
+    fn a_copy_shows_its_pages_when_the_first_one_lets_go_of_its_pictures() {
+        let (points, sheets) = (vec2(595.0, 842.0), vec![Sheet::new(1, 1, &[255; 4])]);
+        let mut first =
+            Printout { title: "a".into(), points, sheets, shown: HashMap::new(), frame: 0 };
+        let mut ctx = Context::new(alovira_core::TextEngine::from_fonts([]));
+        let old = first.picture(&mut ctx, 0, 1).expect("a picture");
+        let mut copy = first.clone();
+        first.images_lost(&mut ctx);
+        assert_ne!(copy.picture(&mut ctx, 0, 1), Some(old), "that one is gone");
     }
 
     #[test]
