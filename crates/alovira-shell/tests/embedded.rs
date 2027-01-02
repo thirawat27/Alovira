@@ -148,6 +148,11 @@ fn a_game_keeps_its_picture_and_its_input() {
     assert!(painted.text_caret.is_some());
     assert!(step(&mut ui, &mut menu, Event::Text("w".into())).0);
     assert_eq!(menu.text, "w");
+    #[cfg(feature = "clipboard-images")]
+    {
+        let image = alovira_core::ClipboardImage::new(1, 1, vec![255; 4]).expect("it is whole");
+        assert!(step(&mut ui, &mut menu, Event::PasteImage(image)).0);
+    }
 
     ui.set_backdrop(None);
     ui.ctx.clear = alovira_core::Color::WHITE;

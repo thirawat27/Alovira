@@ -11,6 +11,7 @@ Fixed:
 - The pointer stays where it is when the zoom changes in a window that is read from the right.
 - A copy of a `Printout` keeps its pages when the other one lets go of its pictures.
 - A long paragraph in a field no longer slows down every frame while a screen reader runs.
+- `Embedded` tells that a pasted picture belongs to the interface while a field has the focus.
 
 ## 0.15.0
 

@@ -136,6 +136,8 @@ impl Embedded {
             Event::Key(_) | Event::Text(_) | Event::Compose(..) | Event::Paste(_) => {
                 self.ctx.wants_keyboard()
             }
+            #[cfg(feature = "clipboard-images")]
+            Event::PasteImage(_) => self.ctx.wants_keyboard(),
             _ => false,
         };
         // The interface needs to see a press elsewhere, which closes menus, but must not be
