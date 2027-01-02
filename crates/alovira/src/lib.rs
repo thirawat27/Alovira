@@ -33,6 +33,8 @@
 // not, and neither does what the other crates have besides.
 #[cfg(feature = "unstable")]
 pub use alovira_core as internals;
+#[cfg(feature = "clipboard-images")]
+pub use alovira_core::ClipboardImage;
 pub use alovira_core::{
     AccessNode, Align, Blend, Breakpoints, CalendarNames, Color, Context, CornerShape, Corners,
     Cursor, Easing, FieldForm, Finish, Font, FontFeature, Glass, History, Icon, Id, ImageId,
@@ -60,6 +62,8 @@ pub mod access {
 
 /// State of the interface, and what goes in and out of a frame.
 pub mod context {
+    #[cfg(feature = "clipboard-images")]
+    pub use alovira_core::context::ClipboardImage;
     pub use alovira_core::context::{
         Command, Context, Cursor, FrameOutput, Look, NewWindow, Order, Performance, Repaint,
         Response, Sense, Viewport, Waker, WindowState,

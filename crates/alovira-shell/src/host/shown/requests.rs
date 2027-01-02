@@ -7,7 +7,11 @@ use winit::dpi::{LogicalSize, PhysicalPosition};
 use winit::event::WindowEvent;
 use winit::window::{Fullscreen, UserAttentionType};
 
-#[cfg(any(feature = "dialogs", target_family = "wasm"))]
+#[cfg(any(
+    feature = "dialogs",
+    target_family = "wasm",
+    all(feature = "drag-files", any(windows, target_os = "macos"))
+))]
 use super::super::Message;
 use super::super::window::level;
 use super::{Common, Shown};
@@ -66,6 +70,8 @@ impl Shown {
         let Some(open) = &mut self.open else { return };
         match command {
             Command::Copy(text) => c.clipboard.copy(text),
+            #[cfg(feature = "clipboard-images")]
+            Command::CopyImage(image) => c.clipboard.copy_image(&image),
             Command::Paste => self.paste(c),
             Command::OpenUrl(url) => open_url(&url),
             Command::Close => self.closing = true,
@@ -115,6 +121,13 @@ impl Shown {
             Command::ChooseFiles(d) => {
                 self.choose_files(c, d);
             }
+            #[cfg(all(feature = "drag-files", any(windows, target_os = "macos")))]
+            Command::DragFiles(files) => {
+                // Windows comes back from it after the drop, and the frame should not take as long.
+                let message = Message::Drag(open.window.id(), files);
+                // It can only fail when the program is ending anyway.
+                _ = c.proxy.send_event(message);
+            }
             #[cfg(feature = "notifications")]
             Command::Notify { title, body } => notify(self.options.id.clone(), title, body),
             Command::OpenWindow(_) | Command::CloseWindow(_) => c.asked.push(command),
@@ -137,6 +150,15 @@ impl Shown {
         });
     }
 
+    /// Hands files to the system, which the user pulls out of the window.
+    #[cfg(all(feature = "drag-files", any(windows, target_os = "macos")))]
+    pub fn drag_files(&mut self, files: Vec<std::path::PathBuf>) {
+        let Some(open) = &self.open else { return };
+        crate::drag_files::drag(&open.window, files);
+        // The system keeps the end of the drag to itself.
+        self.push(Event::PointerUp);
+    }
+
     /// Shows the window above all others.
     pub fn come_forward(&mut self) {
         let Some(open) = &self.open else { return };
@@ -154,8 +176,8 @@ impl Shown {
             c.clipboard.ask(move |text| _ = proxy.send_event(Message::Pasted(text)));
         }
         #[cfg(not(target_family = "wasm"))]
-        if let Some(t) = c.clipboard.text() {
-            self.push(Event::Paste(t));
+        if let Some(e) = crate::clipboard::pasted(&mut c.clipboard) {
+            self.push(e);
         }
     }
 

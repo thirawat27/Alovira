@@ -1,7 +1,13 @@
 //! The clipboard, which every kind of system keeps in its own way.
 
+#[cfg(any(not(target_family = "wasm"), feature = "unstable"))]
+use alovira_core::input::Event;
+
 #[cfg(not(any(target_os = "android", target_os = "ios", target_family = "wasm")))]
 mod system {
+    #[cfg(feature = "clipboard-images")]
+    use alovira_core::ClipboardImage;
+
     /// The clipboard of the desktop, opened when it is first needed.
     #[derive(Default)]
     pub struct Clipboard(Option<arboard::Clipboard>);
@@ -23,6 +29,22 @@ mod system {
 
         pub fn text(&mut self) -> Option<String> {
             self.open()?.get_text().ok()
+        }
+
+        #[cfg(feature = "clipboard-images")]
+        pub fn copy_image(&mut self, image: &ClipboardImage) {
+            if let Some(c) = self.open() {
+                let (width, height) = (image.width as usize, image.height as usize);
+                let bytes = image.rgba.as_slice().into();
+                _ = c.set_image(arboard::ImageData { width, height, bytes });
+            }
+        }
+
+        #[cfg(feature = "clipboard-images")]
+        pub fn image(&mut self) -> Option<ClipboardImage> {
+            let i = self.open()?.get_image().ok()?;
+            let (width, height) = (i.width.try_into().ok()?, i.height.try_into().ok()?);
+            ClipboardImage::new(width, height, i.bytes.into_owned())
         }
     }
 }
@@ -111,3 +133,31 @@ mod system {
 }
 
 pub use system::Clipboard;
+
+/// Phones and browsers only share text yet.
+#[cfg(all(
+    feature = "clipboard-images",
+    any(target_os = "android", target_os = "ios", target_family = "wasm")
+))]
+#[expect(clippy::unused_self, reason = "that of the desktop has something to keep")]
+impl Clipboard {
+    pub fn copy_image(&mut self, _: &alovira_core::ClipboardImage) {}
+
+    #[cfg(any(not(target_family = "wasm"), feature = "unstable"))]
+    pub fn image(&mut self) -> Option<alovira_core::ClipboardImage> {
+        None
+    }
+}
+
+/// What a paste brings. Programs that copy tables and such add a picture of the text, which is not meant then.
+#[cfg(any(not(target_family = "wasm"), feature = "unstable"))]
+pub fn pasted(c: &mut Clipboard) -> Option<Event> {
+    let text = c.text();
+    #[cfg(feature = "clipboard-images")]
+    if text.as_ref().is_none_or(String::is_empty)
+        && let Some(image) = c.image()
+    {
+        return Some(Event::PasteImage(image));
+    }
+    text.map(Event::Paste)
+}

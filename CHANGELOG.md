@@ -28,6 +28,10 @@ Added:
   `test.sees("Ada")`. It needs neither a window nor a graphics card.
 - `ui.selectable` lets the user select the labels, headings, Markdown, code and plain tables in it with the mouse, and
   copy them. A widget that draws a text itself takes part with `Ui::readable`.
+- The feature `clipboard-images` copies and pastes pictures: `Context::copy_image` and `Context::pasted_image`. `Tester`
+  does it as well.
+- The feature `drag-files` lets the user pull files out of the window on Windows and macOS, with
+  `ResponseExt::drag_files` or `Context::drag_files`.
 - `History` takes changes of the state of a program back, and brings them again.
 
 Changed:

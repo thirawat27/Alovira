@@ -1,5 +1,7 @@
 //! Everything that lives longer than one frame: state of widgets, focus, layers and input.
 
+#[cfg(feature = "clipboard-images")]
+mod clipboard;
 mod commands;
 mod drag;
 #[cfg(feature = "dialogs")]
@@ -31,6 +33,8 @@ use crate::spring::{Motion, Spring};
 use crate::text::TextEngine;
 use crate::theme::Theme;
 
+#[cfg(feature = "clipboard-images")]
+pub use self::clipboard::ClipboardImage;
 use self::drag::Dragged;
 #[cfg(feature = "dialogs")]
 pub use self::files::{FileChoice, FileDialog};

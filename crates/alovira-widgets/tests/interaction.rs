@@ -6,6 +6,8 @@ use std::time::Duration;
 
 use alovira_core::access::{AccessNode, AccessRequest, Role};
 use alovira_core::context::{Command, Repaint};
+#[cfg(feature = "drag-files")]
+use alovira_core::input::Touch;
 use alovira_core::input::{Event, Key, Modifiers};
 use alovira_core::paint::Op;
 use alovira_core::{
@@ -69,6 +71,42 @@ fn a_button_counts_clicks_but_not_presses_that_leave() {
     s.drag(at, vec2(700.0, 500.0));
     assert_eq!(s.state.clicks, 1);
     assert!(s.state.rect.width() > 40.0);
+}
+
+#[cfg(feature = "drag-files")]
+#[test]
+fn files_are_pulled_out_once_and_without_a_click() {
+    let mut s = Sim::new(Form::default(), |ui, s| {
+        region(ui, |ui| {
+            let r = ui.button("Report");
+            s.rect = r.rect;
+            s.clicks += u32::from(r.clicked);
+            s.changes += u32::from(r.drag_files(ui, || ["report.pdf"]));
+        });
+    });
+    let at = s.state.rect.center();
+    let pulled = |s: &Sim<Form>| {
+        s.out.commands.iter().filter(|c| matches!(c, Command::DragFiles(_))).count()
+    };
+    // A hand that is not quite still clicks.
+    s.frame([Event::PointerMoved(at), Event::PointerDown]);
+    s.frame([Event::PointerMoved(at + vec2(3.0, 0.0))]);
+    s.frame([Event::PointerUp]);
+    assert_eq!((s.state.clicks, s.state.changes), (1, 0));
+
+    s.frame([Event::PointerDown]);
+    s.frame([Event::PointerMoved(at + vec2(12.0, 0.0))]);
+    assert_eq!(s.out.commands, [Command::DragFiles(vec!["report.pdf".into()])]);
+    s.frame([Event::PointerMoved(at + vec2(14.0, 0.0))]);
+    assert_eq!(pulled(&s), 0);
+    s.frame([Event::PointerUp]);
+    s.frame([]);
+    assert_eq!((s.state.clicks, s.state.changes), (1, 1));
+
+    // A finger scrolls instead.
+    s.frame([Event::Touch(Touch::Down, at)]);
+    s.frame([Event::Touch(Touch::Moved, at + vec2(20.0, 0.0))]);
+    assert_eq!(pulled(&s), 0);
 }
 
 #[test]

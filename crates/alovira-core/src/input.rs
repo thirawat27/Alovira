@@ -5,6 +5,8 @@ mod press;
 
 use std::path::PathBuf;
 
+#[cfg(feature = "clipboard-images")]
+use crate::context::ClipboardImage;
 use crate::geometry::Vec2;
 
 /// Keys that widgets react to.
@@ -122,6 +124,9 @@ pub enum Event {
     Compose(String, Option<usize>),
     /// Text came from the clipboard.
     Paste(String),
+    /// A picture came from the clipboard.
+    #[cfg(feature = "clipboard-images")]
+    PasteImage(ClipboardImage),
     /// The held modifier keys changed.
     Modifiers(Modifiers),
     /// The window gained or lost the focus.
@@ -172,6 +177,10 @@ pub struct Input {
     pub composition_caret: Option<usize>,
     /// Text pasted in this frame.
     pub paste: Option<String>,
+    /// Picture pasted in this frame. See
+    /// [`Context::pasted_image`](crate::Context::pasted_image).
+    #[cfg(feature = "clipboard-images")]
+    pub image: Option<ClipboardImage>,
     /// Files dropped on the window in this frame.
     pub files: Vec<PathBuf>,
     /// Whether the window has the focus.
@@ -207,6 +216,10 @@ impl Input {
         self.pinch = None;
         self.text.clear();
         self.paste = None;
+        #[cfg(feature = "clipboard-images")]
+        {
+            self.image = None;
+        }
         self.files.clear();
         self.keys.clear();
     }
@@ -260,6 +273,8 @@ impl Input {
                 self.composition_caret = *caret;
             }
             Event::Paste(t) => self.paste = Some(t.clone()),
+            #[cfg(feature = "clipboard-images")]
+            Event::PasteImage(i) => self.image = Some(i.clone()),
             Event::FileDropped(p) => self.files.push(p.clone()),
             Event::Modifiers(m) => self.modifiers = *m,
             Event::Focus(on) => {

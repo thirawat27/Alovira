@@ -196,6 +196,8 @@ impl Embedded {
     fn command(&mut self, c: Command) -> Option<Command> {
         match c {
             Command::Copy(text) => self.clipboard.copy(text),
+            #[cfg(feature = "clipboard-images")]
+            Command::CopyImage(image) => self.clipboard.copy_image(&image),
             Command::Paste => self.paste(),
             Command::OpenUrl(url) => open_url(&url),
             Command::UploadImage { .. } | Command::RemoveImage(_) => {}
@@ -205,6 +207,6 @@ impl Embedded {
     }
 
     fn paste(&mut self) {
-        self.events.extend(self.clipboard.text().map(Event::Paste));
+        self.events.extend(crate::clipboard::pasted(&mut self.clipboard));
     }
 }

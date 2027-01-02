@@ -18,6 +18,20 @@ impl Context {
         self.request_repaint();
     }
 
+    /// Lets the user pull files out of the window, to a folder or into another program, which gets copies of them.
+    /// Call it once while the button is down, when the user pulled far enough. The system takes over from there, and
+    /// what was pressed is not clicked. `ResponseExt::drag_files` of the widgets does all of this.
+    ///
+    /// Windows and macOS can do it. Elsewhere, and when one of the files is not there, nothing happens.
+    #[cfg(feature = "drag-files")]
+    pub fn drag_files(&mut self, files: impl IntoIterator<Item = impl Into<std::path::PathBuf>>) {
+        let files: Vec<_> = files.into_iter().map(Into::into).collect();
+        if !files.is_empty() {
+            self.cancel_drag();
+            self.commands.push(super::Command::DragFiles(files));
+        }
+    }
+
     /// Stops dragging without a drop.
     pub fn cancel_drag(&mut self) {
         self.drag = None;

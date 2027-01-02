@@ -733,6 +733,26 @@ pub trait ResponseExt: sealed::Sealed {
         width: f32,
         content: impl FnOnce(&mut Ui) -> R,
     ) -> Option<R>;
+
+    /// Lets the user pull files out of the window with this widget, to a folder or into another program, which gets
+    /// copies of them. `files` is asked when that begins. Returns whether it began in this frame.
+    ///
+    /// Windows and macOS can do it. Elsewhere, and when one of the files is not there, nothing happens.
+    ///
+    /// ```
+    /// use alovira_core::Ui;
+    /// use alovira_widgets::{ResponseExt, Widgets};
+    ///
+    /// fn page(ui: &mut Ui, report: &std::path::Path) {
+    ///     ui.button("Report").drag_files(ui, || [report]);
+    /// }
+    /// ```
+    #[cfg(feature = "drag-files")]
+    fn drag_files<P: Into<std::path::PathBuf>, L: IntoIterator<Item = P>>(
+        &self,
+        ui: &mut Ui,
+        files: impl FnOnce() -> L,
+    ) -> bool;
 }
 
 impl sealed::Sealed for Response {}
@@ -750,6 +770,26 @@ impl ResponseExt for Response {
             ui.ctx.set_focus(Some(self.id));
         }
         now
+    }
+
+    #[cfg(feature = "drag-files")]
+    fn drag_files<P: Into<std::path::PathBuf>, L: IntoIterator<Item = P>>(
+        &self,
+        ui: &mut Ui,
+        files: impl FnOnce() -> L,
+    ) -> bool {
+        /// How far the pointer moves until it is no click any more.
+        const PULL: f32 = 6.0;
+        let input = &ui.ctx.input;
+        let far = input.pointer.is_some_and(|p| p.distance(input.press_origin) > PULL);
+        // A finger scrolls.
+        if !self.held || !far || ui.ctx.has_finger() {
+            return false;
+        }
+        let files: Vec<_> = files().into_iter().map(Into::into).collect();
+        let begins = !files.is_empty();
+        ui.ctx.drag_files(files);
+        begins
     }
 
     fn context_menu<R>(&self, ui: &mut Ui, items: impl FnOnce(&mut Ui) -> R) -> Option<R> {

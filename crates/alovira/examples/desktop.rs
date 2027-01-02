@@ -70,7 +70,11 @@ impl Notes {
             ui.caption(self.said.as_str());
         }
         for file in &self.pictures {
-            ui.caption(file.display().to_string());
+            // It can be pulled out again, to a folder or into another program.
+            ui.button(file.display().to_string()).drag_files(ui, || [file]);
+        }
+        if let Some(new) = ui.ctx.pasted_image() {
+            self.said = format!("Pasted a picture of {} x {} pixels", new.width, new.height);
         }
     }
 

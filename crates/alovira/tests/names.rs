@@ -2,6 +2,8 @@
 
 #![allow(unused_imports)]
 
+#[cfg(feature = "clipboard-images")]
+use alovira::ClipboardImage;
 use alovira::access::{AccessNode, AccessRequest, NumericValue, Role};
 use alovira::context::{
     Command, Context, Cursor, FrameOutput, Look, NewWindow, Order, Performance, Repaint, Response,

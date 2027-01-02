@@ -97,6 +97,7 @@ changed. There are no messages and no widget objects to keep.
 |---|---|
 | `icons` | More than 2,500 icons in `alovira::icons` |
 | `dialogs` `tray` `notifications` | File dialogs, an icon next to the clock, and messages of the system |
+| `drag-files` `clipboard-images` | Pull files out of the window, and copy and paste pictures |
 | `theme-files` | Themes in TOML files, which are read again when they change |
 | `print` `pdf` | Draw pages and save them as PDF files, and show PDF files |
 | `webp` | Show WebP files, also those that move |

@@ -22,6 +22,8 @@ impl Input {
             Event::Key(_) | Event::Text(_) | Event::Compose(..) | Event::Paste(_) if clicked => {
                 true
             }
+            #[cfg(feature = "clipboard-images")]
+            Event::PasteImage(_) => clicked || self.image.is_some(),
             Event::PointerDown
             | Event::PointerMoved(_)
             | Event::PointerLeft

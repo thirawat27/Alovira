@@ -26,6 +26,8 @@ pub mod words;
 
 pub use access::{AccessNode, Role};
 pub use color::Color;
+#[cfg(feature = "clipboard-images")]
+pub use context::ClipboardImage;
 pub use context::{Context, Cursor, NewWindow, Order, Response, Sense};
 #[cfg(feature = "dialogs")]
 pub use context::{FileChoice, FileDialog};

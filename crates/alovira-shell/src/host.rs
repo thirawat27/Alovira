@@ -17,7 +17,10 @@ mod spoken;
 mod typing;
 mod window;
 
-#[cfg(feature = "dialogs")]
+#[cfg(any(
+    feature = "dialogs",
+    all(feature = "drag-files", any(windows, target_os = "macos"))
+))]
 use std::path::PathBuf;
 
 use alovira_core::TextEngine;
@@ -53,6 +56,9 @@ enum Message {
     /// What the user picked in a dialog of this name.
     #[cfg(feature = "dialogs")]
     Files(WindowId, String, Vec<PathBuf>),
+    /// Files that the user pulls out of a window.
+    #[cfg(all(feature = "drag-files", any(windows, target_os = "macos")))]
+    Drag(WindowId, Vec<PathBuf>),
     #[cfg(feature = "tray")]
     Tray(crate::tray::Wish),
     /// What an agent wants.
@@ -261,13 +267,13 @@ impl<P: Program> ApplicationHandler<Message> for Host<P> {
             #[cfg(all(target_os = "android", feature = "android"))]
             {
                 self.away = None;
+                self.windows[0].be_spoken(&self.common.proxy);
             }
             return;
         }
         let loading = self.loading.take();
         // Before the program could put its own there. Without this one, that of winit stays.
         #[cfg(target_os = "macos")]
-                self.windows[0].be_spoken(&self.common.proxy);
         {
             self._menu = crate::menu::install(self.windows[0].options.menu_bar.as_ref()).ok();
         }
@@ -295,6 +301,13 @@ impl<P: Program> ApplicationHandler<Message> for Host<P> {
                 let mut all = self.windows.iter_mut();
                 if let Some(w) = all.find(|w| w.window().is_some_and(|w| w.id() == id)) {
                     w.answer_dialog(name, files);
+                }
+            }
+            #[cfg(all(feature = "drag-files", any(windows, target_os = "macos")))]
+            Message::Drag(id, files) => {
+                let mut all = self.windows.iter_mut();
+                if let Some(w) = all.find(|w| w.window().is_some_and(|w| w.id() == id)) {
+                    w.drag_files(files);
                 }
             }
             #[cfg(feature = "tray")]

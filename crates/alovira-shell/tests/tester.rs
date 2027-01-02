@@ -109,3 +109,33 @@ fn what_lies_under_a_dialog_cannot_be_clicked() {
 fn a_name_that_is_not_there_ends_the_test() {
     Tester::new(Page::default()).click("Save");
 }
+
+#[cfg(feature = "clipboard-images")]
+#[test]
+fn a_picture_is_copied_and_pasted() {
+    use alovira_core::ClipboardImage;
+
+    let mut pasted = Vec::new();
+    let mut t = Tester::new(|ui: &mut Ui| {
+        if ui.button("Copy picture").clicked {
+            ui.ctx.copy_image(1, 2, vec![7; 8]);
+        }
+        if ui.button("Copy text").clicked {
+            ui.ctx.copy_text("words");
+        }
+        if ui.button("Paste").clicked {
+            ui.ctx.command(Command::Paste);
+        }
+        pasted.extend(ui.ctx.pasted_image());
+    });
+    t.press(Shortcut::command(Key::Char('v')));
+    t.click("Copy picture");
+    t.press(Shortcut::command(Key::Char('v')));
+    t.click("Paste");
+    // Only what was copied last is there.
+    t.click("Copy text");
+    t.click("Paste");
+    drop(t);
+    let image = ClipboardImage::new(1, 2, vec![7; 8]).expect("it fits");
+    assert_eq!(pasted, [image.clone(), image]);
+}

@@ -124,17 +124,19 @@ fn main() -> Result<(), Error> {
 The program gets the space below the bar, which is `ui.area()`. `ui.ctx.screen()` is still the whole
 window. Only the first window has the menus.
 
-### Files, tray and messages
+### Files, pictures, tray and messages
 
 These need more libraries, so each is a feature that is off until you ask for it:
 
 ```sh
-cargo add alovira --features dialogs,tray,notifications
+cargo add alovira --features dialogs,drag-files,clipboard-images,tray,notifications
 ```
 
 | Feature | |
 |---|---|
 | `dialogs` | `ui.ctx.choose_files(FileDialog::open("photo"))` opens the window of the system in which files are picked. `ui.ctx.chosen_files("photo")` has the answer in a later frame, and an empty one when the user changed their mind |
+| `drag-files` | `ui.button("Report").drag_files(ui, \|\| [&report])` lets the user pull files out of the window, to a folder or into another program, which gets copies. Windows and macOS can do it, and elsewhere nothing happens. On Windows the program stands still until the user lets go. Files that come in are in `ui.ctx.input.files`, without a feature |
+| `clipboard-images` | `ui.ctx.copy_image(width, height, rgba)` puts a picture on the clipboard. `ui.ctx.pasted_image()` has the one that the user pasted, unless there was text as well. Phones and browsers only share text |
 | `tray` | `App::tray(Tray::new("Player").item("pause", "Pause"))` puts an icon with a menu next to the clock, or into the menu bar on macOS. `ui.ctx.tray_item_clicked("pause")` tells when it was chosen. With `Tray::keep_running` the program goes on when its window closes |
 | `notifications` | `ui.ctx.notify("Done", "All pictures are saved")` shows a message of the system. On Windows, set `App::id` for the name and the icon of your program |
 

@@ -9,6 +9,8 @@ mod clipboard;
 #[cfg(feature = "dialogs")]
 mod dialogs;
 mod display;
+#[cfg(all(feature = "drag-files", any(windows, target_os = "macos")))]
+mod drag_files;
 #[cfg(feature = "unstable")]
 mod embedded;
 mod events;

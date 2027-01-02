@@ -3,6 +3,8 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+#[cfg(feature = "clipboard-images")]
+use super::ClipboardImage;
 #[cfg(feature = "dialogs")]
 use super::files::FileDialog;
 use super::response::Cursor;
@@ -22,6 +24,9 @@ pub enum Command {
     /// Ask for the text on the clipboard. It arrives as
     /// [`Event::Paste`](crate::input::Event::Paste).
     Paste,
+    /// Put a picture on the clipboard. See [`Context::copy_image`](crate::Context::copy_image).
+    #[cfg(feature = "clipboard-images")]
+    CopyImage(ClipboardImage),
     /// Open an address in the browser.
     OpenUrl(String),
     /// Close the window.
@@ -67,6 +72,10 @@ pub enum Command {
     /// [`Context::give_files`](crate::Context::give_files).
     #[cfg(feature = "dialogs")]
     ChooseFiles(FileDialog),
+    /// Let the user pull these files out of the window. See
+    /// [`Context::drag_files`](crate::Context::drag_files).
+    #[cfg(feature = "drag-files")]
+    DragFiles(Vec<std::path::PathBuf>),
     /// Show a message of the system. See [`Context::notify`](crate::Context::notify).
     #[cfg(feature = "notifications")]
     Notify {

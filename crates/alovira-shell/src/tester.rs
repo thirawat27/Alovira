@@ -53,7 +53,7 @@ pub struct Tester<P> {
     viewport: Viewport,
     time: f64,
     out: FrameOutput,
-    clipboard: String,
+    clipboard: Option<Event>,
 }
 
 impl<P: Program> Tester<P> {
@@ -72,8 +72,7 @@ impl<P: Program> Tester<P> {
         let viewport = Viewport::new(vec2(width, height), 1.0);
         let commands = Vec::new();
         let out = ctx.run(viewport, 0.0, [], |_| {});
-        let clipboard = String::new();
-        let mut new = Self { ctx, program, commands, viewport, time: 0.0, out, clipboard };
+        let mut new = Self { ctx, program, commands, viewport, time: 0.0, out, clipboard: None };
         new.settle();
         new
     }
@@ -277,7 +276,11 @@ impl<P: Program> Tester<P> {
         let mut pasted = false;
         for command in std::mem::take(&mut self.out.commands) {
             match command {
-                Command::Copy(text) => self.clipboard = text,
+                Command::Copy(text) => {
+                    self.clipboard = (!text.is_empty()).then_some(Event::Paste(text));
+                }
+                #[cfg(feature = "clipboard-images")]
+                Command::CopyImage(image) => self.clipboard = Some(Event::PasteImage(image)),
                 Command::Paste => pasted = true,
                 other => self.commands.push(other),
             }
@@ -288,8 +291,8 @@ impl<P: Program> Tester<P> {
     }
 
     fn paste(&mut self) {
-        if !self.clipboard.is_empty() {
-            self.frame([Event::Paste(self.clipboard.clone())]);
+        if let Some(copied) = self.clipboard.clone() {
+            self.frame([copied]);
         }
     }
 
