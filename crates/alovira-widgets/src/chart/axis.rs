@@ -55,12 +55,15 @@ impl Axis {
 
     /// Digits that tell neighbouring ticks apart.
     pub(super) fn decimals(self) -> usize {
-        (0..6)
+        /// More would leave no room for the chart.
+        const MOST: usize = 12;
+        (0..MOST)
             .find(|d| {
                 let scaled = self.step * 10f32.powi(*d as i32);
-                (scaled - scaled.round()).abs() < 1e-3 * scaled.max(1.0)
+                // A step that rounds to nothing is not written yet.
+                scaled > 0.5 && (scaled - scaled.round()).abs() < 1e-3 * scaled.max(1.0)
             })
-            .unwrap_or(6)
+            .unwrap_or(MOST)
     }
 }
 
@@ -148,6 +151,11 @@ mod tests {
         assert_eq!(said(-3.0, 4.0), ["\u{2212}4", "\u{2212}2", "0", "2", "4"]);
         assert_eq!(said(0.12, 0.31), ["0.10", "0.15", "0.20", "0.25", "0.30", "0.35"]);
         assert_eq!(said(0.0, 7200.0), ["0", "2,000", "4,000", "6,000", "8,000"]);
+        assert_eq!(said(0.0, 0.002), ["0.0000", "0.0005", "0.0010", "0.0015", "0.0020", "0.0025"]);
+        for (low, high) in [(10_000.0, 10_002.0), (0.0, 3e-8)] {
+            let ticks = said(low, high);
+            assert!(ticks.windows(2).all(|t| t[0] != t[1]), "{ticks:?}");
+        }
         assert_eq!(said(0.0, 48_000.0), ["0", "20K", "40K", "60K"]);
         assert_eq!(said(5.0, 5.0), ["2", "4", "6", "8"], "one value gets space around it");
         assert!(!said(0.0, 0.0).is_empty());

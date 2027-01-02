@@ -14,6 +14,7 @@ Fixed:
 - `Embedded` tells that a pasted picture belongs to the interface while a field has the focus.
 - Formulas about large ranges that are mostly empty, such as `=SUM(A1:Z1000000)`, take no time, and formulas no longer
   copy the texts they read.
+- The numbers at the axis of a chart differ from each other when its steps are very small.
 
 ## 0.15.0
 
