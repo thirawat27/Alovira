@@ -10,7 +10,7 @@ use alovira_core::{
 
 use super::choose;
 use crate::thumb::{Flex, Goal, Thumb, thumb_glass};
-use crate::util::{medium, mix, offer_hand, one_line, semibold, with};
+use crate::util::{is_unseen, medium, mix, offer_hand, one_line, semibold, with};
 
 /// Picks one of a few options.
 #[must_use = "it only appears with `ui.add`"]
@@ -238,12 +238,6 @@ impl<S: AsRef<str>> Widget for Segmented<'_, S> {
         let natural: Vec<_> =
             names.iter().map(|l| ui.layout_text(l, &semibold(font), None).size.x).collect();
         let (width, widths) = self.widths(&natural, n, ui.available_width());
-        // Where there is little room, the names of the options end in dots.
-        let mut fit = |style| -> Vec<_> {
-            let room = |w: &f32| w - 8.0 * k;
-            names.iter().zip(&widths).map(|(l, w)| one_line(ui, l, &style, room(w))).collect()
-        };
-        let (plain, bold) = (fit(medium(font)), fit(semibold(font)));
         let size = vec2(width, ui.ctx.theme.dense(HEIGHT) * k);
         let cells = Cells::new(widths);
 
@@ -260,7 +254,23 @@ impl<S: AsRef<str>> Widget for Segmented<'_, S> {
         if !names.is_empty() {
             *self.selected = now;
         }
+        for (i, name) in names.iter().enumerate() {
+            let place = cells.rect(r.rect, i);
+            let node = || AccessNode::new(id.with(i), Role::Tab, place, *name);
+            ui.describe(|| node().selected(i == now).place(i + 1, names.len()));
+        }
+        if is_unseen(ui, &r) {
+            Thumb::forget(ui.ctx, id);
+            return r;
+        }
 
+        // Where there is little room, the names of the options end in dots.
+        let mut fit = |style| -> Vec<_> {
+            let room = |w: &f32| w - 8.0 * k;
+            let widths = &cells.widths;
+            names.iter().zip(widths).map(|(l, w)| one_line(ui, l, &style, room(w))).collect()
+        };
+        let (plain, bold) = (fit(medium(font)), fit(semibold(font)));
         self.step_thumb(ui, &mut t, &r, dragged, (&cells, now));
         let lift = t.lift().clamp(0.0, 1.0);
         let thumb = t.rect(left, r.rect.center().y, ui.ctx.pixels_per_point());
@@ -270,11 +280,6 @@ impl<S: AsRef<str>> Widget for Segmented<'_, S> {
         let corners = ui.ctx.theme.corners(Corners::Capsule, r.rect.size());
         ui.focus_ring(id, r.rect, corners);
         t.save(ui.ctx, id);
-        for (i, name) in names.iter().enumerate() {
-            let place = cells.rect(r.rect, i);
-            let node = || AccessNode::new(id.with(i), Role::Tab, place, *name);
-            ui.describe(|| node().selected(i == now).place(i + 1, names.len()));
-        }
         r
     }
 }

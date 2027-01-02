@@ -33,7 +33,7 @@ pub use self::treemap::Treemap;
 pub use self::waveform::Waveform;
 use crate::chart::Chart;
 use crate::numbers::digits;
-use crate::util::{Text, medium, one_line, readable, semibold};
+use crate::util::{Text, is_idle_unseen, medium, one_line, readable, semibold};
 
 /// Shows the names and colors of things, as many in a line as fit.
 fn legend(ui: &mut Ui, names: &[(&str, Color)]) {
@@ -221,6 +221,9 @@ impl Widget for Stat<'_> {
 
         let (s, tint) = (ui.surface, self.tint.unwrap_or(ui.ctx.theme.accent));
         let corner = r.rect.min;
+        if is_idle_unseen(ui, &r) {
+            return r;
+        }
         let mut painter = ui.painter();
         if let Some(icon) = self.icon {
             painter.icon(corner + vec2(8.0, 0.5 * name.size.y), 16.0, icon, tint);

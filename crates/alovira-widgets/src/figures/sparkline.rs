@@ -5,7 +5,7 @@ use alovira_core::{Color, Corners, Rect, Response, Sense, Ui, Vec2, Widget, vec2
 
 use crate::chart::thinned;
 use crate::numbers::digits;
-use crate::util::Text;
+use crate::util::{Text, is_unseen};
 
 /// How values went, as small as a word: for a cell of a table or the end of a line.
 ///
@@ -117,7 +117,7 @@ impl Widget for Sparkline<'_> {
         let size = self.size.min(vec2(ui.available_width().max(8.0), self.size.y));
         let r = ui.allocate_response(id, size, Sense::Hover);
         let color = self.tint.unwrap_or(ui.ctx.theme.accent);
-        if !self.values.is_empty() {
+        if !self.values.is_empty() && !is_unseen(ui, &r) {
             if self.bars {
                 self.draw_bars(ui, r.rect, color);
             } else {

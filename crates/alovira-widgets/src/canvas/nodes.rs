@@ -12,7 +12,9 @@ use alovira_core::{
 use super::{Canvas, CanvasView, Sheet};
 use crate::field::left_its_place;
 use crate::numbers::steps;
-use crate::util::{Text, entered, fade, glass, medium, note_size, offer_hand, one_line, semibold};
+use crate::util::{
+    Text, entered, fade, glass, is_unseen, medium, note_size, offer_hand, one_line, semibold,
+};
 
 const TITLE: f32 = 34.0;
 /// Height of the row of a port.
@@ -331,6 +333,10 @@ impl<K: Copy + Eq + Hash + 'static> Nodes<'_, '_, '_, K> {
     fn draw_body(&mut self, r: &Response, place: Rect, node: &Node<'_, K>) {
         let chosen = self.selected == Some(node.key);
         let ui = &mut *self.sheet.ui;
+        ui.describe(|| AccessNode::new(r.id, Role::Button, place, &*node.title).selected(chosen));
+        if is_unseen(ui, r) {
+            return;
+        }
         let theme = &ui.ctx.theme;
         let corners = theme.corners_of(Part::Card, 12.0, place.size());
         let material = theme.material_of(Part::Card);
@@ -358,7 +364,6 @@ impl<K: Copy + Eq + Hash + 'static> Nodes<'_, '_, '_, K> {
         ui.painter().text(origin, &title, s.text());
         ui.painter().stroke(place.expand(1.5), corners, 2.0, accent.fade(on));
         ui.focus_ring(r.id, place, corners);
-        ui.describe(|| AccessNode::new(r.id, Role::Button, place, &*node.title).selected(chosen));
     }
 
     fn show_port(
@@ -377,6 +382,11 @@ impl<K: Copy + Eq + Hash + 'static> Nodes<'_, '_, '_, K> {
         let reach = Rect::from_center_size(center, Vec2::splat(PORT));
         let r = ui.interact(id, reach, Sense::Drag);
         ui.focusable(&r);
+        ui.describe(|| AccessNode::new(id, Role::Button, reach, format!("{title}, {name}")));
+        if is_unseen(ui, &r) {
+            self.pull(&r, port);
+            return;
+        }
         offer_hand(ui, &r);
         let hover = fade(ui.ctx, id.with("hover"), r.hovered || r.held);
         let (s, accent) = (ui.surface, ui.ctx.theme.accent);
@@ -396,7 +406,6 @@ impl<K: Copy + Eq + Hash + 'static> Nodes<'_, '_, '_, K> {
         let x = if output { center.x - 12.0 - label.size.x } else { center.x + 12.0 };
         ui.painter().text(vec2(x, center.y - 0.5 * label.size.y), &label, s.secondary());
         ui.focus_ring(id, dot.expand(2.0), Corners::Capsule);
-        ui.describe(|| AccessNode::new(id, Role::Button, reach, format!("{title}, {name}")));
         self.pull(&r, port);
     }
 

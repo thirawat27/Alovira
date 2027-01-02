@@ -5,12 +5,13 @@ mod common;
 
 use std::cell::Cell;
 
+use alovira_core::access::AccessRequest;
 use alovira_core::context::Command;
 use alovira_core::input::Event;
 use alovira_core::{Context, Ui, vec2};
 use alovira_widgets::{
-    Chart, CodeEditor, Column, DataGrid, Date, Gantt, Heatmap, JsonView, MultiSelect, Pivot,
-    TextField, Widgets,
+    Chart, CodeEditor, Column, DataGrid, Date, DragValue, Gantt, Heatmap, JsonView, Knob, ListRow,
+    MultiSelect, NumberField, Pivot, RangeSlider, Sparkline, Stat, TextField, Widgets,
 };
 use common::Sim;
 
@@ -35,7 +36,56 @@ type Page<T> = fn(&mut Ui, &mut T);
 /// sight.
 #[test]
 fn widgets_out_of_sight_keep_and_draw_nothing() {
-    let pages: [(&str, Page<Vec<bool>>); 3] = [
+    let pages: [(&str, Page<Vec<bool>>); 10] = [
+        ("sliders", |ui, on| {
+            ui.scroll(|ui| {
+                for i in 0..on.len() {
+                    ui.slider(format!("Slider {i}"), &mut 0.5, 0.0..=1.0);
+                }
+            });
+        }),
+        ("steppers", |ui, on| {
+            ui.scroll(|ui| {
+                for i in 0..on.len() {
+                    ui.stepper(format!("Stepper {i}"), &mut 5, 0..=10);
+                }
+            });
+        }),
+        ("numbers", |ui, on| {
+            ui.scroll(|ui| {
+                for i in 0..on.len() {
+                    ui.add(DragValue::new(format!("Number {i}"), &mut 5));
+                }
+            });
+        }),
+        ("dials", |ui, on| {
+            ui.scroll(|ui| {
+                for i in 0..on.len() {
+                    ui.add(Knob::new(format!("Dial {i}"), &mut 0.5, 0.0..=1.0));
+                }
+            });
+        }),
+        ("segments", |ui, on| {
+            ui.scroll(|ui| {
+                for i in 0..on.len() {
+                    ui.segmented(&mut 0, &[format!("Day {i}"), "Week".into()]);
+                }
+            });
+        }),
+        ("rows", |ui, on| {
+            ui.scroll(|ui| {
+                for i in 0..on.len() {
+                    ui.add(ListRow::new(format!("Row {i}")).text("Rayong").detail("Today").arrow());
+                }
+            });
+        }),
+        ("small charts", |ui, on| {
+            ui.scroll(|ui| {
+                for i in 0..on.len() {
+                    ui.add(Sparkline::new(format!("Line {i}"), &[1.0, 3.0, 2.0]));
+                }
+            });
+        }),
         ("buttons", |ui, on| {
             ui.scroll(|ui| (0..on.len()).for_each(|i| _ = ui.button(format!("Button {i}"))));
         }),
@@ -59,6 +109,25 @@ fn widgets_out_of_sight_keep_and_draw_nothing() {
     }
 }
 
+/// One of these draws hundreds of things, so many of them are compared with some that fill the window.
+#[test]
+fn figures_out_of_sight_draw_nothing() {
+    let draws = |count: usize| {
+        let mut s = start(count, |ui, count| {
+            ui.scroll(|ui| {
+                for i in 0..*count {
+                    ui.add(Stat::new(format!("Stat {i}"), "4").change(2.0).values(&[1.0, 2.0]));
+                }
+            });
+        });
+        s.idle(60);
+        s.out.draws.draws.len()
+    };
+    let (some, many) = (draws(50), draws(MANY));
+    // The scroll bar is another one.
+    assert!(some > 300 && many.abs_diff(some) < 10, "{some} become {many}");
+}
+
 /// They still work once they are scrolled into sight, and do not move on their own there.
 #[test]
 fn widgets_that_come_into_sight_are_as_they_should_be() {
@@ -77,6 +146,87 @@ fn widgets_that_come_into_sight_are_as_they_should_be() {
     let on = s.state.iter().filter(|v| **v).count();
     s.click(vec2(770.0, 570.0));
     assert_eq!(s.state.iter().filter(|v| **v).count(), on - 1, "one was switched off");
+}
+
+/// A page with one of each widget that rests while it is out of sight.
+struct Each {
+    number: f32,
+    whole: i32,
+    range: (f32, f32),
+    choice: usize,
+    text: String,
+    values: Vec<f32>,
+}
+
+fn each(ui: &mut Ui, e: &mut Each) {
+    ui.scroll(|ui| {
+        ui.allocate(vec2(10.0, 300.0));
+        ui.slider("Slider", &mut e.number, 0.0..=100.0);
+        ui.add(RangeSlider::new("Range", &mut e.range, 0.0..=100.0));
+        ui.stepper("Stepper", &mut e.whole, 0..=100);
+        ui.add(DragValue::new("Drag", &mut e.whole));
+        ui.add(Knob::new("Knob", &mut e.number, 0.0..=100.0));
+        ui.add(NumberField::new("Field", &mut e.whole));
+        ui.add(TextField::new("Text", &mut e.text));
+        ui.segmented(&mut e.choice, &["Day", "Week", "Month"]);
+        ui.add(ListRow::new("Row").detail(e.text.as_str()));
+        ui.add(Sparkline::new("Line", &e.values));
+        ui.add(Stat::new("Stat", e.text.as_str()).change(e.number).values(&e.values));
+        ui.add(Chart::new("Chart").line("All", &e.values));
+        ui.allocate(vec2(10.0, 3000.0));
+    });
+}
+
+fn first_each() -> Each {
+    let values = vec![1.0, 5.0, 2.0];
+    Each { number: 20.0, whole: 20, range: (20.0, 40.0), choice: 0, text: "old".into(), values }
+}
+
+fn change_each(e: &mut Each) {
+    (e.number, e.whole, e.range, e.choice) = (70.0, 70, (60.0, 90.0), 2);
+    (e.text, e.values) = ("new".into(), vec![4.0, 1.0, 9.0]);
+}
+
+/// What changes while it is out of sight looks the same there afterwards as if it was always seen.
+#[test]
+fn what_changed_out_of_sight_looks_as_if_it_was_seen() {
+    let scroll = |s: &mut Sim<Each>, by: f32| {
+        s.frame([Event::PointerMoved(vec2(5.0, 300.0)), Event::Scroll(vec2(0.0, by))]);
+        s.idle(200);
+    };
+    let (mut seen, mut unseen) = (start(first_each(), each), start(first_each(), each));
+    scroll(&mut unseen, -3000.0);
+    for s in [&mut seen, &mut unseen] {
+        change_each(&mut s.state);
+        s.idle(200);
+    }
+    scroll(&mut unseen, 3000.0);
+    scroll(&mut seen, -3000.0);
+    scroll(&mut seen, 3000.0);
+    assert_eq!(seen.out.draws.draws.len(), unseen.out.draws.draws.len());
+    assert_eq!(seen.out.draws, unseen.out.draws);
+}
+
+/// Screen readers learn about everything in a page, and change it, wherever it is scrolled to.
+#[test]
+fn screen_readers_use_what_is_out_of_sight() {
+    let mut s = start(first_each(), each);
+    s.ctx.set_accessibility(true);
+    s.idle(2);
+    let nodes = |s: &Sim<Each>| -> Vec<_> {
+        let all = s.out.access.iter().flatten();
+        all.map(|n| (n.id, n.role, n.name.clone(), n.value.clone())).collect()
+    };
+    let before = nodes(&s);
+    s.frame([Event::PointerMoved(vec2(5.0, 300.0)), Event::Scroll(vec2(0.0, -3000.0))]);
+    s.idle(200);
+    assert_eq!(nodes(&s), before);
+    let id = |name: &str| before.iter().find(|n| n.2 == name).expect(name).0;
+    s.ctx.access_request(id("Slider"), AccessRequest::SetNumber(55.0));
+    s.ctx.access_request(id("Field"), AccessRequest::SetNumber(44.0));
+    s.ctx.access_request(id("Text"), AccessRequest::SetText("written".into()));
+    s.idle(3);
+    assert_eq!((s.state.number, s.state.whole, &*s.state.text), (55.0, 44, "written"));
 }
 
 #[test]

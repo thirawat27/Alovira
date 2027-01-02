@@ -180,6 +180,12 @@ pub(crate) fn is_unseen(ui: &Ui, r: &Response) -> bool {
     !used && !ui.clip().intersects(r.rect.expand(BEYOND))
 }
 
+/// The same for what does more than draw: it asks for what screen readers want, and tells them about its
+/// parts. Without them all of that can wait.
+pub(crate) fn is_idle_unseen(ui: &Ui, r: &Response) -> bool {
+    !ui.ctx.accessibility() && !ui.ctx.inspecting() && is_unseen(ui, r)
+}
+
 /// A way that has to go to the same side in a window that is mirrored, such as an edge of a check mark.
 pub(crate) fn unmirrored(ctx: &Context, way: Vec2) -> Vec2 {
     if ctx.is_mirrored() { vec2(-way.x, way.y) } else { way }

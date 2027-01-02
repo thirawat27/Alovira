@@ -22,7 +22,7 @@ use self::tools::TOOLS;
 use crate::editor::Editor;
 use crate::rich::written;
 use crate::styled::StyledText;
-use crate::util::{Text, one_line, usual_width, with};
+use crate::util::{Text, is_idle_unseen, one_line, usual_width, with};
 
 const BULLET: char = '\u{2022}';
 /// Space between a field and what is wrong with it.
@@ -430,6 +430,13 @@ impl Widget for TextField<'_> {
         menu::keep_focus(ui, id);
         let mut r = ui.interact(id, area, sense);
         ui.focusable(&r);
+        if is_idle_unseen(ui, &r) {
+            // What can be undone in it stays for as long as the field is there.
+            if let Some(s) = ui.ctx.take::<State>(id) {
+                ui.ctx.set(id, s);
+            }
+            return r;
+        }
         let before = self.text.clone();
         let mut s: State = ui.ctx.take(id).unwrap_or_default();
         s.editor.sync(self.text, self.marks.as_deref().map_or(&[], |m| m));

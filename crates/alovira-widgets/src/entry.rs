@@ -21,7 +21,7 @@ pub use self::shortcut::{Shortcut, ShortcutField};
 pub use self::strength::StrengthMeter;
 use crate::field::TextField;
 use crate::numbers::{Asked, Number, PAGE, digits, limits, mend, steps, whole_range};
-use crate::util::{Text, fade, offer_hand};
+use crate::util::{Text, fade, is_idle_unseen, offer_hand};
 
 /// A digit of the keyboard, also of a Thai one, as one of `0` to `9`.
 fn digit(c: char) -> Option<char> {
@@ -228,6 +228,13 @@ impl<T: Number> Widget for NumberField<'_, T> {
             && let Some(v) = read(&draft.text)
         {
             self.set(v);
+        }
+        if is_idle_unseen(ui, &r) {
+            draft.writes = false;
+            draft.field = Some(r.id);
+            ui.ctx.set(key, draft);
+            r.changed = *self.value != before;
+            return r;
         }
         let writes = r.focused && ui.ctx.focus() == Some(r.id) && (draft.writes || r.changed);
         let clicked = self.arrows(ui, &r);

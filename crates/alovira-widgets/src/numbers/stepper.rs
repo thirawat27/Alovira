@@ -9,7 +9,7 @@ use super::keys::{Asked, arrows};
 use super::{Number, limits, mend};
 use crate::button::control_surface;
 use crate::press::{Press, brighter, press, pressed_light};
-use crate::util::{Text, offer_hand};
+use crate::util::{Text, is_unseen, offer_hand};
 
 /// Minus and plus buttons that change a number by one, or by a [`Stepper::step`].
 #[must_use = "it only appears with `ui.add`"]
@@ -99,7 +99,7 @@ pub(super) fn stepper<T: Number>(
             now += arrows(ui) * step;
         }
         ui.describe(|| AccessNode::new(part.id, Role::Button, half, label));
-        (part.id, press(ui, &part, 1.0))
+        (!is_unseen(ui, &part)).then(|| (part.id, press(ui, &part, 1.0)))
     });
     if now != value.to_f64() {
         *value = T::from_f64(now.clamp(lo, hi));
@@ -111,6 +111,8 @@ pub(super) fn stepper<T: Number>(
     }
 
     let v = value.to_f64();
-    draw_stepper(ui, id, r.rect, pressed, [v <= lo, v >= hi]);
+    if let [Some(less), Some(more)] = pressed {
+        draw_stepper(ui, id, r.rect, [less, more], [v <= lo, v >= hi]);
+    }
     r
 }

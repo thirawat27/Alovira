@@ -11,7 +11,7 @@ use super::scale::Scale;
 use super::track_options;
 use super::{Number, limits, mend, track_height};
 use crate::thumb::{Flex, Goal, Thumb, thumb_glass};
-use crate::util::{Text, usual_width, with};
+use crate::util::{Text, is_idle_unseen, usual_width, with};
 
 /// Chooses the lowest and the highest number of a range by dragging two thumbs, which never pass
 /// each other.
@@ -120,6 +120,10 @@ impl<T: Number> Widget for RangeSlider<'_, T> {
         }
         all.changed = *self.value != before;
 
+        if is_idle_unseen(ui, &all) {
+            [0, 1].into_iter().for_each(|i| Thumb::forget(ui.ctx, id.with(i)));
+            return all;
+        }
         step_thumbs(ui, &mut thumbs, (&scale, now), all.changed, (rest, lifted));
         self.draw(ui, area, &scale, now, thumbs.map(|(r, t, _)| (r.id, t)));
         all

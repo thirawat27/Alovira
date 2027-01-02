@@ -15,7 +15,7 @@ pub use self::timeline::Timeline;
 use crate::fold::end_without_spacing;
 use crate::show::separator;
 use crate::status::Avatar;
-use crate::util::{Text, fade, joined, offer_hand, one_line, room, semibold};
+use crate::util::{Text, fade, is_unseen, joined, offer_hand, one_line, room, semibold};
 
 /// A row that can be clicked, such as one person of a list.
 ///
@@ -163,6 +163,13 @@ impl Widget for ListRow<'_> {
         let size = vec2(width, if has_text { 56.0 } else { 44.0 });
         let r = ui.allocate_response(id, size, Sense::Click);
         ui.focusable(&r);
+        ui.describe(|| {
+            let node = AccessNode::new(id, Role::ListItem, r.rect, &*self.title);
+            node.value(joined([&self.text, &self.detail])).selected(self.selected)
+        });
+        if is_unseen(ui, &r) {
+            return r;
+        }
         offer_hand(ui, &r);
         let hover = fade(ui.ctx, id.with("hover"), r.hovered && !self.selected);
         let chosen = fade(ui.ctx, id.with("chosen"), self.selected);
@@ -173,10 +180,6 @@ impl Widget for ListRow<'_> {
 
         self.draw_words(ui, r.rect);
         ui.focus_ring(id, r.rect.shrink(3.5), corners.concentric(3.5));
-        ui.describe(|| {
-            let node = AccessNode::new(id, Role::ListItem, r.rect, &*self.title);
-            node.value(joined([&self.text, &self.detail])).selected(self.selected)
-        });
         r
     }
 }

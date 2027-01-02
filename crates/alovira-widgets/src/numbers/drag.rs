@@ -8,7 +8,7 @@ use alovira_core::{Cursor, Response, Sense, Ui, Widget, vec2};
 use super::keys::{Asked, arrows};
 use super::{Number, digits, limits, mend};
 use crate::press::press;
-use crate::util::{Text, medium, one_line, room};
+use crate::util::{Text, is_unseen, medium, one_line, room};
 
 /// A compact number that changes by dragging sideways.
 #[must_use = "it only appears with `ui.add`"]
@@ -136,8 +136,17 @@ impl<T: Number> Widget for DragValue<'_, T> {
             ui.ctx.request_repaint();
         }
 
+        let (v, now) = (self.value.to_f64(), *self.value);
+        ui.describe(|| {
+            AccessNode::new(id, Role::SpinButton, r.rect, &*self.name)
+                .value(show(now))
+                .number(v, lo, hi, step)
+        });
+        if is_unseen(ui, &r) {
+            return r;
+        }
         let p = press(ui, &r, 0.6);
-        let shown = show(*self.value);
+        let shown = show(now);
         let layout = one_line(ui, &shown, &style, room);
         let (fill, ink) = (ui.surface.fill().fade(1.0 + 0.6 * p.hover), ui.surface.text());
         let corners = ui.ctx.theme.corners(9.0, p.rect.size());
@@ -145,12 +154,6 @@ impl<T: Number> Widget for DragValue<'_, T> {
         painter.fill(p.rect, corners, fill);
         painter.text_centered(p.rect, &layout, ink, p.scale);
         ui.focus_ring(id, p.rect, corners);
-        let v = self.value.to_f64();
-        ui.describe(|| {
-            AccessNode::new(id, Role::SpinButton, r.rect, self.name)
-                .value(shown)
-                .number(v, lo, hi, step)
-        });
         r
     }
 }

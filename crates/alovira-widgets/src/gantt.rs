@@ -7,7 +7,7 @@ use crate::chart::usual_color;
 use crate::date::{Date, say};
 use crate::scroll::Scroll;
 use crate::tooltip::tooltip;
-use crate::util::{LEAST_TARGET, Text, fade, medium, offer_hand, one_line, widest};
+use crate::util::{LEAST_TARGET, Text, fade, is_idle_unseen, medium, offer_hand, one_line, widest};
 
 /// When the tasks of a plan begin and end, and how far they are.
 ///
@@ -184,6 +184,9 @@ impl<'a> Gantt<'a> {
         let mut r = ui.interact(id, reach, Sense::Click);
         r.rect = bar;
         ui.focusable(&r);
+        if is_idle_unseen(ui, &r) {
+            return r.clicked;
+        }
         offer_hand(ui, &r);
         let hover = fade(ui.ctx, id.with("hover"), r.hovered);
         let color = task.tint.unwrap_or(usual_color(i, ui.surface.darkness > 0.5));

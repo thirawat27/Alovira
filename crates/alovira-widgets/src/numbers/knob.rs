@@ -8,7 +8,7 @@ use alovira_core::{Color, Corners, Cursor, Motion, Rect, Response, Sense, Ui, Ve
 
 use super::scale::Scale;
 use super::{Number, limits, mend, usual_step};
-use crate::util::{Text, changed, fade};
+use crate::util::{Text, changed, fade, is_unseen};
 
 /// Chooses a number on a dial, for many of them in little room. It is dragged up or to the right
 /// for more, and down or to the left for less.
@@ -117,16 +117,19 @@ impl<T: Number> Widget for Knob<'_, T> {
         scale.use_keys(ui, self.value, &r);
 
         let now = self.value.to_f64();
+        let (step, name) = (scale.key_step(), &*self.name);
+        ui.describe(|| {
+            AccessNode::new(id, Role::Slider, r.rect, name).number(now, ends.0, ends.1, step)
+        });
+        if is_unseen(ui, &r) {
+            return changed(r, *self.value != before);
+        }
         let part = scale.position(now);
         let motion = if r.held { Motion::new(0.08, 1.0) } else { Motion::SMOOTH };
         let at = ui.ctx.animate(id.with("at"), part, motion).clamp(0.0, 1.0);
         let hover = fade(ui.ctx, id.with("hover"), r.hovered || r.held);
         self.draw(ui, r.rect, at, hover);
         ui.focus_ring(id, r.rect, Corners::Capsule);
-        let (step, name) = (scale.key_step(), &*self.name);
-        ui.describe(|| {
-            AccessNode::new(id, Role::Slider, r.rect, name).number(now, ends.0, ends.1, step)
-        });
         changed(r, *self.value != before)
     }
 }

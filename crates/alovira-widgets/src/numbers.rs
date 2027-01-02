@@ -24,7 +24,7 @@ use self::scale::Scale;
 pub use self::stepper::Stepper;
 pub(crate) use self::text::{in_text, written};
 use crate::thumb::{Flex, Goal, Thumb, thumb_glass};
-use crate::util::{Text, sealed, smoothstep, usual_width};
+use crate::util::{Text, is_unseen, sealed, smoothstep, usual_width};
 
 /// A number that a slider can change: every number type of Rust. No other type can
 /// be one.
@@ -199,6 +199,15 @@ impl<T: Number> Widget for Slider<'_, T> {
         let over = scale.drag(self.value, &mut t, &r, (0.24 * lifted.x, k));
         scale.use_keys(ui, self.value, &r);
         r.changed = *self.value != before;
+        let (now, (lo, hi)) = (self.value.to_f64(), scale.ends);
+        ui.describe(|| {
+            let node = AccessNode::new(id, Role::Slider, r.rect, &*self.name);
+            node.number(now, lo, hi, scale.key_step())
+        });
+        if is_unseen(ui, &r) {
+            Thumb::forget(ui.ctx, id);
+            return r;
+        }
 
         let target = scale.position(self.value.to_f64()) + over;
         if !r.held && !r.released && !r.changed {
@@ -220,11 +229,6 @@ impl<T: Number> Widget for Slider<'_, T> {
         ui.painter().glass(g);
         ui.focus_ring(id, thumb, ui.ctx.theme.pill(thumb.size()));
         t.save(ui.ctx, id);
-        let (now, (lo, hi)) = (self.value.to_f64(), scale.ends);
-        ui.describe(|| {
-            let node = AccessNode::new(id, Role::Slider, r.rect, self.name);
-            node.number(now, lo, hi, scale.key_step())
-        });
         r
     }
 }

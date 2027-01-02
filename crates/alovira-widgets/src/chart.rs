@@ -23,7 +23,7 @@ use self::axis::{Axis, draw_axis};
 use self::plot::{Plot, draw_bars, draw_candles, draw_line};
 pub(crate) use self::thin::thinned;
 use self::view::{View, Views};
-use crate::util::{Text, widest};
+use crate::util::{Text, is_unseen, widest};
 
 /// Colors of series on light and on dark surfaces. Neighbours can be told apart with every kind of
 /// color blindness, as long as the order stays.
@@ -385,6 +385,17 @@ impl Widget for Chart<'_> {
             let sense = if self.zooms { ui.ctx.drag_sense() } else { Sense::Hover };
             ui.allocate_response(id, size, sense)
         };
+        let to = ui.ctx.theme.words.to;
+        let tell = |ui: &mut Ui| {
+            let summary = || self.summary(to);
+            ui.describe(|| AccessNode::new(id, Role::Image, r.rect, &*self.name).value(summary()));
+        };
+        if !self.zooms && is_unseen(ui, &r) {
+            // Once it is seen it shows its values at once.
+            _ = ui.ctx.take::<Shown>(id);
+            tell(ui);
+            return r;
+        }
         let values = self.follow(ui, id);
         let count = values.iter().map(Vec::len).max().unwrap_or(0);
         let zooms = self.zooms && !self.plain;
@@ -436,9 +447,7 @@ impl Widget for Chart<'_> {
             ui.ctx.set(id.with("views"), views);
             ui.focus_ring(id, r.rect, 8.0);
         }
-        let to = ui.ctx.theme.words.to;
-        let summary = || self.summary(to);
-        ui.describe(|| AccessNode::new(id, Role::Image, r.rect, &*self.name).value(summary()));
+        tell(ui);
         if !self.live {
             ui.ctx.set(id, Shown(values));
         }
