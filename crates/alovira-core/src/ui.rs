@@ -476,6 +476,18 @@ impl<'a> Ui<'a> {
 
     /// Like [`Ui::text`], for text with another role, such as a heading.
     pub fn text_as(&mut self, text: &str, style: &TextStyle, color: Color, role: Role) -> Rect {
+        self.named_text(text, style, color, role).1
+    }
+
+    /// Like [`Ui::text_as`], and also returns the id by which screen readers know it.
+    #[doc(hidden)]
+    pub fn named_text(
+        &mut self,
+        text: &str,
+        style: &TextStyle,
+        color: Color,
+        role: Role,
+    ) -> (Id, Rect) {
         let width = (!self.is_horizontal()).then(|| self.available_width().max(10.0));
         let layout = self.layout_text(text, style, width);
         let r = self.allocate(layout.size);
@@ -483,7 +495,7 @@ impl<'a> Ui<'a> {
         self.readable(r.min, &layout);
         let id = self.name(text);
         self.describe(|| AccessNode::new(id, role, r, text));
-        r
+        (id, r)
     }
 
     /// Tells that there is a text at this place, for a widget that draws one that the user may select in a region

@@ -565,3 +565,32 @@ fn a_line_that_was_taken_away_does_not_go_on_in_another() {
     s.drag(at + vec2(60.0, 90.0), at + vec2(200.0, 90.0));
     assert_eq!(s.state.len(), 2);
 }
+
+#[test]
+fn cards_open_on_labels_with_the_same_text() {
+    let mut s = Sim::new((), |ui, ()| {
+        ui.padded(40.0, |ui| {
+            for i in 0..2 {
+                ui.keyed(i, |ui| {
+                    let name = ui.label("Anna");
+                    name.hover_card(ui, 200.0, |ui| _ = ui.label("About"));
+                    ui.space(200.0);
+                });
+            }
+        });
+    });
+    s.frame([Event::PointerMoved(s.rect("Anna").center())]);
+    s.idle(60);
+    assert!(s.find("About").is_some());
+}
+
+#[test]
+fn the_tooltip_of_a_label_is_told() {
+    let mut s = Sim::new((), |ui, ()| {
+        ui.label("CPU").tooltip(ui, "Processor load");
+        ui.heading("Memory").tooltip(ui, "How much is used");
+    });
+    s.idle(1);
+    assert_eq!(s.find("CPU").unwrap().hint.as_deref(), Some("Processor load"));
+    assert_eq!(s.find("Memory").unwrap().hint.as_deref(), Some("How much is used"));
+}

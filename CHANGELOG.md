@@ -21,6 +21,7 @@ Fixed:
 - A `Canvas` whose grid has next to no distance no longer hangs.
 - A `PageView` turns short pages one by one. It left some out, and did not go back.
 - A `PlayerBar` with almost no width no longer ends the program.
+- `hover_card` opens on labels that have the same text, and screen readers say the tooltip of a label.
 
 ## 0.15.0
 

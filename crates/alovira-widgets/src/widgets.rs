@@ -28,8 +28,8 @@ pub fn run<R>(ctx: &mut Context, f: impl FnOnce(&mut Ui) -> R) -> R {
 }
 
 fn say(ui: &mut Ui, text: &str, style: TextStyle, color: Color, role: Role) -> Response {
-    let r = ui.text_as(text, &style, color, role);
-    let mut response = Response::idle(Id::new(text), r);
+    let (id, r) = ui.named_text(text, &style, color, role);
+    let mut response = Response::idle(id, r);
     response.pointer = ui.ctx.input.pointer;
     let seen = r.intersect(ui.clip());
     // It takes no clicks from what lies below it, so it has to look for itself what lies above.
