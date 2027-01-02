@@ -2,11 +2,8 @@
 
 use alovira_core::{Response, Ui, Widget};
 
-use super::{List, find};
+use super::Suggestions;
 use crate::field::{TextField, caret_of, put_caret};
-use crate::palette::Keys;
-use crate::popup::popup_beside;
-use crate::search::Found;
 use crate::util::Text;
 
 /// A field for a text in which others are named. After an `@`, it suggests names, and writes the one that is
@@ -102,9 +99,7 @@ impl<S: AsRef<str>> Widget for MentionField<'_, S> {
     fn show(self, ui: &mut Ui) -> Response {
         const WIDTH: f32 = 260.0;
         let id = ui.name(("mention", &*self.hint));
-        let popup = id.with("popup");
-        let (mut list, mut search): (List, Found) = ui.ctx.take(id).unwrap_or_default();
-        let keys = if ui.ctx.is_open(popup) { Keys::take(ui) } else { Keys::default() };
+        let below = Suggestions::load(ui, id);
         let mut field = TextField::new(&*self.hint, self.text).rows(self.rows);
         if let Some(width) = self.width {
             field = field.width(width);
@@ -112,28 +107,10 @@ impl<S: AsRef<str>> Widget for MentionField<'_, S> {
         let mut r = ui.add(field);
         let caret = caret_of(ui, r.id);
         let from = begun(self.text, self.sign, caret);
-        let mut found: &[usize] = &[];
-        if let Some(from) = from.filter(|_| r.changed || ui.ctx.is_open(popup)) {
-            find(&mut search, self.names, &self.text[from..caret]);
-            found = &search.places;
-        }
-        if r.changed {
-            list.active = 0;
-            ui.ctx.set_open(popup, !found.is_empty());
-        }
-        let gone = ui.ctx.focus().is_some_and(|f| f != r.id);
-        if keys.escape || gone || found.is_empty() {
-            ui.ctx.set_open(popup, false);
-        }
-        let count = found.len();
-        list.active = list.active.min(count.saturating_sub(1));
-        let entered = found.get(list.active).copied().filter(|_| keys.enter);
-        let width = r.rect.width().min(WIDTH);
-        let shown = popup_beside(ui, popup, r.rect, width, |ui| {
-            list.step(ui, keys.steps, count);
-            if count == 0 { None } else { list.show(ui, self.names, found, |_| false, false) }
-        });
-        if let Some((i, from)) = shown.flatten().or(entered).zip(from) {
+        let query = from.map(|from| &self.text[from..caret]);
+        let place = (&r, r.rect.width().min(WIDTH));
+        let chosen = below.show(ui, place, self.names, query, |_| false);
+        if let Some((i, from)) = chosen.zip(from) {
             let name = self.names[i].as_ref();
             let (before, after) = (&self.text[..from], &self.text[caret..]);
             // The next word begins behind a space.
@@ -143,11 +120,8 @@ impl<S: AsRef<str>> Widget for MentionField<'_, S> {
             TextField::new("", self.text).rewrite(ui, r.id, &text);
             put_caret(ui, r.id, end);
             r.changed = true;
-            ui.ctx.set_open(popup, false);
-            ui.ctx.set_focus(Some(r.id));
             ui.ctx.request_repaint();
         }
-        ui.ctx.set(id, (list, search));
         r
     }
 }

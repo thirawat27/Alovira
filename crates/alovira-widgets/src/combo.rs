@@ -15,7 +15,7 @@ pub use self::multi::MultiSelect;
 pub use self::tree::TreeSelect;
 use crate::field::TextField;
 use crate::palette::{Keys, say_empty, scroll_to_row};
-use crate::popup::{MenuButton, MenuItem, close_shown};
+use crate::popup::{MenuButton, MenuItem, close_shown, popup_beside};
 use crate::scroll::Scroll;
 use crate::search::{Found, LOOSE};
 use crate::util::{Text, opens};
@@ -101,6 +101,68 @@ impl List {
             }
         });
         ui.spacing = spacing;
+        chosen
+    }
+}
+
+/// What a field suggests below itself while somebody writes into it.
+struct Suggestions {
+    id: Id,
+    popup: Id,
+    list: List,
+    search: Found,
+    keys: Keys,
+}
+
+impl Suggestions {
+    /// Call it before the field is shown, which would take the keys for itself.
+    fn load(ui: &mut Ui, id: Id) -> Self {
+        let popup = id.with("popup");
+        let (list, search) = ui.ctx.take(id).unwrap_or_default();
+        let keys = if ui.ctx.is_open(popup) { Keys::take(ui) } else { Keys::default() };
+        Self { id, popup, list, search, keys }
+    }
+
+    /// Shows the options that fit to `query` below the field `r`, unless they are `enough`. Returns the one that
+    /// was chosen, and gives the keyboard back to the field then.
+    fn show<S: AsRef<str>>(
+        self,
+        ui: &mut Ui,
+        (r, width): (&Response, f32),
+        options: &[S],
+        query: Option<&str>,
+        enough: impl Fn(&[usize]) -> bool,
+    ) -> Option<usize> {
+        let Self { id, popup, mut list, mut search, keys } = self;
+        let mut found: &[usize] = &[];
+        if let Some(query) = query.filter(|_| r.changed || ui.ctx.is_open(popup)) {
+            find(&mut search, options, query);
+            if !enough(&search.places) {
+                found = &search.places;
+            }
+        }
+        if r.changed {
+            list.active = 0;
+            ui.ctx.set_open(popup, !found.is_empty());
+        }
+        let count = found.len();
+        // The keyboard went to another widget.
+        let gone = ui.ctx.focus().is_some_and(|f| f != r.id);
+        if keys.escape || gone || count == 0 {
+            ui.ctx.set_open(popup, false);
+        }
+        list.active = list.active.min(count.saturating_sub(1));
+        let entered = found.get(list.active).copied().filter(|_| keys.enter);
+        let shown = popup_beside(ui, popup, r.rect, width, |ui| {
+            list.step(ui, keys.steps, count);
+            if count == 0 { None } else { list.show(ui, options, found, |_| false, false) }
+        });
+        let chosen = shown.flatten().or(entered);
+        if chosen.is_some() {
+            ui.ctx.set_open(popup, false);
+            ui.ctx.set_focus(Some(r.id));
+        }
+        ui.ctx.set(id, (list, search));
         chosen
     }
 }
