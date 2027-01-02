@@ -182,6 +182,8 @@ struct State {
     edit: Option<Edit>,
     /// What a click did that also ended the writing into a cell.
     late: Option<GridEvent>,
+    /// A filter was written, and the program only heard of something else in that frame.
+    filtered: bool,
     /// Keys that wait for the next frame, because the rows change through the one before them.
     keys: Vec<Key>,
     /// The other end of several cells that are selected.
@@ -636,6 +638,8 @@ impl<'a> DataGrid<'a> {
         } else {
             event
         };
+        let filtered = filtered || s.filtered;
+        s.filtered = filtered && event.is_some();
         let event = event.or(filtered.then_some(GridEvent::Filtered));
         // The rows were shown before the program does what it is told, and what is before the grid
         // was shown with the old selection.

@@ -34,6 +34,7 @@ Fixed:
 - A `JsonView` shows a mistake in a long text with what is around it instead of all of the text, which took long with
   every letter that was written. Its button still copies all of it.
 - The text on glass fits to what is behind it also when more than 512 pieces of glass are in a window.
+- A `DataGrid` tells of `GridEvent::Filtered` also when something else happens in the same frame.
 
 ## 0.15.0
 

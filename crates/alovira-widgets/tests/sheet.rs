@@ -273,6 +273,29 @@ fn filters_hide_rows() {
     assert!(s.find("sum 0 of 0, sum 1 of 0, sum 2 of 0").is_some());
 }
 
+/// A screen reader may click a title while somebody writes a filter.
+#[test]
+fn a_filter_is_told_of_even_when_something_else_happens() {
+    let state = (Vec::new(), Vec::new());
+    let mut s: Sim<(Vec<String>, Vec<GridEvent>)> = Sim::new(state, |ui, (filters, events)| {
+        let columns = [Column::new("A").width(100.0).sortable().filterable()];
+        let grid = DataGrid::new("Sheet", &columns).filters(filters);
+        events.extend(grid.show(ui, 5, |c| c.row.to_string().into()));
+    });
+    let [field, title] = ["Filter, A", "A"].map(|name| s.find(name).expect(name).id);
+    s.ctx.access_request(field, AccessRequest::Focus);
+    s.idle(2);
+    s.ctx.access_request(title, AccessRequest::Click);
+    s.frame([Event::Text("2".into())]);
+    s.idle(3);
+    assert_eq!(s.state.0, ["2"]);
+    assert!(
+        matches!(s.state.1[..], [GridEvent::Sorted(_), GridEvent::Filtered]),
+        "{:?}",
+        s.state.1
+    );
+}
+
 #[test]
 fn odd_ranges_do_no_harm() {
     let mut s = sheet(5, 3);
