@@ -300,15 +300,21 @@ impl OnMap<'_, '_> {
 
     /// Draws a way along some places.
     pub fn line(&mut self, places: &[MapPlace], width: f32, color: Color) {
+        /// Points between two bends of the way that can be told apart.
+        const LEAST_STEP: f32 = 0.5;
         let clip = self.ui.clip().expand(width);
         let world = self.world;
         let mut painter = self.ui.painter();
         let mut before: Option<Vec2> = None;
-        for place in places {
+        for (i, place) in places.iter().enumerate() {
             // Next to the last point, also over the edge of the world.
             let mut to = world.at(*place);
             if let Some(from) = before {
                 to.x -= ((to.x - from.x) / world.width()).round() * world.width();
+                // A long way seen from far has many points in one place, which would only cost time.
+                if i + 1 < places.len() && from.distance(to) < LEAST_STEP {
+                    continue;
+                }
                 let box_of = Rect::from_min_max(from.min(to), from.max(to));
                 if box_of.expand(1.0).intersects(clip) {
                     painter.line(from, to, width, color);
