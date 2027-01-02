@@ -1,13 +1,16 @@
 //! Cells with numbers, texts and formulas that are worked out.
 
 mod functions;
+mod links;
 mod read;
 mod value;
 
 use std::borrow::Cow;
 use std::collections::HashMap;
+use std::hash::{BuildHasherDefault, Hasher};
 
 use self::functions::Given;
+use self::links::{Links, Places, read_by};
 use self::read::Step;
 pub use self::value::{CellError, CellValue};
 use crate::grid::GridCell;
@@ -19,6 +22,29 @@ struct Slot {
     formula: Option<Result<Vec<Step>, CellError>>,
     value: CellValue,
 }
+
+/// Mixes the row and the column of a cell. A sum reads thousands of cells, and the usual hash takes longer
+/// than adding them.
+#[derive(Default)]
+struct CellHasher(u64);
+
+impl Hasher for CellHasher {
+    fn write_usize(&mut self, n: usize) {
+        let mixed = (self.0.rotate_left(23) ^ n as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15);
+        self.0 = mixed ^ (mixed >> 32);
+    }
+
+    fn write(&mut self, bytes: &[u8]) {
+        bytes.iter().for_each(|b| self.write_usize((*b).into()));
+    }
+
+    fn finish(&self) -> u64 {
+        self.0
+    }
+}
+
+/// What is kept for some cells.
+type PerCell<T> = HashMap<GridCell, T, BuildHasherDefault<CellHasher>>;
 
 /// The texts that some cells had before.
 type Before = Vec<(GridCell, String)>;
@@ -52,7 +78,8 @@ type Before = Vec<(GridCell, String)>;
 pub struct Cells {
     rows: usize,
     columns: usize,
-    slots: HashMap<GridCell, Slot>,
+    slots: PerCell<Slot>,
+    links: Links,
     undo: Vec<Before>,
     redo: Vec<Before>,
 }
@@ -209,15 +236,20 @@ impl Cells {
             if !self.has(cell) || self.text(cell) == text {
                 continue;
             }
-            let old = if text.is_empty() {
-                self.slots.remove(&cell)
-            } else {
-                self.slots.insert(cell, Slot::new(text))
-            };
+            let new = (!text.is_empty()).then(|| Slot::new(text));
+            let old = self.slots.remove(&cell);
+            if let Some(old) = &old {
+                self.links.set(cell, old, false);
+            }
+            if let Some(new) = new {
+                self.links.set(cell, &new, true);
+                self.slots.insert(cell, new);
+            }
             before.push((cell, old.map_or_else(String::new, |s| s.text)));
         }
         if !before.is_empty() {
-            self.work_out();
+            let changed = before.iter().map(|(cell, _)| *cell);
+            self.work_out(&self.links.behind(changed, &self.slots));
         }
         before
     }
@@ -240,47 +272,37 @@ impl Cells {
         all
     }
 
-    /// The formulas that another one needs first.
-    fn needs(&self, cell: GridCell) -> Vec<GridCell> {
+    /// Those of some formulas that another one needs first.
+    fn needs(&self, cell: GridCell, among: &Places) -> Vec<GridCell> {
         let Some(Slot { formula: Some(Ok(steps)), .. }) = self.slots.get(&cell) else {
             return Vec::new();
         };
-        let is_formula = |c: &GridCell| self.slots.get(c).is_some_and(|s| s.formula.is_some());
         let mut all = Vec::new();
-        for step in steps {
-            match step {
-                Step::Cell(c) => all.extend(Some(*c).filter(is_formula)),
-                Step::Cells(from, to) | Step::Beside(from, _, to) => {
-                    let filled =
-                        self.filled(*from, *to).into_iter().filter(|(_, s)| s.formula.is_some());
-                    all.extend(filled.map(|(c, _)| c));
-                }
-                _ => {}
-            }
+        for (from, to) in steps.iter().filter_map(read_by) {
+            among.add_between(from, to, &mut all);
         }
         all.sort_unstable_by_key(|c| (c.row, c.column));
         all
     }
 
-    /// Works out every formula, after those that it needs. It keeps its own list of what is still
-    /// to do, so that a long row of formulas that need each other cannot exhaust the stack.
-    fn work_out(&mut self) {
+    /// Works out some formulas, after those of them that they need. It keeps its own list of what is
+    /// still to do, so that a long row of formulas that need each other cannot exhaust the stack.
+    fn work_out(&mut self, changed: &Places) {
         #[derive(Clone, Copy, PartialEq)]
         enum Now {
             Begun,
             Done,
         }
-        let formulas = self.slots.iter().filter(|(_, s)| s.formula.is_some());
-        let mut formulas: Vec<_> = formulas.map(|(c, _)| *c).collect();
-        // The order in the map is another one each time, and circles depend on it.
-        formulas.sort_unstable_by_key(|c| (c.row, c.column));
-        let mut state: HashMap<GridCell, Now> = HashMap::with_capacity(formulas.len());
+        // Circles depend on the order.
+        let formulas = changed.in_order();
+        let mut state: PerCell<Now> = PerCell::default();
+        state.reserve(formulas.len());
         for first in formulas {
             if state.contains_key(&first) {
                 continue;
             }
             state.insert(first, Now::Begun);
-            let mut path = vec![(first, self.needs(first))];
+            let mut path = vec![(first, self.needs(first, changed))];
             while let Some((cell, needs)) = path.last_mut() {
                 let cell = *cell;
                 match needs.pop() {
@@ -297,7 +319,7 @@ impl Cells {
                         }
                         None => {
                             state.insert(next, Now::Begun);
-                            path.push((next, self.needs(next)));
+                            path.push((next, self.needs(next, changed)));
                         }
                     },
                     None => {

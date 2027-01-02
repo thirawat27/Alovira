@@ -403,8 +403,8 @@ fn trip() -> Cells {
 `cells.written()` goes through everything to save it, `cells.value(cell)` is a result, and `cells.undo()` takes the
 last change back. The user selects, copies, cuts and pastes like in other spreadsheets, also from and to them, and
 formulas move along. The page of `Cells` in the documentation names all functions. Decimals have a point, and a
-circle of formulas shows `#CYCLE!`. Every change works out all formulas again, so write many cells with
-one `change`.
+circle of formulas shows `#CYCLE!`. A change only works out the formulas that depend on it. Write many cells with
+one `change`, so that each formula is worked out once.
 
 ## Forms
 

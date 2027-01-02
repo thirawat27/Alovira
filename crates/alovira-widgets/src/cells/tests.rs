@@ -308,3 +308,59 @@ fn a_formula_does_not_copy_what_it_reads() {
     assert_eq!(cells.shown(at("B1")), "5000");
     assert!(took.as_secs_f32() < 1.0, "{took:?}");
 }
+
+/// Only what depends on a change is worked out again, which has to give the same as all of it.
+#[test]
+fn a_change_gives_the_same_as_a_new_sheet() {
+    const SIDE: usize = 7;
+    let mut seed = 7u64;
+    let mut random = |below: usize| {
+        seed = seed.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1_442_695_040_888_963_407);
+        (seed >> 33) as usize % below
+    };
+    let all = || (0..SIDE * SIDE).map(|i| GridCell { row: i / SIDE, column: i % SIDE });
+    for round in 0..60 {
+        let mut cells = Cells::new(SIDE, SIDE);
+        for step in 0..60 {
+            let mut name = || Cells::name(GridCell { row: random(SIDE), column: random(SIDE) });
+            let (a, b, c) = (name(), name(), name());
+            let text = match random(12) {
+                0 | 1 => String::new(),
+                2..=4 => random(9).to_string(),
+                5 => format!("={a}+{b}"),
+                6 => format!("=SUM({a}:{b})"),
+                7 => format!("=SUMIF({a}:{b},\">2\",{c})"),
+                8 => format!("=IF({a}>3,{b},{c})"),
+                9 => format!("=VLOOKUP({a},{b}:{c},2,FALSE)"),
+                10 => format!("=COUNT({a}:{b})&{c}"),
+                _ => format!("=IFERROR({a}/{b},SUM({b}:{c}))"),
+            };
+            if random(8) == 0 {
+                _ = if random(2) == 0 { cells.undo() } else { cells.redo() };
+            } else {
+                let cell = GridCell { row: random(SIDE), column: random(SIDE) };
+                cells.set(cell, text);
+            }
+            let written = cells.written().map(|(c, text)| (c, text.to_owned()));
+            let new = Cells::with(SIDE, SIDE, written.collect::<Vec<_>>());
+            for cell in all() {
+                let at = format!("round {round}, step {step}, {}", Cells::name(cell));
+                assert_eq!(cells.shown(cell), new.shown(cell), "{at}: {}", cells.text(cell));
+            }
+        }
+    }
+}
+
+/// Wide ranges are noted in another way than narrow ones.
+#[test]
+fn a_change_reaches_formulas_about_many_columns() {
+    let mut cells = Cells::with(20, 100, [(at("A9"), "=SUM(A1:CV5)"), (at("B9"), "=A9*2")]);
+    cells.set(at("CV5"), "4");
+    assert_eq!(cells.shown(at("B9")), "8");
+    cells.set(at("CV6"), "4");
+    cells.set(at("A9"), "=SUM(A1:CV6)");
+    assert_eq!(cells.shown(at("B9")), "16");
+    cells.set(at("A9"), "1");
+    cells.set(at("CV5"), "");
+    assert_eq!(cells.shown(at("B9")), "2");
+}
