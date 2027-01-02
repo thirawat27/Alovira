@@ -41,6 +41,15 @@ fn a_mistake_in_json_is_shown() {
     assert!(s.find("0: 1").is_some());
 }
 
+#[test]
+fn a_long_name_in_json_is_cut_like_its_value() {
+    let long = "é".repeat(100_000);
+    let s = json(&format!("{{\"{long}\": \"{long}\"}}"));
+    let all = s.out.access.as_ref().expect("it is on");
+    let longest = all.iter().map(|n| n.name.chars().count()).max();
+    assert!(longest.is_some_and(|n| (800..900).contains(&n)), "{longest:?}");
+}
+
 type Shell = (Terminal, Vec<u8>);
 
 fn shell() -> Sim<Shell> {

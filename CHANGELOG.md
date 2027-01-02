@@ -17,6 +17,7 @@ Fixed:
 - The numbers at the axis of a chart differ from each other when its steps are very small.
 - A picture of an `Animation` may stay for any time. A very long one ended the program.
 - Pictures and private messages that a program writes into a `Terminal` no longer become its title.
+- Very long names in a `JsonView` are shortened like its values.
 
 ## 0.15.0
 

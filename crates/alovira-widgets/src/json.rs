@@ -87,7 +87,7 @@ fn place_of(text: &str, at: usize) -> (usize, usize) {
     (before.matches('\n').count() + 1, before[line..].chars().count() + 1)
 }
 
-/// As much of a value as a line can show.
+/// As much of a name or a value as a line can show.
 fn shortened(text: &str, at: Range<usize>) -> (&str, bool) {
     const MOST: usize = 400;
     let all = &text[at];
@@ -189,8 +189,9 @@ impl<'a> JsonView<'a> {
             spans.push(Span::new(from..text.len(), mark));
         };
         if let Some(key) = &part.key {
-            add(&self.text[key.start + 1..key.end - 1], Mark::PLAIN);
-            add(": ", Mark::color(soft));
+            let (key, cut) = shortened(self.text, key.start + 1..key.end - 1);
+            add(key, Mark::PLAIN);
+            add(if cut { "…: " } else { ": " }, Mark::color(soft));
         } else if part.parent.is_some() {
             add(&format!("{}: ", part.place), Mark::color(soft));
         }
