@@ -27,6 +27,8 @@ pub(super) struct Reader {
     /// For each of them, whether it only says more about the one before, as behind a `:`.
     belongs: Vec<bool>,
     words: Vec<u8>,
+    /// Words that may be a title, and not a picture or something for other programs.
+    tells: bool,
     pub title: String,
     /// What the terminal has to answer.
     pub answer: Vec<u8>,
@@ -115,7 +117,8 @@ impl Reader {
     fn end_words(&mut self) {
         self.state = State::Text;
         let words = String::from_utf8_lossy(&self.words);
-        if let Some(title) = words.strip_prefix("0;").or(words.strip_prefix("2;")) {
+        let title = words.strip_prefix("0;").or(words.strip_prefix("2;"));
+        if let Some(title) = title.filter(|_| self.tells) {
             self.title = title.chars().filter(|c| !c.is_control()).collect();
         }
         self.words.clear();
@@ -171,6 +174,7 @@ impl Reader {
             }
             b']' | b'P' | b'X' | b'^' | b'_' => {
                 self.words.clear();
+                self.tells = b == b']';
                 self.state = State::Words(false);
             }
             b'(' | b')' | b'*' | b'+' | b'#' | b'%' | b' ' => self.state = State::Letters,

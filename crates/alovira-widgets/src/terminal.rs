@@ -469,6 +469,14 @@ mod tests {
     }
 
     #[test]
+    fn only_a_title_is_taken_for_one() {
+        for other in ["P0;1;0q#0!9~", "_0;x", "^2;x", "X0;x"] {
+            let t = with(10, 2, &format!("\x1B]2;my\x07\x1B{other}\x1B\\z"));
+            assert_eq!((t.title(), t.text().trim_end()), ("my", "z"), "{other}");
+        }
+    }
+
+    #[test]
     fn lines_break_and_go_into_the_past() {
         let t = with(5, 2, "hello world\r\nx");
         assert_eq!(t.text(), "hello\n worl\nd\nx");
