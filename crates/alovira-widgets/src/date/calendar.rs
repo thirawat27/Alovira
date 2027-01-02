@@ -80,7 +80,10 @@ impl Calendar {
         look: impl Fn(Date) -> Look,
     ) -> (Option<Date>, Option<Date>) {
         let mut month = Self::page(ui, id, date, moved);
-        self.draw_head(ui, id, &mut month);
+        let names = self.names(ui);
+        let year = month.year + names.year_offset;
+        let title = format!("{} {year}", names.months[usize::from(month.month) - 1]);
+        Self::draw_head(ui, id, &title, (1, names.turn), &mut month);
         let left = ui.cursor().x + (ui.available_width() - 7.0 * CELL.x) * 0.5;
         self.draw_weekdays(ui, left);
         let area = ui.allocate(vec2(ui.available_width(), 6.0 * CELL.y));
@@ -116,19 +119,22 @@ impl Calendar {
         page.map_or(date.first_of_month(), |p| p.month)
     }
 
-    /// The name of the month between two buttons that turn the page.
-    fn draw_head(&self, ui: &mut Ui, id: Id, month: &mut Date) {
+    /// A title between two buttons, with their names, that turn the page by so many months to either side.
+    pub(super) fn draw_head(
+        ui: &mut Ui,
+        id: Id,
+        title: &str,
+        (step, names): (i32, [&str; 2]),
+        month: &mut Date,
+    ) {
         let head = ui.allocate(vec2(ui.available_width(), 38.0));
-        let names = self.names(ui);
-        let year = month.year + names.year_offset;
-        let title = format!("{} {year}", names.months[usize::from(month.month) - 1]);
-        let title = ui.layout_text(&title, &semibold(15.0), None);
+        let title = ui.layout_text(title, &semibold(15.0), None);
         let ink = ui.surface.text();
         ui.painter().text_centered(head, &title, ink, 1.0);
         let y = head.center().y;
         let sides = [
-            (head.min.x + 20.0, Icon::ChevronLeft, -1, names.turn[0]),
-            (head.max.x - 20.0, Icon::ChevronRight, 1, names.turn[1]),
+            (head.min.x + 20.0, Icon::ChevronLeft, -step, names[0]),
+            (head.max.x - 20.0, Icon::ChevronRight, step, names[1]),
         ];
         for (x, icon, step, name) in sides {
             if corner_button(ui, turn_id(id, step), vec2(x, y), icon, name).clicked {

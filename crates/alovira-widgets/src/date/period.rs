@@ -2,15 +2,14 @@
 
 use std::ops::RangeInclusive;
 
-use alovira_core::{CalendarNames, Icon, Id, Response, Ui, Widget, vec2};
+use alovira_core::{CalendarNames, Id, Response, Ui, Widget};
 
 use super::calendar::{Calendar, Look};
 use super::day::Date;
-use super::{moved_by_keys, takes_enter, turn_id};
+use super::{moved_by_keys, takes_enter};
 use crate::button::Button;
 use crate::popup::close_shown;
-use crate::util::{Text, changed, semibold};
-use crate::window::corner_button;
+use crate::util::{Text, changed};
 
 /// The Monday of the week with a day.
 fn monday(d: Date) -> Date {
@@ -157,21 +156,9 @@ impl<'a> QuarterPicker<'a> {
     fn pick(&self, ui: &mut Ui, id: Id, now: Date) -> Option<Date> {
         let mut page = Calendar::page(ui, id, now, false);
         let names = self.calendar.names(ui);
-        let head = ui.allocate(vec2(ui.available_width(), 38.0));
         let title = (page.year + names.year_offset).to_string();
-        let title = ui.layout_text(&title, &semibold(15.0), None);
-        let ink = ui.surface.text();
-        ui.painter().text_centered(head, &title, ink, 1.0);
-        let words = [(ui.ctx.theme.words.previous, -12), (ui.ctx.theme.words.next, 12)];
-        let sides =
-            [(head.min.x + 20.0, Icon::ChevronLeft), (head.max.x - 20.0, Icon::ChevronRight)];
-        for ((x, icon), (name, step)) in sides.into_iter().zip(words) {
-            let at = vec2(x, head.center().y);
-            if corner_button(ui, turn_id(id, step), at, icon, name).clicked {
-                page = page.add_months(step);
-                ui.ctx.request_repaint();
-            }
-        }
+        let words = [ui.ctx.theme.words.previous, ui.ctx.theme.words.next];
+        Calendar::draw_head(ui, id, &title, (12, words), &mut page);
         let mut chosen = None;
         Calendar::keep_page(ui, id, page);
         ui.grid(2, 8.0, |ui, column| {
