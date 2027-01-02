@@ -1,7 +1,7 @@
 //! Tells developers what the pointer is on.
 
 use alovira_core::access::AccessNode;
-use alovira_core::{Color, Corners, Id, Order, Surface, TextStyle, Ui, rect, vec2};
+use alovira_core::{Color, Corners, Id, Order, Rect, Surface, TextStyle, Ui, rect, vec2};
 
 /// Outlines what the pointer is on, and writes down what it is and how long the last frame took.
 ///
@@ -11,8 +11,14 @@ pub(crate) fn show(ui: &mut Ui) {
         return;
     }
     let (screen, pointer) = (ui.ctx.screen(), ui.ctx.input.pointer);
+    let mirrored = ui.ctx.is_mirrored();
+    // Screen readers know the places in the window, and here all is described before it is mirrored.
+    let here = |r: Rect| {
+        let x = if mirrored { screen.min.x + screen.max.x - r.max.x } else { r.min.x };
+        rect(x, r.min.y, r.width(), r.height())
+    };
     let node = pointer.and_then(|p| {
-        let below = ui.ctx.access_nodes().iter().filter(|n| n.rect.contains(p));
+        let below = ui.ctx.access_nodes().iter().filter(|n| here(n.rect).contains(p));
         let area = |n: &AccessNode| n.rect.width() * n.rect.height();
         // What is on top, and then the smallest: a button rather than the group it is in.
         below.min_by(|a, b| b.layer.0.cmp(&a.layer.0).then(area(a).total_cmp(&area(b)))).cloned()
@@ -40,8 +46,8 @@ pub(crate) fn show(ui: &mut Ui) {
         let mut painter = ui.painter();
         if let Some(n) = &node {
             let blue = Color::hex(0x1E9BFF);
-            painter.fill(n.rect, Corners::Sharp, blue.alpha(0.16));
-            painter.stroke(n.rect, Corners::Sharp, 1.5, blue);
+            painter.fill(here(n.rect), Corners::Sharp, blue.alpha(0.16));
+            painter.stroke(here(n.rect), Corners::Sharp, 1.5, blue);
         }
         painter.fill(place, 8.0, Color::gray(0.09).alpha(0.94));
         painter.stroke(place, 8.0, 1.0, Color::WHITE.alpha(0.2));

@@ -25,6 +25,7 @@ Fixed:
 - The focus returns to an `IconPicker`, or to a `MenuButton` with a name, when its icon changed.
 - A tile of a `Dashboard` goes back when the window loses the focus while it is dragged.
 - Messages for which there is no room among the others are neither drawn nor told to screen readers.
+- The inspector finds and outlines the right place in a window that is read from the right.
 
 ## 0.15.0
 

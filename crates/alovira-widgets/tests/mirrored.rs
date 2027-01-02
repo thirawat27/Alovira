@@ -236,3 +236,20 @@ fn a_finger_takes_the_page_along() {
         assert!(moved * way.signum() > 60.0, "{right_to_left}: {moved}");
     }
 }
+
+#[test]
+fn the_inspector_sees_what_the_pointer_is_on() {
+    for mirrored in [false, true] {
+        let mut s = start(mirrored, Form::default(), form);
+        s.ctx.set_inspecting(true);
+        let first = place(&s, "First");
+        s.frame([Event::PointerMoved(first.center())]);
+        s.idle(2);
+        let ops = || s.out.draws.draws.iter().map(|d| &d.op);
+        let tells = |op: &Op| matches!(op, Op::Text { layout, .. } if layout.text().starts_with("Button \"First\""));
+        assert!(ops().any(tells), "{mirrored}");
+        let around =
+            |op: &Op| matches!(op, Op::Stroke { outline, .. } if near(outline.rect, first));
+        assert!(ops().any(around), "{mirrored}");
+    }
+}
