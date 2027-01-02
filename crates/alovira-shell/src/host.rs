@@ -11,7 +11,7 @@ mod picture;
 mod reader;
 mod shown;
 mod spare;
-#[cfg(all(target_os = "android", feature = "android"))]
+#[cfg(all(target_os = "android", feature = "android-screen-reader"))]
 mod spoken;
 #[cfg(any(test, target_family = "wasm", all(target_os = "android", feature = "android")))]
 mod typing;
@@ -267,6 +267,7 @@ impl<P: Program> ApplicationHandler<Message> for Host<P> {
             #[cfg(all(target_os = "android", feature = "android"))]
             {
                 self.away = None;
+                #[cfg(feature = "android-screen-reader")]
                 self.windows[0].be_spoken(&self.common.proxy);
             }
             return;

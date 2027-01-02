@@ -48,6 +48,8 @@ live = []
 mcp = ["alovira-shell/mcp"]
 # Runs on Android. It changes nothing elsewhere.
 android = ["alovira-shell/android"]
+# The same, and screen readers such as TalkBack see into the program. Nobody tried it on a device yet.
+android-screen-reader = ["android", "alovira-shell/android-screen-reader"]
 # Runs in browsers that have WebGPU, on `wasm32-unknown-unknown`.
 web = ["alovira-shell/web"]
 # What belongs to wgpu and winit or to the inside of Alovira. It may change in every version.

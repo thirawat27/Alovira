@@ -14,8 +14,9 @@ Added:
   `Table`, `Row`, `Cell`, `ColumnHeader`, `Tree` and `TreeItem`.
 - Screen readers can use a program in a browser. They find a button that turns it on, or the program does so with
   `Context::set_accessibility`.
-- Screen readers see into a program on Android, since Android 10. A swipe goes from widget to widget, and a double tap
-  uses one. Laying a finger on a widget does not say its name yet. Nobody tried it on a device yet.
+- The feature `android-screen-reader` lets TalkBack and others into a program since Android 10. A swipe goes from
+  widget to widget, and a double tap uses one. Laying a finger on a widget does not say its name yet. Nobody
+  tried it on a device yet.
 - `Key` has `F`, `Insert`, `Menu` and the keys that play music. `Input::is_held` tells whether a key is down, and
   `Input::middle_clicked` whether the button in the middle of the mouse was clicked. The events are `Event::KeyUp` and
   `Event::MiddleClick`.

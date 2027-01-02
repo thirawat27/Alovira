@@ -26,7 +26,7 @@ Android.
 
 | Library | For what | When it is built |
 | --- | --- | --- |
-| `accesskit_android` | Lets the screen readers of Android into a program | With the feature `android` |
+| `accesskit_android` | Lets the screen readers of Android into a program | With the feature `android-screen-reader` |
 | `drag` | Hands files to the system that the user pulls out of a window. It brings `windows` 0.52 and `windows-core` 0.58 as further versions. The lock file also names what it needs for GTK, which is never built. | With the feature `drag-files`, on Windows and macOS |
 | `image`, through `arboard` | Packs and unpacks the pictures on the clipboard | With the feature `clipboard-images` |
 

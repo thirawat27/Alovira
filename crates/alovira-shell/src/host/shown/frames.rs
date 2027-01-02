@@ -151,7 +151,7 @@ impl Shown {
             let tree = || access::tree(&self.options.title, *viewport, nodes, out.focus);
             #[cfg(target_family = "wasm")]
             open.tell_page(&tree(), nodes, out.focus, self.ctx.zoom());
-            #[cfg(all(target_os = "android", feature = "android"))]
+            #[cfg(all(target_os = "android", feature = "android-screen-reader"))]
             if let Some(s) = &mut open.spoken {
                 s.tell(tree);
             }

@@ -105,6 +105,7 @@ changed. There are no messages and no widget objects to keep.
 | `mcp` | An assistant on the same computer sees your program and uses it, while you develop it |
 | `web` | Runs in browsers that have WebGPU |
 | `android` | Runs on Android |
+| `android-screen-reader` | Lets TalkBack and others into a program on Android, which nobody tried on a device yet |
 | `unstable` | What belongs to wgpu and winit. It may change in every version |
 
 ## Showcase

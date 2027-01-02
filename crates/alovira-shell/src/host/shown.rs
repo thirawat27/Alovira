@@ -57,7 +57,7 @@ struct Open {
     #[cfg(any(target_family = "wasm", all(target_os = "android", feature = "android")))]
     typing: Option<super::typing::Typing>,
     /// What screen readers find on Android.
-    #[cfg(all(target_os = "android", feature = "android"))]
+    #[cfg(all(target_os = "android", feature = "android-screen-reader"))]
     spoken: Option<super::spoken::Spoken>,
     /// What screen readers find in a page.
     #[cfg(target_family = "wasm")]
@@ -308,7 +308,7 @@ impl Open {
             last_frame: None,
             #[cfg(any(target_family = "wasm", all(target_os = "android", feature = "android")))]
             typing: None,
-            #[cfg(all(target_os = "android", feature = "android"))]
+            #[cfg(all(target_os = "android", feature = "android-screen-reader"))]
             spoken: None,
             #[cfg(target_family = "wasm")]
             reader: None,
@@ -322,7 +322,7 @@ impl Open {
     }
 
     /// Lets screen readers into the window that Android shows now.
-    #[cfg(all(target_os = "android", feature = "android"))]
+    #[cfg(all(target_os = "android", feature = "android-screen-reader"))]
     fn be_spoken(&mut self, proxy: &EventLoopProxy<Message>) {
         let Some(typing) = &self.typing else { return };
         let proxy = proxy.clone();

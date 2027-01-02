@@ -108,7 +108,7 @@ jobs:
       - run: cargo clippy -p alovira --target wasm32-unknown-unknown --features web --locked -- -D warnings
       - run: cargo clippy -p alovira --target wasm32-unknown-unknown --features "web,$FEATURES" --locked -- -D warnings
       - run: cargo clippy -p alovira --target aarch64-linux-android --features android --locked -- -D warnings
-      - run: cargo clippy -p alovira --target aarch64-linux-android --features "android,$FEATURES" --locked -- -D warnings
+      - run: cargo clippy -p alovira --target aarch64-linux-android --features "android-screen-reader,$FEATURES" --locked -- -D warnings
       - run: cargo clippy -p alovira --target aarch64-apple-ios --locked -- -D warnings
       - run: cargo clippy -p alovira --target aarch64-apple-ios --features "$FEATURES" --locked -- -D warnings
 

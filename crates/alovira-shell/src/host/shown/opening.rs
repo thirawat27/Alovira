@@ -192,7 +192,7 @@ impl Shown {
             let proxy = c.proxy.clone();
             // It can only fail when the program is ending anyway.
             open.typing = Typing::new(window.clone(), move || _ = proxy.send_event(Message::Wake));
-            #[cfg(target_os = "android")]
+            #[cfg(all(target_os = "android", feature = "android-screen-reader"))]
             open.be_spoken(&c.proxy);
             #[cfg(target_family = "wasm")]
             {
@@ -275,7 +275,7 @@ impl Shown {
     }
 
     /// Screen readers look at the window that is new.
-    #[cfg(all(target_os = "android", feature = "android"))]
+    #[cfg(all(target_os = "android", feature = "android-screen-reader"))]
     pub fn be_spoken(&mut self, proxy: &winit::event_loop::EventLoopProxy<Message>) {
         if let Some(open) = &mut self.open {
             open.be_spoken(proxy);
