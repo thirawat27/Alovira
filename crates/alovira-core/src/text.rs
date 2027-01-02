@@ -24,7 +24,7 @@ pub use self::mark::{Mark, Span};
 pub use self::style::{Font, FontFeature, TextAlign, TextStyle, Weight};
 #[doc(hidden)]
 pub use self::words::{word_after, word_at, word_before};
-use crate::id::IdMap;
+use crate::id::{IdHasher, IdMap};
 
 /// Which font a part of a text gets.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -147,12 +147,21 @@ impl TextEngine {
         let text = long.as_deref().unwrap_or(text);
         let parts = mark::parts(text, spans);
         let look = LayoutLook::new(style, width, self.mirrored);
-        let key = look.key(text, &parts);
-        if let Some(c) = self.cache.get_mut(&key).filter(|c| c.is_of(text, &parts, look)) {
-            (c.used, c.time) = (self.frame, self.now);
-            return c.layout.clone();
-        }
+        let hash = look.hash(text, &parts);
         let plain = parts.is_empty();
+        let watched = plain && Self::can_be_edited(text, style);
+        // While a window changes its size, most texts have room in their lines before and after.
+        let can_share = style.align == TextAlign::Start && !self.mirrored && !watched;
+        let room = width.filter(|_| can_share);
+        if let Some(w) = room
+            && let Some(layout) = self.find(text, &parts, look.with_room(), hash)
+            && layout.has_room_in(w)
+        {
+            return layout;
+        }
+        if let Some(layout) = self.find(text, &parts, look, hash) {
+            return layout;
+        }
         let edited = if plain { self.shape_edited(text, style, width) } else { None };
         let mut layout = edited.unwrap_or_else(|| self.shape(text, &parts, style, width));
         // Glyph 0 stands for a character that the font does not have.
@@ -160,7 +169,7 @@ impl TextEngine {
             layout = self.shape(text, &parts, style, width);
         }
         let layout = Arc::new(layout);
-        if plain && Self::can_be_edited(text, style) {
+        if watched {
             if self.long.len() == Self::MOST_LONG {
                 self.long.remove(0);
             }
@@ -168,13 +177,28 @@ impl TextEngine {
             self.long.push(Long { layout, style: *style, width, mirrored });
         }
         self.kept += layout.bytes();
+        let look =
+            if room.is_some_and(|w| layout.has_room_in(w)) { look.with_room() } else { look };
         let marks = parts.iter().map(|p| (p.range.end, p.mark.bits(), p.mark.font)).collect();
         let (used, time) = (self.frame, self.now);
         let cached = Cached { layout: layout.clone(), look, marks, used, time };
-        if let Some(old) = self.cache.insert(key, cached) {
+        if let Some(old) = self.cache.insert(look.key_from(hash), cached) {
             self.kept = self.kept.saturating_sub(old.layout.bytes());
         }
         layout
+    }
+
+    /// Looks for a layout that was made before, and keeps it for longer.
+    fn find(
+        &mut self,
+        text: &str,
+        parts: &[Span],
+        look: LayoutLook,
+        hash: IdHasher,
+    ) -> Option<Arc<TextLayout>> {
+        let c = self.cache.get_mut(&look.key_from(hash)).filter(|c| c.is_of(text, parts, look))?;
+        (c.used, c.time) = (self.frame, self.now);
+        Some(c.layout.clone())
     }
 }
 
@@ -562,6 +586,60 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// A text that has room in its lines is laid out once for all widths, which nobody may see.
+    #[test]
+    fn texts_look_the_same_whatever_width_they_had_before() {
+        let marks = [Span::new(1..3, Mark::BOLD.and(Mark::UNDERLINE))];
+        let thai = "ขนมปังของเรา ต้องหมักไว้หนึ่งคืน";
+        let hebrew = "\u{5d0}\u{5d1}\u{5d2} \u{5d3}\u{5d4}";
+        let texts =
+            ["", "word", "one two three", "one \ntwo three\n", "ends in spaces    ", thai, hebrew];
+        let styles = [
+            BODY,
+            BODY.max_lines(1),
+            BODY.max_lines(2),
+            BODY.letter_spacing(0.1),
+            BODY.align(TextAlign::Center),
+            BODY.align(TextAlign::End),
+        ];
+        for mirrored in [false, true] {
+            let (mut kept, mut new) = (TextEngine::new(), TextEngine::new());
+            (kept.mirrored, new.mirrored) = (mirrored, mirrored);
+            for (text, style) in texts.iter().flat_map(|t| styles.iter().map(move |s| (*t, s))) {
+                for marks in [&[][..], if text.len() > 3 && text.is_ascii() { &marks } else { &[] }]
+                {
+                    // Wider and narrower in turns, and close to where the text begins to wrap.
+                    let whole = new.layout_marked(text, marks, style, None).size.x;
+                    let near = (-4..=6).map(|i| whole + 0.5 * i as f32);
+                    for width in near.chain([400.0, 30.0, 401.0, 31.0, whole, 900.0, 60.0]) {
+                        new.forget_layouts();
+                        let a = kept.layout_marked(text, marks, style, Some(width));
+                        let b = new.layout_marked(text, marks, style, Some(width));
+                        assert_eq!(a, b, "{text:?} in {width}, {style:?}, mirrored: {mirrored}");
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_window_that_changes_its_size_shapes_no_text_that_has_room() {
+        let mut t = TextEngine::new();
+        let texts = ["Basil", "Basil and thyme", "โหระพา กะเพรา"];
+        let all = |t: &mut TextEngine, width: f32| {
+            for text in texts {
+                t.layout(text, &BODY, Some(width));
+            }
+            t.shaped_bytes()
+        };
+        let first = all(&mut t, 400.0);
+        for width in [500.0, 399.5, 300.0, 800.0] {
+            assert_eq!(all(&mut t, width), first);
+        }
+        assert_eq!(t.cached_layouts(), texts.len());
+        assert!(all(&mut t, 40.0) > first, "now they wrap");
     }
 
     #[test]

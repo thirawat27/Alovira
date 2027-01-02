@@ -175,6 +175,8 @@ pub struct TextLayout {
     pub(super) ordered: bool,
     /// It ends in dots, because there was no room for all of it.
     pub(super) shortened: bool,
+    /// Width of the longest line as the shaper counts it, which decides where lines wrap.
+    needs: f32,
 }
 
 impl TextLayout {
@@ -187,12 +189,23 @@ impl TextLayout {
             text: text.to_owned(),
             ordered: true,
             shortened: false,
+            needs: 0.0,
         }
     }
 
     /// Whether it ends in dots, because there was no room for all of it.
     pub fn is_shortened(&self) -> bool {
         self.shortened
+    }
+
+    /// Whether the text looks the same in lines of this width and in all that are wider. Otherwise it
+    /// wraps, is shortened, or stands at the other side.
+    pub(super) fn has_room_in(&self, width: f32) -> bool {
+        /// Widths that went through some sums are not exact.
+        const SPARE: f32 = 1.0;
+        !self.shortened
+            && self.needs + SPARE <= width
+            && (0..self.lines.len()).all(|i| !self.lines[i].rtl && self.ends_paragraph(i))
     }
 
     /// The empty lines of a text for which there is no font. The shaper cannot work without any.
@@ -299,6 +312,8 @@ impl TextLayout {
             Some((glyphs, less)) => (&glyphs[..], run.line_w - less),
             None => (run.glyphs, run.line_w),
         };
+        let end = run.glyphs.iter().map(|g| g.x + g.w).fold(run.line_w, f32::max);
+        self.needs = self.needs.max(end);
         let mut clusters: Vec<Cluster> = Vec::with_capacity(run.glyphs.len());
         let first = self.glyphs.len();
         self.glyphs.reserve(run.glyphs.len());
@@ -355,6 +370,7 @@ impl TextLayout {
         lines: Range<usize>,
         moved: impl Fn(usize) -> usize,
     ) {
+        self.needs = self.needs.max(from.needs);
         for l in &from.lines[lines] {
             let top = self.lines.last().map_or(0.0, |l| l.rect.max.y);
             let down = top - l.rect.min.y;

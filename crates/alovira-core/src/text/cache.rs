@@ -45,8 +45,25 @@ impl LayoutLook {
         }
     }
 
+    /// The same for lines of any width that have room for all of a text.
+    pub(super) fn with_room(self) -> Self {
+        // No width has these bits, as it is a number.
+        Self { width: Some(u32::MAX), ..self }
+    }
+
     /// Where such a layout is in the cache.
     pub(super) fn key(&self, text: &str, parts: &[Span]) -> u64 {
+        self.key_from(self.hash(text, parts))
+    }
+
+    /// The same, from the hash of everything but the width, which takes longer.
+    pub(super) fn key_from(&self, mut hash: IdHasher) -> u64 {
+        hash.write_u64(self.width.map_or(u64::MAX, u64::from));
+        hash.finish()
+    }
+
+    /// A hash of everything but the width.
+    pub(super) fn hash(&self, text: &str, parts: &[Span]) -> IdHasher {
         let pair = |a: u32, b: u32| u64::from(a) << 32 | u64::from(b);
         let mut h = IdHasher::default();
         h.write_u64(pair(self.size, self.line_height));
@@ -61,7 +78,6 @@ impl LayoutLook {
             h.write(font.name().as_bytes());
         }
         h.write_u64(self.max_lines as u64);
-        h.write_u64(self.width.map_or(u64::MAX, u64::from));
         h.write_u64(text.len() as u64);
         h.write(text.as_bytes());
         for p in parts {
@@ -71,7 +87,7 @@ impl LayoutLook {
                 h.write(font.name().as_bytes());
             }
         }
-        h.finish()
+        h
     }
 }
 

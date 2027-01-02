@@ -124,7 +124,7 @@ impl Names {
 pub(crate) type IdMap<K, V> = HashMap<K, V, BuildHasherDefault<IdHasher>>;
 
 /// Hashes keys made of ids. These are hashes already, so they only have to be mixed.
-#[derive(Default)]
+#[derive(Clone, Copy, Default)]
 pub(crate) struct IdHasher(u64);
 
 impl Hasher for IdHasher {
