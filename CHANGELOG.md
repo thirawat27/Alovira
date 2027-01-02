@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+Changed:
+
+- A window changes its size smoothly with very long pages. Text that has room in its line is laid out once, and not
+  again for every width: a page with 5,000 labels takes less than a millisecond for a frame, where it took more than
+  20.
+- A change in `Cells` only works out the formulas that depend on it. In a sheet with thousands of sums, writing into
+  a cell held up the window for almost half a second.
+- Sliders, steppers, dials, fields, segments, rows, charts, a `Stat`, a `Sparkline`, the tasks of a `Gantt` and the
+  nodes of a `NodeEditor` take next to nothing while they are scrolled out of sight, as buttons and switches did
+  before. A page with 2,000 `Stat` needs a thirtieth of the time. Screen readers still find all of them.
+- A line on a `Map` leaves out points that fall together. One with 50,000 points needs a fraction of the time and
+  memory.
+
 Fixed:
 
 - A finger scrolls sideways the way it moves in a window that is read from the right. It went the other way.
