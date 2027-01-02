@@ -26,6 +26,8 @@ Fixed:
 - A tile of a `Dashboard` goes back when the window loses the focus while it is dragged.
 - Messages for which there is no room among the others are neither drawn nor told to screen readers.
 - The inspector finds and outlines the right place in a window that is read from the right.
+- A very long line with many colors no longer stops the program for seconds, such as in a `CodeEditor` or in Markdown.
+  In one paragraph, the weight, the font and the size of letters can change up to 8000 times.
 
 ## 0.15.0
 

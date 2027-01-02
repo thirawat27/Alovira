@@ -186,6 +186,10 @@ impl TextEngine {
     /// next. For all of the text it would need so much new memory that it took twice as long.
     const PIECE: usize = 900;
 
+    /// How often the letters of a paragraph can change their form. The time that the shaper takes grows with
+    /// this for every word, and more would only be there to keep a program busy.
+    const MOST_FORMS: usize = 8000;
+
     /// Shapes a long text some paragraphs at a time.
     fn shape_pieces(
         &mut self,
@@ -403,16 +407,30 @@ impl TextEngine {
         };
         let attrs = attrs_of(whole, None);
         let scaled = parts.iter().any(|p| p.mark.scale.is_some());
-        let marked = split.into_iter().map(|(range, part, fallback)| {
-            let Some((i, look)) = part.and_then(|i| Some((i, *looks.get(i)?))) else {
-                return (range, attrs_of(whole, fallback));
-            };
-            let a = attrs_of(look, fallback).metadata(i);
-            // Also for letters of the usual size, or a line would only be as high as the others.
-            let own = self.metrics(parts[i].mark.letters(metrics.font_size), style);
-            (range, if scaled { a.metrics(own) } else { a })
-        });
-        let marked: Vec<_> = marked.collect();
+        // The shaper looks at all parts of a paragraph for each of its words. So it only hears of those whose
+        // letters have another form, and not of colors.
+        let mut marked: Vec<(Range<usize>, Attrs<'_>)> = Vec::new();
+        let (mut last, mut count) = (None, 0);
+        for (range, part, fallback) in split {
+            let own = part.and_then(|i| Some((*looks.get(i)?, parts[i].mark.scale)));
+            let form = (own, fallback);
+            if last == Some(form) || count > Self::MOST_FORMS {
+                if let Some((all, _)) = marked.last_mut() {
+                    all.end = range.end;
+                }
+            } else {
+                let mut a = attrs_of(own.map_or(whole, |(look, _)| look), fallback);
+                if let Some(i) = part.filter(|_| scaled) {
+                    // Also for letters of the usual size, or a line would only be as high as the others.
+                    a = a.metrics(self.metrics(parts[i].mark.letters(metrics.font_size), style));
+                }
+                marked.push((range.clone(), a));
+                (last, count) = (Some(form), count + 1);
+            }
+            if text[range].contains('\n') {
+                count = 0;
+            }
+        }
         let mut buffer = self.buffer.take().unwrap_or_else(|| Buffer::new_empty(metrics));
         set_up(&mut buffer, style, width, metrics);
         if marked.is_empty() {

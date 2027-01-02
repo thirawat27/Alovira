@@ -1144,6 +1144,22 @@ mod tests {
     }
 
     #[test]
+    fn a_long_line_of_many_colors_does_not_take_long() {
+        let (mut t, mut round) = (TextEngine::new(), 0);
+        let much = growth(|n| {
+            // Another text every time, or its layout would be known.
+            round += 1;
+            let text = format!("{round} {}", "some words ".repeat(150 * n));
+            let marks = text.match_indices("some");
+            let marks: Vec<_> =
+                marks.map(|(i, w)| Span::new(i..i + w.len(), Mark::color(Color::RED))).collect();
+            let l = t.layout_marked(&text, &marks, &BODY, None);
+            assert_eq!(l.glyphs.iter().filter(|g| g.color.is_some()).count(), 4 * 150 * n);
+        });
+        assert!(much < 2.0 * BY as f64, "{BY} times the text took {much:.0} times as long");
+    }
+
+    #[test]
     fn odd_sizes_do_not_panic() {
         let mut t = TextEngine::new();
         for size in [0.0, -3.0, f32::NAN, 1e9] {
