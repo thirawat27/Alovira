@@ -352,7 +352,8 @@ impl Renderer {
     /// Encodes the frame, and makes room for its letters.
     fn encode(&mut self, output: &FrameOutput, text: &mut TextEngine, scale: f32, thrift: u32) {
         /// How often an atlas may grow or be emptied for one frame. One grows twice and the other
-        /// one four times until they are as large as they get, and each may be emptied then.
+        /// one four times until they are as large as they get, and each may be emptied then. What
+        /// has no room after that is left out.
         const ATTEMPTS: usize = 8;
         for attempt in 0.. {
             let mut env = Surroundings {
@@ -364,9 +365,11 @@ impl Renderer {
                 scale,
                 thrift,
                 image_version: &|id| self.pictures.get(id).map_or(0, |p| p.version),
+                is_last: attempt == ATTEMPTS,
+                left_out: false,
             };
             let full = self.again.encode(&mut self.encoded, &output.draws, &mut env).is_err();
-            if !full || attempt == ATTEMPTS {
+            if !full {
                 return;
             }
             let letters = self.letters.make_room(&self.device, &self.queue);

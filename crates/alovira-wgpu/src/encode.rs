@@ -19,7 +19,7 @@ use self::area::{cut, grown, outer, px};
 use self::glass::GpuGlass;
 use self::pen::{FILL, Pen, gpu_outline};
 use self::text::LETTER;
-use crate::atlas::{Atlas, Full};
+use crate::atlas::{Atlas, Full, Key, Slot};
 use crate::plan::{Area, Item, hash_bytes, mix};
 
 // The layouts of these must match the structs in the shaders.
@@ -115,6 +115,31 @@ pub struct Surroundings<'a> {
     pub thrift: u32,
     /// The state of an image, which changes when it gets new pixels.
     pub image_version: &'a dyn Fn(u64) -> u64,
+    /// There is no room to be made any more, so what does not fit into an atlas is left out.
+    pub is_last: bool,
+    /// Whether that happened.
+    pub left_out: bool,
+}
+
+impl Surroundings<'_> {
+    /// Adds the pixels of an image to one of the atlases.
+    fn insert(
+        &mut self,
+        colored: bool,
+        key: Key,
+        size: (u32, u32),
+        offset: [i32; 2],
+        pixels: &[u8],
+    ) -> Result<Option<Slot>, Full> {
+        let atlas = if colored { &mut *self.colored } else { &mut *self.letters };
+        match atlas.insert(self.queue, key, size, offset, pixels) {
+            Err(Full) if self.is_last => {
+                self.left_out = true;
+                Ok(None)
+            }
+            done => done,
+        }
+    }
 }
 
 /// Farthest that something reaches from the window, in pixels. Beyond it, numbers are not exact

@@ -1038,3 +1038,16 @@ fn glass_keeps_its_backdrop_when_other_glass_gets_sharp() {
     assert_eq!(parts.at(&a, 90, 430), whole.at(&b, 90, 430));
     assert_eq!(a.iter().zip(&b).map(|(a, b)| a.abs_diff(*b)).max(), Some(0));
 }
+
+#[test]
+fn letters_without_room_do_not_hide_what_follows_them() {
+    let Some(mut b) = Bench::new(400, 400, 1.0) else { return };
+    b.show(|ctx| {
+        let text = "ABCDEFGH\nKLMNOPQR\nSTUVWXYZ";
+        let text = ctx.text.layout(text, &TextStyle::new(2000.0), None);
+        let mut p = painter(ctx.draw_list());
+        p.text(vec2(-4000.0, -2500.0), &text, Color::BLACK);
+        p.fill(rect(0.0, 0.0, 400.0, 400.0), 0.0, Color::RED);
+    });
+    near(b.at(&b.pixels(), 200, 200), [0xFF, 0x3B, 0x30], 1);
+}

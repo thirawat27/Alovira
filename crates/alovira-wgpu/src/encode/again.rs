@@ -63,7 +63,8 @@ impl Again {
             self.draws.clone_from(&list.draws);
         }
         // Whatever was left out for want of room may fit the next time.
-        self.scale = (data.shapes.len() < MOST_SHAPES).then_some(env.scale);
+        let is_whole = data.shapes.len() < MOST_SHAPES && !env.left_out;
+        self.scale = is_whole.then_some(env.scale);
         Ok(())
     }
 

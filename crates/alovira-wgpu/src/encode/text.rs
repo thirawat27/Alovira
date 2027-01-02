@@ -25,9 +25,8 @@ fn find_letter(glyph: GlyphKey, env: &mut Surroundings<'_>) -> Result<Option<(Sl
         env.letters.insert_empty(key);
         return Ok(None);
     };
-    let atlas = if i.colored { &mut *env.colored } else { &mut *env.letters };
-    let slot = atlas.insert(env.queue, key, (i.width, i.height), [i.left, -i.top], &i.data)?;
-    if i.colored {
+    let slot = env.insert(i.colored, key, (i.width, i.height), [i.left, -i.top], &i.data)?;
+    if i.colored && env.colored.get(&key).is_some() {
         env.letters.insert_empty(key);
     }
     Ok(slot.map(|slot| (slot, i.colored)))
@@ -171,7 +170,7 @@ impl Encoded {
             Some(s) => s,
             None => {
                 let pixels = icon.rasterize(side);
-                env.letters.insert(env.queue, key, (side, side), [0, 0], &pixels)?
+                env.insert(false, key, (side, side), [0, 0], &pixels)?
             }
         };
         if let Some(slot) = slot {
