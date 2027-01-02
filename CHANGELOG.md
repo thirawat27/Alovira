@@ -19,6 +19,7 @@ Fixed:
 - Pictures and private messages that a program writes into a `Terminal` no longer become its title.
 - Very long names in a `JsonView` are shortened like its values.
 - A `Canvas` whose grid has next to no distance no longer hangs.
+- A `PageView` turns short pages one by one. It left some out, and did not go back.
 
 ## 0.15.0
 

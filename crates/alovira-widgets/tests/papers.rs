@@ -294,3 +294,49 @@ mod pdf {
         }
     }
 }
+
+struct Slides;
+
+impl Pages for Slides {
+    fn count(&self) -> usize {
+        20
+    }
+
+    fn size(&self, _: usize) -> Vec2 {
+        vec2(1600.0, 400.0)
+    }
+
+    fn picture(&mut self, _: &mut Context, _: usize, _: u32) -> Option<ImageId> {
+        None
+    }
+}
+
+#[test]
+fn short_pages_are_turned_one_by_one() {
+    let mut s = Sim::new(Slides, |ui, slides| {
+        ui.at(Id::new("at"), rect(20.0, 20.0, 600.0, 500.0), |ui| {
+            ui.add(PageView::new("Manual", slides));
+        });
+    });
+    let top = s.rect("Page 1").min.y;
+    s.click(s.rect("Manual").center());
+    let mut at = |key, page: &str| {
+        s.key(key);
+        let y = s.rect(page).min.y;
+        assert!((y - top).abs() < 1.0, "{page} is at {y} and not at {top}");
+    };
+    at(Key::PageDown, "Page 2");
+    at(Key::PageDown, "Page 3");
+    at(Key::PageUp, "Page 2");
+    at(Key::PageUp, "Page 1");
+    // At the end several of them are seen, and the last ones cannot go to the top.
+    s.key(Key::End);
+    let first = |s: &Sim<Slides>| {
+        let seen =
+            |n: &usize| s.find(&format!("Page {n}")).is_some_and(|p| p.rect.min.y > top - 1.0);
+        (1..=20).find(seen).expect("a page")
+    };
+    let last = first(&s);
+    s.key(Key::PageUp);
+    assert_eq!(first(&s), last - 1);
+}

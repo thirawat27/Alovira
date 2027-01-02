@@ -282,7 +282,9 @@ impl Widget for PageView<'_> {
             let offset = goal.unwrap_or(offset);
             // The bar comes before the pages, since it may turn them.
             let known = places(&sizes, if s.scale > 0.0 { s.scale } else { fit }, area.width());
-            let page = current(&known, offset.y + 0.5 * area.height());
+            // Several short ones are seen at once, and then the one that was turned to counts.
+            let first = known.pages.iter().position(|p| (p.min.y - GAP - offset.y).abs() < 1.0);
+            let page = first.unwrap_or_else(|| current(&known, offset.y + 0.5 * area.height()));
             match self.bar(ui, (id, bar), page, s.zoom) {
                 Some(Ask::Page(by)) => turn += by,
                 Some(Ask::Zoom(by)) => factor *= by,
@@ -301,7 +303,12 @@ impl Widget for PageView<'_> {
             s.scale = scale;
             to.y += keys.by;
             if turn != 0 && !now.pages.is_empty() {
-                let page = page.saturating_add_signed(turn).min(now.pages.len() - 1);
+                let mut page = page.saturating_add_signed(turn).min(now.pages.len() - 1);
+                if turn < 0 {
+                    // The last ones cannot go to the top, so one of them may already be there.
+                    let above = now.pages.iter().rposition(|p| p.min.y - GAP < to.y - 0.5);
+                    page = page.min(above.unwrap_or(0));
+                }
                 to.y = now.pages[page].min.y - GAP;
             }
             to.y = keys.end.unwrap_or(to.y);
