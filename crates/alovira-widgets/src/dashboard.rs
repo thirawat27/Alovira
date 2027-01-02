@@ -276,7 +276,8 @@ impl<'a> Dashboard<'a> {
                     if r.held {
                         h.way += r.delta;
                     } else if r.released {
-                        new = h.moves().then(|| shown.clone());
+                        let dropped = h.moves() && !ui.ctx.input.canceled;
+                        new = dropped.then(|| shown.clone());
                         hold = None;
                     }
                 }

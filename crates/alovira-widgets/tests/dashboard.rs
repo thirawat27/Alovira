@@ -125,3 +125,14 @@ fn a_tile_goes_up_past_a_tall_one() {
     s.key(Key::Up);
     assert_eq!(places(&s), [[0, 1, 6, 2], [6, 1, 6, 2], [0, 0, 12, 1]]);
 }
+
+#[test]
+fn a_tile_goes_back_when_the_window_loses_the_focus() {
+    let mut s = page();
+    let before = places(&s);
+    let from = s.rect("Notes").center();
+    s.pull(from, from - vec2(0.0, 150.0));
+    s.frame([Event::Focus(false)]);
+    s.idle(60);
+    assert_eq!((places(&s), s.state.changes), (before, 0));
+}
